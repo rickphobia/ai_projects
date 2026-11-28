@@ -2,6 +2,8 @@
 
 Why things in the root docs (`CLAUDE.md`, `README.md`, `docs/`) and the shared skills (`.claude/skills/`) changed, and what they said before. Read it when you need the reason behind a rule or fact. Main files say what's true now.
 
+Covers: `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
+
 ## CLAUDE.md
 
 ### How to work here
