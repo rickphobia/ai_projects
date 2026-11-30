@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests scripts/after-merge.sh's run, on, off and automerge with auto-merge.sh, stop-merged.sh,
-# next-tickets.sh and pr-alerts.sh replaced by stubs that log their arguments, so nothing real is
+# Tests scripts/after-merge.sh's run, on, off and automerge with auto-merge.sh, fix-conflicts.sh,
+# stop-merged.sh, next-tickets.sh and pr-alerts.sh replaced by stubs that log their arguments, so nothing real is
 # merged, stopped or started.
 # Run: scripts/tests/after-merge.test.sh
 set -euo pipefail
@@ -33,7 +33,7 @@ git -C "$work/repo" checkout -q --orphan other-work
 git -C "$work/repo" rm -rqf .
 # The stubs' own $* and $STUB_LOG must stay unexpanded here.
 # shellcheck disable=SC2016
-for stub in auto-merge.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
+for stub in auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
   printf '#!/usr/bin/env bash\necho "%s $*" >>"$STUB_LOG"\n' "$stub" >"$work/stubs/$stub"
   chmod +x "$work/stubs/$stub"
 done
@@ -59,7 +59,8 @@ check "auto-merge refuses an unknown project" "no project gamma" "$("$script" au
 "$script" run >/dev/null
 log="$(cat "$work/log")"
 check "a pass merges ready PRs first" "auto-merge.sh alpha" "$(head -1 "$work/log")"
-check "then stops merged sessions" "stop-merged.sh " "$(sed -n 2p "$work/log")"
+check "then fixes conflicting PRs of the same projects" "fix-conflicts.sh alpha" "$(sed -n 2p "$work/log")"
+check "then stops merged sessions" "stop-merged.sh " "$(sed -n 3p "$work/log")"
 check "a pass starts alpha's next tickets" "next-tickets.sh alpha --yes" "$log"
 check "a pass starts beta's next tickets" "next-tickets.sh beta --yes" "$log"
 check "a pass sends PR alerts last" "pr-alerts.sh" "$(tail -1 "$work/log")"
@@ -91,6 +92,7 @@ check "auto-merge can be switched off" "Auto-merge off: alpha" "$("$script" auto
 : >"$work/log"
 "$script" run >/dev/null || true
 check "with auto-merge off, nothing is merged" "0" "$(grep -c auto-merge "$work/log" || true)"
+check "with auto-merge off, no conflict is fixed" "0" "$(grep -c fix-conflicts "$work/log" || true)"
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"
