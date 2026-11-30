@@ -77,15 +77,19 @@ function start(): void {
         rounds: saved.state.night.rounds.length,
         undoable: saved.state.earlier.length,
       });
-      runNight(screen, saved.state, store, logger);
+      runNight(screen, saved.state, store, logger, () => newNight(config));
       break;
     case "none":
-      runNight(screen, withNoUndo(newNight(config)), store, logger);
+      runNight(screen, withNoUndo(newNight(config)), store, logger, () =>
+        newNight(config),
+      );
       break;
     case "unreadable":
       logger.warn("saved night unreadable", { code: saved.error.code });
       renderUnreadableSave(screen, saved.error.message, () => {
-        runNight(screen, withNoUndo(newNight(config)), store, logger);
+        runNight(screen, withNoUndo(newNight(config)), store, logger, () =>
+          newNight(config),
+        );
       });
       break;
   }

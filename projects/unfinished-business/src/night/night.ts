@@ -77,6 +77,8 @@ export interface Night {
   readonly rounds: readonly RolledRound[];
   /** Every elimination and restore, oldest first; a die's last switch says whether it is out now. */
   readonly switches: readonly DieSwitch[];
+  /** True once the host ends the night: the summary shows, and only Undo goes back. */
+  readonly ended: boolean;
 }
 
 export interface StartNightInput {
@@ -90,8 +92,14 @@ export interface RollAction {
   readonly kind: "roll";
 }
 
+/** Ends the night: after the last round, or early from the menu. */
+export interface EndNightAction {
+  readonly kind: "end-night";
+}
+
 export type NightAction =
   | RollAction
+  | EndNightAction
   | SetChangeAction
   | ClearChangeAction
   | AccuseAction
@@ -125,14 +133,23 @@ export function startNight(input: StartNightInput): NightResult {
       seed,
       rounds: [],
       switches: [],
+      ended: false,
     },
   };
 }
 
 export function act(night: Night, action: NightAction): NightResult {
+  if (night.ended) {
+    return refuse(
+      "night-ended",
+      "The night is over: Undo brings it back, or start a new night.",
+    );
+  }
   switch (action.kind) {
     case "roll":
       return roll(night);
+    case "end-night":
+      return endNight(night);
     case "set-change":
       return setChange(night, action);
     case "clear-change":
@@ -174,4 +191,12 @@ function roll(night: Night): NightResult {
       rounds: [...night.rounds, { results, changes: [], accusations: [] }],
     },
   };
+}
+
+/** Nothing rolled means nothing to end; the menu disables it then. */
+function endNight(night: Night): NightResult {
+  if (night.rounds.length === 0) {
+    return refuse("nothing-rolled", "Nothing has been rolled yet.");
+  }
+  return { ok: true, night: { ...night, ended: true } };
 }

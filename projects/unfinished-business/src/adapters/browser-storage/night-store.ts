@@ -19,10 +19,10 @@ import type { NightWithUndo } from "../../night/undo";
  * Bump when the saved shape changes; a save with an unknown version is refused, never guessed at.
  * Version 1 (ticket 03) had no secret changes or accusations, and versions 1 and 2 had no eliminations;
  * they still read, as rounds with none and every die on. Versions 1 to 3 had no undo stack; they read with
- * nothing to undo.
+ * nothing to undo. Versions 1 to 4 couldn't end a night; they read as not ended.
  */
-export const SAVE_VERSION = 4;
-const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, SAVE_VERSION];
+export const SAVE_VERSION = 5;
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, SAVE_VERSION];
 
 /** The part of the Web Storage API the store uses, so tests can pass a fake. */
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
@@ -139,6 +139,8 @@ function parseNight(value: unknown, version: number): Night {
   if (!Array.isArray(rounds)) throw damaged("the rounds are missing");
   const switches =
     version < 3 ? [] : parseSwitches(value.switches, dice, rounds.length);
+  const ended = version < 5 ? false : value.ended;
+  if (typeof ended !== "boolean") throw damaged("the night's end is wrong");
   return {
     settings: { dice, secretChangesPerRound, minutesPerRound, endMinute },
     startMinute,
@@ -148,6 +150,7 @@ function parseNight(value: unknown, version: number): Night {
       parseRound(round, dice, secretChangesPerRound, beforeChanges),
     ),
     switches,
+    ended,
   };
 }
 
