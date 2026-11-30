@@ -43,6 +43,22 @@ function nightAfterRolls(rolls: number): Night {
   return night;
 }
 
+/** Changes die 1 and accuses it and die 2 in the current round. */
+function withChangeAndAccusation(night: Night): Night {
+  const round = night.rounds.length;
+  let current = night;
+  for (const action of [
+    { kind: "set-change", round, position: 0, face: 4 },
+    { kind: "accuse", round, position: 0 },
+    { kind: "accuse", round, position: 1 },
+  ] as const) {
+    const result = act(current, action);
+    if (!result.ok) throw new Error(result.error.message);
+    current = result.night;
+  }
+  return current;
+}
+
 function unreadableCode(storage: KeyValueStorage): string {
   const result = createNightStore(storage, KEY).load();
   if (result.kind !== "unreadable") throw new Error(`got ${result.kind}`);
@@ -67,6 +83,81 @@ describe("night store", () => {
       kind: "loaded",
       night,
     });
+  });
+
+  it("round-trips a round's secret changes and accusations", () => {
+    const storage = fakeStorage();
+    const night = withChangeAndAccusation(nightAfterRolls(2));
+
+    createNightStore(storage, KEY).save(night);
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      night,
+    });
+  });
+
+  it("reads a version 1 save, from before secret changes, as rounds with none", () => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(3);
+    const version1 = {
+      ...night,
+      rounds: night.rounds.map((round) => ({ results: round.results })),
+    };
+    storage.setItem(KEY, JSON.stringify({ version: 1, night: version1 }));
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      night,
+    });
+  });
+
+  it.each([
+    ["a change to 7", { changes: [{ position: 0, face: 7 }] }],
+    [
+      "a change on a die that isn't there",
+      { changes: [{ position: 16, face: 2 }] },
+    ],
+    [
+      "two changes on one die",
+      {
+        changes: [
+          { position: 0, face: 2 },
+          { position: 0, face: 3 },
+        ],
+      },
+    ],
+    [
+      "more changes than the night allows",
+      {
+        changes: [
+          { position: 0, face: 2 },
+          { position: 1, face: 2 },
+          { position: 2, face: 2 },
+        ],
+      },
+    ],
+    [
+      "an answer that isn't true or false",
+      { accusations: [{ position: 0, changed: "yes" }] },
+    ],
+    [
+      "an accusation on a die that isn't there",
+      { accusations: [{ position: -1, changed: false }] },
+    ],
+    ["missing changes", { changes: undefined }],
+  ])("calls a round with %s damaged", (_, roundPatch) => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(1);
+    const round = { ...night.rounds[0], ...roundPatch };
+    storage.setItem(
+      KEY,
+      JSON.stringify({
+        version: SAVE_VERSION,
+        night: { ...night, rounds: [round] },
+      }),
+    );
+    expect(unreadableCode(storage)).toBe("damaged");
   });
 
   it("calls damaged JSON damaged", () => {

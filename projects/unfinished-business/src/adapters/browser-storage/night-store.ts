@@ -5,10 +5,19 @@
  * instead of a broken board.
  */
 import type { DieFace } from "../../night/dice-roll";
-import type { Night, RolledRound } from "../../night/night";
+import type {
+  Accusation,
+  Night,
+  RolledRound,
+  SecretChange,
+} from "../../night/night";
 
-/** Bump when the saved shape changes; a save with another version is refused, never guessed at. */
-export const SAVE_VERSION = 1;
+/**
+ * Bump when the saved shape changes; a save with an unknown version is refused, never guessed at.
+ * Version 1 (ticket 03) had no secret changes or accusations, so it still reads, as rounds with none.
+ */
+export const SAVE_VERSION = 2;
+const READABLE_VERSIONS: readonly unknown[] = [1, SAVE_VERSION];
 
 /** The part of the Web Storage API the store uses, so tests can pass a fake. */
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
@@ -86,16 +95,16 @@ function parseSave(text: string): Night {
     throw damaged("it isn't valid JSON");
   }
   if (!isRecord(file)) throw damaged("it isn't an object");
-  if (file.version !== SAVE_VERSION) {
+  if (!READABLE_VERSIONS.includes(file.version)) {
     throw new SavedNightError(
       "unknown-version",
       `The saved night is from a different version of the app (save version ${String(file.version)}, this app reads ${String(SAVE_VERSION)}).`,
     );
   }
-  return parseNight(file.night);
+  return parseNight(file.night, file.version === 1);
 }
 
-function parseNight(value: unknown): Night {
+function parseNight(value: unknown, beforeChanges: boolean): Night {
   if (!isRecord(value)) throw damaged("the night is missing");
   const { settings, startMinute, dieNames, seed, rounds } = value;
   if (!isRecord(settings)) throw damaged("the settings are missing");
@@ -119,11 +128,18 @@ function parseNight(value: unknown): Night {
     startMinute,
     dieNames,
     seed,
-    rounds: rounds.map((round: unknown) => parseRound(round, dice)),
+    rounds: rounds.map((round: unknown) =>
+      parseRound(round, dice, secretChangesPerRound, beforeChanges),
+    ),
   };
 }
 
-function parseRound(value: unknown, dice: number): RolledRound {
+function parseRound(
+  value: unknown,
+  dice: number,
+  changeLimit: number,
+  beforeChanges: boolean,
+): RolledRound {
   if (!isRecord(value)) throw damaged("a round is missing");
   const { results } = value;
   if (
@@ -133,7 +149,55 @@ function parseRound(value: unknown, dice: number): RolledRound {
   ) {
     throw damaged("a round's results are wrong");
   }
-  return { results };
+  if (beforeChanges) return { results, changes: [], accusations: [] };
+  return {
+    results,
+    changes: parseChanges(value.changes, dice, changeLimit),
+    accusations: parseAccusations(value.accusations, dice),
+  };
+}
+
+function parseChanges(
+  value: unknown,
+  dice: number,
+  limit: number,
+): SecretChange[] {
+  if (!Array.isArray(value)) throw damaged("a round's changes are missing");
+  const changes = value.map((change: unknown): SecretChange => {
+    if (
+      !isRecord(change) ||
+      !isPosition(change.position, dice) ||
+      !isDieFace(change.face)
+    ) {
+      throw damaged("a secret change is wrong");
+    }
+    return { position: change.position, face: change.face };
+  });
+  const dieCount = new Set(changes.map((change) => change.position)).size;
+  if (dieCount !== changes.length || changes.length > limit) {
+    throw damaged("a round has more secret changes than the rules allow");
+  }
+  return changes;
+}
+
+function parseAccusations(value: unknown, dice: number): Accusation[] {
+  if (!Array.isArray(value)) {
+    throw damaged("a round's accusations are missing");
+  }
+  return value.map((accusation: unknown): Accusation => {
+    if (
+      !isRecord(accusation) ||
+      !isPosition(accusation.position, dice) ||
+      typeof accusation.changed !== "boolean"
+    ) {
+      throw damaged("an accusation is wrong");
+    }
+    return { position: accusation.position, changed: accusation.changed };
+  });
+}
+
+function isPosition(value: unknown, dice: number): value is number {
+  return isWholeNumber(value) && value >= 0 && value < dice;
 }
 
 function damaged(reason: string): SavedNightError {

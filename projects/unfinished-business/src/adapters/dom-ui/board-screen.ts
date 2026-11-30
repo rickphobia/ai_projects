@@ -1,14 +1,20 @@
 import type { Night } from "../../night/night";
 import { board, clock, nextRoundTime } from "../../night/queries";
+import { onPress } from "./long-press";
 
 export interface BoardHandlers {
   readonly onRoll: () => void;
   readonly onEndNight: () => void;
+  /** A tap on a rolled die: the public die menu. */
+  readonly onDieTap: (position: number) => void;
+  /** A long press on a rolled die: the host's secret change sheet. */
+  readonly onDieHold: (position: number) => void;
 }
 
 /**
  * The board: the clock card, one card per die, and the big button that rolls the next round
- * (or ends the night after the last one). It reads queries and sends actions; it holds no rules.
+ * (or ends the night after the last one). A changed die looks exactly like a rolled one: the board
+ * reads only `board()`, which has no field that could mark it. It reads queries and sends actions; it holds no rules.
  * `notice` is a rule error to show the host, if the last action was refused.
  */
 export function renderBoard(
@@ -27,7 +33,11 @@ export function renderBoard(
     nextTime === null ? handlers.onEndNight : handlers.onRoll,
   );
 
-  const parts: HTMLElement[] = [clockCard(night), diceGrid(night), button];
+  const parts: HTMLElement[] = [
+    clockCard(night),
+    diceGrid(night, handlers),
+    button,
+  ];
   if (notice !== null) {
     const alert = document.createElement("p");
     alert.className = "card notice";
@@ -59,17 +69,28 @@ function clockCard(night: Night): HTMLElement {
   return card;
 }
 
-function diceGrid(night: Night): HTMLElement {
+function diceGrid(night: Night, handlers: BoardHandlers): HTMLElement {
   const grid = document.createElement("section");
   grid.className = "dice-grid";
   grid.setAttribute("aria-label", "Dice");
   for (const die of board(night)) {
-    const card = document.createElement("div");
+    const card = document.createElement("button");
+    card.type = "button";
     card.className = "card die-card";
-    const name = document.createElement("p");
+    // Before the first roll there is nothing to change or accuse.
+    card.disabled = die.result === null;
+    onPress(card, {
+      onTap: () => {
+        handlers.onDieTap(die.position);
+      },
+      onLongPress: () => {
+        handlers.onDieHold(die.position);
+      },
+    });
+    const name = document.createElement("span");
     name.className = "die-name";
     name.textContent = die.name;
-    const result = document.createElement("p");
+    const result = document.createElement("span");
     result.className = "die-result";
     result.textContent = die.result === null ? "–" : String(die.result);
     card.append(name, result);

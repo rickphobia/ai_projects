@@ -1,14 +1,30 @@
 import type { Logger } from "../../logger";
-import { act, type Night } from "../../night/night";
+import { act, type Night, type NightAction } from "../../night/night";
+import {
+  changeSheet,
+  clock,
+  dieName,
+  latestAccusation,
+} from "../../night/queries";
 import {
   type NightStore,
   SaveFailedError,
 } from "../browser-storage/night-store";
 import { renderBoard } from "./board-screen";
+import { accusationAnswerLayer, changeSheetLayer, dieMenu } from "./die-sheets";
 import { renderNightOver } from "./night-over-screen";
 
 const SAVE_FAILED_NOTICE =
   "This phone couldn't save the night. Keep this tab open: a reload would lose it.";
+
+/** What is open over the board. */
+type Layer =
+  | { readonly kind: "none" }
+  | { readonly kind: "die-menu"; readonly position: number }
+  | { readonly kind: "change-sheet"; readonly position: number }
+  | { readonly kind: "answer" };
+
+const NO_LAYER: Layer = { kind: "none" };
 
 /**
  * Runs one night on the page: holds the current night, sends each tap to the night module as an action,
@@ -22,10 +38,96 @@ export function runNight(
   logger: Logger,
 ): void {
   let night = firstNight;
+  let layer: Layer = NO_LAYER;
+  let notice: string | null = null;
 
-  const show = (notice: string | null = null): void => {
-    renderBoard(screen, night, { onRoll: roll, onEndNight: endNight }, notice);
+  const show = (): void => {
+    const boardNotice = layer.kind === "none" ? notice : null;
+    renderBoard(
+      screen,
+      night,
+      {
+        onRoll: () => {
+          send({ kind: "roll" }, NO_LAYER);
+        },
+        onEndNight: endNight,
+        onDieTap: (position) => {
+          open({ kind: "die-menu", position });
+        },
+        onDieHold: (position) => {
+          open({ kind: "change-sheet", position });
+        },
+      },
+      boardNotice,
+    );
+    const overlay = layerElement();
+    if (overlay !== null) {
+      screen.append(overlay);
+      overlay.focus();
+    }
   };
+
+  function layerElement(): HTMLElement | null {
+    switch (layer.kind) {
+      case "none":
+        return null;
+      case "die-menu": {
+        const { position } = layer;
+        return dieMenu(
+          dieName(night, position),
+          {
+            onAccuse: () => {
+              // Before the first roll there is no round 1 yet; the night module refuses it in plain words.
+              const round = clock(night).roundNumber ?? 1;
+              send({ kind: "accuse", round, position }, { kind: "answer" });
+            },
+            onClose: close,
+          },
+          notice,
+        );
+      }
+      case "change-sheet": {
+        const { position } = layer;
+        const sheet = changeSheet(night, position);
+        if (sheet === null) {
+          return null;
+        }
+        return changeSheetLayer(
+          sheet,
+          {
+            onSetChange: (face) => {
+              send(
+                { kind: "set-change", round: sheet.round, position, face },
+                layer,
+              );
+            },
+            onClearChange: () => {
+              send(
+                { kind: "clear-change", round: sheet.round, position },
+                layer,
+              );
+            },
+            onClose: close,
+          },
+          notice,
+        );
+      }
+      case "answer": {
+        const answer = latestAccusation(night);
+        return answer === null ? null : accusationAnswerLayer(answer, close);
+      }
+    }
+  }
+
+  function open(next: Layer): void {
+    layer = next;
+    notice = null;
+    show();
+  }
+
+  function close(): void {
+    open(NO_LAYER);
+  }
 
   /** Returns a notice for the host if the save failed. */
   function save(after: string): string | null {
@@ -43,16 +145,24 @@ export function runNight(
     }
   }
 
-  function roll(): void {
-    const result = act(night, { kind: "roll" });
+  /** Sends an action and saves; on success opens `next`, on a refusal stays where it was and shows why. */
+  function send(action: NightAction, next: Layer): void {
+    const result = act(night, action);
     if (!result.ok) {
-      logger.warn("roll refused", { code: result.error.code });
-      show(result.error.message);
+      logger.warn(`${action.kind} refused`, { code: result.error.code });
+      notice = result.error.message;
+      show();
       return;
     }
     night = result.night;
-    logger.debug("rolled", { round: night.rounds.length });
-    show(save("roll"));
+    // Positions only: what a die was changed to is the host's secret, even in the console.
+    logger.debug(action.kind, {
+      round: night.rounds.length,
+      ...("position" in action ? { position: action.position } : {}),
+    });
+    layer = next;
+    notice = save(action.kind);
+    show();
   }
 
   function endNight(): void {
@@ -60,5 +170,6 @@ export function runNight(
     renderNightOver(screen);
   }
 
-  show(save("start"));
+  notice = save("start");
+  show();
 }
