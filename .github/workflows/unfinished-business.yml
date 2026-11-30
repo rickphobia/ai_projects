@@ -36,5 +36,8 @@ jobs:
       # Lint, format check, type check and tests; the list lives in package.json.
       - run: npm run check
       - run: npm run build
+      # The phone test plays a modded night on the built page. Installs the browser Playwright pins.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:phone -- --trace off
       # The server deploy scripts. shellcheck comes preinstalled on the runner.
       - run: shellcheck deploy/*.sh
