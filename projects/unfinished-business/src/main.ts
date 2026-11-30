@@ -14,6 +14,7 @@ import {
 } from "./config";
 import { createConsoleLogger, logLevelFromQuery } from "./logger";
 import { type Night, startNight } from "./night/night";
+import { type NightWithUndo, withNoUndo } from "./night/undo";
 import { StartupError } from "./startup-error";
 
 const logger = createConsoleLogger(logLevelFromQuery(window.location.search));
@@ -79,15 +80,16 @@ function start(): void {
   screen.className = "screen";
   root.append(screen);
 
-  const play = (night: Night): void => {
-    runNight(screen, night, store, logger, askToReplace);
+  const play = (state: NightWithUndo): void => {
+    runNight(screen, state, store, logger, askToReplace);
   };
 
   /** Shows the new-night screen; `current` is the saved night to go back to, if there is one. */
-  const showNewNight = (current: Night | null): void => {
+  const showNewNight = (current: NightWithUndo | null): void => {
     renderNewNight(screen, config, {
       onStart: (settings, dieNames) => {
-        play(newNight(config, settings, dieNames));
+        // A new night starts a fresh undo stack: starting one can't be undone (it asks first).
+        play(withNoUndo(newNight(config, settings, dieNames)));
       },
       onBack:
         current === null
@@ -98,7 +100,7 @@ function start(): void {
     });
   };
 
-  const askToReplace = (current: Night): void => {
+  const askToReplace = (current: NightWithUndo): void => {
     if (window.confirm("Replace the current night?")) {
       showNewNight(current);
     }
@@ -107,8 +109,11 @@ function start(): void {
   const saved = store.load();
   switch (saved.kind) {
     case "loaded":
-      logger.info("night loaded", { rounds: saved.night.rounds.length });
-      play(saved.night);
+      logger.info("night loaded", {
+        rounds: saved.state.night.rounds.length,
+        undoable: saved.state.earlier.length,
+      });
+      play(saved.state);
       break;
     case "none":
       showNewNight(null);

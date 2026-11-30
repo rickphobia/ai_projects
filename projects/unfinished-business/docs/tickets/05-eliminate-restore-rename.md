@@ -4,15 +4,15 @@
 
 **Blocked by:** 04
 
-**Status:** ready
+**Status:** done
 
 **Touches:** night, board-screen
 
 **Effort:** low
 
-- [ ] Eliminate and restore actions, each recorded with its round
-- [ ] An eliminated die keeps this round's result and any change made before, can still be accused this round, and has no result in later rounds until restored
-- [ ] A change on a die eliminated before this round's roll is a rule error
-- [ ] Eliminating or restoring a die never changes another die's rolled number (tested with a fixed seed)
-- [ ] Rename action: 1 to 24 characters after trimming; empty goes back to the default "Die N"; duplicate names allowed
-- [ ] Tests for each rule above
+- [x] Eliminate and restore actions, each recorded with its round
+- [x] An eliminated die keeps this round's result and any change made before, can still be accused this round, and has no result in later rounds until restored
+- [x] A change on a die eliminated before this round's roll is a rule error
+- [x] Eliminating or restoring a die never changes another die's rolled number (tested with a fixed seed)
+- [x] Rename action: 1 to 24 characters after trimming; empty goes back to the default "Die N"; duplicate names allowed
+- [x] Tests for each rule above

@@ -61,6 +61,7 @@ describe("starting a night", () => {
         position,
         name: `Die ${String(position + 1)}`,
         result: null,
+        eliminated: false,
       })),
     );
     expect(clock(night)).toEqual({

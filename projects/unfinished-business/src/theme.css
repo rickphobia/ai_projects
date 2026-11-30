@@ -10,6 +10,8 @@
   --primary: #1e5eff;
   --primary-fg: #ffffff;
   --danger: #ff6b5a;
+  --good: #4ade80;
+  --backdrop: rgb(0 0 0 / 70%);
   --radius: 10px;
   --gap: 0.75rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -93,11 +95,48 @@ h1 {
 }
 
 .die-card {
+  display: grid;
+  min-width: 0;
   padding: 0.5rem 0.4rem;
+  color: inherit;
+  font: inherit;
   text-align: center;
+  /* A long press opens the change sheet: no text selection, callout or double-tap zoom in the way. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.die-card:disabled {
+  opacity: 1;
+}
+
+/* Eliminated: greyed and struck through, still tappable so it can be switched back on. */
+.die-card.die-eliminated {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.rename-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.rename-input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.5rem;
+  background: var(--card-raised);
+  color: inherit;
+  font: inherit;
 }
 
 .die-name {
+  display: block;
   margin: 0;
   color: var(--muted);
   font-size: 0.8rem;
@@ -107,6 +146,7 @@ h1 {
 }
 
 .die-result {
+  display: block;
   margin: 0.1rem 0 0;
   font-size: 2rem;
   font-weight: 700;
@@ -130,13 +170,120 @@ h1 {
   font-weight: 700;
 }
 
-.primary-button:disabled {
+.primary-button:disabled,
+.secondary-button:disabled {
   opacity: 0.5;
+}
+
+.secondary-button {
+  width: 100%;
+  min-height: 3rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card-raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.05rem;
 }
 
 .muted {
   margin: 0;
   color: var(--muted);
+}
+
+/* Sheets open over the board, anchored to the bottom where a thumb reaches. */
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-items: end;
+  padding: var(--gap);
+  background: var(--backdrop);
+}
+
+.sheet {
+  display: grid;
+  gap: var(--gap);
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  background: var(--card-raised);
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.sheet-state {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.face-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.face-button {
+  min-height: 3.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.face-button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+.face-button:disabled {
+  opacity: 0.4;
+}
+
+/* The accusation answer fills the screen so the whole table can read it. */
+.answer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.answer-text {
+  margin: 0;
+  font-size: clamp(3rem, 17vw, 8rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.answer-changed .answer-text {
+  color: var(--danger);
+}
+
+.answer-not-changed .answer-text {
+  color: var(--good);
+}
+
+.answer-die {
+  margin: 0;
+  font-size: clamp(1.4rem, 7vw, 3rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 #startup-error {
