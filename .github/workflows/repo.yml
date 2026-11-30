@@ -8,12 +8,16 @@ on:
       - "scripts/**"
       - ".claude/settings.json"
       - "projects/*/.claude/settings.json"
+      # A PR that adds a project folder must bring its settings copy (checked below).
+      - "projects/**"
   pull_request:
     paths:
       - ".github/**"
       - "scripts/**"
       - ".claude/settings.json"
       - "projects/*/.claude/settings.json"
+      # A PR that adds a project folder must bring its settings copy (checked below).
+      - "projects/**"
 
 permissions:
   contents: read
