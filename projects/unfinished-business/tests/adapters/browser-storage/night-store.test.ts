@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import {
+  createNightStore,
+  type KeyValueStorage,
+  SAVE_VERSION,
+  SaveFailedError,
+  SavedNightError,
+} from "../../../src/adapters/browser-storage/night-store";
+import { GAME_CONFIG } from "../../../src/config";
+import {
+  act,
+  defaultDieNames,
+  type Night,
+  startNight,
+} from "../../../src/night/night";
+
+const KEY = "test/night";
+
+function fakeStorage(): KeyValueStorage {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => {
+      items.set(key, value);
+    },
+  };
+}
+
+function nightAfterRolls(rolls: number): Night {
+  const started = startNight({
+    settings: GAME_CONFIG.baseNight,
+    startMinute: GAME_CONFIG.startMinute,
+    dieNames: defaultDieNames(GAME_CONFIG.baseNight.dice),
+    seed: 123456789,
+  });
+  if (!started.ok) throw new Error(started.error.message);
+  let night = started.night;
+  for (let round = 0; round < rolls; round++) {
+    const rolled = act(night, { kind: "roll" });
+    if (!rolled.ok) throw new Error(rolled.error.message);
+    night = rolled.night;
+  }
+  return night;
+}
+
+/** Changes die 1 and accuses it and die 2 in the current round. */
+function withChangeAndAccusation(night: Night): Night {
+  const round = night.rounds.length;
+  let current = night;
+  for (const action of [
+    { kind: "set-change", round, position: 0, face: 4 },
+    { kind: "accuse", round, position: 0 },
+    { kind: "accuse", round, position: 1 },
+  ] as const) {
+    const result = act(current, action);
+    if (!result.ok) throw new Error(result.error.message);
+    current = result.night;
+  }
+  return current;
+}
+
+function unreadableCode(storage: KeyValueStorage): string {
+  const result = createNightStore(storage, KEY).load();
+  if (result.kind !== "unreadable") throw new Error(`got ${result.kind}`);
+  expect(result.error).toBeInstanceOf(SavedNightError);
+  return result.error.code;
+}
+
+describe("night store", () => {
+  it("loads nothing when no night is saved", () => {
+    expect(createNightStore(fakeStorage(), KEY).load()).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("round-trips a night mid-way through", () => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(5);
+
+    createNightStore(storage, KEY).save(night);
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      night,
+    });
+  });
+
+  it("round-trips a round's secret changes and accusations", () => {
+    const storage = fakeStorage();
+    const night = withChangeAndAccusation(nightAfterRolls(2));
+
+    createNightStore(storage, KEY).save(night);
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      night,
+    });
+  });
+
+  it("reads a version 1 save, from before secret changes, as rounds with none", () => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(3);
+    const version1 = {
+      ...night,
+      rounds: night.rounds.map((round) => ({ results: round.results })),
+    };
+    storage.setItem(KEY, JSON.stringify({ version: 1, night: version1 }));
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      night,
+    });
+  });
+
+  it.each([
+    ["a change to 7", { changes: [{ position: 0, face: 7 }] }],
+    [
+      "a change on a die that isn't there",
+      { changes: [{ position: 16, face: 2 }] },
+    ],
+    [
+      "two changes on one die",
+      {
+        changes: [
+          { position: 0, face: 2 },
+          { position: 0, face: 3 },
+        ],
+      },
+    ],
+    [
+      "more changes than the night allows",
+      {
+        changes: [
+          { position: 0, face: 2 },
+          { position: 1, face: 2 },
+          { position: 2, face: 2 },
+        ],
+      },
+    ],
+    [
+      "an answer that isn't true or false",
+      { accusations: [{ position: 0, changed: "yes" }] },
+    ],
+    [
+      "an accusation on a die that isn't there",
+      { accusations: [{ position: -1, changed: false }] },
+    ],
+    ["missing changes", { changes: undefined }],
+  ])("calls a round with %s damaged", (_, roundPatch) => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(1);
+    const round = { ...night.rounds[0], ...roundPatch };
+    storage.setItem(
+      KEY,
+      JSON.stringify({
+        version: SAVE_VERSION,
+        night: { ...night, rounds: [round] },
+      }),
+    );
+    expect(unreadableCode(storage)).toBe("damaged");
+  });
+
+  it("calls damaged JSON damaged", () => {
+    const storage = fakeStorage();
+    storage.setItem(KEY, "{not json");
+    expect(unreadableCode(storage)).toBe("damaged");
+  });
+
+  it("calls a save with an impossible die result damaged", () => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(1);
+    const results = [7, ...(night.rounds[0]?.results.slice(1) ?? [])];
+    const broken = { ...night, rounds: [{ results }] };
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: SAVE_VERSION, night: broken }),
+    );
+    expect(unreadableCode(storage)).toBe("damaged");
+  });
+
+  it("refuses an unknown version", () => {
+    const storage = fakeStorage();
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: SAVE_VERSION + 1, night: nightAfterRolls(1) }),
+    );
+    expect(unreadableCode(storage)).toBe("unknown-version");
+  });
+
+  it("turns a refused write into a SaveFailedError", () => {
+    const storage: KeyValueStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    expect(() => {
+      createNightStore(storage, KEY).save(nightAfterRolls(0));
+    }).toThrow(SaveFailedError);
+  });
+});

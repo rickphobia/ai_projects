@@ -20,6 +20,8 @@ export interface Config {
   readonly baseNight: NightSettings;
   /** Every night starts here; the host can't change it. */
   readonly startMinute: number;
+  /** The browser-storage key the night is saved under. */
+  readonly savedNightKey: string;
   /** A night's secret changes are also capped by its own number of dice. */
   readonly allowed: Readonly<Record<keyof NightSettings, AllowedRange>>;
 }
@@ -32,6 +34,7 @@ export const GAME_CONFIG: Config = {
     endMinute: 6 * 60,
   },
   startMinute: 0,
+  savedNightKey: "unfinished-business/night",
   allowed: {
     dice: { min: 2, max: 40 },
     secretChangesPerRound: { min: 0, max: 40 },
