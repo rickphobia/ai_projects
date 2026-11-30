@@ -1,0 +1,150 @@
+/**
+ * The layers that open over the board for one die: the public die menu (a tap), the host's secret
+ * change sheet (a long press) and the accusation answer. They read queries and send actions; they hold no rules.
+ */
+import type { DieFace } from "../../night/dice-roll";
+import type { AccusationAnswer, ChangeSheet } from "../../night/queries";
+
+const FACES: readonly DieFace[] = [1, 2, 3, 4, 5, 6];
+
+export interface DieMenuHandlers {
+  readonly onAccuse: () => void;
+  readonly onClose: () => void;
+}
+
+export interface ChangeSheetHandlers {
+  readonly onSetChange: (face: DieFace) => void;
+  readonly onClearChange: () => void;
+  readonly onClose: () => void;
+}
+
+/** What the table may watch the host open: the die's name and Accuse. Nothing secret. */
+export function dieMenu(name: string, handlers: DieMenuHandlers): HTMLElement {
+  const sheet = sheetLayer(name, handlers.onClose);
+  sheet.panel.append(
+    button("Accuse", "primary-button", handlers.onAccuse),
+    button("Cancel", "secondary-button", handlers.onClose),
+  );
+  return sheet.layer;
+}
+
+/** The host's change sheet: the rolled number, the secret one, and changes left this round. */
+export function changeSheetLayer(
+  sheet: ChangeSheet,
+  handlers: ChangeSheetHandlers,
+  notice: string | null,
+): HTMLElement {
+  const { layer, panel } = sheetLayer(
+    `${sheet.name} · ${sheet.time}`,
+    handlers.onClose,
+  );
+
+  const state = paragraph(
+    sheet.changedTo === null
+      ? `Rolled ${String(sheet.rolled)} · not changed`
+      : `Rolled ${String(sheet.rolled)} · shows ${String(sheet.changedTo)}`,
+    "sheet-state",
+  );
+  const left = paragraph(
+    `Changes left this round: ${String(sheet.changesLeft)} of ${String(sheet.changesPerRound)}`,
+    "muted",
+  );
+  panel.append(state, left);
+
+  const faces = document.createElement("div");
+  faces.className = "face-grid";
+  faces.setAttribute("role", "group");
+  faces.setAttribute("aria-label", "Set a secret number");
+  for (const face of FACES) {
+    const faceButton = button(String(face), "face-button", () => {
+      handlers.onSetChange(face);
+    });
+    faceButton.setAttribute("aria-pressed", String(sheet.changedTo === face));
+    faceButton.disabled = !sheet.canChange;
+    faces.append(faceButton);
+  }
+  panel.append(faces);
+
+  if (!sheet.canChange) {
+    panel.append(
+      paragraph(
+        "No changes left this round. Clear another die's change to free one.",
+        "notice",
+      ),
+    );
+  }
+  if (sheet.changedTo !== null) {
+    panel.append(
+      button("Clear change", "secondary-button", handlers.onClearChange),
+    );
+  }
+  if (notice !== null) {
+    const alert = paragraph(notice, "notice");
+    alert.setAttribute("role", "alert");
+    panel.append(alert);
+  }
+  panel.append(button("Done", "primary-button", handlers.onClose));
+  return layer;
+}
+
+/** The answer, big enough to read across a table; any tap dismisses it. */
+export function accusationAnswerLayer(
+  answer: AccusationAnswer,
+  onDismiss: () => void,
+): HTMLElement {
+  const layer = document.createElement("div");
+  layer.className = `answer-layer ${answer.changed ? "answer-changed" : "answer-not-changed"}`;
+  layer.setAttribute("role", "alertdialog");
+  layer.setAttribute("aria-label", `Accusation: ${answer.name}`);
+  layer.tabIndex = -1;
+  layer.append(
+    paragraph(answer.changed ? "Changed" : "Not changed", "answer-text"),
+    paragraph(answer.name, "answer-die"),
+    paragraph("Tap to close", "muted"),
+  );
+  layer.addEventListener("click", onDismiss);
+  return layer;
+}
+
+function sheetLayer(
+  title: string,
+  onClose: () => void,
+): { layer: HTMLElement; panel: HTMLElement } {
+  const layer = document.createElement("div");
+  layer.className = "sheet-layer";
+  layer.addEventListener("click", (event) => {
+    if (event.target === layer) {
+      onClose();
+    }
+  });
+  const panel = document.createElement("section");
+  panel.className = "card sheet";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", title);
+  const heading = document.createElement("h2");
+  heading.className = "sheet-title";
+  heading.textContent = title;
+  panel.append(heading);
+  layer.append(panel);
+  return { layer, panel };
+}
+
+function button(
+  label: string,
+  className: string,
+  onClick: () => void,
+): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = className;
+  element.textContent = label;
+  element.addEventListener("click", onClick);
+  return element;
+}
+
+function paragraph(text: string, className: string): HTMLElement {
+  const element = document.createElement("p");
+  element.className = className;
+  element.textContent = text;
+  return element;
+}

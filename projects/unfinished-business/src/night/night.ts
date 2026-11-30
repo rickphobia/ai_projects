@@ -4,17 +4,45 @@
  * the clock, round count and board are derived by queries.ts, never stored twice.
  */
 import type { NightSettings } from "../config";
-import {
-  formatClockTime,
-  roundCount,
-  type RoundSchedule,
-  roundStartMinute,
-} from "./clock-time";
+import { formatClockTime, roundCount, roundStartMinute } from "./clock-time";
 import { type DieFace, rollDie } from "./dice-roll";
+import {
+  type AccuseAction,
+  accuse,
+  type ClearChangeAction,
+  clearChange,
+  type SetChangeAction,
+  setChange,
+} from "./round-actions";
+import { type NightResult, refuse } from "./rule-error";
+import { scheduleOf } from "./schedule";
+
+export type { NightResult, RuleError, RuleErrorCode } from "./rule-error";
+export type {
+  AccuseAction,
+  ClearChangeAction,
+  SetChangeAction,
+} from "./round-actions";
+
+/** The host's secret number for one die in one round. */
+export interface SecretChange {
+  readonly position: number;
+  readonly face: DieFace;
+}
+
+/** One accusation and the answer it got when it was made. */
+export interface Accusation {
+  readonly position: number;
+  readonly changed: boolean;
+}
 
 export interface RolledRound {
-  /** One result per die, by position. */
+  /** One rolled result per die, by position, before any secret change. */
   readonly results: readonly DieFace[];
+  /** At most one per die, in the order first made. */
+  readonly changes: readonly SecretChange[];
+  /** Oldest first. */
+  readonly accusations: readonly Accusation[];
 }
 
 export interface Night {
@@ -38,19 +66,8 @@ export interface RollAction {
   readonly kind: "roll";
 }
 
-export type NightAction = RollAction;
-
-export type RuleErrorCode = "wrong-name-count" | "no-rounds-left";
-
-export interface RuleError {
-  readonly code: RuleErrorCode;
-  /** Plain words the host can read. */
-  readonly message: string;
-}
-
-export type NightResult =
-  | { readonly ok: true; readonly night: Night }
-  | { readonly ok: false; readonly error: RuleError };
+export type NightAction =
+  RollAction | SetChangeAction | ClearChangeAction | AccuseAction;
 
 /** "Die 1", "Die 2" … for a night of `count` dice. */
 export function defaultDieNames(count: number): string[] {
@@ -76,10 +93,19 @@ export function startNight(input: StartNightInput): NightResult {
 }
 
 export function act(night: Night, action: NightAction): NightResult {
-  return ACTIONS[action.kind](night);
+  switch (action.kind) {
+    case "roll":
+      return roll(night);
+    case "set-change":
+      return setChange(night, action);
+    case "clear-change":
+      return clearChange(night, action);
+    case "accuse":
+      return accuse(night, action);
+  }
 }
 
-/** Rolls every die for the next round, which becomes the current one. */
+/** Rolls every die for the next round, which becomes the current one and closes the last. */
 function roll(night: Night): NightResult {
   const schedule = scheduleOf(night);
   const roundIndex = night.rounds.length;
@@ -97,24 +123,9 @@ function roll(night: Night): NightResult {
   );
   return {
     ok: true,
-    night: { ...night, rounds: [...night.rounds, { results }] },
+    night: {
+      ...night,
+      rounds: [...night.rounds, { results, changes: [], accusations: [] }],
+    },
   };
 }
-
-/** The parts of a night that fix its round times. */
-export function scheduleOf(night: Night): RoundSchedule {
-  return {
-    startMinute: night.startMinute,
-    endMinute: night.settings.endMinute,
-    minutesPerRound: night.settings.minutesPerRound,
-  };
-}
-
-function refuse(code: RuleErrorCode, message: string): NightResult {
-  return { ok: false, error: { code, message } };
-}
-
-// With one action a switch on `kind` reads as always true to the linter; a map keeps act() total as actions are added.
-const ACTIONS: Readonly<
-  Record<NightAction["kind"], (night: Night) => NightResult>
-> = { roll };

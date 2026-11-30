@@ -4,7 +4,7 @@ A tracker for a dice game played in person, kept on one host's phone: it rolls t
 
 ## Status
 
-`in progress`: tickets 01 and 02. Opening the page starts a base night: 16 dice, a clock, and one button that rolls each round from 12:00am to 5:50am, then "End night" (a placeholder until the summary in ticket 08). Saving, secret changes, accusations, elimination, undo, mod settings and the summary come in tickets 03 to 09 (`docs/tickets/`).
+`in progress`: tickets 01, 02 and 04. Opening the page starts a base night: 16 dice, a clock, and one button that rolls each round from 12:00am to 5:50am, then "End night" (a placeholder until the summary in ticket 08). After a roll, a long press on a die opens the host's change sheet (set a secret number, clear it, changes left this round); a tap on a die offers Accuse, which shows "Changed" or "Not changed" across the screen. Saving, elimination, undo, mod settings and the summary come in tickets 03 and 05 to 09 (`docs/tickets/`).
 
 ## Requirements
 
