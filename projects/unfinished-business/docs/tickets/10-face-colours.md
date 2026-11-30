@@ -4,14 +4,14 @@
 
 **Blocked by:** 08 (the round log and summary must exist)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** board-screen, log-screen, summary-screen
 
 **Effort:** low
 
-- [ ] One number-to-colour mapping (1 red, 3 yellow, 6 blue, others plain), tested for all six faces
-- [ ] The board's die cards glow by the number shown, readable on the dark theme and still legible as numbers
-- [ ] An eliminated die stays greyed, with its number this round still coloured
-- [ ] A test shows a die secretly changed to 6 renders exactly like a rolled 6 (and a 6 changed to 2 is plain)
-- [ ] The round log and summary numbers take the same colours; in the summary, a rolled number and the number it was changed to each take their own
+- [x] One number-to-colour mapping (1 red, 3 yellow, 6 blue, others plain), tested for all six faces
+- [x] The board's die cards glow by the number shown, readable on the dark theme and still legible as numbers
+- [x] An eliminated die stays greyed, with its number this round still coloured
+- [x] A test shows a die secretly changed to 6 renders exactly like a rolled 6 (and a 6 changed to 2 is plain)
+- [x] The round log and summary numbers take the same colours; in the summary, a rolled number and the number it was changed to each take their own

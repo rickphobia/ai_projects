@@ -16,6 +16,10 @@ _Avoid_: turn
 One six-sided die with a name the host can edit. The base game has 16.
 _Avoid_: dice (for one), player
 
+**Face colour**:
+The glow a die's number shines with on every screen: 1 red, 3 yellow, 6 blue, 2/4/5 plain. It follows the number shown, so a secret change never shows in it.
+_Avoid_: highlight
+
 **Host**:
 The one person whose phone runs the night.
 _Avoid_: game master, admin
