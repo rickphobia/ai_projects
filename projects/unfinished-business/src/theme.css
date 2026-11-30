@@ -170,7 +170,8 @@ h1 {
   font-weight: 700;
 }
 
-.primary-button:disabled {
+.primary-button:disabled,
+.secondary-button:disabled {
   opacity: 0.5;
 }
 
