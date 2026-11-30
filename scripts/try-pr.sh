@@ -34,7 +34,7 @@ usage() {
 }
 
 # The projects build_web knows. scripts/previews.sh reads this list through --projects.
-web_projects=(against-all-tod ascii-sky happy-cotton my-piggy pawn-swarm rss-news)
+web_projects=(against-all-tod ascii-sky happy-cotton my-piggy pawn-swarm rss-news unfinished-business)
 
 # Builds the project in the current folder and prints the folder to serve. Each web project's
 # build steps come from its README. $2 names the build ("PR #41 · 1ae5b74").
@@ -54,7 +54,7 @@ build_web() {
       VITE_BUILD_VERSION="$2" npm run build >&2
       echo dist
       ;;
-    pawn-swarm)
+    pawn-swarm | unfinished-business)
       npm ci >&2
       npm run build >&2
       echo dist
