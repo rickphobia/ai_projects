@@ -112,6 +112,29 @@ h1 {
   opacity: 1;
 }
 
+/* Eliminated: greyed and struck through, still tappable so it can be switched back on. */
+.die-card.die-eliminated {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.rename-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.rename-input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.5rem;
+  background: var(--card-raised);
+  color: inherit;
+  font: inherit;
+}
+
 .die-name {
   display: block;
   margin: 0;

@@ -14,6 +14,15 @@ import {
   type SetChangeAction,
   setChange,
 } from "./round-actions";
+import {
+  type EliminateAction,
+  eliminate,
+  isEliminated,
+  type RenameAction,
+  rename,
+  type RestoreAction,
+  restore,
+} from "./die-actions";
 import { type NightResult, refuse } from "./rule-error";
 import { scheduleOf } from "./rounds";
 
@@ -23,6 +32,11 @@ export type {
   ClearChangeAction,
   SetChangeAction,
 } from "./round-actions";
+export type {
+  EliminateAction,
+  RenameAction,
+  RestoreAction,
+} from "./die-actions";
 
 /** The host's secret number for one die in one round. */
 export interface SecretChange {
@@ -37,12 +51,20 @@ export interface Accusation {
 }
 
 export interface RolledRound {
-  /** One rolled result per die, by position, before any secret change. */
-  readonly results: readonly DieFace[];
+  /** One rolled result per die, by position, before any secret change; null for a die eliminated before the roll. */
+  readonly results: readonly (DieFace | null)[];
   /** At most one per die, in the order first made. */
   readonly changes: readonly SecretChange[];
   /** Oldest first. */
   readonly accusations: readonly Accusation[];
+}
+
+/** A die switched off (eliminated) or back on. */
+export interface DieSwitch {
+  readonly position: number;
+  readonly on: boolean;
+  /** The round it happened in, counted from 1; 0 before the first roll. */
+  readonly round: number;
 }
 
 export interface Night {
@@ -53,6 +75,8 @@ export interface Night {
   readonly seed: number;
   /** Rounds rolled so far, oldest first; the last one is the current round. */
   readonly rounds: readonly RolledRound[];
+  /** Every elimination and restore, oldest first; a die's last switch says whether it is out now. */
+  readonly switches: readonly DieSwitch[];
 }
 
 export interface StartNightInput {
@@ -67,7 +91,13 @@ export interface RollAction {
 }
 
 export type NightAction =
-  RollAction | SetChangeAction | ClearChangeAction | AccuseAction;
+  | RollAction
+  | SetChangeAction
+  | ClearChangeAction
+  | AccuseAction
+  | EliminateAction
+  | RestoreAction
+  | RenameAction;
 
 /** "Die 1", "Die 2" … for a night of `count` dice. */
 export function defaultDieNames(count: number): string[] {
@@ -88,7 +118,14 @@ export function startNight(input: StartNightInput): NightResult {
   }
   return {
     ok: true,
-    night: { settings, startMinute, dieNames: [...dieNames], seed, rounds: [] },
+    night: {
+      settings,
+      startMinute,
+      dieNames: [...dieNames],
+      seed,
+      rounds: [],
+      switches: [],
+    },
   };
 }
 
@@ -102,6 +139,12 @@ export function act(night: Night, action: NightAction): NightResult {
       return clearChange(night, action);
     case "accuse":
       return accuse(night, action);
+    case "eliminate":
+      return eliminate(night, action);
+    case "restore":
+      return restore(night, action);
+    case "rename":
+      return rename(night, action);
   }
 }
 
@@ -118,8 +161,11 @@ function roll(night: Night): NightResult {
       `The night's last round (${lastTime}) has already been rolled.`,
     );
   }
+  // Skipping an eliminated die leaves every other die's (seed, round, position) roll as it was.
   const results = night.dieNames.map((_, position) =>
-    rollDie(night.seed, roundIndex, position),
+    isEliminated(night, position)
+      ? null
+      : rollDie(night.seed, roundIndex, position),
   );
   return {
     ok: true,

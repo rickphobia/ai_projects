@@ -9,7 +9,19 @@ const FACES: readonly DieFace[] = [1, 2, 3, 4, 5, 6];
 
 export interface DieMenuHandlers {
   readonly onAccuse: () => void;
+  readonly onEliminate: () => void;
+  readonly onRestore: () => void;
+  readonly onRename: (name: string) => void;
   readonly onClose: () => void;
+}
+
+/** What the public die menu shows for one die. */
+export interface DieMenuState {
+  readonly name: string;
+  /** False with no result this round (before the first roll, or eliminated before this roll). */
+  readonly canAccuse: boolean;
+  readonly eliminated: boolean;
+  readonly maxNameLength: number;
 }
 
 export interface ChangeSheetHandlers {
@@ -18,14 +30,22 @@ export interface ChangeSheetHandlers {
   readonly onClose: () => void;
 }
 
-/** What the table may watch the host open: the die's name and Accuse. Nothing secret. */
+/** What the table may watch the host open: Accuse, Eliminate or Restore, and the die's name to edit. Nothing secret. */
 export function dieMenu(
-  name: string,
+  state: DieMenuState,
   handlers: DieMenuHandlers,
   notice: string | null,
 ): HTMLElement {
-  const sheet = sheetLayer(name, handlers.onClose);
-  sheet.panel.append(button("Accuse", "primary-button", handlers.onAccuse));
+  const sheet = sheetLayer(state.name, handlers.onClose);
+  if (state.canAccuse) {
+    sheet.panel.append(button("Accuse", "primary-button", handlers.onAccuse));
+  }
+  sheet.panel.append(
+    state.eliminated
+      ? button("Restore", "secondary-button", handlers.onRestore)
+      : button("Eliminate", "secondary-button", handlers.onEliminate),
+    renameForm(state, handlers.onRename),
+  );
   appendNotice(sheet.panel, notice);
   sheet.panel.append(button("Cancel", "secondary-button", handlers.onClose));
   return sheet.layer;
@@ -84,6 +104,31 @@ export function changeSheetLayer(
   appendNotice(panel, notice);
   panel.append(button("Done", "primary-button", handlers.onClose));
   return layer;
+}
+
+/** The name field: the night module trims it, and an empty name goes back to the default. */
+function renameForm(
+  state: DieMenuState,
+  onRename: (name: string) => void,
+): HTMLElement {
+  const form = document.createElement("form");
+  form.className = "rename-form";
+  const input = document.createElement("input");
+  input.className = "rename-input";
+  input.type = "text";
+  input.value = state.name;
+  input.maxLength = state.maxNameLength;
+  input.setAttribute("aria-label", "Die name");
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.className = "secondary-button";
+  save.textContent = "Rename";
+  form.append(input, save);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    onRename(input.value);
+  });
+  return form;
 }
 
 /** The answer, big enough to read across a table; any tap dismisses it. */

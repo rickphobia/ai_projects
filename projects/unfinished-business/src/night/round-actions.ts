@@ -5,6 +5,7 @@
  */
 import type { DieFace } from "./dice-roll";
 import type { Night, RolledRound } from "./night";
+import { isEliminated } from "./die-actions";
 import { dieName } from "./queries";
 import { type NightResult, refuse } from "./rule-error";
 import { changeFor, currentRound, roundTime } from "./rounds";
@@ -39,6 +40,9 @@ export function setChange(night: Night, action: SetChangeAction): NightResult {
   if (!open.ok) {
     return open.refusal;
   }
+  if (isEliminated(night, action.position)) {
+    return eliminatedRefusal(night, action.position);
+  }
   const { changes } = open.round;
   const already = changeFor(open.round, action.position) !== undefined;
   const limit = night.settings.secretChangesPerRound;
@@ -65,6 +69,9 @@ export function clearChange(
   const open = openRound(night, action.round, action.position);
   if (!open.ok) {
     return open.refusal;
+  }
+  if (isEliminated(night, action.position)) {
+    return eliminatedRefusal(night, action.position);
   }
   const { changes } = open.round;
   if (changeFor(open.round, action.position) === undefined) {
@@ -118,7 +125,7 @@ function openRound(night: Night, round: number, position: number): OpenRound {
     );
   }
   // A die with no result this round (not in the night, or later one that didn't roll) can't be changed or accused.
-  if (current.results[position] === undefined) {
+  if (current.results[position] == null) {
     return closed(
       refuse(
         "no-result",
@@ -127,6 +134,14 @@ function openRound(night: Night, round: number, position: number): OpenRound {
     );
   }
   return { ok: true, round: current };
+}
+
+/** Eliminated after this round's roll: its change, if any, stays as it was. */
+function eliminatedRefusal(night: Night, position: number): NightResult {
+  return refuse(
+    "die-eliminated",
+    `${dieName(night, position)} is eliminated: switch it back on to change it.`,
+  );
 }
 
 function closed(refusal: NightResult): OpenRound {
