@@ -12,6 +12,7 @@
 #   (none)   one pass: send what's new
 #   setup    make a topic if there is none, and say how to subscribe on the phone
 #   test     send a test notification
+#   send <title> <message> <url>  send one notification (auto-merge.sh reports its merges with it)
 #
 # Settings (environment variables, all optional):
 #   PR_ALERTS_NTFY_URL  the topic's URL (default: read from ~/.config/ai-projects/ntfy-url)
@@ -30,7 +31,7 @@ die() {
 }
 
 usage() {
-  sed -n '11,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '11,15p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -116,6 +117,10 @@ main() {
     "") cmd_pass ;;
     setup) cmd_setup ;;
     test) notify "ai_projects alerts work" "Ticket PRs will show up here when they need you." "https://github.com" ;;
+    send)
+      [[ $# -eq 4 ]] || usage 1
+      notify "$2" "$3" "$4"
+      ;;
     -h | --help) usage 0 ;;
     *) usage 1 ;;
   esac

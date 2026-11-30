@@ -12,6 +12,7 @@ Covers: `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
 
 ### Hosting and how we work here
 
+- **2026-11-30: auto-merge per project.** Was "The owner reviews and merges. Never merge for them." Why: the owner asked for Unfinished Business's ticket PRs to merge by themselves ("auto merge and start next ticket"), and chose a per-project switch in the after-merge timer over ticket sessions merging their own PRs, so a session that stops early can't stall the chain. Other projects stay manual. Owner's call (30 Nov 2026).
 - **2026-11-01: "Every PR has a preview" cut to the rule plus a pointer.** Was: "…The session publishes an Artifact for it (`/implement` step 5). A build too big for an Artifact gets the "No Artifact preview" placeholder, and the Beelink preview timer (`scripts/previews.sh`, see "Previews on the Beelink" in `docs/workflow.md`) builds each green PR with `scripts/try-pr.sh`, writes its link into the PR body, and stops the preview and removes its worktree once the PR is merged or closed. … A new web project must be added to `scripts/try-pr.sh` to get previews." Why: the file loads every session and only PR-opening tasks need the detail, which lives in `/implement` step 5, `docs/workflow.md` ("Previews on the Beelink", now also saying the worktree is removed) and `docs/new-project.md`. It also implied the timer only acts on the placeholder; `scripts/previews.sh` replaces any `▶` line, Artifact link included, and the owner confirmed the Beelink link should win (doc-audit).
 
 ### Hosting and how we work here › Keep dev cost low

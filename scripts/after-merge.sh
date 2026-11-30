@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the ticket loop every 5 minutes on the Beelink, so nobody has to say "merged" or watch a
-# PR: stop-merged.sh stops finished ticket sessions (every project), next-tickets.sh --yes starts
+# PR: auto-merge.sh merges the ready ticket PRs of projects switched to auto-merge, stop-merged.sh stops finished ticket sessions (every project), next-tickets.sh --yes starts
 # the next unblocked tickets of each project that is switched on, and pr-alerts.sh tells the
 # owner's phone when a ticket PR is ready, failed CI or has a merge conflict. No Claude: a systemd
 # user timer runs the scripts, and only the ticket sessions it starts cost tokens.
@@ -10,13 +10,14 @@
 #   uninstall     stop the timer and remove it
 #   on <project>  start this project's tickets after merges (stopping happens for every project)
 #   off <project> stop starting this project's tickets
+#   automerge on|off <project>  merge this project's ticket PRs by themselves once ci-gate is green
 #   status        the timer, the switched-on projects, and how to see the log
 #   run           one pass now (what the timer runs)
 #
 # Settings (environment variables, all optional):
 #   AFTER_MERGE_REPO     the ai_projects checkout to work from (default ~/homelab/code/ai_projects)
 #   AFTER_MERGE_STATE    where the switched-on list and script copies live (default above)
-#   AFTER_MERGE_SCRIPTS  run stop-merged.sh, next-tickets.sh and pr-alerts.sh from this folder instead of
+#   AFTER_MERGE_SCRIPTS  run auto-merge.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh from this folder instead of
 #                        main's latest versions (for tests)
 set -euo pipefail
 
@@ -25,6 +26,7 @@ state="${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 units="$HOME/.config/systemd/user"
 timer=ai-projects-after-merge
 projects_file="$state/projects"
+automerge_file="$state/auto-merge"
 # Shells started outside a desktop session (ssh, cron) may not set it; systemctl --user needs it.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
@@ -34,19 +36,30 @@ die() {
 }
 
 usage() {
-  sed -n '7,13p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '7,14p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
 ctl() { systemctl --user "$@"; }
 
-switched_on() {
-  if [[ -f $projects_file ]]; then
-    grep -v '^\s*$' "$projects_file" || true
+# listed <file>: the projects in a switched-on list, one per line.
+listed() {
+  if [[ -f $1 ]]; then
+    grep -v '^\s*$' "$1" || true
   fi
 }
 
-# The folder holding the stop-merged.sh, next-tickets.sh and pr-alerts.sh to run: main's latest versions, so
+switched_on() { listed "$projects_file"; }
+auto_merged() { listed "$automerge_file"; }
+
+# The project must exist on main, not in the checkout: the checkout is often on another branch,
+# and a brand-new project is on main as soon as its spec PR merges.
+require_project() {
+  git -C "$repo" fetch -q origin main
+  git -C "$repo" cat-file -e "origin/main:projects/$1" 2>/dev/null || die "no project $1 on origin/main"
+}
+
+# The folder holding the auto-merge.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh to run: main's latest versions, so
 # the repo checkout (which nobody pulls) can't run stale ones.
 scripts_dir() {
   if [[ -n ${AFTER_MERGE_SCRIPTS:-} ]]; then
@@ -56,7 +69,7 @@ scripts_dir() {
   git -C "$repo" fetch -q origin main
   local file
   mkdir -p "$state/scripts"
-  for file in stop-merged.sh next-tickets.sh pr-alerts.sh; do
+  for file in auto-merge.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
     git -C "$repo" show "origin/main:scripts/$file" >"$state/scripts/$file.new"
     chmod +x "$state/scripts/$file.new"
     mv "$state/scripts/$file.new" "$state/scripts/$file"
@@ -72,6 +85,13 @@ cmd_run() {
   cd "$repo"
   local dir failed=0 project
   dir="$(scripts_dir)"
+  # First, so a PR merged now has its session stopped and its unblocked tickets started this pass.
+  local -a merging
+  mapfile -t merging < <(auto_merged)
+  if ((${#merging[@]} > 0)); then
+    "$dir/auto-merge.sh" "${merging[@]}" || { echo "auto-merge.sh failed"; failed=1; }
+    git fetch -q origin main
+  fi
   "$dir/stop-merged.sh" || { echo "stop-merged.sh failed"; failed=1; }
   while read -r project; do
     "$dir/next-tickets.sh" "$project" --yes || { echo "next-tickets.sh $project failed"; failed=1; }
@@ -83,7 +103,7 @@ cmd_run() {
 
 cmd_on() {
   [[ -n ${1:-} ]] || usage 1
-  [[ -d $repo/projects/$1 ]] || die "no project $1 in $repo/projects"
+  require_project "$1"
   mkdir -p "$state"
   if switched_on | grep -qx "$1"; then
     echo "$1 is already on."
@@ -101,6 +121,30 @@ cmd_off() {
   echo "Off: $1's tickets no longer start by themselves (its merged sessions are still stopped)."
 }
 
+cmd_automerge() {
+  local project=${2:-}
+  [[ -n $project ]] || usage 1
+  mkdir -p "$state"
+  case ${1:-} in
+    on)
+      require_project "$project"
+      if auto_merged | grep -qx "$project"; then
+        echo "$project already merges by itself."
+      else
+        echo "$project" >>"$automerge_file"
+        echo "Auto-merge on: $project's ticket PRs merge by themselves once ci-gate is green."
+      fi
+      ;;
+    off)
+      local rest
+      rest="$(auto_merged | grep -vx "$project" || true)"
+      printf '%s' "${rest:+$rest$'\n'}" >"$automerge_file"
+      echo "Auto-merge off: $project's ticket PRs wait for the owner to merge."
+      ;;
+    *) usage 1 ;;
+  esac
+}
+
 cmd_status() {
   if ctl is-active -q "$timer.timer" 2>/dev/null; then
     echo "Timer: on, every 5 minutes"
@@ -110,6 +154,8 @@ cmd_status() {
   local on
   on="$(switched_on | paste -sd ' ' -)"
   echo "Starts tickets for: ${on:-no project (scripts/after-merge.sh on <project>)}"
+  on="$(auto_merged | paste -sd ' ' -)"
+  echo "Merges ticket PRs by itself for: ${on:-no project (scripts/after-merge.sh automerge on <project>)}"
   echo "Log: journalctl --user -u $timer --since today"
 }
 
@@ -162,6 +208,7 @@ main() {
     uninstall) cmd_uninstall ;;
     on) cmd_on "${2:-}" ;;
     off) cmd_off "${2:-}" ;;
+    automerge) cmd_automerge "${2:-}" "${3:-}" ;;
     status) cmd_status ;;
     run) cmd_run ;;
     -h | --help) usage 0 ;;

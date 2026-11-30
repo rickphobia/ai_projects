@@ -8,12 +8,16 @@ on:
       - "scripts/**"
       - ".claude/settings.json"
       - "projects/*/.claude/settings.json"
+      # A PR that adds a project folder must bring its settings copy (checked below).
+      - "projects/**"
   pull_request:
     paths:
       - ".github/**"
       - "scripts/**"
       - ".claude/settings.json"
       - "projects/*/.claude/settings.json"
+      # A PR that adds a project folder must bring its settings copy (checked below).
+      - "projects/**"
 
 permissions:
   contents: read
@@ -34,6 +38,7 @@ jobs:
       - run: scripts/tests/previews.test.sh
       - run: scripts/tests/stop-merged.test.sh
       - run: scripts/tests/after-merge.test.sh
+      - run: scripts/tests/auto-merge.test.sh
       - run: scripts/tests/pr-alerts.test.sh
       # A session reads .claude/settings.json only from the folder it starts in, so each project
       # carries a copy of the root rules. A project may add rules but must keep the root ones.
