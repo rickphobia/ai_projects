@@ -60,7 +60,7 @@ export function defaultDieNames(count: number): string[] {
   );
 }
 
-/** Starts a night with nothing rolled. Settings are assumed valid; the new-night screen checks them. */
+/** Starts a night with nothing rolled. Settings are assumed valid: today they come from the checked config. */
 export function startNight(input: StartNightInput): NightResult {
   const { settings, startMinute, dieNames, seed } = input;
   if (dieNames.length !== settings.dice) {

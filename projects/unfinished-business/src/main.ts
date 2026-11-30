@@ -1,9 +1,8 @@
 import "./theme.css";
-import { renderBoard } from "./adapters/dom-ui/board-screen";
-import { renderNightOver } from "./adapters/dom-ui/night-over-screen";
+import { runNight } from "./adapters/dom-ui/night-app";
 import { GAME_CONFIG, loadConfig } from "./config";
 import { createConsoleLogger, logLevelFromQuery } from "./logger";
-import { act, defaultDieNames, type Night, startNight } from "./night/night";
+import { defaultDieNames, startNight } from "./night/night";
 import { StartupError } from "./startup-error";
 
 const logger = createConsoleLogger(logLevelFromQuery(window.location.search));
@@ -18,7 +17,11 @@ function showFatalError(message: string): void {
 
 /** A fresh 32-bit seed from the browser's crypto source, so nobody can predict the rolls. */
 function randomSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  if (seed === undefined) {
+    throw new StartupError("The browser's crypto source gave no random seed.");
+  }
+  return seed;
 }
 
 function start(): void {
@@ -43,28 +46,8 @@ function start(): void {
   screen.className = "screen";
   root.append(screen);
 
-  let night: Night = started.night;
-  const show = (notice: string | null = null): void => {
-    renderBoard(screen, night, { onRoll: roll, onEndNight: endNight }, notice);
-  };
-  function roll(): void {
-    const result = act(night, { kind: "roll" });
-    if (!result.ok) {
-      logger.warn("roll refused", { code: result.error.code });
-      show(result.error.message);
-      return;
-    }
-    night = result.night;
-    logger.debug("rolled", { round: night.rounds.length });
-    show();
-  }
-  function endNight(): void {
-    logger.info("night over", { rounds: night.rounds.length });
-    renderNightOver(screen);
-  }
-
-  show();
-  logger.info("night started", { dice: night.settings.dice });
+  runNight(screen, started.night, logger);
+  logger.info("night started", { dice: started.night.settings.dice });
 }
 
 try {

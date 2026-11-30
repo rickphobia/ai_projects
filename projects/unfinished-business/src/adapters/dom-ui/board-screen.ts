@@ -17,14 +17,14 @@ export function renderBoard(
   handlers: BoardHandlers,
   notice: string | null = null,
 ): void {
-  const next = nextRoundTime(night);
+  const nextTime = nextRoundTime(night);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "primary-button";
-  button.textContent = next === null ? "End night" : `Roll ${next}`;
+  button.textContent = nextTime === null ? "End night" : `Roll ${nextTime}`;
   button.addEventListener(
     "click",
-    next === null ? handlers.onEndNight : handlers.onRoll,
+    nextTime === null ? handlers.onEndNight : handlers.onRoll,
   );
 
   const parts: HTMLElement[] = [clockCard(night), diceGrid(night), button];

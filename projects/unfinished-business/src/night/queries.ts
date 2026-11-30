@@ -28,7 +28,7 @@ export function clock(night: Night): Clock {
   return {
     time: formatClockTime(roundStartMinute(schedule, Math.max(0, rolled - 1))),
     roundNumber: rolled === 0 ? null : rolled,
-    roundsTotal: roundCount(schedule),
+    roundsTotal: roundsTotal(night),
   };
 }
 

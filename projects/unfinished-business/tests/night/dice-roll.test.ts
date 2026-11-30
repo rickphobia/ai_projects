@@ -9,6 +9,14 @@ function countFaces(faces: readonly DieFace[]): number[] {
   return counts;
 }
 
+function expectEachFaceAboutASixth(faces: readonly DieFace[]): void {
+  for (const count of countFaces(faces)) {
+    // A fair die lands within about 1.5% of a sixth at these counts; 3% leaves room.
+    expect(count / faces.length).toBeGreaterThan((1 / 6) * 0.97);
+    expect(count / faces.length).toBeLessThan((1 / 6) * 1.03);
+  }
+}
+
 describe("rollDie", () => {
   it("gives the same face for the same seed, round and position", () => {
     const night = (): DieFace[] =>
@@ -34,11 +42,7 @@ describe("rollDie", () => {
     const faces = Array.from({ length: seeds }, (_, seed) =>
       rollDie(seed, 0, 0),
     );
-    for (const count of countFaces(faces)) {
-      // A fair die lands within about 1.5% of a sixth (10,000) at this count; 3% leaves room.
-      expect(count / seeds).toBeGreaterThan((1 / 6) * 0.97);
-      expect(count / seeds).toBeLessThan((1 / 6) * 1.03);
-    }
+    expectEachFaceAboutASixth(faces);
   });
 
   it("gives each face about a sixth of the time across one seed's dice and rounds", () => {
@@ -46,10 +50,7 @@ describe("rollDie", () => {
     const faces = Array.from({ length: rolls }, (_, i) =>
       rollDie(42, Math.floor(i / 40), i % 40),
     );
-    for (const count of countFaces(faces)) {
-      expect(count / rolls).toBeGreaterThan((1 / 6) * 0.97);
-      expect(count / rolls).toBeLessThan((1 / 6) * 1.03);
-    }
+    expectEachFaceAboutASixth(faces);
   });
 
   it("gives different results for different seeds", () => {
