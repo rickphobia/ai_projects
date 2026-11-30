@@ -245,6 +245,9 @@ main() {
     read -r -p "Start ${#start[@]} background session(s)? [y/N] " answer
     [[ $answer == [yY]* ]] || { echo "Nothing started."; return 0; }
   fi
+  # A chat's shell sets its own effort (e.g. CLAUDE_CODE_EFFORT_LEVEL=high), and these variables
+  # beat --effort: on 2026-11-30 a ticket started from a chat ran at high instead of medium.
+  unset CLAUDE_CODE_EFFORT_LEVEL CLAUDE_EFFORT
   local command
   for command in "${commands[@]}"; do
     # Not the caller's stdin: after-merge.sh loops over project names on it, and a session
