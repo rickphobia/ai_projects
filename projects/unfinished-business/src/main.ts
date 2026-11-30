@@ -1,8 +1,13 @@
 import "./theme.css";
+import {
+  createNightStore,
+  type NightStore,
+} from "./adapters/browser-storage/night-store";
 import { runNight } from "./adapters/dom-ui/night-app";
-import { GAME_CONFIG, loadConfig } from "./config";
+import { renderUnreadableSave } from "./adapters/dom-ui/unreadable-save-screen";
+import { type Config, GAME_CONFIG, loadConfig } from "./config";
 import { createConsoleLogger, logLevelFromQuery } from "./logger";
-import { defaultDieNames, startNight } from "./night/night";
+import { defaultDieNames, type Night, startNight } from "./night/night";
 import { StartupError } from "./startup-error";
 
 const logger = createConsoleLogger(logLevelFromQuery(window.location.search));
@@ -24,12 +29,7 @@ function randomSeed(): number {
   return seed;
 }
 
-function start(): void {
-  const config = loadConfig(GAME_CONFIG);
-  const root = document.getElementById("app");
-  if (root === null) {
-    throw new StartupError("index.html has no #app element.");
-  }
+function newNight(config: Config): Night {
   const started = startNight({
     settings: config.baseNight,
     startMinute: config.startMinute,
@@ -41,13 +41,50 @@ function start(): void {
       `The night couldn't start: ${started.error.message}`,
     );
   }
+  logger.info("night started", { dice: started.night.settings.dice });
+  return started.night;
+}
+
+/** localStorage can throw on access when site data is blocked; that is a startup fault, said plainly. */
+function browserStore(config: Config): NightStore {
+  try {
+    return createNightStore(window.localStorage, config.savedNightKey);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new StartupError(
+      `This browser won't let the page save the night (${reason}). Allow site data and reload.`,
+    );
+  }
+}
+
+function start(): void {
+  const config = loadConfig(GAME_CONFIG);
+  const root = document.getElementById("app");
+  if (root === null) {
+    throw new StartupError("index.html has no #app element.");
+  }
+  const store = browserStore(config);
 
   const screen = document.createElement("div");
   screen.className = "screen";
   root.append(screen);
 
-  runNight(screen, started.night, logger);
-  logger.info("night started", { dice: started.night.settings.dice });
+  const saved = store.load();
+  switch (saved.kind) {
+    case "loaded":
+      logger.info("night loaded", { rounds: saved.night.rounds.length });
+      runNight(screen, saved.night, store, logger);
+      break;
+    case "none":
+      runNight(screen, newNight(config), store, logger);
+      break;
+    case "unreadable":
+      logger.warn("saved night unreadable", { code: saved.error.code });
+      renderUnreadableSave(screen, saved.error.message, () => {
+        runNight(screen, newNight(config), store, logger);
+      });
+      break;
+  }
 }
 
 try {
