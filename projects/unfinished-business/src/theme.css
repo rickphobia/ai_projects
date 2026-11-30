@@ -12,6 +12,13 @@
   --danger: #ff6b5a;
   --good: #4ade80;
   --backdrop: rgb(0 0 0 / 70%);
+  /* Face colours: light enough to read on the dark cards, with a glow of the same hue. */
+  --face-red: #ff5c5c;
+  --face-red-glow: rgb(255 92 92 / 65%);
+  --face-yellow: #ffd23f;
+  --face-yellow-glow: rgb(255 210 63 / 60%);
+  --face-blue: #5aa9ff;
+  --face-blue-glow: rgb(90 169 255 / 70%);
   --radius: 10px;
   --gap: 0.75rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -151,6 +158,31 @@ h1 {
   font-size: 2rem;
   font-weight: 700;
   line-height: 1.1;
+}
+
+/* A face's colour follows the number shown, never whether it was changed. */
+.face {
+  font-weight: 700;
+}
+
+.face-red {
+  color: var(--face-red);
+  text-shadow: 0 0 0.4em var(--face-red-glow);
+}
+
+.face-yellow {
+  color: var(--face-yellow);
+  text-shadow: 0 0 0.4em var(--face-yellow-glow);
+}
+
+.face-blue {
+  color: var(--face-blue);
+  text-shadow: 0 0 0.4em var(--face-blue-glow);
+}
+
+/* In a summary line marked as changed, a 2, 4 or 5 stays plain rather than taking the line's red. */
+.record-changed .face-plain {
+  color: var(--fg);
 }
 
 .notice {

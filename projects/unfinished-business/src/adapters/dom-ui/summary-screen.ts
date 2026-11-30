@@ -1,4 +1,5 @@
 import type { Summary } from "../../night/night-record";
+import { faceNumber } from "./face-number";
 
 export interface SummaryHandlers {
   /** Brings the night back where it was before it ended. */
@@ -54,17 +55,19 @@ function roundsCard(record: Summary): HTMLElement {
           text("li", `${die.name}: out`, "record-die die-eliminated"),
         );
       } else if (die.changed) {
-        list.append(
-          text(
-            "li",
-            `${die.name}: ${String(die.rolled)} → ${String(die.shown)} (changed)`,
-            "record-die record-changed",
-          ),
+        // Each number takes its own colour: the rolled one and the one it was changed to.
+        const item = text("li", `${die.name}: `, "record-die record-changed");
+        item.append(
+          faceNumber(die.rolled),
+          " → ",
+          faceNumber(die.shown),
+          " (changed)",
         );
+        list.append(item);
       } else {
-        list.append(
-          text("li", `${die.name}: ${String(die.rolled)}`, "record-die"),
-        );
+        const item = text("li", `${die.name}: `, "record-die");
+        item.append(faceNumber(die.rolled));
+        list.append(item);
       }
     }
     section.append(text("h3", round.time, "record-heading"), list);

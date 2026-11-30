@@ -1,4 +1,5 @@
 import type { LoggedRound } from "../../night/night-record";
+import { faceNumber } from "./face-number";
 
 /**
  * The round log over the board: rounds rolled so far, newest first, as the table saw them.
@@ -27,14 +28,14 @@ export function roundLogLayer(
     const list = document.createElement("ul");
     list.className = "record-dice";
     for (const die of round.dice) {
-      const result = die.result === null ? "–" : String(die.result);
-      list.append(
-        text(
-          "li",
-          `${die.name}: ${result}${die.out ? " (out)" : ""}`,
-          die.out ? "record-die die-eliminated" : "record-die",
-        ),
+      const item = text(
+        "li",
+        `${die.name}: `,
+        die.out ? "record-die die-eliminated" : "record-die",
       );
+      item.append(faceNumber(die.result));
+      if (die.out) item.append(" (out)");
+      list.append(item);
     }
     const section = document.createElement("section");
     section.append(text("h3", round.time, "record-heading"), list);

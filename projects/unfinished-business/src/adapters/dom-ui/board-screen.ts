@@ -1,5 +1,6 @@
 import type { Night } from "../../night/night";
 import { board, clock, nextRoundTime } from "../../night/queries";
+import { faceNumber } from "./face-number";
 import { onPress } from "./long-press";
 
 export interface BoardHandlers {
@@ -130,9 +131,7 @@ function diceGrid(night: Night, handlers: BoardHandlers): HTMLElement {
     const name = document.createElement("span");
     name.className = "die-name";
     name.textContent = die.name;
-    const result = document.createElement("span");
-    result.className = "die-result";
-    result.textContent = die.result === null ? "–" : String(die.result);
+    const result = faceNumber(die.result, "die-result");
     if (die.eliminated) {
       card.setAttribute("aria-label", `${die.name}, eliminated`);
     }
