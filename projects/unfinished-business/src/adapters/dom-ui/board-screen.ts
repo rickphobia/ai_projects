@@ -5,7 +5,7 @@ import { onPress } from "./long-press";
 export interface BoardHandlers {
   readonly onRoll: () => void;
   readonly onEndNight: () => void;
-  /** A tap on a rolled die: the public die menu. */
+  /** A tap on a die: the public die menu (accuse, eliminate or restore, rename). */
   readonly onDieTap: (position: number) => void;
   /** A long press on a rolled die: the host's secret change sheet. */
   readonly onDieHold: (position: number) => void;
@@ -76,9 +76,10 @@ function diceGrid(night: Night, handlers: BoardHandlers): HTMLElement {
   for (const die of board(night)) {
     const card = document.createElement("button");
     card.type = "button";
-    card.className = "card die-card";
-    // Before the first roll there is nothing to change or accuse.
-    card.disabled = die.result === null;
+    card.className = die.eliminated
+      ? "card die-card die-eliminated"
+      : "card die-card";
+    // Always tappable: a die can be renamed, eliminated or restored anytime, even with no result.
     onPress(card, {
       onTap: () => {
         handlers.onDieTap(die.position);
@@ -93,6 +94,9 @@ function diceGrid(night: Night, handlers: BoardHandlers): HTMLElement {
     const result = document.createElement("span");
     result.className = "die-result";
     result.textContent = die.result === null ? "–" : String(die.result);
+    if (die.eliminated) {
+      card.setAttribute("aria-label", `${die.name}, eliminated`);
+    }
     card.append(name, result);
     grid.append(card);
   }

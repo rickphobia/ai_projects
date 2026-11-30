@@ -106,6 +106,7 @@ describe("secret changes", () => {
       position: 3,
       name: "Die 4",
       result: target,
+      eliminated: false,
     });
     expect(Object.keys(board(changed)[3] ?? {})).toEqual(
       Object.keys(board(night)[3] ?? {}),
@@ -265,6 +266,7 @@ describe("secret changes", () => {
       changesLeft: 2,
       changesPerRound: 2,
       canChange: true,
+      eliminated: false,
     });
   });
 });

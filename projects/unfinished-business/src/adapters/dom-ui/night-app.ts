@@ -1,6 +1,8 @@
 import type { Logger } from "../../logger";
 import { act, type Night, type NightAction } from "../../night/night";
+import { isEliminated, MAX_NAME_LENGTH } from "../../night/die-actions";
 import {
+  board,
   changeSheet,
   clock,
   dieName,
@@ -74,12 +76,26 @@ export function runNight(
       case "die-menu": {
         const { position } = layer;
         return dieMenu(
-          dieName(night, position),
+          {
+            name: dieName(night, position),
+            canAccuse: board(night)[position]?.result != null,
+            eliminated: isEliminated(night, position),
+            maxNameLength: MAX_NAME_LENGTH,
+          },
           {
             onAccuse: () => {
               // Before the first roll there is no round 1 yet; the night module refuses it in plain words.
               const round = clock(night).roundNumber ?? 1;
               send({ kind: "accuse", round, position }, { kind: "answer" });
+            },
+            onEliminate: () => {
+              send({ kind: "eliminate", position }, NO_LAYER);
+            },
+            onRestore: () => {
+              send({ kind: "restore", position }, NO_LAYER);
+            },
+            onRename: (name) => {
+              send({ kind: "rename", position, name }, NO_LAYER);
             },
             onClose: close,
           },

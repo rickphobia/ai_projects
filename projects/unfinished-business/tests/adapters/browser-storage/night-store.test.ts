@@ -97,6 +97,62 @@ describe("night store", () => {
     });
   });
 
+  it("round-trips eliminations, restores and a round an eliminated die sat out", () => {
+    const storage = fakeStorage();
+    let night = nightAfterRolls(1);
+    for (const action of [
+      { kind: "eliminate", position: 0 },
+      { kind: "roll" },
+      { kind: "eliminate", position: 5 },
+      { kind: "restore", position: 0 },
+    ] as const) {
+      const result = act(night, action);
+      if (!result.ok) throw new Error(result.error.message);
+      night = result.night;
+    }
+
+    createNightStore(storage, KEY).save(night);
+
+    expect(night.rounds[1]?.results[0]).toBeNull();
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      night,
+    });
+  });
+
+  it("reads a version 2 save, from before eliminations, with every die on", () => {
+    const storage = fakeStorage();
+    const night = withChangeAndAccusation(nightAfterRolls(2));
+    const version2 = JSON.parse(JSON.stringify(night)) as Record<
+      string,
+      unknown
+    >;
+    delete version2.switches;
+    storage.setItem(KEY, JSON.stringify({ version: 2, night: version2 }));
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      night,
+    });
+  });
+
+  it("calls a save with an elimination after the last rolled round damaged", () => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(1);
+    const broken = {
+      ...night,
+      switches: [{ position: 0, on: false, round: 2 }],
+    };
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: SAVE_VERSION, night: broken }),
+    );
+
+    const loaded = createNightStore(storage, KEY).load();
+
+    expect(loaded.kind).toBe("unreadable");
+  });
+
   it("reads a version 1 save, from before secret changes, as rounds with none", () => {
     const storage = fakeStorage();
     const night = nightAfterRolls(3);

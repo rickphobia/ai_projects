@@ -9,7 +9,12 @@ export type RuleErrorCode =
   | "round-not-rolled"
   | "no-result"
   | "change-limit-reached"
-  | "not-changed";
+  | "not-changed"
+  | "die-eliminated"
+  | "already-eliminated"
+  | "not-eliminated"
+  | "no-such-die"
+  | "name-too-long";
 
 export interface RuleError {
   readonly code: RuleErrorCode;

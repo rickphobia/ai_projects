@@ -7,6 +7,7 @@
 import type { DieFace } from "../../night/dice-roll";
 import type {
   Accusation,
+  DieSwitch,
   Night,
   RolledRound,
   SecretChange,
@@ -14,10 +15,11 @@ import type {
 
 /**
  * Bump when the saved shape changes; a save with an unknown version is refused, never guessed at.
- * Version 1 (ticket 03) had no secret changes or accusations, so it still reads, as rounds with none.
+ * Version 1 (ticket 03) had no secret changes or accusations, and versions 1 and 2 had no eliminations;
+ * they still read, as rounds with none and every die on.
  */
-export const SAVE_VERSION = 2;
-const READABLE_VERSIONS: readonly unknown[] = [1, SAVE_VERSION];
+export const SAVE_VERSION = 3;
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, SAVE_VERSION];
 
 /** The part of the Web Storage API the store uses, so tests can pass a fake. */
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
@@ -101,10 +103,11 @@ function parseSave(text: string): Night {
       `The saved night is from a different version of the app (save version ${String(file.version)}, this app reads ${String(SAVE_VERSION)}).`,
     );
   }
-  return parseNight(file.night, file.version === 1);
+  return parseNight(file.night, file.version as number);
 }
 
-function parseNight(value: unknown, beforeChanges: boolean): Night {
+function parseNight(value: unknown, version: number): Night {
+  const beforeChanges = version === 1;
   if (!isRecord(value)) throw damaged("the night is missing");
   const { settings, startMinute, dieNames, seed, rounds } = value;
   if (!isRecord(settings)) throw damaged("the settings are missing");
@@ -123,6 +126,8 @@ function parseNight(value: unknown, beforeChanges: boolean): Night {
     throw damaged("the die names don't match the dice");
   }
   if (!Array.isArray(rounds)) throw damaged("the rounds are missing");
+  const switches =
+    version < 3 ? [] : parseSwitches(value.switches, dice, rounds.length);
   return {
     settings: { dice, secretChangesPerRound, minutesPerRound, endMinute },
     startMinute,
@@ -131,6 +136,7 @@ function parseNight(value: unknown, beforeChanges: boolean): Night {
     rounds: rounds.map((round: unknown) =>
       parseRound(round, dice, secretChangesPerRound, beforeChanges),
     ),
+    switches,
   };
 }
 
@@ -145,7 +151,7 @@ function parseRound(
   if (
     !Array.isArray(results) ||
     results.length !== dice ||
-    !results.every(isDieFace)
+    !results.every((result) => result === null || isDieFace(result))
   ) {
     throw damaged("a round's results are wrong");
   }
@@ -193,6 +199,27 @@ function parseAccusations(value: unknown, dice: number): Accusation[] {
       throw damaged("an accusation is wrong");
     }
     return { position: accusation.position, changed: accusation.changed };
+  });
+}
+
+function parseSwitches(
+  value: unknown,
+  dice: number,
+  roundsRolled: number,
+): DieSwitch[] {
+  if (!Array.isArray(value)) throw damaged("the eliminations are missing");
+  return value.map((entry: unknown): DieSwitch => {
+    if (
+      !isRecord(entry) ||
+      !isPosition(entry.position, dice) ||
+      typeof entry.on !== "boolean" ||
+      !isWholeNumber(entry.round) ||
+      entry.round < 0 ||
+      entry.round > roundsRolled
+    ) {
+      throw damaged("an elimination is wrong");
+    }
+    return { position: entry.position, on: entry.on, round: entry.round };
   });
 }
 
