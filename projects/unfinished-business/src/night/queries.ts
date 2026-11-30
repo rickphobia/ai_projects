@@ -2,8 +2,14 @@
 import { roundCount } from "./clock-time";
 import type { DieFace } from "./dice-roll";
 import { isEliminated } from "./die-actions";
-import type { Night, RolledRound } from "./night";
-import { changeFor, currentRound, roundTime, scheduleOf } from "./rounds";
+import type { Night } from "./night";
+import {
+  changeFor,
+  currentRound,
+  roundTime,
+  scheduleOf,
+  shownResult,
+} from "./rounds";
 
 export interface Clock {
   /** The current round's time, or the night's start time before the first roll. */
@@ -130,8 +136,4 @@ export function dieName(night: Night, position: number): string {
 /** "Die 1" for position 0: the name a die starts with, and goes back to when renamed to nothing. */
 export function defaultDieName(position: number): string {
   return `Die ${String(position + 1)}`;
-}
-
-function shownResult(round: RolledRound, position: number): DieFace | null {
-  return changeFor(round, position)?.face ?? round.results[position] ?? null;
 }

@@ -81,7 +81,7 @@ function start(): void {
   root.append(screen);
 
   const play = (state: NightWithUndo): void => {
-    runNight(screen, state, store, logger, askToReplace);
+    runNight(screen, state, store, logger, showNewNight);
   };
 
   /** Shows the new-night screen; `current` is the saved night to go back to, if there is one. */
@@ -98,12 +98,6 @@ function start(): void {
               play(current);
             },
     });
-  };
-
-  const askToReplace = (current: NightWithUndo): void => {
-    if (window.confirm("Replace the current night?")) {
-      showNewNight(current);
-    }
   };
 
   const saved = store.load();

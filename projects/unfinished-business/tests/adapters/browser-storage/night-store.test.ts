@@ -212,6 +212,49 @@ describe("night store", () => {
     expect(unreadableCode(storage)).toBe("damaged");
   });
 
+  it("keeps an ended night ended, with Undo still bringing it back", () => {
+    const storage = fakeStorage();
+    const store = createNightStore(storage, KEY);
+    const state = playWithUndo(withNoUndo(nightAfterRolls(2)), {
+      kind: "end-night",
+    });
+
+    store.save(state);
+
+    expect(store.load()).toEqual({ kind: "loaded", state });
+    expect(state.night.ended).toBe(true);
+    expect(state.earlier.at(-1)?.ended).toBe(false);
+  });
+
+  it("reads a version 4 save, from before a night could end, as not ended", () => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(2);
+    const version4 = JSON.parse(JSON.stringify(night)) as Record<
+      string,
+      unknown
+    >;
+    delete version4.ended;
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: 4, night: version4, earlier: [version4] }),
+    );
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      state: { night, earlier: [night] },
+    });
+  });
+
+  it("calls a save whose night's end isn't true or false damaged", () => {
+    const storage = fakeStorage();
+    const night = { ...nightAfterRolls(1), ended: "yes" };
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: SAVE_VERSION, night, earlier: [] }),
+    );
+    expect(unreadableCode(storage)).toBe("damaged");
+  });
+
   it("reads a version 2 save, from before eliminations, with every die on", () => {
     const storage = fakeStorage();
     const night = withChangeAndAccusation(nightAfterRolls(2));

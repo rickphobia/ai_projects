@@ -43,6 +43,11 @@ A value outside its range blocks Start and says which setting is wrong and what 
 - Names default to "Die 1", "Die 2" …; the host can rename any die anytime, including mid-night. A name is 1 to 24 characters after trimming spaces; an empty name goes back to the default.
 - Two dice may share a name; the app tells them apart by position, never by name.
 
+### Face colours
+- Wherever a die's number is shown (board, round log, summary), a 1 shines red, a 3 shines yellow and a 6 shines blue, so the table spots them at a glance. A 2, 4 or 5 is plain.
+- The colour follows the number shown, not the number rolled: a die secretly changed to 6 shines blue exactly like a rolled 6, so the colour never gives a change away. In the summary, each number (rolled and changed) takes its own colour.
+- An eliminated die keeps its grey look; its number this round still takes its colour.
+
 ### Rolling
 - The night begins with nothing rolled. The big button reads "Roll 12:00am".
 - Tapping it rolls every die that isn't eliminated, for that round, and moves the clock to that round. It then reads "Roll 12:10am", and so on. On the last round it reads "End night".
@@ -127,7 +132,9 @@ A value outside its range blocks Start and says which setting is wrong and what 
 28. As a player, I want the summary to show every roll, every secret change, every accusation and every elimination, so that we can see what really happened.
 29. As a player, I want totals of changes and accusations that caught one, so that we can see who guessed well.
 30. As the host, I want Undo from the summary to bring the night back, so that ending by mistake isn't final.
-31. As the host, I want the page to fit my phone's screen in portrait with no sideways scrolling, so that I can run the night with one hand.
+31. As a player, I want every 1 to shine red, every 3 yellow and every 6 blue, so that the numbers that matter in our game stand out at a glance.
+32. As the host, I want a secretly changed die to shine by its shown number, so that its colour can't give the change away.
+33. As the host, I want the page to fit my phone's screen in portrait with no sideways scrolling, so that I can run the night with one hand.
 
 ## Implementation Decisions
 
@@ -139,7 +146,7 @@ A value outside its range blocks Start and says which setting is wrong and what 
 - **Storage adapter.** Saves and loads the night plus its undo stack in `localStorage` under one versioned key. Loading checks the version and shape and returns a typed error for damaged or unknown data. The core never touches storage.
 - **Time formatting** lives in the night module's queries (minutes since start → "1:30am"), tested at the edges: 12:00am, 11:59am, 12:00pm end.
 - **Screens:** new night (settings and names), board (clock, dice grid, roll button, menu: round log, end night, undo, new night), change sheet, accusation answer, round log, summary. Rendering reads queries and sends actions. It holds no rules.
-- **Look:** dark theme with cards, like the owner's Cashflow tracker: a big clock card at the top, dice as cards in a grid (4 across on a phone, more on a wide screen), and one full-width primary button. Eliminated dice are greyed and struck through.
+- **Look:** dark theme with cards, like the owner's Cashflow tracker: a big clock card at the top, dice as cards in a grid (4 across on a phone, more on a wide screen), and one full-width primary button. Eliminated dice are greyed and struck through. Face colours (red 1, yellow 3, blue 6) come from one number-to-colour mapping, shared by every screen, as a glow on the number, readable on the dark theme.
 - **Config module:** the base settings and allowed ranges live in one place, validated at startup; no environment variables are needed beyond Vite's base path for deploy.
 - **Deploy:** like pawn-swarm: `deploy/update-site.sh` builds `main` and swaps it into `~/homelab/html/ai-projects/unfinished-business/`; `deploy/rollback.sh`; added to `scripts/try-pr.sh` for Beelink PR previews.
 - **Logging:** a small logger that writes warnings and errors (e.g. a failed load or save) to the console with what was being done; no user data beyond die names.

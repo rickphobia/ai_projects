@@ -184,6 +184,7 @@ h1 {
   color: var(--fg);
   font: inherit;
   font-size: 1.05rem;
+  font-weight: 600;
 }
 
 .muted {
@@ -290,6 +291,81 @@ h1 {
   color: var(--danger);
 }
 
+/* The board's menu: folded away under the roll and Undo buttons. */
+.board-menu {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.board-menu > summary {
+  min-height: 2.5rem;
+  line-height: 2.5rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.board-menu[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.board-menu > .secondary-button + .secondary-button {
+  margin-top: 0.5rem;
+}
+
+/* A sheet taller than the screen, such as the round log, scrolls inside itself. */
+.scroll-sheet {
+  max-height: calc(100dvh - 2 * var(--gap));
+  overflow-y: auto;
+}
+
+/* The round log and the summary list each round's dice in two columns. */
+.record-heading {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.record-dice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-die {
+  overflow-wrap: anywhere;
+}
+
+.record-die.die-eliminated {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.record-changed {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.summary-card {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.summary-totals {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
 .form-card {
   display: grid;
   gap: var(--gap);
@@ -324,24 +400,4 @@ h1 {
 
 .problems[hidden] {
   display: none;
-}
-
-.secondary-button {
-  width: 100%;
-  min-height: 3rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card-raised);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
-}
-
-.board-menu summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.board-menu[open] summary {
-  margin-bottom: var(--gap);
 }

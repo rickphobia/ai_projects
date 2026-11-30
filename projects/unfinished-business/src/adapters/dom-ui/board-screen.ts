@@ -6,7 +6,12 @@ export interface BoardHandlers {
   readonly onRoll: () => void;
   /** Steps back the last action. */
   readonly onUndo: () => void;
+  /** The roll button after the last round: ends the night with no question. */
   readonly onEndNight: () => void;
+  /** The menu's early end: asks first. */
+  readonly onEndEarly: () => void;
+  readonly onRoundLog: () => void;
+  /** The menu's New night: asks first, then opens the new-night screen. */
   readonly onNewNight: () => void;
   /** A tap on a die: the public die menu (accuse, eliminate or restore, rename). */
   readonly onDieTap: (position: number) => void;
@@ -50,7 +55,7 @@ export function renderBoard(
     diceGrid(night, handlers),
     button,
     undoButton,
-    menu(handlers),
+    menu(night, handlers),
   ];
   if (notice !== null) {
     const alert = document.createElement("p");
@@ -60,6 +65,29 @@ export function renderBoard(
     parts.push(alert);
   }
   screen.replaceChildren(...parts);
+}
+
+/** Less frequent steps, folded away so a slip can't reach them. End early is disabled before the first roll. */
+function menu(night: Night, handlers: BoardHandlers): HTMLElement {
+  const details = document.createElement("details");
+  details.className = "card board-menu";
+  const label = document.createElement("summary");
+  label.textContent = "Menu";
+  const roundLog = menuButton("Round log", handlers.onRoundLog);
+  const endEarly = menuButton("End night early", handlers.onEndEarly);
+  endEarly.disabled = night.rounds.length === 0;
+  const newNight = menuButton("New night", handlers.onNewNight);
+  details.append(label, roundLog, endEarly, newNight);
+  return details;
+}
+
+function menuButton(label: string, onClick: () => void): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = "secondary-button";
+  element.textContent = label;
+  element.addEventListener("click", onClick);
+  return element;
 }
 
 function clockCard(night: Night): HTMLElement {
@@ -81,21 +109,6 @@ function clockCard(night: Night): HTMLElement {
 
   card.append(timeText, roundText);
   return card;
-}
-
-/** The board's menu. More items (round log, end early) join it in later tickets. */
-function menu(handlers: BoardHandlers): HTMLElement {
-  const details = document.createElement("details");
-  details.className = "card board-menu";
-  const summary = document.createElement("summary");
-  summary.textContent = "Menu";
-  const newNight = document.createElement("button");
-  newNight.type = "button";
-  newNight.className = "secondary-button";
-  newNight.textContent = "New night";
-  newNight.addEventListener("click", handlers.onNewNight);
-  details.append(summary, newNight);
-  return details;
 }
 
 function diceGrid(night: Night, handlers: BoardHandlers): HTMLElement {

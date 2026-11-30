@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the ticket loop every 5 minutes on the Beelink, so nobody has to say "merged" or watch a
-# PR: auto-merge.sh merges the ready ticket PRs of projects switched to auto-merge, stop-merged.sh stops finished ticket sessions (every project), next-tickets.sh --yes starts
+# PR: auto-merge.sh merges the ready ticket PRs of projects switched to auto-merge and
+# fix-conflicts.sh starts a session to merge main into their conflicting ones, stop-merged.sh stops finished ticket sessions (every project), next-tickets.sh --yes starts
 # the next unblocked tickets of each project that is switched on, and pr-alerts.sh tells the
 # owner's phone when a ticket PR is ready, failed CI or has a merge conflict. No Claude: a systemd
 # user timer runs the scripts, and only the ticket sessions it starts cost tokens.
@@ -17,7 +18,7 @@
 # Settings (environment variables, all optional):
 #   AFTER_MERGE_REPO     the ai_projects checkout to work from (default ~/homelab/code/ai_projects)
 #   AFTER_MERGE_STATE    where the switched-on list and script copies live (default above)
-#   AFTER_MERGE_SCRIPTS  run auto-merge.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh from this folder instead of
+#   AFTER_MERGE_SCRIPTS  run auto-merge.sh, fix-conflicts.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh from this folder instead of
 #                        main's latest versions (for tests)
 set -euo pipefail
 
@@ -59,7 +60,7 @@ require_project() {
   git -C "$repo" cat-file -e "origin/main:projects/$1" 2>/dev/null || die "no project $1 on origin/main"
 }
 
-# The folder holding the auto-merge.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh to run: main's latest versions, so
+# The folder holding the auto-merge.sh, fix-conflicts.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh to run: main's latest versions, so
 # the repo checkout (which nobody pulls) can't run stale ones.
 scripts_dir() {
   if [[ -n ${AFTER_MERGE_SCRIPTS:-} ]]; then
@@ -69,7 +70,7 @@ scripts_dir() {
   git -C "$repo" fetch -q origin main
   local file
   mkdir -p "$state/scripts"
-  for file in auto-merge.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
+  for file in auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
     git -C "$repo" show "origin/main:scripts/$file" >"$state/scripts/$file.new"
     chmod +x "$state/scripts/$file.new"
     mv "$state/scripts/$file.new" "$state/scripts/$file"
@@ -91,6 +92,7 @@ cmd_run() {
   if ((${#merging[@]} > 0)); then
     "$dir/auto-merge.sh" "${merging[@]}" || { echo "auto-merge.sh failed"; failed=1; }
     git fetch -q origin main
+    "$dir/fix-conflicts.sh" "${merging[@]}" || { echo "fix-conflicts.sh failed"; failed=1; }
   fi
   "$dir/stop-merged.sh" || { echo "stop-merged.sh failed"; failed=1; }
   while read -r project; do
