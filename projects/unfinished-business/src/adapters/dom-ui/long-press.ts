@@ -14,7 +14,6 @@ export interface PressHandlers {
 
 export function onPress(element: HTMLElement, handlers: PressHandlers): void {
   let timer: number | null = null;
-  let held = false;
   let startX = 0;
   let startY = 0;
 
@@ -26,13 +25,12 @@ export function onPress(element: HTMLElement, handlers: PressHandlers): void {
   };
 
   element.addEventListener("pointerdown", (event) => {
-    held = false;
     startX = event.clientX;
     startY = event.clientY;
     cancel();
     timer = window.setTimeout(() => {
       timer = null;
-      held = true;
+      swallowLiftClick();
       handlers.onLongPress();
     }, HOLD_MS);
   });
@@ -49,11 +47,24 @@ export function onPress(element: HTMLElement, handlers: PressHandlers): void {
   element.addEventListener("contextmenu", (event) => {
     event.preventDefault();
   });
-  element.addEventListener("click", () => {
-    if (held) {
-      held = false;
-      return;
-    }
-    handlers.onTap();
-  });
+  element.addEventListener("click", handlers.onTap);
+}
+
+/**
+ * On a touch screen the finger's lift sends a click to whatever is under it by then: after a long press,
+ * that is the sheet that just opened, so the lift would close it or press one of its numbers. This drops
+ * that one click. The next press ends the guard too, in case the lift sends no click (as with a mouse).
+ */
+function swallowLiftClick(): void {
+  const swallow = (event: Event): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    stop();
+  };
+  const stop = (): void => {
+    document.removeEventListener("click", swallow, true);
+    document.removeEventListener("pointerdown", stop, true);
+  };
+  document.addEventListener("click", swallow, true);
+  document.addEventListener("pointerdown", stop, true);
 }

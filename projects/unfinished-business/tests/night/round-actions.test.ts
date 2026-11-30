@@ -213,9 +213,29 @@ describe("secret changes", () => {
   it("refuses a die that isn't in the night", () => {
     expect(change(rolled(), 16, 3)).toEqual({
       ok: false,
-      error: { code: "unknown-die", message: "There is no die 17 tonight." },
+      error: { code: "no-result", message: "Die 17 has no result this round." },
     });
     expect(changeSheet(rolled(), 16)).toBeNull();
+  });
+
+  it("refuses a die with no result this round", () => {
+    // Stands in for a die that didn't roll this round (ticket 05's elimination).
+    const night = rolled();
+    const current = night.rounds[0];
+    if (current === undefined) {
+      throw new Error("expected a rolled round");
+    }
+    const withoutLast: Night = {
+      ...night,
+      rounds: [{ ...current, results: current.results.slice(0, 15) }],
+    };
+    const refusal = {
+      ok: false,
+      error: { code: "no-result", message: "Die 16 has no result this round." },
+    };
+
+    expect(change(withoutLast, 15, 3)).toEqual(refusal);
+    expect(accuse(withoutLast, 15)).toEqual(refusal);
   });
 
   it("refuses a round that hasn't been rolled yet", () => {

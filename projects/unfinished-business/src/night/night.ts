@@ -15,7 +15,7 @@ import {
   setChange,
 } from "./round-actions";
 import { type NightResult, refuse } from "./rule-error";
-import { scheduleOf } from "./schedule";
+import { scheduleOf } from "./rounds";
 
 export type { NightResult, RuleError, RuleErrorCode } from "./rule-error";
 export type {

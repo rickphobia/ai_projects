@@ -1,8 +1,8 @@
 /** What the screens show, derived from a night. Nothing here changes the night. */
-import { formatClockTime, roundCount, roundStartMinute } from "./clock-time";
+import { roundCount } from "./clock-time";
 import type { DieFace } from "./dice-roll";
 import type { Night, RolledRound } from "./night";
-import { scheduleOf } from "./schedule";
+import { changeFor, currentRound, roundTime, scheduleOf } from "./rounds";
 
 export interface Clock {
   /** The current round's time, or the night's start time before the first roll. */
@@ -61,7 +61,7 @@ export function nextRoundTime(night: Night): string | null {
 }
 
 export function board(night: Night): BoardDie[] {
-  const current = night.rounds.at(-1);
+  const current = currentRound(night);
   return night.dieNames.map((name, position) => ({
     position,
     name,
@@ -71,7 +71,7 @@ export function board(night: Night): BoardDie[] {
 
 /** Secret changes still free in the current round; the full limit before the first roll. */
 export function changesLeft(night: Night): number {
-  const used = night.rounds.at(-1)?.changes.length ?? 0;
+  const used = currentRound(night)?.changes.length ?? 0;
   return night.settings.secretChangesPerRound - used;
 }
 
@@ -80,15 +80,13 @@ export function changeSheet(
   night: Night,
   position: number,
 ): ChangeSheet | null {
-  const current = night.rounds.at(-1);
+  const current = currentRound(night);
   const name = night.dieNames[position];
   const rolled = current?.results[position];
   if (current === undefined || name === undefined || rolled === undefined) {
     return null;
   }
-  const changedTo =
-    current.changes.find((change) => change.position === position)?.face ??
-    null;
+  const changedTo = changeFor(current, position)?.face ?? null;
   const left = changesLeft(night);
   return {
     round: night.rounds.length,
@@ -105,22 +103,22 @@ export function changeSheet(
 
 /** The answer to the current round's latest accusation, or null if it has none. */
 export function latestAccusation(night: Night): AccusationAnswer | null {
-  const latest = night.rounds.at(-1)?.accusations.at(-1);
+  const latest = currentRound(night)?.accusations.at(-1);
   if (latest === undefined) {
     return null;
   }
   return {
     position: latest.position,
-    name: night.dieNames[latest.position] ?? "",
+    name: dieName(night, latest.position),
     changed: latest.changed,
   };
 }
 
-function shownResult(round: RolledRound, position: number): DieFace | null {
-  const change = round.changes.find((made) => made.position === position);
-  return change?.face ?? round.results[position] ?? null;
+/** A die's name; a position with no die reads as the default name it would have. */
+export function dieName(night: Night, position: number): string {
+  return night.dieNames[position] ?? `Die ${String(position + 1)}`;
 }
 
-function roundTime(night: Night, roundIndex: number): string {
-  return formatClockTime(roundStartMinute(scheduleOf(night), roundIndex));
+function shownResult(round: RolledRound, position: number): DieFace | null {
+  return changeFor(round, position)?.face ?? round.results[position] ?? null;
 }

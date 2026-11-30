@@ -19,12 +19,15 @@ export interface ChangeSheetHandlers {
 }
 
 /** What the table may watch the host open: the die's name and Accuse. Nothing secret. */
-export function dieMenu(name: string, handlers: DieMenuHandlers): HTMLElement {
+export function dieMenu(
+  name: string,
+  handlers: DieMenuHandlers,
+  notice: string | null,
+): HTMLElement {
   const sheet = sheetLayer(name, handlers.onClose);
-  sheet.panel.append(
-    button("Accuse", "primary-button", handlers.onAccuse),
-    button("Cancel", "secondary-button", handlers.onClose),
-  );
+  sheet.panel.append(button("Accuse", "primary-button", handlers.onAccuse));
+  appendNotice(sheet.panel, notice);
+  sheet.panel.append(button("Cancel", "secondary-button", handlers.onClose));
   return sheet.layer;
 }
 
@@ -78,11 +81,7 @@ export function changeSheetLayer(
       button("Clear change", "secondary-button", handlers.onClearChange),
     );
   }
-  if (notice !== null) {
-    const alert = paragraph(notice, "notice");
-    alert.setAttribute("role", "alert");
-    panel.append(alert);
-  }
+  appendNotice(panel, notice);
   panel.append(button("Done", "primary-button", handlers.onClose));
   return layer;
 }
@@ -127,6 +126,15 @@ function sheetLayer(
   panel.append(heading);
   layer.append(panel);
   return { layer, panel };
+}
+
+/** A refused action's reason, read out to screen readers too. */
+function appendNotice(panel: HTMLElement, notice: string | null): void {
+  if (notice !== null) {
+    const alert = paragraph(notice, "notice");
+    alert.setAttribute("role", "alert");
+    panel.append(alert);
+  }
 }
 
 function button(

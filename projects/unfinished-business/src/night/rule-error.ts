@@ -7,7 +7,7 @@ export type RuleErrorCode =
   | "nothing-rolled"
   | "round-closed"
   | "round-not-rolled"
-  | "unknown-die"
+  | "no-result"
   | "change-limit-reached"
   | "not-changed";
 

@@ -1,6 +1,11 @@
 import type { Logger } from "../../logger";
 import { act, type Night, type NightAction } from "../../night/night";
-import { changeSheet, clock, latestAccusation } from "../../night/queries";
+import {
+  changeSheet,
+  clock,
+  dieName,
+  latestAccusation,
+} from "../../night/queries";
 import { renderBoard } from "./board-screen";
 import { accusationAnswerLayer, changeSheetLayer, dieMenu } from "./die-sheets";
 import { renderNightOver } from "./night-over-screen";
@@ -54,20 +59,23 @@ export function runNight(
   };
 
   function layerElement(): HTMLElement | null {
-    const round = clock(night).roundNumber;
     switch (layer.kind) {
       case "none":
         return null;
       case "die-menu": {
         const { position } = layer;
-        return dieMenu(night.dieNames[position] ?? "", {
-          onAccuse: () => {
-            if (round !== null) {
+        return dieMenu(
+          dieName(night, position),
+          {
+            onAccuse: () => {
+              // Before the first roll there is no round 1 yet; the night module refuses it in plain words.
+              const round = clock(night).roundNumber ?? 1;
               send({ kind: "accuse", round, position }, { kind: "answer" });
-            }
+            },
+            onClose: close,
           },
-          onClose: close,
-        });
+          notice,
+        );
       }
       case "change-sheet": {
         const { position } = layer;

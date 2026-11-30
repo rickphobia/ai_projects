@@ -3,11 +3,11 @@
  * and "Accusations"). Each names the round it is meant for, so a tap left over from a round that the next
  * roll has closed is refused instead of landing on the new one.
  */
-import { formatClockTime, roundStartMinute } from "./clock-time";
 import type { DieFace } from "./dice-roll";
 import type { Night, RolledRound } from "./night";
+import { dieName } from "./queries";
 import { type NightResult, refuse } from "./rule-error";
-import { scheduleOf } from "./schedule";
+import { changeFor, currentRound, roundTime } from "./rounds";
 
 export interface SetChangeAction {
   readonly kind: "set-change";
@@ -40,7 +40,7 @@ export function setChange(night: Night, action: SetChangeAction): NightResult {
     return open.refusal;
   }
   const { changes } = open.round;
-  const already = changes.some((change) => change.position === action.position);
+  const already = changeFor(open.round, action.position) !== undefined;
   const limit = night.settings.secretChangesPerRound;
   if (!already && changes.length >= limit) {
     return refuse(
@@ -67,7 +67,7 @@ export function clearChange(
     return open.refusal;
   }
   const { changes } = open.round;
-  if (!changes.some((change) => change.position === action.position)) {
+  if (changeFor(open.round, action.position) === undefined) {
     return refuse(
       "not-changed",
       `${dieName(night, action.position)} has no secret change to clear.`,
@@ -85,9 +85,7 @@ export function accuse(night: Night, action: AccuseAction): NightResult {
   if (!open.ok) {
     return open.refusal;
   }
-  const changed = open.round.changes.some(
-    (change) => change.position === action.position,
-  );
+  const changed = changeFor(open.round, action.position) !== undefined;
   return withCurrentRound(night, {
     ...open.round,
     accusations: [
@@ -98,7 +96,7 @@ export function accuse(night: Night, action: AccuseAction): NightResult {
 }
 
 function openRound(night: Night, round: number, position: number): OpenRound {
-  const current = night.rounds.at(-1);
+  const current = currentRound(night);
   if (current === undefined) {
     return closed(refuse("nothing-rolled", "Nothing has been rolled yet."));
   }
@@ -107,7 +105,7 @@ function openRound(night: Night, round: number, position: number): OpenRound {
     return closed(
       refuse(
         "round-closed",
-        `The ${roundTime(night, round)} round is closed: the next round has been rolled.`,
+        `The ${roundTime(night, round - 1)} round is closed: the next round has been rolled.`,
       ),
     );
   }
@@ -115,17 +113,17 @@ function openRound(night: Night, round: number, position: number): OpenRound {
     return closed(
       refuse(
         "round-not-rolled",
-        `The ${roundTime(night, round)} round hasn't been rolled yet.`,
+        `The ${roundTime(night, round - 1)} round hasn't been rolled yet.`,
       ),
     );
   }
-  if (
-    !Number.isInteger(position) ||
-    position < 0 ||
-    position >= night.dieNames.length
-  ) {
+  // A die with no result this round (not in the night, or later one that didn't roll) can't be changed or accused.
+  if (current.results[position] === undefined) {
     return closed(
-      refuse("unknown-die", `There is no die ${String(position + 1)} tonight.`),
+      refuse(
+        "no-result",
+        `${dieName(night, position)} has no result this round.`,
+      ),
     );
   }
   return { ok: true, round: current };
@@ -140,12 +138,4 @@ function withCurrentRound(night: Night, round: RolledRound): NightResult {
     ok: true,
     night: { ...night, rounds: [...night.rounds.slice(0, -1), round] },
   };
-}
-
-function roundTime(night: Night, round: number): string {
-  return formatClockTime(roundStartMinute(scheduleOf(night), round - 1));
-}
-
-function dieName(night: Night, position: number): string {
-  return night.dieNames[position] ?? `Die ${String(position + 1)}`;
 }
