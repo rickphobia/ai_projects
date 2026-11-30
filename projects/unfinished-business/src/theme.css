@@ -52,32 +52,70 @@ h1 {
   padding: 0.75rem 1rem;
 }
 
-.card-label {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 .card-value {
   margin: 0.15rem 0 0;
   font-size: 1.6rem;
   font-weight: 700;
 }
 
-.tiles {
+.screen {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--gap);
 }
 
-/* Labels may wrap to two lines; keep the numbers on one baseline. */
-.tiles > .card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 0.6rem 0.75rem;
+.clock-card {
+  text-align: center;
+  padding: 1rem;
+}
+
+.clock-time {
+  font-size: 2.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-round {
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+/* 4 across on a phone; 8 across (two rows of the base 16) once the screen has room. */
+.dice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 36rem) {
+  .dice-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.die-card {
+  padding: 0.5rem 0.4rem;
+  text-align: center;
+}
+
+.die-name {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.die-result {
+  margin: 0.1rem 0 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.notice {
+  margin: 0;
+  color: var(--danger);
 }
 
 .primary-button {

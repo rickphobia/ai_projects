@@ -4,7 +4,7 @@ A tracker for a dice game played in person, kept on one host's phone: it rolls t
 
 ## Status
 
-`in progress`: the walking skeleton (ticket 01). The page shows the title and the base night's settings; the board and the rules come in tickets 02 to 09 (`docs/tickets/`).
+`in progress`: tickets 01 and 02. Opening the page starts a base night: 16 dice, a clock, and one button that rolls each round from 12:00am to 5:50am, then "End night" (a placeholder until the summary in ticket 08). Saving, secret changes, accusations, elimination, undo, mod settings and the summary come in tickets 03 to 09 (`docs/tickets/`).
 
 ## Requirements
 
@@ -35,7 +35,7 @@ To try it on a phone on the same network or tailnet, run `npm run dev -- --host`
 ```bash
 npm run check     # lint, format check, type check and tests: the same as CI
 npm test          # tests only (Vitest)
-npx vitest run tests/config.test.ts   # one test file
+npx vitest run tests/night/night.test.ts   # one test file
 npm run format    # fix formatting
 ```
 
@@ -82,7 +82,7 @@ curl -I https://rickphobia.com/ai-projects/unfinished-business/   # expect HTTP 
 cat ~/homelab/dev/unfinished-business.deployed-commit   # the commit that is live
 ```
 
-Then open the URL on a phone: a dark page titled "Unfinished Business" with three cards, and no sideways scrolling.
+Then open the URL on a phone: a dark page titled "Unfinished Business" with a clock card, 16 dice cards 4 across, and a "Roll 12:00am" button, with no sideways scrolling.
 
 ### PR previews
 
@@ -104,23 +104,25 @@ The deploy scripts read `UNFINISHED_BUSINESS_*` variables from the shell (see De
 
 ## How it works
 
-- `index.html` loads `src/main.ts`, the entrypoint. It validates the config, then renders the first screen into `#app`. If startup fails, it shows the reason in `#startup-error` and logs it.
+- `index.html` loads `src/main.ts`, the entrypoint. It validates the config, starts a base night with a seed from the browser's crypto random source, and hands it to `src/adapters/dom-ui/night-app.ts`, which renders the board into `#app`, sends each tap to the night module as an action, and redraws. If startup fails, it shows the reason in `#startup-error` and logs it.
 - `src/config.ts` holds the base night and the allowed ranges (`docs/spec.md`, "Mod settings").
 - `src/adapters/dom-ui/` draws the screens with plain DOM calls (no UI framework). It holds no game rules.
 - `src/theme.css` holds every colour as a CSS custom property in `:root`; the rest of the CSS uses only those tokens.
-- The night rules (rolling, secret changes, accusations, undo) will live in a DOM-free night module, and saving in a `localStorage` adapter (`docs/spec.md`, "Implementation Decisions").
+- `src/night/` is the night module, with no DOM: `night.ts` holds the night's shape and its actions (`startNight`, `act`), which return a new night or a typed rule error; `queries.ts` derives the clock, round count and board; `clock-time.ts` holds round times and 12-hour formatting; `dice-roll.ts` gives each result from (seed, round, die position) alone, so the same seed always gives the same night.
+- Secret changes, accusations and undo will join the night module, and saving a `localStorage` adapter (`docs/spec.md`, "Implementation Decisions").
 
 ## Folder layout
 
 ```
 index.html                 page shell: title, error box, script tag
 src/
-  main.ts                  entrypoint: config, logger, first screen
+  main.ts                  entrypoint: config, logger, seed, first night
   config.ts                base night and allowed ranges, validated at startup
   logger.ts                level-based console logger (the only file allowed to use console)
   startup-error.ts         error for a page that can't start
   theme.css                colour tokens and card styles
-  adapters/dom-ui/         screens drawn with plain DOM
+  night/                   night module (no DOM): actions, queries, round times, seeded rolls
+  adapters/dom-ui/         screens drawn with plain DOM: board, night over, and night-app (the tap → action → redraw loop)
 tests/                     Vitest tests, mirroring src/
 deploy/                    update-site.sh and rollback.sh for the Beelink
 docs/                      spec.md, tickets/
@@ -135,4 +137,4 @@ GLOSSARY.md                the game's words
 
 ## Decisions
 
-See `docs/decisions/` for why things are the way they are (none yet). The stack and design choices are in `docs/spec.md`, "Implementation Decisions".
+See `docs/decisions/` for why things are the way they are (0001: why rolls are a hash of seed, round and position). The stack and design choices are in `docs/spec.md`, "Implementation Decisions".
