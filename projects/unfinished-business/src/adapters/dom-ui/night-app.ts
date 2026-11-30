@@ -20,11 +20,21 @@ export function runNight(
   firstNight: Night,
   store: NightStore,
   logger: Logger,
+  /** Gets the night as it now stands, so "Back to the night" returns to the latest round. */
+  onNewNight: (current: Night) => void,
 ): void {
   let night = firstNight;
+  const newNight = (): void => {
+    onNewNight(night);
+  };
 
   const show = (notice: string | null = null): void => {
-    renderBoard(screen, night, { onRoll: roll, onEndNight: endNight }, notice);
+    renderBoard(
+      screen,
+      night,
+      { onRoll: roll, onEndNight: endNight, onNewNight: newNight },
+      notice,
+    );
   };
 
   /** Returns a notice for the host if the save failed. */

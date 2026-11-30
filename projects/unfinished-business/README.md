@@ -4,7 +4,7 @@ A tracker for a dice game played in person, kept on one host's phone: it rolls t
 
 ## Status
 
-`in progress`: tickets 01 to 03. Opening the page starts a base night, or reopens the saved one: 16 dice, a clock, and one button that rolls each round from 12:00am to 5:50am, then "End night" (a placeholder until the summary in ticket 08). The night is saved in the browser after every roll, so a reload comes back to the same board; a save that can't be read shows a plain message and "Start a new night". Secret changes, accusations, elimination, undo, mod settings and the summary come in tickets 04 to 09 (`docs/tickets/`).
+`in progress`: tickets 01 to 03 and 07. With no saved night the page opens on the new-night screen: "Start base night" in one tap (16 dice, 12:00am to 5:50am), or change the mod settings (dice, secret changes per round, minutes per round, end time) and name the dice, then "Start night". A value out of range disables Start and says what it allows. The board has one button that rolls each round, then "End night" (a placeholder until the summary in ticket 08), and a menu with "New night", which asks "Replace the current night?" first. The night is saved in the browser after every roll, so a reload comes back to the same board; a save that can't be read shows a plain message and "Start a new night". Secret changes, accusations, elimination, undo and the summary come in tickets 04 to 06, 08 and 09 (`docs/tickets/`).
 
 ## Requirements
 
