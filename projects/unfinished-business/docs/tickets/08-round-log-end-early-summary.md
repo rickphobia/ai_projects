@@ -14,4 +14,5 @@
 - [ ] End night action, from the last round's button or from the menu early ("End the night at 2:30am?"); disabled before the first roll; undoable
 - [ ] Summary query and screen: rounds oldest first with rolled and shown numbers, changes clearly marked; accusations (round, die, answer); eliminations and restores by round; totals of changes, accusations and accusations that caught a change (tested)
 - [ ] From the summary: Undo returns to the board; New night asks first
+- [ ] Numbers in the round log and summary take the face colours (1 red, 3 yellow, 6 blue) from the shared mapping, if ticket 10 is done
 - [ ] Replaces 02's "Night over" placeholder
