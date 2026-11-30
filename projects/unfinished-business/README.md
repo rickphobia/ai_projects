@@ -4,7 +4,7 @@ A tracker for a dice game played in person, kept on one host's phone: it rolls t
 
 ## Status
 
-`in progress`: tickets 01 to 08. With no saved night the page opens on the new-night screen: "Start base night" in one tap (16 dice, 12:00am to 5:50am), or change the mod settings (dice, secret changes per round, minutes per round, end time) and name the dice, then "Start night". A value out of range disables Start and says what it allows. The board has a clock and one button that rolls each round, then "End night", which shows the summary. After a roll, a long press on a die opens the host's change sheet (set a secret number, clear it, changes left this round); a tap on a die offers Accuse, which shows "Changed" or "Not changed" across the screen, plus Eliminate (or Restore) and a name field to rename the die anytime. An eliminated die is greyed and struck through, keeps this round's result and sits out later rolls until restored. Undo, under the roll button, steps back the last action one at a time as far as the night's start (the last 500 actions); a roll undone and rolled again gives the same numbers. The Menu under it opens the round log (rounds rolled so far, newest first, as the table saw them: no changes or accusations), ends the night early after a confirm ("End the night at 2:30am?"), and has "New night", which asks "Replace the current night?" first and then opens the new-night screen. The summary reveals every round's rolled and shown numbers with changes marked, every accusation, each die's eliminations and restores, and totals; Undo there brings the night back, and New night asks first. The night and its undo stack are saved in the browser after every action, so a reload comes back to the same screen with Undo still working; a save that can't be read shows a plain message and "Start a new night". The phone test of a modded night and face colours come in tickets 09 and 10 (`docs/tickets/`).
+`done` (first version): tickets 01 to 09. With no saved night the page opens on the new-night screen: "Start base night" in one tap (16 dice, 12:00am to 5:50am), or change the mod settings (dice, secret changes per round, minutes per round, end time) and name the dice, then "Start night". A value out of range disables Start and says what it allows. The board has a clock and one button that rolls each round, then "End night", which shows the summary. After a roll, a long press on a die opens the host's change sheet (set a secret number, clear it, changes left this round); a tap on a die offers Accuse, which shows "Changed" or "Not changed" across the screen, plus Eliminate (or Restore) and a name field to rename the die anytime. An eliminated die is greyed and struck through, keeps this round's result and sits out later rolls until restored. Undo, under the roll button, steps back the last action one at a time as far as the night's start (the last 500 actions); a roll undone and rolled again gives the same numbers. The Menu under it opens the round log (rounds rolled so far, newest first, as the table saw them: no changes or accusations), ends the night early after a confirm ("End the night at 2:30am?"), and has "New night", which asks "Replace the current night?" first and then opens the new-night screen. The summary reveals every round's rolled and shown numbers with changes marked, every accusation, each die's eliminations and restores, and totals; Undo there brings the night back, and New night asks first. The night and its undo stack are saved in the browser after every action, so a reload comes back to the same screen with Undo still working; a save that can't be read shows a plain message and "Start a new night". Face colours come in ticket 10 (`docs/tickets/`).
 
 ## Requirements
 
@@ -39,7 +39,14 @@ npx vitest run tests/night/night.test.ts   # one test file
 npm run format    # fix formatting
 ```
 
-CI (`.github/workflows/unfinished-business.yml`) runs `npm run check`, `npm run build` and `shellcheck deploy/*.sh` on every push that touches this folder.
+The phone test (Playwright, at Pixel 7 size) plays a whole modded night on the built page and checks every screen fits a phone with no sideways scroll. It needs the build and, once per machine, the browser:
+
+```bash
+npx playwright install --only-shell chromium   # once; add --with-deps on a fresh Linux box
+npm run build && npm run test:phone
+```
+
+CI (`.github/workflows/unfinished-business.yml`) runs `npm run check`, `npm run build`, the phone test and `shellcheck deploy/*.sh` on every push that touches this folder.
 
 ## Deploy
 
