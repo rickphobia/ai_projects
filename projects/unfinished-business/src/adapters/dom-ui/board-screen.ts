@@ -12,6 +12,8 @@ export interface BoardHandlers {
   /** The menu's early end: asks first. */
   readonly onEndEarly: () => void;
   readonly onRoundLog: () => void;
+  /** The menu's New night: asks first, then opens the new-night screen. */
+  readonly onNewNight: () => void;
   /** A tap on a die: the public die menu (accuse, eliminate or restore, rename). */
   readonly onDieTap: (position: number) => void;
   /** A long press on a rolled die: the host's secret change sheet. */
@@ -75,7 +77,8 @@ function menu(night: Night, handlers: BoardHandlers): HTMLElement {
   const roundLog = menuButton("Round log", handlers.onRoundLog);
   const endEarly = menuButton("End night early", handlers.onEndEarly);
   endEarly.disabled = night.rounds.length === 0;
-  details.append(label, roundLog, endEarly);
+  const newNight = menuButton("New night", handlers.onNewNight);
+  details.append(label, roundLog, endEarly, newNight);
   return details;
 }
 

@@ -1,5 +1,5 @@
 import type { Logger } from "../../logger";
-import type { Night, NightAction } from "../../night/night";
+import type { NightAction } from "../../night/night";
 import { roundLog, summary } from "../../night/night-record";
 import { isEliminated, MAX_NAME_LENGTH } from "../../night/die-actions";
 import {
@@ -14,7 +14,6 @@ import {
   canUndo,
   type NightWithUndo,
   undo,
-  withNoUndo,
 } from "../../night/undo";
 import {
   type NightStore,
@@ -37,7 +36,12 @@ type Layer =
   | { readonly kind: "answer" }
   | { readonly kind: "round-log" }
   | { readonly kind: "confirm-end" }
-  | { readonly kind: "confirm-new-night" };
+  | { readonly kind: "confirm-new-night"; readonly question: string };
+
+/** From the board, mid-night. */
+const REPLACE_QUESTION = "Replace the current night?";
+/** From the summary, where the night is over. */
+const GONE_QUESTION = "Start a new night? This night is then gone.";
 
 const NO_LAYER: Layer = { kind: "none" };
 
@@ -51,8 +55,8 @@ export function runNight(
   firstState: NightWithUndo,
   store: NightStore,
   logger: Logger,
-  /** Makes a fresh night, for "New night" from the summary. */
-  freshNight: () => Night,
+  /** After the host confirms New night; gets the night as it now stands, so "Back to the night" returns to it. */
+  onNewNight: (current: NightWithUndo) => void,
 ): void {
   let state = firstState;
   let layer: Layer = NO_LAYER;
@@ -67,7 +71,7 @@ export function runNight(
         {
           onUndo: undoLast,
           onNewNight: () => {
-            open({ kind: "confirm-new-night" });
+            open({ kind: "confirm-new-night", question: GONE_QUESTION });
           },
         },
         boardNotice,
@@ -99,6 +103,9 @@ export function runNight(
         },
         onRoundLog: () => {
           open({ kind: "round-log" });
+        },
+        onNewNight: () => {
+          open({ kind: "confirm-new-night", question: REPLACE_QUESTION });
         },
         onDieTap: (position) => {
           open({ kind: "die-menu", position });
@@ -189,11 +196,15 @@ export function runNight(
           },
         );
       case "confirm-new-night":
-        return confirmSheet(
-          "Start a new night? This night is then gone.",
-          "New night",
-          { onYes: startFresh, onNo: close },
-        );
+        return confirmSheet(layer.question, "New night", {
+          onYes: () => {
+            logger.info("new night chosen", {
+              previousRounds: state.night.rounds.length,
+            });
+            onNewNight(state);
+          },
+          onNo: close,
+        });
     }
   }
 
@@ -257,15 +268,6 @@ export function runNight(
     });
     layer = NO_LAYER;
     notice = save("undo");
-    show();
-  }
-
-  /** Undo can't reach the old night from here: the summary asked first. */
-  function startFresh(): void {
-    logger.info("new night", { previousRounds: state.night.rounds.length });
-    state = withNoUndo(freshNight());
-    layer = NO_LAYER;
-    notice = save("new night");
     show();
   }
 

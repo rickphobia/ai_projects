@@ -3,12 +3,18 @@ import {
   createNightStore,
   type NightStore,
 } from "./adapters/browser-storage/night-store";
+import { renderNewNight } from "./adapters/dom-ui/new-night-screen";
 import { runNight } from "./adapters/dom-ui/night-app";
 import { renderUnreadableSave } from "./adapters/dom-ui/unreadable-save-screen";
-import { type Config, GAME_CONFIG, loadConfig } from "./config";
+import {
+  type Config,
+  GAME_CONFIG,
+  loadConfig,
+  type NightSettings,
+} from "./config";
 import { createConsoleLogger, logLevelFromQuery } from "./logger";
-import { defaultDieNames, type Night, startNight } from "./night/night";
-import { withNoUndo } from "./night/undo";
+import { type Night, startNight } from "./night/night";
+import { type NightWithUndo, withNoUndo } from "./night/undo";
 import { StartupError } from "./startup-error";
 
 const logger = createConsoleLogger(logLevelFromQuery(window.location.search));
@@ -30,11 +36,15 @@ function randomSeed(): number {
   return seed;
 }
 
-function newNight(config: Config): Night {
+function newNight(
+  config: Config,
+  settings: NightSettings,
+  dieNames: readonly string[],
+): Night {
   const started = startNight({
-    settings: config.baseNight,
+    settings,
     startMinute: config.startMinute,
-    dieNames: defaultDieNames(config.baseNight.dice),
+    dieNames,
     seed: randomSeed(),
   });
   if (!started.ok) {
@@ -42,7 +52,7 @@ function newNight(config: Config): Night {
       `The night couldn't start: ${started.error.message}`,
     );
   }
-  logger.info("night started", { dice: started.night.settings.dice });
+  logger.info("night started", { ...started.night.settings });
   return started.night;
 }
 
@@ -70,7 +80,26 @@ function start(): void {
   screen.className = "screen";
   root.append(screen);
 
-  const freshNight = (): Night => newNight(config);
+  const play = (state: NightWithUndo): void => {
+    runNight(screen, state, store, logger, showNewNight);
+  };
+
+  /** Shows the new-night screen; `current` is the saved night to go back to, if there is one. */
+  const showNewNight = (current: NightWithUndo | null): void => {
+    renderNewNight(screen, config, {
+      onStart: (settings, dieNames) => {
+        // A new night starts a fresh undo stack: starting one can't be undone (it asks first).
+        play(withNoUndo(newNight(config, settings, dieNames)));
+      },
+      onBack:
+        current === null
+          ? null
+          : () => {
+              play(current);
+            },
+    });
+  };
+
   const saved = store.load();
   switch (saved.kind) {
     case "loaded":
@@ -78,15 +107,15 @@ function start(): void {
         rounds: saved.state.night.rounds.length,
         undoable: saved.state.earlier.length,
       });
-      runNight(screen, saved.state, store, logger, freshNight);
+      play(saved.state);
       break;
     case "none":
-      runNight(screen, withNoUndo(freshNight()), store, logger, freshNight);
+      showNewNight(null);
       break;
     case "unreadable":
       logger.warn("saved night unreadable", { code: saved.error.code });
       renderUnreadableSave(screen, saved.error.message, () => {
-        runNight(screen, withNoUndo(freshNight()), store, logger, freshNight);
+        showNewNight(null);
       });
       break;
   }
