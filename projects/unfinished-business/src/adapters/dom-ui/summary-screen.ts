@@ -22,7 +22,7 @@ export function renderSummary(
   totalsCard.append(
     text(
       "p",
-      `${count(totals.changes, "secret change")} · ${count(totals.accusations, "accusation")} · ${count(totals.caught, "caught a change", "caught a change")}`,
+      `${count(totals.changes, "secret change")} · ${count(totals.accusations, "accusation")} · ${String(totals.caught)} caught a change`,
       "summary-totals",
     ),
   );
@@ -85,7 +85,7 @@ function accusationsCard(record: Summary): HTMLElement {
       text(
         "li",
         `${accusation.time}: ${accusation.name}, ${accusation.changed ? "Changed" : "Not changed"}`,
-        accusation.changed ? "record-changed" : "",
+        accusation.changed ? "record-changed" : undefined,
       ),
     );
   }
@@ -106,7 +106,6 @@ function switchesCard(record: Summary): HTMLElement {
       text(
         "li",
         `${entry.time}: ${entry.name} ${entry.on ? "restored" : "eliminated"}`,
-        "",
       ),
     );
   }
@@ -139,9 +138,9 @@ function button(
   return element;
 }
 
-function text(tag: string, content: string, className: string): HTMLElement {
+function text(tag: string, content: string, className = ""): HTMLElement {
   const element = document.createElement(tag);
-  element.className = className;
+  if (className !== "") element.className = className;
   element.textContent = content;
   return element;
 }
