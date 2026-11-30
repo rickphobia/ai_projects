@@ -1,0 +1,138 @@
+# Unfinished Business
+
+A tracker for a dice game played in person, kept on one host's phone: it rolls the dice over one night of rounds, hides the host's secret changes, answers accusations, and reveals everything at the end. Live at `https://rickphobia.com/ai-projects/unfinished-business/`.
+
+## Status
+
+`in progress`: the walking skeleton (ticket 01). The page shows the title and the base night's settings; the board and the rules come in tickets 02 to 09 (`docs/tickets/`).
+
+## Requirements
+
+- Node.js 22.12 or newer (`.nvmrc` pins 22.22.0, the version CI and the deploy use) and npm
+- No accounts or API keys
+
+## Setup
+
+```bash
+cd projects/unfinished-business
+npm ci
+```
+
+There is no `.env` to fill in: the page reads no environment variables (see Configuration).
+
+## Run
+
+```bash
+npm run dev       # dev server with hot reload; open the URL it prints
+npm run build     # type check, then a static build in dist/
+npm run preview   # serve dist/ to try the build
+```
+
+To try it on a phone on the same network or tailnet, run `npm run dev -- --host` and open the "Network" URL it prints.
+
+## Test
+
+```bash
+npm run check     # lint, format check, type check and tests: the same as CI
+npm test          # tests only (Vitest)
+npx vitest run tests/config.test.ts   # one test file
+npm run format    # fix formatting
+```
+
+CI (`.github/workflows/unfinished-business.yml`) runs `npm run check`, `npm run build` and `shellcheck deploy/*.sh` on every push that touches this folder.
+
+## Deploy
+
+The page is a static site, served at `https://rickphobia.com/ai-projects/unfinished-business/` by nginx in Docker on the Beelink, with `~/homelab/html` as the site root. GitHub can't reach the home network, so the server pulls: you run one script there.
+
+`deploy/update-site.sh` fetches `main` into `~/homelab/dev/ai_projects`, builds in a pinned `node` Docker image (no Node install needed on the server), copies the result to `~/homelab/html/ai-projects/unfinished-business.new`, then renames it into place. The old build stays as `unfinished-business.previous`. If any step fails, the script exits non-zero, names the step, and the live site stays as it was. If `main` hasn't moved since the last deploy, it does nothing.
+
+### First-time setup (on the Beelink)
+
+Needs `git`, `docker` (your user can run it without sudo) and `flock` (part of `util-linux`, already on Ubuntu). The checkout in `~/homelab/dev/ai_projects` is shared with the other web projects; clone it only if it isn't there yet.
+
+```bash
+mkdir -p ~/homelab/dev && git clone https://github.com/rickphobia/ai_projects.git ~/homelab/dev/ai_projects
+```
+
+No nginx change is needed: `/ai-projects/` is already served from `~/homelab/html/ai-projects/` (see pawn-swarm's README, "Deploy").
+
+### Update
+
+```bash
+~/homelab/dev/ai_projects/projects/unfinished-business/deploy/update-site.sh
+```
+
+To rebuild even though `main` hasn't changed: `UNFINISHED_BUSINESS_FORCE=1 ~/homelab/dev/ai_projects/projects/unfinished-business/deploy/update-site.sh`.
+
+Settings (all optional, shown with defaults in `.env.example`) are environment variables: `UNFINISHED_BUSINESS_REPO_URL`, `UNFINISHED_BUSINESS_BRANCH`, `UNFINISHED_BUSINESS_SRC_DIR`, `UNFINISHED_BUSINESS_SITE_ROOT`, `UNFINISHED_BUSINESS_SITE_SUBPATH`, `UNFINISHED_BUSINESS_NODE_IMAGE`, `UNFINISHED_BUSINESS_FORCE`. The scripts do not read `.env`.
+
+### Roll back
+
+```bash
+~/homelab/dev/ai_projects/projects/unfinished-business/deploy/rollback.sh
+```
+
+Swaps `unfinished-business` and `unfinished-business.previous`. Run it again to undo. The next `update-site.sh` run builds the latest `main` again, so fix `main` first.
+
+### Check that it worked
+
+```bash
+curl -I https://rickphobia.com/ai-projects/unfinished-business/   # expect HTTP 200
+cat ~/homelab/dev/unfinished-business.deployed-commit   # the commit that is live
+```
+
+Then open the URL on a phone: a dark page titled "Unfinished Business" with three cards, and no sideways scrolling.
+
+### PR previews
+
+`scripts/try-pr.sh` (repo root) builds this project for PR previews on the Beelink (`npm ci && npm run build`, served from `dist/`). See "Previews on the Beelink" in `docs/workflow.md`.
+
+## Configuration
+
+No environment variables. The game's fixed settings live in `src/config.ts` and are checked once at startup; a bad edit shows a red error on the page and in the console naming the setting.
+
+| Setting | Base | Allowed |
+|---|---|---|
+| Dice | 16 | 2 to 40 |
+| Secret changes per round | 2 | 0 to the number of dice |
+| Minutes per round | 10 | 1 to 60 |
+| End time (minutes after 12:00am) | 360 (6:00am) | 1 to 720 (12:00pm) |
+| Start time | 0 (12:00am) | fixed |
+
+The deploy scripts read `UNFINISHED_BUSINESS_*` variables from the shell (see Deploy).
+
+## How it works
+
+- `index.html` loads `src/main.ts`, the entrypoint. It validates the config, then renders the first screen into `#app`. If startup fails, it shows the reason in `#startup-error` and logs it.
+- `src/config.ts` holds the base night and the allowed ranges (`docs/spec.md`, "Mod settings").
+- `src/adapters/dom-ui/` draws the screens with plain DOM calls (no UI framework). It holds no game rules.
+- `src/theme.css` holds every colour as a CSS custom property in `:root`; the rest of the CSS uses only those tokens.
+- The night rules (rolling, secret changes, accusations, undo) will live in a DOM-free night module, and saving in a `localStorage` adapter (`docs/spec.md`, "Implementation Decisions").
+
+## Folder layout
+
+```
+index.html                 page shell: title, error box, script tag
+src/
+  main.ts                  entrypoint: config, logger, first screen
+  config.ts                base night and allowed ranges, validated at startup
+  logger.ts                level-based console logger (the only file allowed to use console)
+  startup-error.ts         error for a page that can't start
+  theme.css                colour tokens and card styles
+  adapters/dom-ui/         screens drawn with plain DOM
+tests/                     Vitest tests, mirroring src/
+deploy/                    update-site.sh and rollback.sh for the Beelink
+docs/                      spec.md, tickets/
+GLOSSARY.md                the game's words
+```
+
+## Debugging
+
+- Logs go to the browser console, prefixed `[unfinished-business]`. Add `?debug=1` to the URL for debug-level logs; otherwise info and above.
+- A red box under the title means startup failed; the message names the cause (for example a config value out of range). The same message is in the console.
+- Deploy logs go to stderr with a UTC timestamp; a failure names the step it was on.
+
+## Decisions
+
+See `docs/decisions/` for why things are the way they are (none yet). The stack and design choices are in `docs/spec.md`, "Implementation Decisions".

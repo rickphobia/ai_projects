@@ -1,0 +1,40 @@
+name: unfinished-business
+
+on:
+  push:
+    paths:
+      - "projects/unfinished-business/**"
+      - ".github/workflows/unfinished-business.yml"
+  pull_request:
+    paths:
+      - "projects/unfinished-business/**"
+      - ".github/workflows/unfinished-business.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unfinished-business-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: projects/unfinished-business
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: projects/unfinished-business/.nvmrc
+          cache: npm
+          cache-dependency-path: projects/unfinished-business/package-lock.json
+      - run: npm ci
+      # Lint, format check, type check and tests; the list lives in package.json.
+      - run: npm run check
+      - run: npm run build
+      # The server deploy scripts. shellcheck comes preinstalled on the runner.
+      - run: shellcheck deploy/*.sh

@@ -76,5 +76,6 @@ Follow [`docs/new-project.md`](docs/new-project.md). It is ticket 01 of the proj
 | [duit-log](projects/duit-log) | Android money log that turns e-wallet payment notifications into sorted Income and Expenses, on the phone only | Kotlin, Jetpack Compose, SQLDelight, Android | in progress |
 | [against-all-tod](projects/against-all-tod) | Solo Tower Offense Defense: build a Maze, then switch sides and break it, on a Board that never resets | TypeScript, Vite, PixiJS | working |
 | [gloss](projects/gloss) | Android selection-menu helper that defines and explains words in the book open in Legado, using what the book has said so far | Kotlin, Jetpack Compose, Android | working |
+| [unfinished-business](projects/unfinished-business) | Phone tracker for an in-person dice game: rolls a night of rounds, hides the host's secret changes, answers accusations | TypeScript, Vite | in progress |
 
 Status values: `idea`, `in progress`, `working`, `abandoned`. Statuses checked 1 Nov 2026.
