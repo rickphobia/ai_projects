@@ -14,7 +14,8 @@ export type RuleErrorCode =
   | "already-eliminated"
   | "not-eliminated"
   | "no-such-die"
-  | "name-too-long";
+  | "name-too-long"
+  | "night-ended";
 
 export interface RuleError {
   readonly code: RuleErrorCode;

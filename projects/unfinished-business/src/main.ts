@@ -70,6 +70,7 @@ function start(): void {
   screen.className = "screen";
   root.append(screen);
 
+  const freshNight = (): Night => newNight(config);
   const saved = store.load();
   switch (saved.kind) {
     case "loaded":
@@ -77,15 +78,15 @@ function start(): void {
         rounds: saved.state.night.rounds.length,
         undoable: saved.state.earlier.length,
       });
-      runNight(screen, saved.state, store, logger);
+      runNight(screen, saved.state, store, logger, freshNight);
       break;
     case "none":
-      runNight(screen, withNoUndo(newNight(config)), store, logger);
+      runNight(screen, withNoUndo(freshNight()), store, logger, freshNight);
       break;
     case "unreadable":
       logger.warn("saved night unreadable", { code: saved.error.code });
       renderUnreadableSave(screen, saved.error.message, () => {
-        runNight(screen, withNoUndo(newNight(config)), store, logger);
+        runNight(screen, withNoUndo(freshNight()), store, logger, freshNight);
       });
       break;
   }

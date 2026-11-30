@@ -1,5 +1,6 @@
 import type { Logger } from "../../logger";
-import type { NightAction } from "../../night/night";
+import type { Night, NightAction } from "../../night/night";
+import { roundLog, summary } from "../../night/night-record";
 import { isEliminated, MAX_NAME_LENGTH } from "../../night/die-actions";
 import {
   board,
@@ -13,6 +14,7 @@ import {
   canUndo,
   type NightWithUndo,
   undo,
+  withNoUndo,
 } from "../../night/undo";
 import {
   type NightStore,
@@ -20,7 +22,9 @@ import {
 } from "../browser-storage/night-store";
 import { renderBoard } from "./board-screen";
 import { accusationAnswerLayer, changeSheetLayer, dieMenu } from "./die-sheets";
-import { renderNightOver } from "./night-over-screen";
+import { confirmSheet } from "./confirm-sheet";
+import { roundLogLayer } from "./round-log-screen";
+import { renderSummary } from "./summary-screen";
 
 const SAVE_FAILED_NOTICE =
   "This phone couldn't save the night. Keep this tab open: a reload would lose it.";
@@ -30,20 +34,25 @@ type Layer =
   | { readonly kind: "none" }
   | { readonly kind: "die-menu"; readonly position: number }
   | { readonly kind: "change-sheet"; readonly position: number }
-  | { readonly kind: "answer" };
+  | { readonly kind: "answer" }
+  | { readonly kind: "round-log" }
+  | { readonly kind: "confirm-end" }
+  | { readonly kind: "confirm-new-night" };
 
 const NO_LAYER: Layer = { kind: "none" };
 
 /**
  * Runs one night on the page: holds the current night and its undo stack, sends each tap to the night
  * module as an action, saves the result, and redraws. A refused action is logged and shown to the host; the night stays as it was.
- * A failed save is logged and shown too, but play goes on.
+ * A failed save is logged and shown too, but play goes on. An ended night shows the summary instead of the board.
  */
 export function runNight(
   screen: HTMLElement,
   firstState: NightWithUndo,
   store: NightStore,
   logger: Logger,
+  /** Makes a fresh night, for "New night" from the summary. */
+  freshNight: () => Night,
 ): void {
   let state = firstState;
   let layer: Layer = NO_LAYER;
@@ -51,6 +60,29 @@ export function runNight(
 
   const show = (): void => {
     const boardNotice = layer.kind === "none" ? notice : null;
+    if (state.night.ended) {
+      renderSummary(
+        screen,
+        summary(state.night),
+        {
+          onUndo: undoLast,
+          onNewNight: () => {
+            open({ kind: "confirm-new-night" });
+          },
+        },
+        boardNotice,
+      );
+    } else {
+      renderBoardScreen(boardNotice);
+    }
+    const overlay = layerElement();
+    if (overlay !== null) {
+      screen.append(overlay);
+      overlay.focus();
+    }
+  };
+
+  function renderBoardScreen(boardNotice: string | null): void {
     renderBoard(
       screen,
       state.night,
@@ -59,7 +91,15 @@ export function runNight(
           send({ kind: "roll" }, NO_LAYER);
         },
         onUndo: undoLast,
-        onEndNight: endNight,
+        onEndNight: () => {
+          send({ kind: "end-night" }, NO_LAYER);
+        },
+        onEndEarly: () => {
+          open({ kind: "confirm-end" });
+        },
+        onRoundLog: () => {
+          open({ kind: "round-log" });
+        },
         onDieTap: (position) => {
           open({ kind: "die-menu", position });
         },
@@ -70,12 +110,7 @@ export function runNight(
       boardNotice,
       canUndo(state),
     );
-    const overlay = layerElement();
-    if (overlay !== null) {
-      screen.append(overlay);
-      overlay.focus();
-    }
-  };
+  }
 
   function layerElement(): HTMLElement | null {
     switch (layer.kind) {
@@ -140,6 +175,25 @@ export function runNight(
         const answer = latestAccusation(state.night);
         return answer === null ? null : accusationAnswerLayer(answer, close);
       }
+      case "round-log":
+        return roundLogLayer(roundLog(state.night), close);
+      case "confirm-end":
+        return confirmSheet(
+          `End the night at ${clock(state.night).time}?`,
+          "End night",
+          {
+            onYes: () => {
+              send({ kind: "end-night" }, NO_LAYER);
+            },
+            onNo: close,
+          },
+        );
+      case "confirm-new-night":
+        return confirmSheet(
+          "Start a new night? This night is then gone.",
+          "New night",
+          { onYes: startFresh, onNo: close },
+        );
     }
   }
 
@@ -180,6 +234,9 @@ export function runNight(
     }
     state = result.state;
     // Positions only: what a die was changed to is the host's secret, even in the console.
+    if (action.kind === "end-night") {
+      logger.info("night over", { rounds: state.night.rounds.length });
+    }
     logger.debug(action.kind, {
       round: state.night.rounds.length,
       ...("position" in action ? { position: action.position } : {}),
@@ -203,9 +260,13 @@ export function runNight(
     show();
   }
 
-  function endNight(): void {
-    logger.info("night over", { rounds: state.night.rounds.length });
-    renderNightOver(screen);
+  /** Undo can't reach the old night from here: the summary asked first. */
+  function startFresh(): void {
+    logger.info("new night", { previousRounds: state.night.rounds.length });
+    state = withNoUndo(freshNight());
+    layer = NO_LAYER;
+    notice = save("new night");
+    show();
   }
 
   notice = save("start");

@@ -4,14 +4,14 @@
 
 **Blocked by:** 06
 
-**Status:** ready
+**Status:** done
 
 **Touches:** night, log-screen, summary-screen, board-screen
 
 **Effort:** low
 
-- [ ] Round log query and screen: time, each die's name and shown result, eliminated dice as out; never shows changes or accusations (tested)
-- [ ] End night action, from the last round's button or from the menu early ("End the night at 2:30am?"); disabled before the first roll; undoable
-- [ ] Summary query and screen: rounds oldest first with rolled and shown numbers, changes clearly marked; accusations (round, die, answer); eliminations and restores by round; totals of changes, accusations and accusations that caught a change (tested)
-- [ ] From the summary: Undo returns to the board; New night asks first
-- [ ] Replaces 02's "Night over" placeholder
+- [x] Round log query and screen: time, each die's name and shown result, eliminated dice as out; never shows changes or accusations (tested)
+- [x] End night action, from the last round's button or from the menu early ("End the night at 2:30am?"); disabled before the first roll; undoable
+- [x] Summary query and screen: rounds oldest first with rolled and shown numbers, changes clearly marked; accusations (round, die, answer); eliminations and restores by round; totals of changes, accusations and accusations that caught a change (tested)
+- [x] From the summary: Undo returns to the board; New night asks first
+- [x] Replaces 02's "Night over" placeholder

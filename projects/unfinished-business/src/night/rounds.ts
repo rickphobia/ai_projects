@@ -4,6 +4,7 @@ import {
   type RoundSchedule,
   roundStartMinute,
 } from "./clock-time";
+import type { DieFace } from "./dice-roll";
 import type { Night, RolledRound, SecretChange } from "./night";
 
 /** The parts of a night that fix its round times. */
@@ -30,4 +31,12 @@ export function changeFor(
   position: number,
 ): SecretChange | undefined {
   return round.changes.find((change) => change.position === position);
+}
+
+/** A die's number as the table saw it: the secret change if any, unmarked; null if it didn't roll. */
+export function shownResult(
+  round: RolledRound,
+  position: number,
+): DieFace | null {
+  return changeFor(round, position)?.face ?? round.results[position] ?? null;
 }

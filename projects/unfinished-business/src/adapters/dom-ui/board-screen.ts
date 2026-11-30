@@ -6,7 +6,11 @@ export interface BoardHandlers {
   readonly onRoll: () => void;
   /** Steps back the last action. */
   readonly onUndo: () => void;
+  /** The roll button after the last round: ends the night with no question. */
   readonly onEndNight: () => void;
+  /** The menu's early end: asks first. */
+  readonly onEndEarly: () => void;
+  readonly onRoundLog: () => void;
   /** A tap on a die: the public die menu (accuse, eliminate or restore, rename). */
   readonly onDieTap: (position: number) => void;
   /** A long press on a rolled die: the host's secret change sheet. */
@@ -49,6 +53,7 @@ export function renderBoard(
     diceGrid(night, handlers),
     button,
     undoButton,
+    menu(night, handlers),
   ];
   if (notice !== null) {
     const alert = document.createElement("p");
@@ -58,6 +63,28 @@ export function renderBoard(
     parts.push(alert);
   }
   screen.replaceChildren(...parts);
+}
+
+/** Less frequent steps, folded away so a slip can't reach them. End early is disabled before the first roll. */
+function menu(night: Night, handlers: BoardHandlers): HTMLElement {
+  const details = document.createElement("details");
+  details.className = "card board-menu";
+  const label = document.createElement("summary");
+  label.textContent = "Menu";
+  const roundLog = menuButton("Round log", handlers.onRoundLog);
+  const endEarly = menuButton("End night early", handlers.onEndEarly);
+  endEarly.disabled = night.rounds.length === 0;
+  details.append(label, roundLog, endEarly);
+  return details;
+}
+
+function menuButton(label: string, onClick: () => void): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className = "secondary-button";
+  element.textContent = label;
+  element.addEventListener("click", onClick);
+  return element;
 }
 
 function clockCard(night: Night): HTMLElement {
