@@ -1,5 +1,6 @@
 /**
- * Saves and loads the night in the browser's storage under one versioned key (docs/spec.md, "Storage adapter").
+ * Saves and loads the night and its undo stack in the browser's storage under one versioned key
+ * (docs/spec.md, "Storage adapter").
  * The night module never touches storage: the app shell calls save() after every action and load() at startup.
  * Loading checks the version and the night's shape, so a damaged or incompatible save gives a typed error
  * instead of a broken board.
@@ -12,14 +13,16 @@ import type {
   RolledRound,
   SecretChange,
 } from "../../night/night";
+import type { NightWithUndo } from "../../night/undo";
 
 /**
  * Bump when the saved shape changes; a save with an unknown version is refused, never guessed at.
  * Version 1 (ticket 03) had no secret changes or accusations, and versions 1 and 2 had no eliminations;
- * they still read, as rounds with none and every die on.
+ * they still read, as rounds with none and every die on. Versions 1 to 3 had no undo stack; they read with
+ * nothing to undo.
  */
-export const SAVE_VERSION = 3;
-const READABLE_VERSIONS: readonly unknown[] = [1, 2, SAVE_VERSION];
+export const SAVE_VERSION = 4;
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, SAVE_VERSION];
 
 /** The part of the Web Storage API the store uses, so tests can pass a fake. */
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
@@ -44,18 +47,19 @@ export class SaveFailedError extends Error {
 
 export type LoadResult =
   | { readonly kind: "none" }
-  | { readonly kind: "loaded"; readonly night: Night }
+  | { readonly kind: "loaded"; readonly state: NightWithUndo }
   | { readonly kind: "unreadable"; readonly error: SavedNightError };
 
 export interface NightStore {
   /** Throws SaveFailedError if the browser refuses the write. */
-  save(night: Night): void;
+  save(state: NightWithUndo): void;
   load(): LoadResult;
 }
 
 interface SavedFile {
   readonly version: number;
   readonly night: Night;
+  readonly earlier: readonly Night[];
 }
 
 export function createNightStore(
@@ -63,8 +67,8 @@ export function createNightStore(
   key: string,
 ): NightStore {
   return {
-    save(night) {
-      const file: SavedFile = { version: SAVE_VERSION, night };
+    save({ night, earlier }) {
+      const file: SavedFile = { version: SAVE_VERSION, night, earlier };
       try {
         storage.setItem(key, JSON.stringify(file));
       } catch (error) {
@@ -78,7 +82,7 @@ export function createNightStore(
       const text = storage.getItem(key);
       if (text === null) return { kind: "none" };
       try {
-        return { kind: "loaded", night: parseSave(text) };
+        return { kind: "loaded", state: parseSave(text) };
       } catch (error) {
         if (error instanceof SavedNightError) {
           return { kind: "unreadable", error };
@@ -89,7 +93,7 @@ export function createNightStore(
   };
 }
 
-function parseSave(text: string): Night {
+function parseSave(text: string): NightWithUndo {
   let file: unknown;
   try {
     file = JSON.parse(text);
@@ -103,7 +107,14 @@ function parseSave(text: string): Night {
       `The saved night is from a different version of the app (save version ${String(file.version)}, this app reads ${String(SAVE_VERSION)}).`,
     );
   }
-  return parseNight(file.night, file.version as number);
+  const version = file.version as number;
+  const night = parseNight(file.night, version);
+  if (version < 4) return { night, earlier: [] };
+  if (!Array.isArray(file.earlier)) throw damaged("the undo stack is missing");
+  const earlier = file.earlier.map((entry: unknown) =>
+    parseNight(entry, version),
+  );
+  return { night, earlier };
 }
 
 function parseNight(value: unknown, version: number): Night {

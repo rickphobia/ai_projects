@@ -1,5 +1,5 @@
 import type { Logger } from "../../logger";
-import { act, type Night, type NightAction } from "../../night/night";
+import type { NightAction } from "../../night/night";
 import { isEliminated, MAX_NAME_LENGTH } from "../../night/die-actions";
 import {
   board,
@@ -8,6 +8,12 @@ import {
   dieName,
   latestAccusation,
 } from "../../night/queries";
+import {
+  actWithUndo,
+  canUndo,
+  type NightWithUndo,
+  undo,
+} from "../../night/undo";
 import {
   type NightStore,
   SaveFailedError,
@@ -29,17 +35,17 @@ type Layer =
 const NO_LAYER: Layer = { kind: "none" };
 
 /**
- * Runs one night on the page: holds the current night, sends each tap to the night module as an action,
- * saves the result, and redraws. A refused action is logged and shown to the host; the night stays as it was.
+ * Runs one night on the page: holds the current night and its undo stack, sends each tap to the night
+ * module as an action, saves the result, and redraws. A refused action is logged and shown to the host; the night stays as it was.
  * A failed save is logged and shown too, but play goes on.
  */
 export function runNight(
   screen: HTMLElement,
-  firstNight: Night,
+  firstState: NightWithUndo,
   store: NightStore,
   logger: Logger,
 ): void {
-  let night = firstNight;
+  let state = firstState;
   let layer: Layer = NO_LAYER;
   let notice: string | null = null;
 
@@ -47,11 +53,12 @@ export function runNight(
     const boardNotice = layer.kind === "none" ? notice : null;
     renderBoard(
       screen,
-      night,
+      state.night,
       {
         onRoll: () => {
           send({ kind: "roll" }, NO_LAYER);
         },
+        onUndo: undoLast,
         onEndNight: endNight,
         onDieTap: (position) => {
           open({ kind: "die-menu", position });
@@ -61,6 +68,7 @@ export function runNight(
         },
       },
       boardNotice,
+      canUndo(state),
     );
     const overlay = layerElement();
     if (overlay !== null) {
@@ -77,15 +85,15 @@ export function runNight(
         const { position } = layer;
         return dieMenu(
           {
-            name: dieName(night, position),
-            canAccuse: board(night)[position]?.result != null,
-            eliminated: isEliminated(night, position),
+            name: dieName(state.night, position),
+            canAccuse: board(state.night)[position]?.result != null,
+            eliminated: isEliminated(state.night, position),
             maxNameLength: MAX_NAME_LENGTH,
           },
           {
             onAccuse: () => {
               // Before the first roll there is no round 1 yet; the night module refuses it in plain words.
-              const round = clock(night).roundNumber ?? 1;
+              const round = clock(state.night).roundNumber ?? 1;
               send({ kind: "accuse", round, position }, { kind: "answer" });
             },
             onEliminate: () => {
@@ -104,7 +112,7 @@ export function runNight(
       }
       case "change-sheet": {
         const { position } = layer;
-        const sheet = changeSheet(night, position);
+        const sheet = changeSheet(state.night, position);
         if (sheet === null) {
           return null;
         }
@@ -129,7 +137,7 @@ export function runNight(
         );
       }
       case "answer": {
-        const answer = latestAccusation(night);
+        const answer = latestAccusation(state.night);
         return answer === null ? null : accusationAnswerLayer(answer, close);
       }
     }
@@ -148,13 +156,13 @@ export function runNight(
   /** Returns a notice for the host if the save failed. */
   function save(after: string): string | null {
     try {
-      store.save(night);
+      store.save(state);
       return null;
     } catch (error) {
       if (!(error instanceof SaveFailedError)) throw error;
       logger.warn("save failed", {
         after,
-        round: night.rounds.length,
+        round: state.night.rounds.length,
         error: error.message,
       });
       return SAVE_FAILED_NOTICE;
@@ -163,17 +171,17 @@ export function runNight(
 
   /** Sends an action and saves; on success opens `next`, on a refusal stays where it was and shows why. */
   function send(action: NightAction, next: Layer): void {
-    const result = act(night, action);
+    const result = actWithUndo(state, action);
     if (!result.ok) {
       logger.warn(`${action.kind} refused`, { code: result.error.code });
       notice = result.error.message;
       show();
       return;
     }
-    night = result.night;
+    state = result.state;
     // Positions only: what a die was changed to is the host's secret, even in the console.
     logger.debug(action.kind, {
-      round: night.rounds.length,
+      round: state.night.rounds.length,
       ...("position" in action ? { position: action.position } : {}),
     });
     layer = next;
@@ -181,8 +189,22 @@ export function runNight(
     show();
   }
 
+  /** The board disables Undo when there is nothing to undo, so a null here is only a stale tap. */
+  function undoLast(): void {
+    const previous = undo(state);
+    if (previous === null) return;
+    state = previous;
+    logger.debug("undo", {
+      round: state.night.rounds.length,
+      undoLeft: state.earlier.length,
+    });
+    layer = NO_LAYER;
+    notice = save("undo");
+    show();
+  }
+
   function endNight(): void {
-    logger.info("night over", { rounds: night.rounds.length });
+    logger.info("night over", { rounds: state.night.rounds.length });
     renderNightOver(screen);
   }
 

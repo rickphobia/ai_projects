@@ -8,6 +8,7 @@ import { renderUnreadableSave } from "./adapters/dom-ui/unreadable-save-screen";
 import { type Config, GAME_CONFIG, loadConfig } from "./config";
 import { createConsoleLogger, logLevelFromQuery } from "./logger";
 import { defaultDieNames, type Night, startNight } from "./night/night";
+import { withNoUndo } from "./night/undo";
 import { StartupError } from "./startup-error";
 
 const logger = createConsoleLogger(logLevelFromQuery(window.location.search));
@@ -72,16 +73,19 @@ function start(): void {
   const saved = store.load();
   switch (saved.kind) {
     case "loaded":
-      logger.info("night loaded", { rounds: saved.night.rounds.length });
-      runNight(screen, saved.night, store, logger);
+      logger.info("night loaded", {
+        rounds: saved.state.night.rounds.length,
+        undoable: saved.state.earlier.length,
+      });
+      runNight(screen, saved.state, store, logger);
       break;
     case "none":
-      runNight(screen, newNight(config), store, logger);
+      runNight(screen, withNoUndo(newNight(config)), store, logger);
       break;
     case "unreadable":
       logger.warn("saved night unreadable", { code: saved.error.code });
       renderUnreadableSave(screen, saved.error.message, () => {
-        runNight(screen, newNight(config), store, logger);
+        runNight(screen, withNoUndo(newNight(config)), store, logger);
       });
       break;
   }

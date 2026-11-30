@@ -4,14 +4,14 @@
 
 **Blocked by:** 03, 05
 
-**Status:** ready
+**Status:** done
 
 **Touches:** night, storage, board-screen
 
 **Effort:** medium
 
-- [ ] Undo keeps whole earlier nights on a stack (one per action), capped at the last 500 actions; tested at the cap
-- [ ] Undo of each kind of action restores the night exactly (tested per action)
-- [ ] Undo then roll repeats the round's numbers (tested)
-- [ ] The undo stack is saved and loaded with the night by the storage adapter; old saves without a stack still load
-- [ ] Undo is disabled when there's nothing to undo; there is no redo
+- [x] Undo keeps whole earlier nights on a stack (one per action), capped at the last 500 actions; tested at the cap
+- [x] Undo of each kind of action restores the night exactly (tested per action)
+- [x] Undo then roll repeats the round's numbers (tested)
+- [x] The undo stack is saved and loaded with the night by the storage adapter; old saves without a stack still load
+- [x] Undo is disabled when there's nothing to undo; there is no redo

@@ -11,8 +11,15 @@ import {
   act,
   defaultDieNames,
   type Night,
+  type NightAction,
   startNight,
 } from "../../../src/night/night";
+import {
+  actWithUndo,
+  type NightWithUndo,
+  UNDO_LIMIT,
+  withNoUndo,
+} from "../../../src/night/undo";
 
 const KEY = "test/night";
 
@@ -59,6 +66,17 @@ function withChangeAndAccusation(night: Night): Night {
   return current;
 }
 
+function playWithUndo(
+  state: NightWithUndo,
+  ...actions: NightAction[]
+): NightWithUndo {
+  return actions.reduce((current, action) => {
+    const result = actWithUndo(current, action);
+    if (!result.ok) throw new Error(result.error.message);
+    return result.state;
+  }, state);
+}
+
 function unreadableCode(storage: KeyValueStorage): string {
   const result = createNightStore(storage, KEY).load();
   if (result.kind !== "unreadable") throw new Error(`got ${result.kind}`);
@@ -77,11 +95,11 @@ describe("night store", () => {
     const storage = fakeStorage();
     const night = nightAfterRolls(5);
 
-    createNightStore(storage, KEY).save(night);
+    createNightStore(storage, KEY).save(withNoUndo(night));
 
     expect(createNightStore(storage, KEY).load()).toEqual({
       kind: "loaded",
-      night,
+      state: withNoUndo(night),
     });
   });
 
@@ -89,11 +107,11 @@ describe("night store", () => {
     const storage = fakeStorage();
     const night = withChangeAndAccusation(nightAfterRolls(2));
 
-    createNightStore(storage, KEY).save(night);
+    createNightStore(storage, KEY).save(withNoUndo(night));
 
     expect(createNightStore(storage, KEY).load()).toEqual({
       kind: "loaded",
-      night,
+      state: withNoUndo(night),
     });
   });
 
@@ -111,13 +129,87 @@ describe("night store", () => {
       night = result.night;
     }
 
-    createNightStore(storage, KEY).save(night);
+    createNightStore(storage, KEY).save(withNoUndo(night));
 
     expect(night.rounds[1]?.results[0]).toBeNull();
     expect(createNightStore(storage, KEY).load()).toEqual({
       kind: "loaded",
-      night,
+      state: withNoUndo(night),
     });
+  });
+
+  it("round-trips the undo stack with the night", () => {
+    const storage = fakeStorage();
+    const state = playWithUndo(
+      withNoUndo(nightAfterRolls(0)),
+      { kind: "roll" },
+      { kind: "set-change", round: 1, position: 2, face: 6 },
+      { kind: "accuse", round: 1, position: 2 },
+      { kind: "eliminate", position: 3 },
+      { kind: "rename", position: 0, name: "Lucky" },
+    );
+
+    createNightStore(storage, KEY).save(state);
+
+    expect(state.earlier).toHaveLength(5);
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      state,
+    });
+  });
+
+  it(`round-trips a full undo stack of ${String(UNDO_LIMIT)} nights`, () => {
+    const storage = fakeStorage();
+    let state = withNoUndo(nightAfterRolls(0));
+    for (let step = 0; step <= UNDO_LIMIT; step++) {
+      state = playWithUndo(state, {
+        kind: "rename",
+        position: 0,
+        name: `Name ${String(step)}`,
+      });
+    }
+
+    createNightStore(storage, KEY).save(state);
+
+    expect(state.earlier).toHaveLength(UNDO_LIMIT);
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      state,
+    });
+  });
+
+  it("reads a version 3 save, from before undo, with nothing to undo", () => {
+    const storage = fakeStorage();
+    const night = withChangeAndAccusation(nightAfterRolls(2));
+    storage.setItem(KEY, JSON.stringify({ version: 3, night }));
+
+    expect(createNightStore(storage, KEY).load()).toEqual({
+      kind: "loaded",
+      state: withNoUndo(night),
+    });
+  });
+
+  it("calls a save with no undo stack damaged", () => {
+    const storage = fakeStorage();
+    storage.setItem(
+      KEY,
+      JSON.stringify({ version: SAVE_VERSION, night: nightAfterRolls(1) }),
+    );
+    expect(unreadableCode(storage)).toBe("damaged");
+  });
+
+  it("calls a save with a damaged night in the undo stack damaged", () => {
+    const storage = fakeStorage();
+    const night = nightAfterRolls(1);
+    storage.setItem(
+      KEY,
+      JSON.stringify({
+        version: SAVE_VERSION,
+        night,
+        earlier: [{ ...night, seed: "x" }],
+      }),
+    );
+    expect(unreadableCode(storage)).toBe("damaged");
   });
 
   it("reads a version 2 save, from before eliminations, with every die on", () => {
@@ -132,7 +224,7 @@ describe("night store", () => {
 
     expect(createNightStore(storage, KEY).load()).toEqual({
       kind: "loaded",
-      night,
+      state: withNoUndo(night),
     });
   });
 
@@ -145,7 +237,7 @@ describe("night store", () => {
     };
     storage.setItem(
       KEY,
-      JSON.stringify({ version: SAVE_VERSION, night: broken }),
+      JSON.stringify({ version: SAVE_VERSION, night: broken, earlier: [] }),
     );
 
     const loaded = createNightStore(storage, KEY).load();
@@ -164,7 +256,7 @@ describe("night store", () => {
 
     expect(createNightStore(storage, KEY).load()).toEqual({
       kind: "loaded",
-      night,
+      state: withNoUndo(night),
     });
   });
 
@@ -211,6 +303,7 @@ describe("night store", () => {
       JSON.stringify({
         version: SAVE_VERSION,
         night: { ...night, rounds: [round] },
+        earlier: [],
       }),
     );
     expect(unreadableCode(storage)).toBe("damaged");
@@ -229,7 +322,7 @@ describe("night store", () => {
     const broken = { ...night, rounds: [{ results }] };
     storage.setItem(
       KEY,
-      JSON.stringify({ version: SAVE_VERSION, night: broken }),
+      JSON.stringify({ version: SAVE_VERSION, night: broken, earlier: [] }),
     );
     expect(unreadableCode(storage)).toBe("damaged");
   });
@@ -251,7 +344,7 @@ describe("night store", () => {
       },
     };
     expect(() => {
-      createNightStore(storage, KEY).save(nightAfterRolls(0));
+      createNightStore(storage, KEY).save(withNoUndo(nightAfterRolls(0)));
     }).toThrow(SaveFailedError);
   });
 });
