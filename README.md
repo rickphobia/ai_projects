@@ -41,7 +41,7 @@ Start Claude Code at the repo root, locally or in the cloud (claude.ai/code, whi
 
 The rules are shared; the code is not. Like a company handbook that every team follows, while each team keeps its own codebase.
 
-A session started inside a project folder would also load that project's own `CLAUDE.md` and `.mcp.json`; no project has either yet (checked 1 Nov 2026). It reads `.claude/settings.json` (the guardrails: no reading `.env`, ask before force-pushes and `rm -rf`) only from the folder it starts in, so each project keeps a copy of the root one.
+A session started inside a project folder would also load that project's own `CLAUDE.md` and `.mcp.json`; no project has either yet (checked 1 Nov 2026). It reads `.claude/settings.json` (the guardrails: no reading `.env`, ask before force-pushes and `rm -rf`) only from the folder it starts in, so each project keeps a copy of the root one. The root one also runs `.claude/hooks/guard.sh`, which only a session started at the root gets (see "Guardrails" in `docs/workflow.md`).
 
 **Two local sessions at once** (on the Beelink) must not share a checkout, or they switch branches under each other. Start the second one from the repo root in its own worktree:
 

@@ -47,6 +47,10 @@ Covers: `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
 
 - **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the Beelink serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the Beelink link should win (doc-audit).
 
+### What protects `main` › Guardrails
+
+- **2026-12-12: adds the guard hook and `.env`-free worktrees.** Was "`.claude/settings.json` … blocks reading `.env` files and asks before force-pushes, …", and `.worktreeinclude` copied `**/.env` into every agent worktree. Why: sessions run in auto mode, and the only guard was a deny rule on the Read tool, which does not stop `cat .env` through Bash. The hook adds that tripwire and keeps sessions off the repo's own tooling unless their task is the tooling (plan task AI-02).
+
 ### Keeping token use down
 
 - **2026-11-01: lists the agent exceptions.** Was "The `fact-finder` lookups above are the one exception." Why: see `CLAUDE.md` › Keep dev cost low.
