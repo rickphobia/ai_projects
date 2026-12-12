@@ -5,9 +5,9 @@
 # Usage: scripts/docker-smoke-test.sh   (run from projects/court-booker)
 set -euo pipefail
 
-# settings.sh stops unless the server's settings are set; this test only uses its DATA_MOUNT, so
-# placeholders do. It never deploys.
-SCRIPT_NAME=docker-smoke-test AI_PROJECTS_SERVER_ROOT=/unused AI_PROJECTS_DOCKER_NETWORK=unused
+# settings.sh stops unless the server's settings are set and valid (the root must be an existing
+# folder); this test only uses its DATA_MOUNT, so placeholders do. It never deploys or writes there.
+SCRIPT_NAME=docker-smoke-test AI_PROJECTS_SERVER_ROOT="${TMPDIR:-/tmp}" AI_PROJECTS_DOCKER_NETWORK=unused
 # shellcheck source=deploy/settings.sh
 source deploy/settings.sh
 

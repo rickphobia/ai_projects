@@ -8,13 +8,10 @@ BRANCH="${RSS_NEWS_BRANCH:-main}"
 # holding the deploy checkout (dev/ai_projects), env files (env/) and data folders (data/), and
 # AI_PROJECTS_DOCKER_NETWORK, the Docker network nginx is on, come from the environment or from
 # KEY=value lines in ~/.config/ai_projects/server.env; see "Deploy" in the README.
-SERVER_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/ai_projects/server.env"
-if [ -f "$SERVER_ENV" ]; then
-  while IFS='=' read -r name value || [ -n "$name" ]; do
-    value=${value%\"} && value=${value#\"}
-    case "$name" in AI_PROJECTS_*) [ -n "${!name:-}" ] || export "$name=$value" ;; esac
-  done <"$SERVER_ENV"
-fi
+# deploy/server-env.sh reads them and stops on any value it doesn't fully understand.
+# shellcheck source=deploy/server-env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/server-env.sh"
+load_server_env
 SRC_DIR="${RSS_NEWS_SRC_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects}}"
 ENV_FILE="${RSS_NEWS_ENV_FILE:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/env/rss-news.env}}"
 DATA_DIR="${RSS_NEWS_DATA_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/data/rss-news}}"

@@ -6,13 +6,10 @@ set -euo pipefail
 # Where things live on the server isn't in this public repo. AI_PROJECTS_SERVER_ROOT, the folder
 # holding the site root (html/) and the deploy checkout (dev/ai_projects), comes from the
 # environment or from KEY=value lines in ~/.config/ai_projects/server.env; see "Deploy" in the README.
-SERVER_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/ai_projects/server.env"
-if [ -f "$SERVER_ENV" ]; then
-  while IFS='=' read -r name value || [ -n "$name" ]; do
-    value=${value%\"} && value=${value#\"}
-    case "$name" in AI_PROJECTS_*) [ -n "${!name:-}" ] || export "$name=$value" ;; esac
-  done <"$SERVER_ENV"
-fi
+# deploy/server-env.sh reads them and stops on any value it doesn't fully understand.
+# shellcheck source=deploy/server-env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/server-env.sh"
+load_server_env
 SRC_DIR="${UNFINISHED_BUSINESS_SRC_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects}}"
 SITE_ROOT="${UNFINISHED_BUSINESS_SITE_ROOT:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/html}}"
 if [ -z "$SRC_DIR" ] || [ -z "$SITE_ROOT" ]; then
