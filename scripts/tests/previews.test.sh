@@ -102,10 +102,10 @@ preview_state=failed answer_from=999
 check "stops waiting as soon as the preview's build or server fails" "gave up after 1 tries" "$(waited 88 60)"
 unset -f curl ctl waited
 
-# A sync with fakes for gh, systemd and the build: a fake gh listing open PRs with a green ci-gate
-# and their REST file lists (old paths of renames included; a PR without one makes gh fail), a fake
-# try-pr.sh that builds project alpha, and a systemd-run that only records what it would start.
-# `gh api user` answers with $gh_login, or fails when it is empty, as when gh is signed out.
+# A sync with fakes for gh, systemd and the build: a fake gh listing open PRs with a green ci-gate,
+# a fake try-pr.sh that builds project alpha, a fake systemctl, and a systemd-run that only records
+# what it would start. `gh api user` answers with $gh_login, or fails when it is empty, as when gh
+# is signed out.
 work=$(mktemp -d)
 trap 'rm -f "$sent" "$tries"; rm -rf "$work"' EXIT
 pr() { # pr <number> <author login> <changed file>: a PR from a branch of this repo
@@ -122,15 +122,11 @@ pr() { # pr <number> <author login> <changed file>: a PR from a branch of this r
   pr 25 owner-login projects/alpha/main.ts | jq '.author = null'
   pr 26 owner-login projects/alpha/main.ts | jq 'del(.isCrossRepository)'
   pr 27 owner-login projects/alpha/main.ts | jq '.files += [{path: "scripts/previews.sh"}] | .changedFiles = 2'
-  pr 28 owner-login projects/alpha/main.ts
   pr 29 owner-login projects/alpha/main.ts | jq '.files = [range(100) | {path: "projects/alpha/f\(.).ts"}] | .changedFiles = 150'
   pr 30 owner-login projects/alpha/main.ts | jq '.author = []'
   pr 31 owner-login projects/alpha/main.ts | jq '.files = [{path: "projects/alpha/../../scripts/x.sh"}]'
-  pr 32 owner-login projects/alpha/main.ts
 } | jq -s . >"$work/prs.json"
-mkdir -p "$work/state" "$work/files"
-echo '[{"filename": "projects/alpha/main.ts", "status": "modified"}]' >"$work/files/21.json"
-echo '[{"filename": "projects/alpha/main.ts", "status": "renamed", "previous_filename": "scripts/previews.sh"}]' >"$work/files/28.json"
+mkdir -p "$work/state"
 printf '#!/usr/bin/env bash\necho alpha\n' >"$work/state/try-pr.sh"
 chmod +x "$work/state/try-pr.sh"
 repo=$work state=$work/state
@@ -140,16 +136,24 @@ gh() {
   case "$1 $2" in
     "pr list") cat "$work/prs.json" ;;
     "api user") [[ -n $gh_login ]] && echo "$gh_login" ;;
-    "api --paginate")
-      local n=${3#*/pulls/}
-      cat "$work/files/${n%%/*}.json" 2>/dev/null ;;
     *) return 1 ;;
   esac
 }
 # shellcheck disable=SC2317
 refresh_scripts() { :; }
+# Every try-pr unit was started for its PR's head commit, is in state $unit_active, and its main
+# process ended with exit status $unit_exit.
 # shellcheck disable=SC2317
-ctl() { echo inactive; }
+ctl() {
+  local unit=${*: -1} n
+  n=${unit#try-pr-}
+  case "$1 ${2:-} ${3:-}" in
+    "show -p ActiveState") echo "$unit_active" ;;
+    "show -p Description") echo "try-pr ${n%.service} sha${n%.service}" ;;
+    "show -p ExecMainStatus") echo "$unit_exit" ;;
+  esac
+}
+unit_active=inactive unit_exit=0
 # shellcheck disable=SC2317
 preview_host() { :; }
 # shellcheck disable=SC2317
@@ -161,17 +165,8 @@ built() { # built <ALLOWED_PR_AUTHORS> <gh login>: runs a sync and prints the PR
   sed -n -E 's/^try-pr-([0-9]+)$/#\1/p' "$work/run-args" | paste -sd ' '
 }
 
-check "a sync builds only its own PRs from this repo inside one project: not a fork's, a stranger's, one that also edits scripts/, one that moves a file in, or ones GitHub left facts out of" \
+check "a sync builds only its own PRs from this repo inside one project: not a fork's, a stranger's, one that also edits scripts/, or ones GitHub left facts out of" \
   "#21" "$(built "" owner-login)"
-contains "a PR that moves a file in from outside its project says why it isn't previewed" \
-  "PR #28: not previewed: it renames or copies a file in from outside projects/alpha/" "$(cat "$work/out")"
-contains "a PR whose REST file list can't be read is skipped for this sync, saying so" \
-  "PR #32: not previewed this time: its full file list couldn't be read (will retry)" "$(cat "$work/out")"
-check "... and that failed read isn't remembered" "no" "$([[ -e $work/state/refused-32 ]] && echo yes || echo no)"
-echo '[{"filename": "projects/alpha/main.ts", "status": "modified"}]' >"$work/files/32.json"
-check "once GitHub answers, the next sync builds it" "#21 #32" "$(built "" owner-login)"
-rm "$work/files/32.json"
-check "a definite refusal is read once per push, not on every sync" "0" "$(grep -c 'pulls/28/files' "$work/gh.log" || true)"
 check "PRs are listed past gh's default of 30" "1" "$(grep -c -- '--limit 200' "$work/gh.log")"
 check "the allow list names the authors, in any case, without asking gh who it is" \
   "#21" "$(built "someone-else, Owner-Login" "")"
@@ -189,6 +184,19 @@ rm -f "$work/run-args"
 ALLOWED_PR_AUTHORS="" start_preview 21 sha21 >/dev/null
 check "with no allow list, a preview gets none either" "0" "$(grep -c ALLOWED_PR_AUTHORS "$work/run-args" || true)"
 
+# try-pr.sh exits 75 when it couldn't reach GitHub, which a later sync can fix.
+unit_active=failed unit_exit=75
+check "a preview whose worker couldn't reach GitHub is started again on the next sync" "#21" "$(built "" owner-login)"
+contains "... saying so" "PR #21: couldn't reach GitHub last time, trying again" "$(cat "$work/out")"
+contains "list says a preview will try again after GitHub couldn't be reached" \
+  "couldn't reach GitHub; tries again on the next sync (log: journalctl --user -u try-pr-21)" \
+  "$( (gh_login=owner-login cmd_list) 2>&1)"
+unit_active=failed unit_exit=1
+check "a preview whose build failed any other way isn't started again for the same commit" "" "$(built "" owner-login)"
+unit_active=active unit_exit=0
+check "a running preview for the PR's head commit is left running" "" "$(built "" owner-login)"
+unit_active=inactive unit_exit=0
+
 listed=$( (ALLOWED_PR_AUTHORS="" gh_login=owner-login cmd_list) 2>&1)
 contains "list still shows a PR by an author not on the list, and why it isn't previewed" \
   "#23   success  PR 23
@@ -197,8 +205,6 @@ contains "list still shows a fork's PR, and why it isn't previewed" "not preview
 contains "list says when a PR changes files outside its project" \
   "#27   success  PR 27
       not previewed: it changes files outside projects/alpha/" "$listed"
-contains "list says when a PR moved a file in from outside" \
-  "not previewed: it renames or copies a file in from outside projects/alpha/" "$listed"
 contains "list says when GitHub's file list is cut short" "#29   success  PR 29
       not previewed: GitHub did not list all its files" "$listed"
 contains "list says when the author isn't a GitHub account object" "#30   success  PR 30

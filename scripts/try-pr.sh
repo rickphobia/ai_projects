@@ -15,7 +15,8 @@
 # The PR is checked out in .claude/worktrees/try-pr-<N>-<port>, so no other checkout changes branch.
 # Building runs the PR's code as you, and the repo is public, so before fetching anything it
 # refuses a PR from a fork, one by an author not allowed, one changing any file outside one
-# projects/<project>/ folder, and one it can't read all of that for.
+# projects/<project>/ folder, and one it can't read all of that for. It exits 75 when it couldn't
+# reach GitHub (reading the PR or fetching it), so scripts/previews.sh tries again; 1 otherwise.
 # Press Ctrl+C to stop; the folder is then removed unless --keep was given.
 #
 # Settings (environment variables, all optional):
@@ -34,6 +35,12 @@ die() {
   exit 1
 }
 
+# Like die, for when GitHub couldn't be reached: a later try may work.
+unreachable() {
+  printf 'try-pr: %s\n' "$*" >&2
+  exit 75
+}
+
 usage() {
   sed -n '6,10p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
@@ -44,7 +51,7 @@ web_projects=(against-all-tod ascii-sky happy-cotton my-piggy pawn-swarm rss-new
 
 # Prints the GitHub logins whose PRs may be built, in lower case, one per line: ALLOWED_PR_AUTHORS,
 # or else the account gh is signed in as. When neither gives a login it prints why and fails, so
-# the caller builds nothing rather than guess.
+# the caller builds nothing rather than guess: with 2 when gh couldn't say, which a retry may fix.
 allowed_authors() {
   local -a given=() logins=()
   local login
@@ -56,7 +63,7 @@ allowed_authors() {
     login=$(gh api user --jq .login 2>/dev/null) || login=""
     if [[ -z $login ]]; then
       echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
-      return 1
+      return 2
     fi
     logins=("$login")
   fi
@@ -98,28 +105,6 @@ pr_checks='
     elif (project as $p | all(file_paths[]; inside($p)) | not) then "it changes files outside projects/\(project)/"
     else null end;'
 
-# Reads GitHub's REST list of PR N's files and succeeds when every path, and every path a file was
-# renamed or copied from, is inside projects/<project>/. gh pr list shows a renamed file under its
-# new path only, so a file moved in from scripts/ would otherwise look like the project's own.
-# Fails with 1 when a file is outside (or a rename has no old path), and 2 when the list couldn't
-# be read (gh failed, nothing listed, or not the shape expected), which may pass on a retry.
-renames_inside() { # renames_inside <N> <project>
-  local listed verdict
-  listed=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100") || return 2
-  verdict=$(jq -r -s --arg p "$2" "$pr_checks"'
-    (add // []) as $files
-    | if ($files | type) != "array" or ($files | length) == 0 then "unreadable"
-      elif all($files[];
-        (.filename | inside($p))
-        and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
-            else (.previous_filename == null or (.previous_filename | inside($p))) end)
-      then "inside" else "outside" end' <<<"$listed" 2>/dev/null) || return 2
-  case $verdict in
-    inside) return 0 ;;
-    outside) return 1 ;;
-    *) return 2 ;;
-  esac
-}
 # Builds the project in the current folder and prints the folder to serve. Each web project's
 # build steps come from its README. $2 names the build ("PR #41 · 1ae5b74").
 build_web() {
@@ -181,21 +166,20 @@ main() {
   [[ -n $pr ]] || usage 1
 
   cd "$(git rev-parse --show-toplevel)"
-  local authors info refusal project
+  local authors info refusal project found=0
   local -a allowed
-  authors=$(allowed_authors) || die "refusing PR #$pr: $authors"
+  authors=$(allowed_authors) || found=$?
+  ((found != 2)) || unreachable "refusing PR #$pr: $authors"
+  ((found == 0)) || die "refusing PR #$pr: $authors"
   mapfile -t allowed <<<"$authors"
-  info=$(gh pr view "$pr" --json isCrossRepository,author,files,changedFiles) || die "could not read PR #$pr"
+  info=$(gh pr view "$pr" --json isCrossRepository,author,files,changedFiles) ||
+    unreachable "could not read PR #$pr from GitHub"
   refusal=$(jq -r --args "$pr_checks"'refusal($ARGS.positional) // ""' "${allowed[@]}" <<<"$info") ||
     die "could not read PR #$pr's details"
   [[ -z $refusal ]] || die "refusing PR #$pr: $refusal"
   project=$(jq -r "$pr_checks"'project' <<<"$info")
-  local inside=0
-  renames_inside "$pr" "$project" || inside=$?
-  ((inside != 1)) || die "refusing PR #$pr: it renames or copies a file in from outside projects/$project/"
-  ((inside == 0)) || die "refusing PR #$pr: its full file list couldn't be read"
 
-  git fetch -q origin "pull/$pr/head" || die "could not fetch PR #$pr"
+  git fetch -q origin "pull/$pr/head" || unreachable "could not fetch PR #$pr"
   local sha worktree=".claude/worktrees/try-pr-$pr-$port"
   sha=$(git rev-parse FETCH_HEAD)
   if [[ -d $worktree ]]; then

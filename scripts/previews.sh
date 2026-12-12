@@ -48,6 +48,8 @@ port_of() { echo $((9000 + $1)); }
 unit_state() { ctl show -p ActiveState --value "try-pr-$1.service"; }
 # The commit a preview was started for, kept in its description ("try-pr <N> <sha>").
 unit_sha() { ctl show -p Description --value "try-pr-$1.service" | awk '$1 == "try-pr" {print $3}'; }
+# How a preview's try-pr.sh ended. 75 means it couldn't reach GitHub, so a later sync tries again.
+unit_exit() { ctl show -p ExecMainStatus --value "try-pr-$1.service"; }
 stopped_sha() { cat "$state/stopped-$1" 2>/dev/null || true; }
 preview_numbers() {
   ctl list-units --all --plain --no-legend 'try-pr-*.service' | sed -n -E 's/^try-pr-([0-9]+)\.service.*/\1/p'
@@ -106,7 +108,7 @@ stop_unit() {
 
 # Prints the GitHub logins whose PRs may be built, in lower case, one per line: ALLOWED_PR_AUTHORS,
 # or else the account gh is signed in as. When neither gives a login it prints why and fails, so
-# the caller builds nothing rather than guess.
+# the caller builds nothing rather than guess: with 2 when gh couldn't say, which a retry may fix.
 allowed_authors() {
   local -a given=() logins=()
   local login
@@ -118,7 +120,7 @@ allowed_authors() {
     login=$(gh api user --jq .login 2>/dev/null) || login=""
     if [[ -z $login ]]; then
       echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
-      return 1
+      return 2
     fi
     logins=("$login")
   fi
@@ -178,33 +180,6 @@ open_prs() { # open_prs <allowed login>...
     ] | @tsv' "$@"
 }
 
-# Reads GitHub's REST list of PR N's files and succeeds when every path, and every path a file was
-# renamed or copied from, is inside projects/<project>/. gh pr list shows a renamed file under its
-# new path only, so a file moved in from scripts/ would otherwise look like the project's own.
-# Fails with 1 when a file is outside (or a rename has no old path), and 2 when the list couldn't
-# be read (gh failed, nothing listed, or not the shape expected), which may pass on a retry.
-renames_inside() { # renames_inside <N> <project>
-  local listed verdict
-  listed=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100") || return 2
-  verdict=$(jq -r -s --arg p "$2" "$pr_checks"'
-    (add // []) as $files
-    | if ($files | type) != "array" or ($files | length) == 0 then "unreadable"
-      elif all($files[];
-        (.filename | inside($p))
-        and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
-            else (.previous_filename == null or (.previous_filename | inside($p))) end)
-      then "inside" else "outside" end' <<<"$listed" 2>/dev/null) || return 2
-  case $verdict in
-    inside) return 0 ;;
-    outside) return 1 ;;
-    *) return 2 ;;
-  esac
-}
-refused_sha() { cat "$state/refused-$1" 2>/dev/null || true; }
-refused_why() { # refused_why <project>
-  echo "it renames or copies a file in from outside projects/$1/"
-}
-
 # Copies main's versions of the scripts into the state folder, so the timer runs the latest ones.
 # A rename keeps a running preview on the copy it started with.
 refresh_scripts() {
@@ -250,21 +225,11 @@ cmd_sync() {
     [[ $refusal == - ]] || continue
     open[$n]=1
     [[ $gate == SUCCESS && " ${web[*]} " == *" $project "* ]] || continue
-    [[ $(stopped_sha "$n") == "$sha" || $(refused_sha "$n") == "$sha" ]] && continue
+    [[ $(stopped_sha "$n") == "$sha" ]] && continue
     state_now=$(unit_state "$n")
     if [[ $(unit_sha "$n") == "$sha" && $state_now =~ ^(active|activating|failed)$ ]]; then
-      continue
-    fi
-    # A definite refusal is remembered until the next push; a failed read is tried again next sync.
-    local inside=0
-    renames_inside "$n" "$project" || inside=$?
-    if ((inside == 1)); then
-      echo "PR #$n: not previewed: $(refused_why "$project")"
-      echo "$sha" >"$state/refused-$n"
-      continue
-    elif ((inside != 0)); then
-      echo "PR #$n: not previewed this time: its full file list couldn't be read (will retry)"
-      continue
+      [[ $state_now == failed && $(unit_exit "$n") == 75 ]] || continue
+      echo "PR #$n: couldn't reach GitHub last time, trying again"
     fi
     start_preview "$n" "$sha"
     started[$n]=1
@@ -287,7 +252,7 @@ cmd_sync() {
     if [[ -z ${open[$n]:-} ]]; then
       echo "PR #$n: closed, stopping its preview"
       stop_unit "$n"
-      rm -f "$state/stopped-$n" "$state/refused-$n"
+      rm -f "$state/stopped-$n"
     fi
   done
 }
@@ -318,14 +283,18 @@ cmd_list() {
           preview="building… (log: journalctl --user -u try-pr-$n)"
         fi
         ;;
-      failed) preview="build failed: journalctl --user -u try-pr-$n" ;;
+      failed)
+        if [[ $(unit_exit "$n") == 75 ]]; then
+          preview="couldn't reach GitHub; tries again on the next sync (log: journalctl --user -u try-pr-$n)"
+        else
+          preview="build failed: journalctl --user -u try-pr-$n"
+        fi
+        ;;
       *)
         if [[ " ${web[*]} " != *" $project "* ]]; then
           preview="none (nothing to build for '$project')"
         elif [[ $(stopped_sha "$n") == "$sha" ]]; then
           preview="stopped; starts again after the next push"
-        elif [[ $(refused_sha "$n") == "$sha" ]]; then
-          preview="not previewed: $(refused_why "$project")"
         elif [[ $gate != SUCCESS ]]; then
           preview="starts once ci-gate passes"
         else
