@@ -8,7 +8,8 @@
 #
 # Rules:
 # - Bash: blocked when the command names a secret env file as a whole word: `.env`, `.env.local`
-#   or `.env.<mode>.local` (the same names the Read deny rules in settings.json cover). A word
+#   or `.env.<mode>.local` (the Read deny rules in settings.json cover only `.env` and
+#   `.env.local`; this rule adds `.env.<mode>.local`). A word
 #   starts at the beginning of the command or after whitespace / ' " = < > ; | & ( ` : and ends
 #   at the end or before the same characters (or ) * ? [). So `.env.example`, `.env.test`,
 #   `.venv`, `.envrc`, `printenv` and `environment.yml` pass. A commit message that names `.env`
@@ -18,18 +19,28 @@
 #   $CLAUDE_PROJECT_DIR; `.` and `..` are resolved as text, without following symlinks. A path
 #   outside the project dir passes. AI_PROJECTS_ALLOW_INFRA_EDITS=1 turns this rule off (for
 #   sessions whose task is the tooling); it never turns off the .env rule.
-# - Any other tool passes. Input the hook can't read (not JSON, missing or wrong-typed fields)
-#   is blocked, so a change in the input format fails closed, not open.
+# - Any other tool passes. Input the hook can't read (not one JSON value, NaN or Infinity in it,
+#   missing or wrong-typed fields) is blocked, so a change in the input format fails closed.
+# - Without jq the hook can't check anything: it warns on stderr and lets the call run, as
+#   having no hook would, rather than blocking every call (git push included).
 
 block() {
   echo "Blocked by .claude/hooks/guard.sh: $1" >&2
   exit 2
 }
 
-command -v jq >/dev/null || block "jq is not installed, so the tool call can't be checked."
+if ! command -v jq >/dev/null; then
+  echo "Warning from .claude/hooks/guard.sh: the guard is off because jq is not installed." >&2
+  exit 0
+fi
 input="$(cat)" || block "could not read the tool call from stdin."
-field() { # field <jq path>: prints a string field; fails unless stdin is one JSON value with it
-  jq -ser "if length == 1 then .[0] else error(\"not one value\") end | $1 | if type == \"string\" then . else error(\"not a string\") end" <<<"$input" 2>/dev/null
+# field <jq path>: prints a string field. Fails unless stdin is exactly one JSON value with no
+# NaN or Infinity (jq accepts those literals; real tool calls never contain them).
+field() {
+  jq -ser '
+    if length != 1 then error("not one value") else .[0] end
+    | if any(.. | numbers; isnan or isinfinite) then error("NaN or Infinity") else . end
+    | '"$1"' | if type == "string" then . else error("not a string") end' <<<"$input" 2>/dev/null
 }
 tool="$(field .tool_name)" || block "the tool call on stdin is not JSON with a string tool_name."
 

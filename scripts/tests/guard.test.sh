@@ -75,6 +75,24 @@ expect 2 "Edit with no file_path" '{"tool_name": "Edit", "tool_input": {"old_str
 expect 0 "Read passes (the deny rules cover it)" '{"tool_name": "Read", "tool_input": {"file_path": ".env"}}'
 expect 0 "Glob passes" '{"tool_name": "Glob", "tool_input": {"pattern": "**/*.ts"}}'
 expect 2 "Edit with CLAUDE_PROJECT_DIR empty" "$(edit_call Edit 'scripts/a.sh')" CLAUDE_PROJECT_DIR=
+expect 2 "NaN in the input" '{"tool_name": "Bash", "tool_input": {"command": "ls"}, "extra": NaN}'
+expect 2 "Infinity in the input" '{"tool_name": "Bash", "tool_input": {"command": "ls", "timeout": Infinity}}'
+
+# Without jq the hook can't check anything, so it lets every call through, as having no hook
+# would, and warns on stderr. PATH holds bash and cat only.
+nojq="$(mktemp -d)"
+trap 'rm -rf "$nojq"' EXIT
+ln -s "$(command -v bash)" "$(command -v cat)" "$nojq/"
+for call in 'git push -u origin repo/x' 'cat .env'; do
+  got=0
+  warning="$(env PATH="$nojq" CLAUDE_PROJECT_DIR="$project" "$hook" <<<"$(bash_call "$call")" 2>&1 >/dev/null)" || got=$?
+  if [[ $got == 0 && $warning == *"guard is off"*"jq"* ]]; then
+    printf 'ok   no jq: %s passes with a warning\n' "$call"
+  else
+    printf 'FAIL no jq: %s: expected exit 0 and a warning, got %s and "%s"\n' "$call" "$got" "$warning"
+    failures=$((failures + 1))
+  fi
+done
 
 echo
 if ((failures > 0)); then
