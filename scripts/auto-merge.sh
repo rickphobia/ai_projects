@@ -56,6 +56,7 @@ allowed_authors() {
 }
 
 # jq: whether a path is inside projects/<p>/, with no "", "." or ".." part that could lead out.
+# shellcheck disable=SC2016 # $p is jq's variable, not the shell's
 inside_project='def inside($p):
   type == "string" and startswith("projects/\($p)/")
   and (split("/") | all(. != "" and . != "." and . != ".."));'
