@@ -7,6 +7,7 @@ import com.rickphobia.ricknotes.core.session.DocumentSessions
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.core.session.VersionFailed
 import com.rickphobia.ricknotes.logging.AppLog
 import java.io.File
 
@@ -61,6 +62,7 @@ internal object InkSessions {
 /** The session's save status as Compose state, and the save log. */
 internal class SaveStatusState(
     private val documentName: String,
+    private val logError: (String, Throwable?) -> Unit = AppLog::e,
 ) : SaveListener {
     // Written from the save thread: Compose state may be set from any thread.
     val current = mutableStateOf(SaveStatus.SAVED)
@@ -78,7 +80,11 @@ internal class SaveStatusState(
     }
 
     override fun saveFailed(error: InkSaveFailed) {
-        AppLog.e("save failed for $documentName; will retry", error)
+        logError("save failed for $documentName; will retry", error)
+    }
+
+    override fun versionFailed(error: VersionFailed) {
+        logError("couldn't take a Version of ${error.fileName}; the save goes on", error)
     }
 
     override fun versionSkipped(fileName: String) {
