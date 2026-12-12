@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 
 /** A clock that only moves when the test says so, running whatever falls due. */
 private class ManualClock : Clock {
@@ -46,9 +47,21 @@ private class FailureCounter : SaveListener {
     }
 }
 
+// Records each file found changed on disk at a save, with the Conflict copy kept of it.
+private class DiskChanges : SaveListener {
+    val changes = mutableListOf<Pair<String, String?>>()
+
+    override fun changedOnDisk(
+        fileName: String,
+        conflictCopy: String?,
+    ) {
+        changes.add(fileName to conflictCopy)
+    }
+}
+
 /**
  * The smallest owner of an [AutoSave]: one line of text, as a Revision log session will own its
- * Entries. Drives [AutoSave] the way its owners do.
+ * Entries. Drives [AutoSave] the way its owners do, reading the file on open.
  */
 private class TextOwner(
     file: Path,
@@ -57,8 +70,10 @@ private class TextOwner(
     readOnly: Boolean = false,
     encode: (String) -> ByteArray = { it.toByteArray() },
 ) {
-    private var text = ""
-    val saving = AutoSave(file, clock, listener, readOnly, snapshot = { text }, encode = encode)
+    private val loaded = SeenFile.read(file)
+    private var text = loaded.bytes?.let { String(it) } ?: ""
+    val saving =
+        AutoSave(file, loaded.seen.takeIf { !readOnly }, clock, listener, snapshot = { text }, encode = encode)
 
     fun set(newText: String) =
         synchronized(saving.lock) {
@@ -133,6 +148,22 @@ class AutoSaveTest {
         }
 
     private fun contents() = String(Files.readAllBytes(file))
+
+    // The files beside [file] that the sync app sees: not the app's hidden temporary files or Versions.
+    private fun visibleFiles(): List<String> =
+        Files.list(file.parent).use { files ->
+            files
+                .iterator()
+                .asSequence()
+                .map { it.fileName.toString() }
+                .filter { !it.startsWith(".") }
+                .sorted()
+                .toList()
+        }
+
+    private fun conflictCopies(): List<String> = visibleFiles().filter { it != file.fileName.toString() }
+
+    private fun contentsOf(name: String) = String(Files.readAllBytes(file.resolveSibling(name)))
 
     @Test
     fun `a change is saved 2 seconds after the last one, or at once when forced`() {
@@ -258,5 +289,172 @@ class AutoSaveTest {
         owner().saving.takeVersion()
 
         assertTrue(versions().isEmpty())
+    }
+
+    @Test
+    fun `a file changed on disk since the last save is kept as a Conflict copy, and the save takes the name`() {
+        val listener = DiskChanges()
+        val owner = owner(listener)
+        owner.set("mine 1")
+        owner.saving.saveNow()
+        Files.writeString(file, "from the sync app")
+
+        owner.set("mine 2")
+        owner.saving.saveNow()
+
+        assertEquals("mine 2", contents())
+        assertEquals(listOf("revision_log.json.1970-01-01_00.00.00.ricknotes.old"), conflictCopies())
+        assertEquals("from the sync app", contentsOf(conflictCopies().single()))
+        assertEquals(listOf("revision_log.json" to conflictCopies().single()), listener.changes)
+        assertEquals(SaveStatus.SAVED, owner.saving.status)
+    }
+
+    @Test
+    fun `a file changed on disk since it was read on open is kept as a Conflict copy`() {
+        Files.writeString(file, "on open")
+        val owner = owner()
+        Files.writeString(file, "from the sync app, longer")
+
+        owner.set("mine")
+        owner.saving.saveNow()
+
+        assertEquals("mine", contents())
+        assertEquals("from the sync app, longer", contentsOf(conflictCopies().single()))
+    }
+
+    @Test
+    fun `the app's own saves never look like a change on disk`() {
+        Files.writeString(file, "on open")
+        val listener = DiskChanges()
+        val owner = owner(listener)
+
+        repeat(5) { i ->
+            owner.set("save $i")
+            clock.advance(AutoSave.SAVE_DELAY_MS)
+        }
+
+        assertEquals("save 4", contents())
+        assertEquals(emptyList<String>(), conflictCopies())
+        assertEquals(emptyList<Pair<String, String?>>(), listener.changes)
+    }
+
+    @Test
+    fun `a file whose time changed but whose bytes are the same is not a change on disk`() {
+        val owner = owner()
+        owner.set("mine 1")
+        owner.saving.saveNow()
+        // As a sync app may do after uploading it: the same bytes, a new time.
+        val touched = Files.getLastModifiedTime(file).toMillis() + 3_600_000
+        Files.setLastModifiedTime(file, FileTime.fromMillis(touched))
+
+        owner.set("mine 2")
+        owner.saving.saveNow()
+
+        assertEquals("mine 2", contents())
+        assertEquals(emptyList<String>(), conflictCopies())
+    }
+
+    @Test
+    fun `a file deleted on disk is written again, with nothing to keep`() {
+        val listener = DiskChanges()
+        val owner = owner(listener)
+        owner.set("mine 1")
+        owner.saving.saveNow()
+        Files.delete(file)
+
+        owner.set("mine 2")
+        owner.saving.saveNow()
+
+        assertEquals("mine 2", contents())
+        assertEquals(emptyList<String>(), conflictCopies())
+        assertEquals(listOf<Pair<String, String?>>("revision_log.json" to null), listener.changes)
+    }
+
+    @Test
+    fun `a file that appeared on disk after open is kept as a Conflict copy`() {
+        val owner = owner()
+        Files.writeString(file, "from the sync app")
+
+        owner.set("mine")
+        owner.saving.saveNow()
+
+        assertEquals("mine", contents())
+        assertEquals("from the sync app", contentsOf(conflictCopies().single()))
+    }
+
+    @Test
+    fun `two changes on disk in the same second make two Conflict copies, neither written over`() {
+        val owner = owner()
+        owner.set("mine 1")
+        owner.saving.saveNow()
+        Files.writeString(file, "sync 1, longer")
+        owner.set("mine 2")
+        owner.saving.saveNow()
+        Files.writeString(file, "sync 2, longer still")
+
+        owner.set("mine 3")
+        owner.saving.saveNow()
+
+        assertEquals("mine 3", contents())
+        assertEquals(
+            listOf("sync 1, longer", "sync 2, longer still"),
+            conflictCopies().map { contentsOf(it) }.sorted(),
+        )
+    }
+
+    @Test
+    fun `a change on disk of the same size is caught by its time`() {
+        val owner = owner()
+        owner.set("mine 1")
+        owner.saving.saveNow()
+        val saved = Files.getLastModifiedTime(file)
+        Files.writeString(file, "sync 1")
+        // Set, not left to the clock: the write may land in the same tick as the save.
+        Files.setLastModifiedTime(file, FileTime.fromMillis(saved.toMillis() + 1))
+
+        owner.set("mine 2")
+        owner.saving.saveNow()
+
+        assertEquals("mine 2", contents())
+        assertEquals(listOf("sync 1"), conflictCopies().map { contentsOf(it) })
+    }
+
+    @Test
+    fun `a save that fails after keeping the Conflict copy keeps no second copy when it is retried`() {
+        val listener = FailureCounter()
+        val owner = owner(listener)
+        owner.set("mine 1")
+        owner.saving.saveNow()
+        Files.writeString(file, "from the sync app")
+        // A folder where the temporary file goes makes the file's own write fail, as a full disk would.
+        Files.createDirectory(temporaryFile)
+        Files.writeString(temporaryFile.resolve("keep"), "x")
+
+        owner.set("mine 2")
+        owner.saving.saveNow()
+
+        assertEquals(SaveStatus.FAILED, owner.saving.status)
+        assertEquals("from the sync app", contents())
+        assertEquals("from the sync app", contentsOf(conflictCopies().single()))
+
+        temporaryFile.toFile().deleteRecursively()
+        clock.advance(AutoSave.RETRY_DELAY_MS)
+
+        assertEquals(SaveStatus.SAVED, owner.saving.status)
+        assertEquals("mine 2", contents())
+        assertEquals(listOf("from the sync app"), conflictCopies().map { contentsOf(it) })
+    }
+
+    @Test
+    fun `nothing is kept or written when there are no changes to save`() {
+        val owner = owner()
+        owner.set("mine")
+        owner.saving.saveNow()
+        Files.writeString(file, "from the sync app")
+
+        owner.saving.saveNow()
+
+        assertEquals("from the sync app", contents())
+        assertEquals(emptyList<String>(), conflictCopies())
     }
 }

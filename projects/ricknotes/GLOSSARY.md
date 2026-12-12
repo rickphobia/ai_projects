@@ -37,7 +37,7 @@ One earlier copy of an Ink file, kept on the tablet as a last resort. One is tak
 _Avoid_: backup, snapshot
 
 **Conflict copy**:
-A second copy of a file made by the sync app when both sides changed it. RickNotes warns about it and never merges it.
+A second copy of a file kept when both sides changed it: made by the sync app, or by RickNotes when a save finds the file changed on disk since it was read. RickNotes warns about it and never merges it.
 _Avoid_: duplicate
 
 **Inserted page**:

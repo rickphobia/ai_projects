@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.studyfolder
 
+import com.rickphobia.ricknotes.core.session.ConflictCopyNames
 import com.rickphobia.ricknotes.core.session.InkFileStore
 import com.rickphobia.ricknotes.core.session.PictureAssets
 import com.rickphobia.ricknotes.core.session.VersionStore
@@ -26,14 +27,14 @@ internal fun companionMoves(
     ) + conflictCopyMoves(store, InkFileStore(target)) + versionMoves(ink, targetInk)
 }
 
-// A Conflict copy keeps what the sync app added to the Ink file's name, so it is still found as one.
+// A Conflict copy is renamed in its own form for the new Ink file's name, so it is still found as one.
 private fun conflictCopyMoves(
     store: InkFileStore,
     target: InkFileStore,
 ): List<FileMove> =
     store.conflictCopies().map { copy ->
-        val added = copy.fileName.toString().removePrefix(store.copyStem)
-        FileMove(copy, target.inkFile.resolveSibling(target.copyStem + added))
+        val renamed = checkNotNull(ConflictCopyNames.renamed(copy.fileName.toString(), store.fileName, target.fileName))
+        FileMove(copy, target.inkFile.resolveSibling(renamed))
     }
 
 private fun versionMoves(

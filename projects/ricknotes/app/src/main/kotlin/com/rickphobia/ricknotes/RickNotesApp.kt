@@ -115,7 +115,7 @@ private fun homeLibrary(
     edits: TreeEditHooks,
 ): HomeLibrary {
     // Walks the Study folder; the home screen calls it off the main thread.
-    val dueCount = { RevisionLogSessions.dueCourses(File(studyFolder)).sumOf { it.entries.size } }
+    val dueCount = { RevisionLogSessions.countDue(File(studyFolder)) }
     return HomeLibrary(recentPaths, courseFolders, dueCount, edits)
 }
 
