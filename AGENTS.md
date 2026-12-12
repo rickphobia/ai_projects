@@ -43,7 +43,7 @@ Rules for any coding agent working in this repo of independent AI projects. `REA
 - Settings from env vars or a config file, validated at startup in one config module. No hard-coded keys, URLs, model names or paths. `.env.example` lists every variable.
 - Never swallow errors. A real logger, enough context to debug without re-running.
 - Tests with outside services faked, one command in the README; a bug fix starts with a failing test.
-- Each project has `.github/workflows/<project>.yml` running lint, type checks and tests on every push; `main` requires `ci-gate`, which waits for it.
+- Each project has a job in `.github/workflows/ci.yml` running lint, type checks and tests when its folder changes; `main` requires `ci-gate`, that workflow's last job.
 
 ## Pull requests
 

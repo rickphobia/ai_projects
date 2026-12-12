@@ -37,10 +37,10 @@ This is ticket 01, the walking skeleton, done before any feature.
 
 1. Create `projects/<name>/` (lowercase, hyphens) with the layout above.
 2. Copy `templates/project/README.md` into it and fill it in.
-3. Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. Claude Code reads that file only from the folder a session starts in. Sessions normally start at the repo root; the copy guards a session someone starts inside the project folder. You may add project rules; CI (`.github/workflows/repo.yml`) fails if a root rule is missing.
+3. Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. Claude Code reads that file only from the folder a session starts in. Sessions normally start at the repo root; the copy guards a session someone starts inside the project folder. You may add project rules; CI (the `repo` job in `.github/workflows/ci.yml`) fails if a root rule is missing.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
-6. Add `.github/workflows/<name>.yml` with `name: <name>`, scoped to `projects/<name>/**` with `paths:`, running lint, type checks and tests on every push. Copy an existing one. The file name must match the project folder: `ci-gate` uses it to know which workflow a PR must pass.
+6. Add the project to `.github/workflows/ci.yml`: a filter for `projects/<name>/**` in the `changes` job, a job named `<name>` running lint, type checks and tests with `if:` on that filter, and the new job in `ci-gate`'s `needs:` (`scripts/tests/ci-workflow.test.sh` fails without it). Copy the `ricknotes` job's shape.
 7. Add a row to the project index in the root `README.md`.
 
 ## Code standards
