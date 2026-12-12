@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests how scripts/previews.sh writes a preview link into a PR body. It sources the script, so no
-# command runs and nothing touches GitHub or systemd. Run: scripts/tests/previews.test.sh
+# Tests how scripts/previews.sh writes a preview link into a PR body and which PRs a sync builds.
+# It sources the script, so no command runs and nothing touches GitHub or systemd.
+# Run: scripts/tests/previews.test.sh
 set -euo pipefail
 
 # shellcheck source=scripts/previews.sh
@@ -91,6 +92,77 @@ check "gives up once the wait is over, so the next sync tries again" "gave up af
 preview_state=failed answer_from=999
 check "stops waiting as soon as the preview's build or server fails" "gave up after 1 tries" "$(waited 88 60)"
 unset -f curl ctl waited
+
+# A sync with fakes for gh, systemd and the build: a fake gh listing open PRs with a green ci-gate,
+# a fake try-pr.sh that builds project alpha, and a systemd-run that only records what it would
+# start. `gh api user` answers with $gh_login, or fails when it is empty, as when gh is signed out.
+work=$(mktemp -d)
+trap 'rm -f "$sent" "$tries"; rm -rf "$work"' EXIT
+pr() { # pr <number> <author login> <changed file>: a PR from a branch of this repo
+  jq -n --argjson n "$1" --arg a "$2" --arg f "$3" '{
+    number: $n, title: "PR \($n)", headRefOid: "sha\($n)", isCrossRepository: false,
+    author: {login: $a, is_bot: false}, files: [{path: $f}],
+    statusCheckRollup: [{name: "ci-gate", status: "COMPLETED", conclusion: "SUCCESS"}]}'
+}
+{
+  pr 21 owner-login projects/alpha/main.ts
+  pr 22 owner-login projects/alpha/main.ts | jq '.isCrossRepository = true'
+  pr 23 stranger projects/alpha/main.ts
+  pr 24 owner-login scripts/previews.sh
+  pr 25 owner-login projects/alpha/main.ts | jq '.author = null'
+  pr 26 owner-login projects/alpha/main.ts | jq 'del(.isCrossRepository)'
+} | jq -s . >"$work/prs.json"
+mkdir -p "$work/state"
+printf '#!/usr/bin/env bash\necho alpha\n' >"$work/state/try-pr.sh"
+chmod +x "$work/state/try-pr.sh"
+repo=$work state=$work/state
+# shellcheck disable=SC2317 # called by the sourced script's functions
+gh() {
+  echo "gh $*" >>"$work/gh.log"
+  case "$1 $2" in
+    "pr list") cat "$work/prs.json" ;;
+    "api user") [[ -n $gh_login ]] && echo "$gh_login" ;;
+    *) return 1 ;;
+  esac
+}
+# shellcheck disable=SC2317
+refresh_scripts() { :; }
+# shellcheck disable=SC2317
+ctl() { echo inactive; }
+# shellcheck disable=SC2317
+preview_host() { :; }
+# shellcheck disable=SC2317
+systemd-run() { printf '%s\n' "$@" >>"$work/run-args"; }
+built() { # built <ALLOWED_PR_AUTHORS> <gh login>: runs a sync and prints the PRs it started
+  rm -f "$work/run-args" "$work/gh.log"
+  touch "$work/run-args"
+  (ALLOWED_PR_AUTHORS=$1 gh_login=$2 cmd_sync) >"$work/out" 2>&1 || true
+  sed -n -E 's/^try-pr-([0-9]+)$/#\1/p' "$work/run-args" | paste -sd ' '
+}
+
+check "a sync builds only its own PRs from this repo: not a fork's, a stranger's, scripts/ or ones GitHub left facts out of" \
+  "#21" "$(built "" owner-login)"
+check "PRs are listed past gh's default of 30" "1" "$(grep -c -- '--limit 200' "$work/gh.log")"
+check "the allow list names the authors, in any case, without asking gh who it is" \
+  "#21" "$(built "someone-else, Owner-Login" "")"
+check "with an allow list set, gh's own account isn't allowed unless listed" "" "$(built someone-else owner-login)"
+check "when nobody can be allowed, nothing is built" "" "$(built "" "")"
+check "... and it says why" \
+  "previews: building nothing: ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as" \
+  "$(cat "$work/out")"
+
+rm -f "$work/run-args"
+ALLOWED_PR_AUTHORS="owner-login other" start_preview 21 sha21 >/dev/null
+check "a preview gets the allow list, so try-pr.sh checks the PR against the same one" \
+  "1" "$(grep -c -x 'ALLOWED_PR_AUTHORS=owner-login other' "$work/run-args")"
+rm -f "$work/run-args"
+ALLOWED_PR_AUTHORS="" start_preview 21 sha21 >/dev/null
+check "with no allow list, a preview gets none either" "0" "$(grep -c ALLOWED_PR_AUTHORS "$work/run-args" || true)"
+unset -f gh refresh_scripts ctl preview_host systemd-run
+
+help=$("$(cd "$(dirname "$0")/.." && pwd)/previews.sh" --help)
+check "help starts at the usage line" "Usage: scripts/previews.sh <command>" "$(head -1 <<<"$help")"
+check "help ends at the last command" "  stop N     stop PR N's preview until its next push" "$(tail -1 <<<"$help")"
 
 if ((failures > 0)); then
   printf '%d failed\n' "$failures"
