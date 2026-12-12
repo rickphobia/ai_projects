@@ -18,8 +18,11 @@
 #   scripts/ or .github/. The repo root is the folder two levels above this file, so the rule is
 #   the same whether the session started at the root or in a project folder, and a project's own
 #   scripts/ stays editable. A relative path is taken from $CLAUDE_PROJECT_DIR (the folder the
-#   session started in); `.` and `..` are resolved as text, without following symlinks. A path
-#   outside the root's scripts/ and .github/ passes. AI_PROJECTS_ALLOW_INFRA_EDITS=1 turns this
+#   session started in). The root and the path are both resolved to physical paths (every
+#   symlink followed, the same way git finds the root) before they are compared, and the path is
+#   checked both with `..` taken as text and with `..` taken after its symlinks, since a tool may
+#   do either. A part that doesn't exist yet is appended as text. A path that can't be resolved
+#   (a symlink loop) is blocked. A path outside the root's scripts/ and .github/ passes. AI_PROJECTS_ALLOW_INFRA_EDITS=1 turns this
 #   rule off (for sessions whose task is the tooling); it never turns off the .env rule.
 # - The hook command in .claude/settings.json (which each project's settings.json links to) finds
 #   the repo root with git from $CLAUDE_PROJECT_DIR and runs this file there. If it can't, it
@@ -64,6 +67,34 @@ normalise() {
   echo "/${out[*]}"
 }
 
+# physical <absolute path>: prints the path with every symlink followed and `.` and `..` taken as
+# the kernel takes them (`..` after a symlink leaves the link's target). Parts that don't exist
+# are appended as text. Fails after 40 links (a loop).
+physical() {
+  local rest=$1 done_part='' part next links=0 missing=0
+  while [[ -n $rest ]]; do
+    rest="${rest#/}"
+    part="${rest%%/*}"
+    if [[ $rest == */* ]]; then rest="${rest#*/}"; else rest=''; fi
+    case $part in
+      '' | .) continue ;;
+      ..) done_part="${done_part%/*}"; continue ;;
+    esac
+    next="$done_part/$part"
+    if ((!missing)) && [[ -L $next ]]; then
+      ((++links > 40)) && return 1
+      local target
+      target="$(readlink -- "$next")" || return 1
+      [[ $target == /* ]] && done_part=''
+      rest="$target/$rest"
+    else
+      ((missing)) || [[ -e $next ]] || missing=1
+      done_part="$next"
+    fi
+  done
+  echo "${done_part:-/}"
+}
+
 case $tool in
   Bash)
     command="$(field .tool_input.command)" || block "Bash call without a string tool_input.command."
@@ -79,18 +110,21 @@ case $tool in
     [[ $tool == NotebookEdit ]] && key=.tool_input.notebook_path
     path="$(field "$key")" || block "$tool call without a string $key."
     [[ ${AI_PROJECTS_ALLOW_INFRA_EDITS:-} == 1 ]] && exit 0
-    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" ||
+    root="$(CDPATH='' cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)" ||
       block "can't find the repo root from $0, so $path can't be checked."
-    root="$(normalise "$root")"
     if [[ $path != /* ]]; then
-      [[ -n ${CLAUDE_PROJECT_DIR:-} ]] || block "CLAUDE_PROJECT_DIR is not set, so the relative path $path can't be checked."
+      [[ ${CLAUDE_PROJECT_DIR:-} == /* ]] || block "CLAUDE_PROJECT_DIR is not an absolute path, so the relative path $path can't be checked."
       path="$CLAUDE_PROJECT_DIR/$path"
     fi
-    path="$(normalise "$path")"
-    for dir in scripts .github; do
-      if [[ $path == "$root/$dir/"* ]]; then
-        block "$path is under $dir/, the repo's own tooling. Only a session whose task is that tooling edits it: start it with AI_PROJECTS_ALLOW_INFRA_EDITS=1."
-      fi
+    as_text="$(physical "$(normalise "$path")")" ||
+      block "$path goes through a symlink loop, so it can't be checked."
+    as_kernel="$(physical "$path")" || block "$path goes through a symlink loop, so it can't be checked."
+    for resolved in "$as_text" "$as_kernel"; do
+      for dir in scripts .github; do
+        if [[ $resolved == "$root/$dir/"* ]]; then
+          block "$path is under $dir/, the repo's own tooling. Only a session whose task is that tooling edits it: start it with AI_PROJECTS_ALLOW_INFRA_EDITS=1."
+        fi
+      done
     done
     ;;
 esac

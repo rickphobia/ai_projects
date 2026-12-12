@@ -127,6 +127,47 @@ expect_command 2 "hook command, project session: Edit root scripts/x.sh" \
 expect_command 2 "hook command, root session: cat .env" "$fake/repo" "$(bash_call 'cat .env')"
 expect_command 2 "hook command, root not found: cat .env" "$fake/not-a-repo" "$(bash_call 'cat .env')"
 
+# The same repo reached through a symlinked path (as when a home folder or checkout is linked).
+# git gives the hook the physical root while Claude Code gives the linked $CLAUDE_PROJECT_DIR, so
+# the guard must resolve both sides the same way before comparing them. The root's scripts/
+# exists here and .github/ doesn't, so a target under a missing folder is covered too.
+ln -s repo "$fake/link"
+mkdir -p "$fake/repo/scripts"
+ln -s ../../scripts "$fake/repo/projects/x/tooling"
+ln -s loop "$fake/repo/projects/x/loop"
+for session in "$fake/link" "$fake/link/projects/x"; do
+  name='linked root session' rel=''
+  [[ $session == */x ]] && name='linked project session' rel=../../
+  for target in scripts/a.sh .github/workflows/x.yml; do
+    expect_command 2 "$name: relative Edit of root $target" "$session" "$(edit_call Edit "$rel$target")"
+    expect_command 2 "$name: Edit of linked root $target" "$session" "$(edit_call Edit "$fake/link/$target")"
+    expect_command 2 "$name: Edit of physical root $target" "$session" "$(edit_call Edit "$fake/repo/$target")"
+  done
+  for target in "$fake/link/projects/x/scripts/x.sh" "$fake/repo/projects/x/scripts/x.sh"; do
+    expect_command 0 "$name: Edit of the project's own ${target#"$fake"/}" "$session" "$(edit_call Edit "$target")"
+  done
+  expect_command 2 "$name: Edit through a link into root scripts/" \
+    "$session" "$(edit_call Edit "$fake/link/projects/x/tooling/a.sh")"
+  expect_command 2 "$name: Edit through a link loop (can't be resolved)" \
+    "$session" "$(edit_call Edit "$fake/link/projects/x/loop/a.sh")"
+done
+expect_command 0 "linked project session: relative Edit of its own scripts/x.sh" \
+  "$fake/link/projects/x" "$(edit_call Edit scripts/x.sh)"
+expect_command 0 "linked root session: relative Edit of projects/x/scripts/x.sh" \
+  "$fake/link" "$(edit_call Edit projects/x/scripts/x.sh)"
+# guard.sh run by its linked relative path (not through git) finds the same root, even with a
+# CDPATH that holds another folder with a .claude/hooks/ in it.
+mkdir -p "$fake/decoy/.claude/hooks"
+got=0
+(cd "$fake/link" && env -u AI_PROJECTS_ALLOW_INFRA_EDITS CLAUDE_PROJECT_DIR="$fake/link" \
+  CDPATH="$fake/decoy" .claude/hooks/guard.sh <<<"$(edit_call Edit scripts/a.sh)" >/dev/null 2>&1) || got=$?
+if [[ $got == 2 ]]; then
+  echo "ok   guard.sh by its linked relative path, CDPATH set: relative Edit scripts/a.sh (exit 2)"
+else
+  echo "FAIL guard.sh by its linked relative path, CDPATH set: expected exit 2, got $got"
+  failures=$((failures + 1))
+fi
+
 # Each project's settings.json is a link to the root file, so a session started in a project
 # folder gets the same rules and hook.
 for project_dir in "$root"/projects/*/; do
