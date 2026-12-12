@@ -3,8 +3,10 @@
 # code: 2 blocks the tool call, 0 lets it run. Run: scripts/tests/guard.test.sh
 set -euo pipefail
 
-hook="$(cd "$(dirname "$0")/../.." && pwd)/.claude/hooks/guard.sh"
-project=/work/repo
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+hook="$root/.claude/hooks/guard.sh"
+# Paths are compared as text, so the root session's paths needn't exist.
+project="$root"
 failures=0
 
 # expect <code> <description> <stdin JSON> [VAR=value ...]: runs the hook with CLAUDE_PROJECT_DIR
@@ -55,8 +57,24 @@ expect 2 "MultiEdit scripts/a.sh" "$(edit_call MultiEdit "$project/scripts/a.sh"
 expect 2 "NotebookEdit under .github/" \
   "$(jq -cn --arg p "$project/.github/n.ipynb" '{tool_name: "NotebookEdit", tool_input: {notebook_path: $p}}')"
 expect 0 "Edit projects/x/scripts/a.sh (a project's own scripts)" "$(edit_call Edit "$project/projects/x/scripts/a.sh")"
-expect 0 "Edit outside the project dir" "$(edit_call Edit /elsewhere/scripts/a.sh)"
+expect 0 "Edit outside the repo" "$(edit_call Edit /elsewhere/scripts/a.sh)"
 expect 0 "Edit scripts-old/a.sh" "$(edit_call Edit "$project/scripts-old/a.sh")"
+
+# A session started in a project folder: the guard still protects the root's tooling, and the
+# project's own scripts/ stays editable.
+in_project=CLAUDE_PROJECT_DIR="$root/projects/x"
+expect 2 "project session: cat .env" "$(bash_call 'cat .env')" "$in_project"
+expect 0 "project session: Edit projects/x/scripts/x.sh" \
+  "$(edit_call Edit "$root/projects/x/scripts/x.sh")" "$in_project"
+expect 0 "project session: relative Edit scripts/x.sh (the project's)" \
+  "$(edit_call Edit 'scripts/x.sh')" "$in_project"
+expect 2 "project session: Edit root scripts/x.sh" "$(edit_call Edit "$root/scripts/x.sh")" "$in_project"
+expect 2 "project session: relative Edit ../../scripts/x.sh" \
+  "$(edit_call Edit '../../scripts/x.sh')" "$in_project"
+expect 2 "project session: Write root .github/x.yml" \
+  "$(edit_call Write "$root/.github/x.yml")" "$in_project"
+expect 0 "project session: Edit projects/x/.github/x.yml" \
+  "$(edit_call Edit "$root/projects/x/.github/x.yml")" "$in_project"
 
 # The switch turns off only the tooling block.
 on=AI_PROJECTS_ALLOW_INFRA_EDITS=1
@@ -78,10 +96,53 @@ expect 2 "Edit with CLAUDE_PROJECT_DIR empty" "$(edit_call Edit 'scripts/a.sh')"
 expect 2 "NaN in the input" '{"tool_name": "Bash", "tool_input": {"command": "ls"}, "extra": NaN}'
 expect 2 "Infinity in the input" '{"tool_name": "Bash", "tool_input": {"command": "ls", "timeout": Infinity}}'
 
+# The hook command in .claude/settings.json finds the repo root from the session's folder, so the
+# same file works when a project's settings.json links to it. It runs in a throwaway git repo
+# holding a copy of the hook. If it can't find the root, it blocks the call: no check is unsafe.
+hook_command="$(jq -er '.hooks.PreToolUse[0].hooks[0].command' "$root/.claude/settings.json")"
+fake="$(mktemp -d)"
+trap 'rm -rf "$fake"' EXIT
+git init -q "$fake/repo"
+mkdir -p "$fake/repo/.claude/hooks" "$fake/repo/projects/x" "$fake/not-a-repo"
+cp "$hook" "$fake/repo/.claude/hooks/guard.sh"
+# expect_command <code> <description> <session folder> <stdin JSON>: runs the settings.json hook
+# command as Claude Code does, through a shell, from the session's folder.
+expect_command() {
+  local want=$1 what=$2 dir=$3 input=$4 got=0
+  (cd "$dir" && env -u AI_PROJECTS_ALLOW_INFRA_EDITS CLAUDE_PROJECT_DIR="$dir" \
+    sh -c "$hook_command" <<<"$input" >/dev/null 2>&1) || got=$?
+  if [[ $got == "$want" ]]; then
+    printf 'ok   %s (exit %s)\n' "$what" "$got"
+  else
+    printf 'FAIL %s: expected exit %s, got %s\n' "$what" "$want" "$got"
+    failures=$((failures + 1))
+  fi
+}
+expect_command 2 "hook command, project session: cat .env" "$fake/repo/projects/x" "$(bash_call 'cat .env')"
+expect_command 0 "hook command, project session: ls" "$fake/repo/projects/x" "$(bash_call 'ls')"
+expect_command 0 "hook command, project session: Edit its scripts/x.sh" \
+  "$fake/repo/projects/x" "$(edit_call Edit "$fake/repo/projects/x/scripts/x.sh")"
+expect_command 2 "hook command, project session: Edit root scripts/x.sh" \
+  "$fake/repo/projects/x" "$(edit_call Edit "$fake/repo/scripts/x.sh")"
+expect_command 2 "hook command, root session: cat .env" "$fake/repo" "$(bash_call 'cat .env')"
+expect_command 2 "hook command, root not found: cat .env" "$fake/not-a-repo" "$(bash_call 'cat .env')"
+
+# Each project's settings.json is a link to the root file, so a session started in a project
+# folder gets the same rules and hook.
+for project_dir in "$root"/projects/*/; do
+  link="${project_dir}.claude/settings.json"
+  if [[ -L $link && $(readlink "$link") == ../../../.claude/settings.json ]]; then
+    printf 'ok   %s links to the root settings\n' "${link#"$root"/}"
+  else
+    printf 'FAIL %s is not a link to ../../../.claude/settings.json\n' "${link#"$root"/}"
+    failures=$((failures + 1))
+  fi
+done
+
 # Without jq the hook can't check anything, so it lets every call through, as having no hook
 # would, and warns on stderr. PATH holds bash and cat only.
 nojq="$(mktemp -d)"
-trap 'rm -rf "$nojq"' EXIT
+trap 'rm -rf "$fake" "$nojq"' EXIT
 ln -s "$(command -v bash)" "$(command -v cat)" "$nojq/"
 for call in 'git push -u origin repo/x' 'cat .env'; do
   got=0

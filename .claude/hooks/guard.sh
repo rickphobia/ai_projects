@@ -14,11 +14,16 @@
 #   at the end or before the same characters (or ) * ? [). So `.env.example`, `.env.test`,
 #   `.venv`, `.envrc`, `printenv` and `environment.yml` pass. A commit message that names `.env`
 #   is blocked too: write it to a file and use `git commit -F`.
-# - Edit, Write, MultiEdit, NotebookEdit: blocked when the path lands under
-#   $CLAUDE_PROJECT_DIR/scripts/ or $CLAUDE_PROJECT_DIR/.github/. A relative path is taken from
-#   $CLAUDE_PROJECT_DIR; `.` and `..` are resolved as text, without following symlinks. A path
-#   outside the project dir passes. AI_PROJECTS_ALLOW_INFRA_EDITS=1 turns this rule off (for
-#   sessions whose task is the tooling); it never turns off the .env rule.
+# - Edit, Write, MultiEdit, NotebookEdit: blocked when the path lands under the repo root's
+#   scripts/ or .github/. The repo root is the folder two levels above this file, so the rule is
+#   the same whether the session started at the root or in a project folder, and a project's own
+#   scripts/ stays editable. A relative path is taken from $CLAUDE_PROJECT_DIR (the folder the
+#   session started in); `.` and `..` are resolved as text, without following symlinks. A path
+#   outside the root's scripts/ and .github/ passes. AI_PROJECTS_ALLOW_INFRA_EDITS=1 turns this
+#   rule off (for sessions whose task is the tooling); it never turns off the .env rule.
+# - The hook command in .claude/settings.json (which each project's settings.json links to) finds
+#   the repo root with git from $CLAUDE_PROJECT_DIR and runs this file there. If it can't, it
+#   blocks every Bash and edit call, since it can't check them.
 # - Any other tool passes. Input the hook can't read (not one JSON value, NaN or Infinity in it,
 #   missing or wrong-typed fields) is blocked, so a change in the input format fails closed.
 # - Without jq the hook can't check anything: it warns on stderr and lets the call run, as
@@ -74,12 +79,16 @@ case $tool in
     [[ $tool == NotebookEdit ]] && key=.tool_input.notebook_path
     path="$(field "$key")" || block "$tool call without a string $key."
     [[ ${AI_PROJECTS_ALLOW_INFRA_EDITS:-} == 1 ]] && exit 0
-    [[ -n ${CLAUDE_PROJECT_DIR:-} ]] || block "CLAUDE_PROJECT_DIR is not set, so $path can't be checked."
-    project="$(normalise "$CLAUDE_PROJECT_DIR")"
-    [[ $path == /* ]] || path="$project/$path"
+    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" ||
+      block "can't find the repo root from $0, so $path can't be checked."
+    root="$(normalise "$root")"
+    if [[ $path != /* ]]; then
+      [[ -n ${CLAUDE_PROJECT_DIR:-} ]] || block "CLAUDE_PROJECT_DIR is not set, so the relative path $path can't be checked."
+      path="$CLAUDE_PROJECT_DIR/$path"
+    fi
     path="$(normalise "$path")"
     for dir in scripts .github; do
-      if [[ $path == "$project/$dir/"* ]]; then
+      if [[ $path == "$root/$dir/"* ]]; then
         block "$path is under $dir/, the repo's own tooling. Only a session whose task is that tooling edits it: start it with AI_PROJECTS_ALLOW_INFRA_EDITS=1."
       fi
     done

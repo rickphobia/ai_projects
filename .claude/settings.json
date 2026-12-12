@@ -23,7 +23,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.sh"
+            "command": "root=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --show-toplevel 2>/dev/null)\" && [ -x \"$root/.claude/hooks/guard.sh\" ] && exec \"$root/.claude/hooks/guard.sh\"; echo \"Blocked: no .claude/hooks/guard.sh found at the git root of $CLAUDE_PROJECT_DIR, so this call cannot be checked.\" >&2; exit 2"
           }
         ]
       }

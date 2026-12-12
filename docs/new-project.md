@@ -11,7 +11,7 @@ projects/<name>/
 ├── README.md          # from templates/project/README.md
 ├── .env.example       # every env var the project reads, with dummy values
 ├── .claude/
-│   └── settings.json  # copy of the root .claude/settings.json (see below)
+│   └── settings.json  # link to the root .claude/settings.json (see below)
 ├── src/ (or the language's standard source folder)
 │   ├── config         # loads and validates settings in one place
 │   ├── <domain>/      # business logic, grouped by feature, not by file type
@@ -37,7 +37,7 @@ This is ticket 01, the walking skeleton, done before any feature.
 
 1. Create `projects/<name>/` (lowercase, hyphens) with the layout above.
 2. Copy `templates/project/README.md` into it and fill it in.
-3. Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. Claude Code reads that file only from the folder a session starts in. Sessions normally start at the repo root; the copy guards a session someone starts inside the project folder. You may add project rules; CI (`.github/workflows/repo.yml`) fails if a root rule is missing.
+3. Link the root settings into the project: `mkdir -p projects/<name>/.claude && ln -s ../../../.claude/settings.json projects/<name>/.claude/settings.json`. Claude Code reads that file only from the folder a session starts in. Sessions normally start at the repo root; the link gives a session started inside the project folder the same rules and guard hook. A change to the rules goes in the root file. `scripts/tests/guard.test.sh` (run by CI) fails if a project's file isn't that link.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
 6. Add `.github/workflows/<name>.yml` with `name: <name>`, scoped to `projects/<name>/**` with `paths:`, running lint, type checks and tests on every push. Copy an existing one. The file name must match the project folder: `ci-gate` uses it to know which workflow a PR must pass.

@@ -43,6 +43,8 @@ These entries describe the file before the split above; the sections they name n
 
 ### Working on a project
 
+- **2026-12-13: each project's settings file is a link, and the guard hook runs in project sessions.** Was "each project keeps a copy of the root one. The root one also runs `.claude/hooks/guard.sh`, which only a session started at the root gets." Why: the copies lacked the root's hook block, so a session started in a project folder had no guard; a plain link didn't fix it, because the hook path was taken from the session's folder. The hook command now finds the repo root with git (plan task AI-15).
+
 - **2026-11-01: sessions start at the repo root.** Was "Start Claude Code **inside the project folder**" (`cd ai_projects/projects/my-project && claude`), saying it loads the project's own `CLAUDE.md` and `.mcp.json`. Why: the owner starts local sessions at the root, as `CLAUDE.md`, `docs/workflow.md` step 1 and `scripts/next-tickets.sh` already did; no project has its own `CLAUDE.md` or `.mcp.json` (checked 1 Nov 2026).
 
 ### Project index
@@ -64,6 +66,8 @@ These entries describe the file before the split above; the sections they name n
 - **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the Beelink serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the Beelink link should win (doc-audit).
 
 ### What protects `main` › Guardrails
+
+- **2026-12-13: projects link to the root settings; the hook runs in project sessions.** Was "`.claude/settings.json` (copied into each project, …)", "The root one also runs the hook", and "an edit under the root `scripts/` or `.github/`" taken from the session's start folder. Why: the copies had no hook block, so project sessions ran unguarded, and the hook blocked a project's own `scripts/` when run from a project folder (plan task AI-15).
 
 - **2026-12-12: adds the guard hook and `.env`-free worktrees.** Was "`.claude/settings.json` … blocks reading `.env` files and asks before force-pushes, …", and `.worktreeinclude` copied `**/.env` into every agent worktree. Why: sessions run in auto mode, and the only guard was a deny rule on the Read tool, which does not stop `cat .env` through Bash. The hook adds that tripwire and keeps sessions off the repo's own tooling unless their task is the tooling (plan task AI-02).
 
@@ -119,6 +123,8 @@ These entries describe the file before the split above; the sections they name n
 ## docs/new-project.md
 
 ### Steps, step 3
+
+- **2026-12-13: a link, not a copy.** Was "Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. … the copy guards a session someone starts inside the project folder. You may add project rules; CI (`.github/workflows/repo.yml`) fails if a root rule is missing." Why: the 11 copies were identical to each other but had drifted from the root (no hook block), and no project had added a rule. One file can't drift; the CI compare step was dropped (plan task AI-15).
 
 - **2026-11-01: says why the settings copy still matters.** Was "Claude Code reads that file only from the folder a session starts in, so without the copy a session started in the project has none of the guardrails." Why: sessions now start at the repo root (see `README.md` › Working on a project), so the copy only guards a session started inside the project folder. Owner's call: keep the copies and the CI check (doc-audit).
 
