@@ -2,6 +2,10 @@
 # Merges the ticket PRs of the projects the owner switched to auto-merge, once each is ready:
 # ci-gate green, no merge conflict, not a draft. A ticket PR is one whose branch is
 # <project>/<NN>-..., as next-tickets.sh names them; spec, docs and repo PRs are never merged here.
+# The repo is public, so it only merges a PR opened from a branch of this repo (not a fork) by an
+# allowed author, whose every changed file (and every file it renames from) is inside
+# projects/<project>/. A PR it can't read all of that for (no author, a file list GitHub cut
+# short) is left for the owner, never guessed at.
 # after-merge.sh runs it every 5 minutes, before stopping sessions and starting the next tickets,
 # so one pass merges a PR and starts the tickets it unblocks.
 #
@@ -12,40 +16,106 @@
 # Usage: scripts/auto-merge.sh <project>...
 #
 # Settings (environment variables, all optional):
-#   AUTO_MERGE_ALERTS  the pr-alerts.sh to send through (default: the one beside this script)
+#   AUTO_MERGE_ALERTS   the pr-alerts.sh to send through (default: the one beside this script)
+#   ALLOWED_PR_AUTHORS  the GitHub logins whose PRs it may merge, separated by spaces or commas
+#                       (default: the account gh is signed in as; if gh can't say, nothing merges)
 set -euo pipefail
 
 alerts="${AUTO_MERGE_ALERTS:-$(cd "$(dirname "$0")" && pwd)/pr-alerts.sh}"
 
 usage() {
-  sed -n '12p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '16p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
-# Prints "<number>\t<head sha>\t<title>\t<url>" for each open, ready ticket PR of the given
-# projects. A PR still running CI, or whose merge state GitHub hasn't worked out yet, prints
-# nothing until a later pass.
-ready_prs() {
-  gh pr list --state open --limit 100 \
-    --json number,title,url,headRefName,headRefOid,isDraft,mergeable,statusCheckRollup |
-    jq -r --args '
+# Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS,
+# or else the account gh is signed in as. When neither gives a login it prints why and fails, so
+# the caller merges nothing rather than guess.
+allowed_authors() {
+  local -a given=() logins=()
+  local login
+  IFS=$', \t\n' read -r -d '' -a given <<<"${ALLOWED_PR_AUTHORS:-}" || true
+  for login in "${given[@]}"; do
+    [[ -z $login ]] || logins+=("$login")
+  done
+  if ((${#logins[@]} == 0)); then
+    login=$(gh api user --jq .login 2>/dev/null) || login=""
+    if [[ -z $login ]]; then
+      echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
+      return 1
+    fi
+    logins=("$login")
+  fi
+  for login in "${logins[@]}"; do
+    if [[ ! $login =~ ^[A-Za-z0-9-]+$ ]]; then
+      echo "not a GitHub login: '$login' (ALLOWED_PR_AUTHORS takes logins separated by spaces or commas)"
+      return 1
+    fi
+    printf '%s\n' "${login,,}"
+  done
+}
+
+# jq: whether a path is inside projects/<p>/, with no "", "." or ".." part that could lead out.
+inside_project='def inside($p):
+  type == "string" and startswith("projects/\($p)/")
+  and (split("/") | all(. != "" and . != "." and . != ".."));'
+
+# Prints "<number>\t<head sha>\t<project>\t<title>\t<url>" for each open, ready ticket PR of the
+# given projects that is safe to merge unreviewed: not from a fork, by an allowed author, and
+# changing only files inside its project. A PR still running CI, or whose merge state GitHub hasn't
+# worked out yet, prints nothing until a later pass. gh lists at most 100 files of a PR, so a PR
+# whose list is shorter than its changed-file count, or at that cap, is left as not fully read.
+ready_prs() { # ready_prs <allowed logins, one per line> <project>...
+  local authors=$1
+  shift
+  gh pr list --state open --limit 200 \
+    --json number,title,url,headRefName,headRefOid,isDraft,mergeable,statusCheckRollup,isCrossRepository,author,files,changedFiles |
+    jq -r --arg authors "$authors" --args "$inside_project"'
       ($ARGS.positional) as $projects
+      | ($authors | split("\n") | map(select(. != ""))) as $allowed
       | .[]
       | select(.isDraft | not)
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
-      | select((.headRefName | split("/")[0]) as $p | $projects | index($p))
+      | (.headRefName | split("/")[0]) as $project
+      | select($projects | index($project))
+      | select(.isCrossRepository == false)
+      | select(.author.login? | type == "string" and (ascii_downcase as $a | $allowed | any(. == $a)))
+      | select(.files | type == "array" and length > 0 and length < 100)
+      | select((.files | length) == .changedFiles)
+      | select(all(.files[]; .path? | inside($project)))
       | ([.statusCheckRollup[]? | select(.name == "ci-gate")] | last) as $gate
       | select($gate != null and $gate.status == "COMPLETED" and $gate.conclusion == "SUCCESS")
       | select(.mergeable == "MERGEABLE")
-      | [.number, .headRefOid, .title, .url] | @tsv' "$@"
+      | [.number, .headRefOid, $project, .title, .url] | @tsv' "$@"
+}
+
+# Succeeds when GitHub's REST list of PR N's files has every path, and every path a file was
+# renamed from, inside projects/<project>/. gh pr list shows a renamed file under its new path
+# only, so a file moved in from scripts/ would otherwise look like the project's own.
+renames_inside() { # renames_inside <number> <project>
+  gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
+    jq -e -s --arg p "$2" "$inside_project"'
+      (add // []) as $files
+      | ($files | length > 0)
+        and all($files[]; (.filename | inside($p)) and (.previous_filename == null or (.previous_filename | inside($p))))' \
+      >/dev/null
 }
 
 main() {
   case ${1:-} in
     "" | -h | --help) usage "$([[ -z ${1:-} ]] && echo 1 || echo 0)" ;;
   esac
-  local number sha title url failed=0
-  while IFS=$'\t' read -r number sha title url; do
+  local authors
+  if ! authors=$(allowed_authors); then
+    echo "auto-merge: merging nothing: $authors"
+    return 1
+  fi
+  local number sha project title url failed=0
+  while IFS=$'\t' read -r number sha project title url; do
+    if ! renames_inside "$number" "$project"; then
+      echo "auto-merge: left #$number ($title): it moves a file in from outside projects/$project/, or its full file list couldn't be read"
+      continue
+    fi
     if gh pr merge "$number" --merge --match-head-commit "$sha" >/dev/null; then
       echo "auto-merge: merged #$number ($title)"
       "$alerts" send "PR #$number merged by itself" "$title" "$url" ||
@@ -54,7 +124,7 @@ main() {
       echo "auto-merge: couldn't merge #$number ($title)"
       failed=1
     fi
-  done < <(ready_prs "$@")
+  done < <(ready_prs "$authors" "$@")
   return "$failed"
 }
 
