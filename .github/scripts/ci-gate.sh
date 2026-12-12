@@ -7,7 +7,9 @@
 #
 # Convention: projects/<name>/ is checked by .github/workflows/<name>.yml. When a PR changes
 # either, that workflow must run on the PR's head commit; if it never shows up, the gate fails.
-# A parked project's workflow runs only by hand (no `pull_request:` trigger), so it isn't waited for.
+# A parked project's workflow runs only by hand, so it isn't waited for. The gate reads that from
+# the workflow's text, so it accepts only the exact parked forms `parked` lists; any other form,
+# however it is written, is waited for.
 #
 # Settings (environment variables):
 #   GH_TOKEN, REPO, PR_NUMBER, HEAD_SHA   required; set by .github/workflows/ci-gate.yml
@@ -28,8 +30,29 @@ readonly self_path=".github/workflows/ci-gate.yml"
 
 log() { printf 'ci-gate: %s\n' "$*"; }
 
+# Succeeds only if the workflow at <path> for project <name> is parked: its one top-level `on:`
+# key is a bare "on:" line whose block, leaving out blank lines and comment lines indented by
+# exactly two spaces, is exactly `workflow_dispatch:`, optionally followed by the closed-PR trigger
+# that deletes the project's Preview prerelease. Anything else (inline triggers, other indents,
+# quoted keys, trailing comments, tabs, CRLF) is treated as running on pull requests.
+parked() { # parked <path> <name>
+  local path=$1 name=$2 block
+  local dispatch="  workflow_dispatch:"
+  local cleanup="$dispatch
+  pull_request:
+    types: [closed]
+    paths:
+      - \"projects/$name/**\"
+      - \".github/workflows/$name.yml\""
+  [[ $(grep -cE "^[\"']?on[\"']?[[:space:]]*:" "$path") == 1 ]] || return 1
+  grep -qx 'on:' "$path" || return 1
+  block="$(awk 'in_on && /^[^[:space:]#]/ { exit } in_on { print } $0 == "on:" { in_on = 1 }' "$path" |
+    grep -vE '^$|^  #' || true)"
+  [[ $block == "$dispatch" || $block == "$cleanup" ]]
+}
+
 # Prints the workflow file of every project (or project workflow) the PR changes, one per line,
-# leaving out workflows that don't run on pull requests (parked projects).
+# leaving out parked projects' workflows, which don't run on pull requests.
 expected_workflows() {
   local files
   files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')"
@@ -37,7 +60,7 @@ expected_workflows() {
     sort -u |
     while read -r name; do
       local path=".github/workflows/$name.yml"
-      if [[ $path != "$self_path" && -f $path ]] && grep -qE '^  pull_request:' "$path"; then
+      if [[ $path != "$self_path" && -f $path ]] && ! parked "$path" "$name"; then
         echo "$path"
       fi
     done
