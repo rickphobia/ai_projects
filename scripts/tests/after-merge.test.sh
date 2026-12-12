@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests scripts/after-merge.sh's run, on, off and automerge with auto-merge.sh, fix-conflicts.sh,
 # stop-merged.sh, next-tickets.sh and pr-alerts.sh replaced by stubs that log their arguments, so nothing real is
-# merged, stopped or started.
+# merged, stopped or started; then where a pass installs those scripts from: the server-scripts tag
+# of a local origin, never main.
 # Run: scripts/tests/after-merge.test.sh
 set -euo pipefail
 
@@ -100,6 +101,100 @@ mkdir -p "$work/outside"
 cp "$script" "$work/outside/after-merge.sh"
 check "outside a checkout with AFTER_MERGE_REPO unset, a command says what to set" "set AFTER_MERGE_REPO" \
   "$(env -u AFTER_MERGE_REPO "$work/outside/after-merge.sh" status 2>&1 || true)"
+
+# Where the five scripts come from when AFTER_MERGE_SCRIPTS is unset: the tag server-scripts,
+# which the owner moves by hand, never main. Each stub release logs its name and version, and git
+# is wrapped to log every command, so a fetch of main would show.
+real_git=$(command -v git)
+mkdir -p "$work/bin"
+# shellcheck disable=SC2016 # the wrapper's own $* and $GIT_LOG stay unexpanded here
+printf '#!/usr/bin/env bash\necho "git $*" >>"$GIT_LOG"\nexec %q "$@"\n' "$real_git" >"$work/bin/git"
+chmod +x "$work/bin/git"
+seed() { git -C "$work/seed" -c user.name=t -c user.email=t@t "$@"; }
+release() { # release <version> [script to leave out]: commits stubs that log <version> to scripts/
+  local stub
+  mkdir -p "$work/seed/scripts"
+  rm -f "$work/seed/scripts/"*.sh
+  for stub in auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
+    [[ $stub == "${2:-}" ]] && continue
+    # shellcheck disable=SC2016
+    printf '#!/usr/bin/env bash\necho "%s@%s $*" >>"$STUB_LOG"\n' "$stub" "$1" >"$work/seed/scripts/$stub"
+    chmod +x "$work/seed/scripts/$stub"
+  done
+  seed add -A
+  seed commit -qm "$1"
+}
+tag_here() { seed tag -f server-scripts >/dev/null && seed push -qf "$work/origin.git" refs/tags/server-scripts; }
+untag() { git -C "$work/origin.git" tag -d server-scripts >/dev/null; }
+pass() { # pass <state folder>: one run as the timer does it, printing its output and errors
+  : >"$work/log"
+  : >"$work/git.log"
+  env -u AFTER_MERGE_SCRIPTS PATH="$work/bin:$PATH" GIT_LOG="$work/git.log" AFTER_MERGE_STATE="$1" \
+    "$script" run 2>&1
+}
+refute() { # refute <description> <unexpected substring> <actual text>
+  if [[ $3 == *"$2"* ]]; then
+    printf 'FAIL %s\n     did not expect: %s\n     got: %s\n' "$1" "$2" "$3"
+    failures=$((failures + 1))
+  else
+    printf 'ok   %s\n' "$1"
+  fi
+}
+
+release v1
+seed push -q "$work/origin.git" main
+tag_here
+release on-main
+seed push -q "$work/origin.git" main
+mkdir -p "$work/pinned"
+echo beta >"$work/pinned/projects"
+
+out=$(pass "$work/pinned")
+log=$(cat "$work/log")
+check "with the tag present, a pass runs the tagged stop-merged.sh" "stop-merged.sh@v1" "$log"
+check "with the tag present, a pass starts tickets with the tagged next-tickets.sh" "next-tickets.sh@v1 beta --yes" "$log"
+refute "with the tag present, nothing from main runs" "@on-main" "$log"
+check "it says which commit it installed from" "installed the scripts from tag server-scripts" "$out"
+check "it fetches the tag" "server-scripts" "$(grep fetch "$work/git.log" || true)"
+refute "it never fetches main" "main" "$(grep fetch "$work/git.log" || true)"
+check "the fetch leaves the checkout's own tags alone" "0" "$(git -C "$work/repo" tag -l server-scripts | wc -l)"
+
+untag
+status=0
+out=$(pass "$work/pinned") || status=$?
+log=$(cat "$work/log")
+check "with the tag missing, the pass still succeeds" "0" "$status"
+check "with the tag missing, it warns and names the tag" "warning: could not read tag server-scripts" "$out"
+check "the warning is one line" "1" "$(grep -c warning <<<"$out")"
+check "with the tag missing, ticket sessions are still stopped" "stop-merged.sh@v1" "$log"
+check "with the tag missing, tickets still start with the installed scripts" "next-tickets.sh@v1 beta --yes" "$log"
+refute "with the tag missing, it does not fall back to main" "@on-main" "$log"
+refute "with the tag missing, it never fetches main" "main" "$(grep fetch "$work/git.log" || true)"
+
+release half pr-alerts.sh
+tag_here
+out=$(pass "$work/pinned")
+log=$(cat "$work/log")
+check "a tag missing one script is refused with a warning naming it" "scripts/pr-alerts.sh" "$out"
+check "a refused tag installs none of its scripts" "stop-merged.sh@v1" "$log"
+refute "a refused tag installs none of its scripts, not even the ones it has" "@half" "$log"
+
+release v2
+tag_here
+pass "$work/pinned" >/dev/null
+log=$(cat "$work/log")
+check "a moved tag installs its scripts on the next pass" "next-tickets.sh@v2 beta --yes" "$log"
+refute "a moved tag replaces every old script" "@v1" "$log"
+
+untag
+status=0
+out=$(pass "$work/fresh") || status=$?
+check "with no tag and nothing installed, the pass fails" "1" "$status"
+check "with no tag and nothing installed, it says how to make the tag" "git push -f origin server-scripts" "$out"
+
+check "a tag name git would not take is refused" "not a tag name" \
+  "$(AFTER_MERGE_TAG='bad..name' pass "$work/pinned" || true)"
+check "after-merge.sh copies no script from main" "0" "$(grep -c 'origin/main:scripts' "$script" || true)"
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"
