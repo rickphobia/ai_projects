@@ -28,16 +28,28 @@ internal object SaveThread : Clock {
         executor.execute(logged(task))
     }
 
-    // An executor keeps a task's exception to itself; a bug in saving must reach the log. Any
-    // exception is logged and rethrown, never swallowed.
-    @Suppress("TooGenericExceptionCaught")
     private fun logged(task: () -> Unit): Runnable =
-        Runnable {
-            try {
-                task()
-            } catch (e: RuntimeException) {
-                AppLog.e("ink save thread task failed", e)
-                throw e
-            }
+        reportingFailures(task, AppLog::e) { error ->
+            Thread.currentThread().let { it.uncaughtExceptionHandler.uncaughtException(it, error) }
         }
 }
+
+/**
+ * Runs [task], sending anything it throws to [log] and then to [crash] (the crash recorder).
+ * A scheduled executor keeps a task's throwable inside its Future, which nobody reads, so a bug in
+ * saving would vanish; and an Error such as OutOfMemoryError must be reported too.
+ */
+@Suppress("TooGenericExceptionCaught")
+internal fun reportingFailures(
+    task: () -> Unit,
+    log: (String, Throwable) -> Unit,
+    crash: (Throwable) -> Unit,
+): Runnable =
+    Runnable {
+        try {
+            task()
+        } catch (e: Throwable) {
+            log("ink save thread task failed", e)
+            crash(e)
+        }
+    }
