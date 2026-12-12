@@ -1,13 +1,29 @@
 # Settings and the container swap shared by update-site.sh and rollback.sh. Sourced, not run.
-# Every setting is an environment variable with a default; see "Deploy" in the project README.
+# Every setting is an environment variable; see "Deploy" in the project README.
 # shellcheck shell=bash disable=SC2034  # variables are used by the scripts that source this
 
 REPO_URL="${COURT_BOOKER_REPO_URL:-https://github.com/rickphobia/ai_projects.git}"
 BRANCH="${COURT_BOOKER_BRANCH:-main}"
-SRC_DIR="${COURT_BOOKER_SRC_DIR:-$HOME/homelab/dev/ai_projects}"
-ENV_FILE="${COURT_BOOKER_ENV_FILE:-$HOME/homelab/env/court-booker.env}"
-DATA_DIR="${COURT_BOOKER_DATA_DIR:-$HOME/homelab/data/court-booker}"
-NETWORK="${COURT_BOOKER_NETWORK:-homelab_default}"
+# Where things live on the server isn't in this public repo. AI_PROJECTS_SERVER_ROOT, the folder
+# holding the deploy checkout (dev/ai_projects), env files (env/) and data folders (data/), and
+# AI_PROJECTS_DOCKER_NETWORK, the Docker network nginx is on, come from the environment or from
+# KEY=value lines in ~/.config/ai_projects/server.env; see "Deploy" in the README.
+SERVER_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/ai_projects/server.env"
+if [ -f "$SERVER_ENV" ]; then
+  while IFS='=' read -r name value || [ -n "$name" ]; do
+    value=${value%\"} && value=${value#\"}
+    case "$name" in AI_PROJECTS_*) [ -n "${!name:-}" ] || export "$name=$value" ;; esac
+  done <"$SERVER_ENV"
+fi
+SRC_DIR="${COURT_BOOKER_SRC_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects}}"
+ENV_FILE="${COURT_BOOKER_ENV_FILE:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/env/court-booker.env}}"
+DATA_DIR="${COURT_BOOKER_DATA_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/data/court-booker}}"
+NETWORK="${COURT_BOOKER_NETWORK:-${AI_PROJECTS_DOCKER_NETWORK:-}}"
+if [ -z "$SRC_DIR" ] || [ -z "$ENV_FILE" ] || [ -z "$DATA_DIR" ] || [ -z "$NETWORK" ]; then
+  printf '%s: set AI_PROJECTS_SERVER_ROOT and AI_PROJECTS_DOCKER_NETWORK in %s or in the environment; see "Deploy" in the README\n' \
+    "$SCRIPT_NAME" "$SERVER_ENV" >&2
+  exit 1
+fi
 FORCE="${COURT_BOOKER_FORCE:-0}"
 
 IMAGE_REPO="court-booker"

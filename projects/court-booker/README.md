@@ -108,20 +108,22 @@ Every setting is an environment variable, read and validated once at startup by 
 
 ## Deploy
 
-The app runs as a Docker container on the Beelink, on the shared `homelab_default` network, behind the host nginx (`portfolio-nginx`) at `https://rickphobia.com/ai-projects/court-booker/`. GitHub can't reach the home network, so the server pulls: you run one script there.
+The app runs as a Docker container on the home server, on the shared `$AI_PROJECTS_DOCKER_NETWORK` network, behind the host nginx (`portfolio-nginx`) at `https://rickphobia.com/ai-projects/court-booker/`. GitHub can't reach the home network, so the server pulls: you run one script there.
 
-`deploy/update-site.sh` fetches `main` into `~/homelab/dev/ai_projects`, builds the image `court-booker:<commit>`, loads `deploy/settings.sh` again from that commit, starts a new container with the env file and the data folder mounted at `/app/data` (where the image keeps the database and screenshots), and waits up to 60 seconds for `/healthz`. Only then does it give the new container the network name `court-booker` (which nginx proxies to) and remove the old one. If any step fails, the script exits non-zero, names the step, and the old container keeps serving. If `main` hasn't moved and its container is running, it does nothing.
+Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the deploy checkout `dev/ai_projects`, `env/` and `data/`) and `AI_PROJECTS_DOCKER_NETWORK` (the Docker network nginx is on) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message naming them when they're missing (see "Server settings" in the root README). The paths below use them.
 
-### One-time setup (on the Beelink)
+`deploy/update-site.sh` fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, builds the image `court-booker:<commit>`, loads `deploy/settings.sh` again from that commit, starts a new container with the env file and the data folder mounted at `/app/data` (where the image keeps the database and screenshots), and waits up to 60 seconds for `/healthz`. Only then does it give the new container the network name `court-booker` (which nginx proxies to) and remove the old one. If any step fails, the script exits non-zero, names the step, and the old container keeps serving. If `main` hasn't moved and its container is running, it does nothing.
+
+### One-time setup (on the home server)
 
 Needs `git`, `docker` (your user can run it without sudo) and `flock` (already on Ubuntu).
 
-1. **Env file**, outside the repo: `mkdir -p ~/homelab/env && cp projects/court-booker/.env.example ~/homelab/env/court-booker.env && chmod 600 ~/homelab/env/court-booker.env`. The deploy forces `COURT_BOOKER_HOST=0.0.0.0`, so leave the rest as is. Once Operator login (ticket 02) and the encrypted Profile (ticket 03) are merged, this file also holds the Operator's password hash and the Profile encryption key; those tickets add them to the Configuration table above with the command that generates each. Generate them on the server and never commit them.
-2. **Data folder** (database and screenshots, kept across deploys): `mkdir -p ~/homelab/data/court-booker`. The container runs as your user, so it can write there.
-3. **nginx.** Save this as `~/homelab/nginx/projects/court-booker.conf` (included inside the existing server block), then check and reload: `docker exec portfolio-nginx nginx -t && docker exec portfolio-nginx nginx -s reload`.
+1. **Env file**, outside the repo: `mkdir -p $AI_PROJECTS_SERVER_ROOT/env && cp projects/court-booker/.env.example $AI_PROJECTS_SERVER_ROOT/env/court-booker.env && chmod 600 $AI_PROJECTS_SERVER_ROOT/env/court-booker.env`. The deploy forces `COURT_BOOKER_HOST=0.0.0.0`, so leave the rest as is. Once Operator login (ticket 02) and the encrypted Profile (ticket 03) are merged, this file also holds the Operator's password hash and the Profile encryption key; those tickets add them to the Configuration table above with the command that generates each. Generate them on the server and never commit them.
+2. **Data folder** (database and screenshots, kept across deploys): `mkdir -p $AI_PROJECTS_SERVER_ROOT/data/court-booker`. The container runs as your user, so it can write there.
+3. **nginx.** Save this as `$AI_PROJECTS_SERVER_ROOT/nginx/projects/court-booker.conf` (included inside the existing server block), then check and reload: `docker exec portfolio-nginx nginx -t && docker exec portfolio-nginx nginx -s reload`.
 
    ```nginx
-   # court-booker: proxied to the container on homelab_default.
+   # court-booker: proxied to the container on $AI_PROJECTS_DOCKER_NETWORK.
    location = /ai-projects/court-booker { return 301 https://$host$uri/; }
 
    location /ai-projects/court-booker/ {
@@ -136,25 +138,25 @@ Needs `git`, `docker` (your user can run it without sudo) and `flock` (already o
    }
    ```
 
-4. **First deploy:** `mkdir -p ~/homelab/dev && git clone https://github.com/rickphobia/ai_projects.git ~/homelab/dev/ai_projects`, then `~/homelab/dev/ai_projects/projects/court-booker/deploy/update-site.sh`.
+4. **First deploy:** `mkdir -p $AI_PROJECTS_SERVER_ROOT/dev && git clone https://github.com/rickphobia/ai_projects.git $AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, then `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/court-booker/deploy/update-site.sh`.
 5. **Uptime Kuma:** add an HTTP(s) monitor on `https://rickphobia.com/ai-projects/court-booker/healthz`, expecting status 200, every 60 seconds.
 
 ### Update
 
 ```bash
-~/homelab/dev/ai_projects/projects/court-booker/deploy/update-site.sh
+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/court-booker/deploy/update-site.sh
 ```
 
-To redeploy even though `main` hasn't changed: `COURT_BOOKER_FORCE=1 ~/homelab/dev/ai_projects/projects/court-booker/deploy/update-site.sh`.
+To redeploy even though `main` hasn't changed: `COURT_BOOKER_FORCE=1 $AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/court-booker/deploy/update-site.sh`.
 
 Settings are environment variables with defaults; the scripts do not read `.env`:
 
 | Variable | Default |
 |----------|---------|
-| `COURT_BOOKER_ENV_FILE` | `~/homelab/env/court-booker.env` |
-| `COURT_BOOKER_DATA_DIR` | `~/homelab/data/court-booker` |
-| `COURT_BOOKER_NETWORK` | `homelab_default` |
-| `COURT_BOOKER_SRC_DIR` | `~/homelab/dev/ai_projects` |
+| `COURT_BOOKER_ENV_FILE` | `$AI_PROJECTS_SERVER_ROOT/env/court-booker.env` |
+| `COURT_BOOKER_DATA_DIR` | `$AI_PROJECTS_SERVER_ROOT/data/court-booker` |
+| `COURT_BOOKER_NETWORK` | `$AI_PROJECTS_DOCKER_NETWORK` |
+| `COURT_BOOKER_SRC_DIR` | `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects` |
 | `COURT_BOOKER_REPO_URL` | `https://github.com/rickphobia/ai_projects.git` |
 | `COURT_BOOKER_BRANCH` | `main` |
 | `COURT_BOOKER_FORCE` | `0` |
@@ -162,16 +164,16 @@ Settings are environment variables with defaults; the scripts do not read `.env`
 ### Roll back
 
 ```bash
-~/homelab/dev/ai_projects/projects/court-booker/deploy/rollback.sh
+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/court-booker/deploy/rollback.sh
 ```
 
-Starts the previous image (recorded in `~/homelab/dev/court-booker.previous-tag`) the same way, health check included. Run it again to undo. The next `update-site.sh` run puts `main` back, so fix `main` first. Old images stay until you prune them; a pruned previous image can't be rolled back to.
+Starts the previous image (recorded in `$AI_PROJECTS_SERVER_ROOT/dev/court-booker.previous-tag`) the same way, health check included. Run it again to undo. The next `update-site.sh` run puts `main` back, so fix `main` first. Old images stay until you prune them; a pruned previous image can't be rolled back to.
 
 ### Check that it worked
 
 ```bash
 curl -I https://rickphobia.com/ai-projects/court-booker/healthz   # expect HTTP 200
-cat ~/homelab/dev/court-booker.deployed-tag                      # the commit that is live
+cat $AI_PROJECTS_SERVER_ROOT/dev/court-booker.deployed-tag                      # the commit that is live
 docker ps --filter name=court-booker-                            # one container, healthy
 ```
 
