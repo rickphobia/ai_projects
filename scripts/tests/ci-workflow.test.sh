@@ -73,6 +73,8 @@ expect_gate "passed and skipped jobs pass" pass success skipped success
 expect_gate "a failed job fails the gate" fail success failure skipped
 expect_gate "a cancelled job fails the gate" fail success cancelled skipped
 
+fail "deliberate failure to test ci-gate (do not merge)" "AI-09 test PR"
+
 if ((failures > 0)); then
   echo "$failures failed"
   exit 1
