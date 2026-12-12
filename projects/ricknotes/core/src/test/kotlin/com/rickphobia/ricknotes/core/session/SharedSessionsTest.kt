@@ -115,6 +115,26 @@ class SharedSessionsTest {
     }
 
     @Test
+    fun `a session whose last close failed to save is no longer open once a retry saves it`() {
+        val session = openTab()
+        session.addStroke(stroke)
+        val inkFile = pdf.resolveSibling("Week 1.pdf.ink.json")
+        // A folder where the Ink file should be makes the save fail.
+        Files.createDirectory(inkFile)
+        closeTab()
+        assertEquals(listOf(false), closed)
+        assertTrue(sessions.isOpen(pdf))
+
+        // The disk is fixed and the retry saves the ink, with no Tab open.
+        Files.delete(inkFile)
+        clock.advance(DocumentSession.RETRY_DELAY_MS)
+        assertEquals(SaveStatus.SAVED, session.status)
+
+        // So Rename and Move are no longer refused as "still being saved".
+        assertFalse(sessions.isOpen(pdf))
+    }
+
+    @Test
     fun `a Tab handed over keeps its session and undo history until it opens in its new place`() {
         val session = openTab()
         session.addStroke(stroke)
