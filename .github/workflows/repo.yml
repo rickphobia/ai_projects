@@ -1,12 +1,14 @@
 name: repo
 
-# Checks the repo-level tooling: the scripts and the Claude Code settings files.
+# Checks the repo-level tooling: the scripts, the Claude Code settings files and the root rule files.
 on:
   push:
     paths:
       - ".github/**"
       - "scripts/**"
       - ".claude/settings.json"
+      - "AGENTS.md"
+      - "CLAUDE.md"
       - ".claude/hooks/**"
       - "projects/*/.claude/settings.json"
       # A PR that adds a project folder must bring its settings copy (checked below).
@@ -16,6 +18,8 @@ on:
       - ".github/**"
       - "scripts/**"
       - ".claude/settings.json"
+      - "AGENTS.md"
+      - "CLAUDE.md"
       - ".claude/hooks/**"
       - "projects/*/.claude/settings.json"
       # A PR that adds a project folder must bring its settings copy (checked below).
@@ -45,6 +49,7 @@ jobs:
       - run: scripts/tests/fix-conflicts.test.sh
       - run: scripts/tests/pr-alerts.test.sh
       - run: scripts/tests/guard.test.sh
+      - run: scripts/tests/agents-md.test.sh
       # A session reads .claude/settings.json only from the folder it starts in, so each project
       # carries a copy of the root rules. A project may add rules but must keep the root ones.
       - name: Every project's settings keep the root guardrails
