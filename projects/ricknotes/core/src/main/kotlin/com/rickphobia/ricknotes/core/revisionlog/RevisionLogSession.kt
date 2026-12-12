@@ -4,11 +4,13 @@ import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.FolderListing
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.SeenFile
+import com.rickphobia.ricknotes.core.session.listOr
 import com.rickphobia.ricknotes.core.session.writeSafely
 import java.io.IOException
 import java.nio.file.Files
@@ -241,14 +243,24 @@ class RevisionLogSession private constructor(
             clock: Clock,
             zone: ZoneId,
             listener: SaveListener = object : SaveListener {},
+        ): RevisionLogSession = open(courseFolder, clock, zone, listener, FolderListing.DISK)
+
+        internal fun open(
+            courseFolder: Path,
+            clock: Clock,
+            zone: ZoneId,
+            listener: SaveListener,
+            listing: FolderListing,
         ): RevisionLogSession {
             val folder = courseFolder.resolve(FOLDER)
-            val conflicts = conflictCopiesIn(folder)
+            var conflicts = emptyList<String>()
             val contents =
                 try {
+                    conflicts = conflictCopiesIn(folder, listing)
                     read(folder.resolve(LOG_FILE))
                 } catch (e: RevisionLogDamaged) {
                     // No Version of a damaged file: it would push a good Version out of the newest 10.
+                    // A folder that can't be listed is never written either: a save could skip a Conflict copy.
                     return RevisionLogSession(
                         folder,
                         clock,
@@ -273,17 +285,21 @@ class RevisionLogSession private constructor(
          * the log whose name starts with the log's own name counts: "revision_log (1).json",
          * "revision_log.json.conflict" and the like. Hidden files are the app's own temporary files.
          */
-        private fun conflictCopiesIn(folder: Path): List<String> {
+        private fun conflictCopiesIn(
+            folder: Path,
+            listing: FolderListing,
+        ): List<String> {
             if (!Files.isDirectory(folder)) return emptyList()
             val stem = LOG_FILE.substringBeforeLast('.')
-            return Files.list(folder).use { files ->
-                files
-                    .map { it.fileName.toString() }
-                    .filter { it != LOG_FILE && it.startsWith(stem) }
-                    .sorted()
-                    .toList()
-            }
+            val files = listing.listOr(folder, ::notListed)
+            return files
+                .map { it.fileName.toString() }
+                .filter { it != LOG_FILE && it.startsWith(stem) }
+                .sorted()
         }
+
+        private fun notListed(cause: Exception) =
+            RevisionLogDamaged(LOG_FILE, "can't list its folder for Conflict copies", cause)
 
         // The log, or null if there is no log yet, and the file as it was read.
         private fun read(file: Path): ReadLog {
