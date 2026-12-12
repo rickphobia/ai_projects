@@ -67,9 +67,13 @@ mkdir -p "$work/bin" "$work/files"
   ready 19 alpha/19-moved-in
   ready 20 alpha/20-files-unreadable
   ready 21 alpha/21-similar-name | jq '.files = [{path: "projects/alpha-two/notes.md"}]'
+  ready 22 alpha/22-rename-no-old-path
+  ready 23 alpha/23-author-not-object | jq '.author = []'
 } | jq -s . >"$work/prs.json"
 rest_files 1 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
 rest_files 9 '[{"filename": "projects/gamma/notes.md", "status": "modified"}]'
+rest_files 22 '[{"filename": "projects/alpha/notes.md", "status": "renamed"}]'
+rest_files 23 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
 rest_files 19 '[{"filename": "projects/alpha/notes.md", "status": "renamed", "previous_filename": "scripts/after-merge.sh"}]'
 
 # The stubs' own $* and variables must stay unexpanded here. `gh api user` answers with $GH_LOGIN,
@@ -127,6 +131,8 @@ refute "a PR that moves a file in from scripts/ is left" "merge 19 " "$log"
 check "a PR that moves a file in from outside is reported" "left #19" "$out"
 refute "a PR whose full file list can't be read is left" "merge 20 " "$log"
 refute "a PR in a project whose name only starts the same is left" "merge 21 " "$log"
+refute "a renamed file GitHub gives no old path for is left" "merge 22 " "$log"
+refute "a PR whose author isn't an account object is left" "merge 23 " "$log"
 
 run "someone-else, Owner-Login" "" alpha
 check "the allow list names the authors, in any case, without asking gh who it is" "merge 1 " "$log"

@@ -91,14 +91,17 @@ ready_prs() { # ready_prs <allowed logins, one per line> <project>...
 }
 
 # Succeeds when GitHub's REST list of PR N's files has every path, and every path a file was
-# renamed from, inside projects/<project>/. gh pr list shows a renamed file under its new path
+# renamed or copied from, inside projects/<project>/. A rename without its old path fails. gh pr list shows a renamed file under its new path
 # only, so a file moved in from scripts/ would otherwise look like the project's own.
 renames_inside() { # renames_inside <number> <project>
   gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
     jq -e -s --arg p "$2" "$inside_project"'
       (add // []) as $files
       | ($files | length > 0)
-        and all($files[]; (.filename | inside($p)) and (.previous_filename == null or (.previous_filename | inside($p))))' \
+        and all($files[];
+          (.filename | inside($p))
+          and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
+              else (.previous_filename == null or (.previous_filename | inside($p))) end)' \
       >/dev/null
 }
 
