@@ -5,7 +5,10 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.FakeClock
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.core.studyfolder.TreeEditRefused
+import com.rickphobia.ricknotes.core.studyfolder.TreeEdits
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +22,8 @@ private val SNIPS = Snips(byteArrayOf(1, 2, 3), byteArrayOf(4, 5, 6))
 private const val TUTO3 = "Y1/Sem1/EE2001/tutorial/tuto3.pdf"
 private const val RENAMED = "Y1/Sem1/EE2001/tutorial/Tutorial 3.pdf"
 private const val TUTO4 = "Y1/Sem1/EE2001/tutorial/tuto4.pdf"
+private const val NOTES = "Y1/Sem1/EE2001/Notes.pdf"
+private const val NOTES_IN_EE2002 = "Y1/Sem1/EE2002/Notes.pdf"
 
 class RevisionLogRenamesTest {
     @get:Rule val folder = TemporaryFolder()
@@ -166,6 +171,88 @@ class RevisionLogRenamesTest {
         Files.delete(temporary)
         clock.advance(RevisionLogSession.RETRY_DELAY_MS)
         assertEquals(listOf(RENAMED, RENAMED), pathsIn())
+    }
+
+    @Test
+    fun `a Document moved to another course and back finds its Entries again, its red strokes still logged`() {
+        open().apply {
+            addEntry(EntryKind.MISTAKE, sourceIn(NOTES), SNIPS, listOf(StrokeId("r")))
+            saveNow()
+        }
+        Files.createDirectories(studyFolder.resolve("Y1/Sem1/EE2002"))
+
+        follow(NOTES, NOTES_IN_EE2002)
+        val carried = follow(NOTES_IN_EE2002, NOTES)
+
+        assertEquals(1, carried)
+        assertEquals(listOf(NOTES), pathsIn())
+        assertEquals(setOf(StrokeId("r")), open().loggedRedStrokes(NOTES))
+    }
+
+    @Test
+    fun `a Document moved through two other courses, then renamed, still has its Entries follow it`() {
+        logWith(NOTES)
+        follow(NOTES, NOTES_IN_EE2002)
+        follow(NOTES_IN_EE2002, "Y1/Sem1/EE2003/Notes.pdf")
+
+        follow("Y1/Sem1/EE2003/Notes.pdf", "Y1/Sem1/EE2003/Notes 1.pdf")
+
+        assertEquals(listOf("Y1/Sem1/EE2003/Notes 1.pdf"), pathsIn())
+    }
+
+    @Test
+    fun `a Course folder whose Revision log is held with nothing to save can be renamed, and its Entries follow`() {
+        logWith(TUTO3)
+        // Home's due count has the log open, with no change.
+        sessions.open(course) { open() }
+        val edits = TreeEdits(studyFolder, stillSaving = { sessions.hasUnsavedLog(it) })
+
+        edits.renameFolder("Y1/Sem1/EE2001", "EE2001 Circuits")
+        follow("Y1/Sem1/EE2001", "Y1/Sem1/EE2001 Circuits")
+        sessions.close(course) { closes.add(it) }
+
+        val renamed = studyFolder.resolve("Y1/Sem1/EE2001 Circuits")
+        assertEquals(listOf("Y1/Sem1/EE2001 Circuits/tutorial/tuto3.pdf"), pathsIn(renamed))
+        // The held session's close wrote nothing under the old name.
+        assertTrue(Files.notExists(course))
+    }
+
+    @Test
+    fun `a Course folder whose Revision log has a change not yet saved can't be moved until it is saved`() {
+        logWith(TUTO3)
+        sessions.open(course) { open() }.addEntry(EntryKind.KEY_POINT, sourceIn(TUTO3), SNIPS)
+        val edits = TreeEdits(studyFolder, stillSaving = { sessions.hasUnsavedLog(it) })
+
+        assertThrows(TreeEditRefused::class.java) { edits.renameFolder("Y1/Sem1/EE2001", "EE2001 Circuits") }
+
+        sessions.held(course)?.saveNow()
+        edits.renameFolder("Y1/Sem1/EE2001", "EE2001 Circuits")
+    }
+
+    @Test
+    fun `a Revision log holding fields this app doesn't know is left byte for byte and reported`() {
+        val logFile = course.resolve(RevisionLogSession.FOLDER).resolve(RevisionLogSession.LOG_FILE)
+        Files.createDirectories(logFile.parent)
+        val entry =
+            """{"id": "e-1", "kind": "mistake", "document": "$TUTO3", "page": "pdf-4", "pageNumber": 4,
+              "area": {"left": 0, "top": 0, "right": 10, "bottom": 10},
+              "addedAtMs": 1, "dueDate": "2026-10-26", "gapDays": 3"""
+        val logs =
+            listOf(
+                """{"formatVersion": 1, "entries": [$entry, "extraReview": {"answer": "keep me"}}]}""",
+                """{"formatVersion": 1, "entries": [$entry}], "extraTopLevel": true}""",
+                """{"formatVersion": 1, "entries": [${entry.replace("\"right\"", "\"depth\": 2, \"right\"")}}]}""",
+            )
+        for (text in logs) {
+            Files.write(logFile, text.toByteArray())
+            failures.clear()
+
+            val carried = follow(TUTO3, RENAMED)
+
+            assertEquals(0, carried)
+            assertTrue(failures.single().second is RevisionLogUnknownFields)
+            assertEquals(text, String(Files.readAllBytes(logFile)))
+        }
     }
 
     // The visible files in a log folder other than Snips: the log and any Conflict copy.
