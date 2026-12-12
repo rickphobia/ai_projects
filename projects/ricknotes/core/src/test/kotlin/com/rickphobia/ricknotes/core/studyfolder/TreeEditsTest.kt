@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.studyfolder
 
+import com.rickphobia.ricknotes.core.session.InkFileStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -109,6 +110,21 @@ class TreeEditsTest {
             ),
             files(),
         )
+    }
+
+    @Test
+    fun `renaming a Document to a long name cuts its Conflict copy's name to fit, still found as its copy`() {
+        write("EE2001/tuto3.pdf", "pdf")
+        write("EE2001/tuto3.pdf.ink.json", "ink")
+        write("EE2001/tuto3.pdf.ink.json.2026-12-01_10.00.00.ricknotes.old", "kept by a save")
+        val longName = "b".repeat(220)
+
+        edits().renameDocument("EE2001/tuto3.pdf", longName)
+
+        val copies = InkFileStore(temp.root.toPath().resolve("EE2001/$longName.pdf")).conflictCopies()
+        assertEquals(listOf("kept by a save"), copies.map { it.toFile().readText() })
+        val copyName = copies.single().fileName.toString()
+        assertTrue(copyName.toByteArray().size <= 250)
     }
 
     @Test

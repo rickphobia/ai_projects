@@ -261,4 +261,31 @@ class DocumentSessionConflictTest {
         assertFalse(session.readOnly)
         assertEquals(listOf("mine"), session.strokes.map { it.id.value })
     }
+
+    @Test
+    fun `an Ink file whose long name leaves no room for a Conflict copy's is still kept as one`() {
+        // 213 characters before ".pdf": the Ink file's name is 226 bytes, within the 255-byte limit.
+        val longPdf = pdf.resolveSibling("a".repeat(213) + ".pdf").also { Files.write(it, "%PDF".toByteArray()) }
+        DocumentSession.open(longPdf, 3, clock).apply {
+            addStroke(stroke("first"))
+            saveNow()
+        }
+        val session = DocumentSession.open(longPdf, 3, clock)
+        DocumentSession.open(longPdf, 3, clock).apply {
+            addStroke(stroke("theirs"))
+            saveNow()
+        }
+
+        session.addStroke(stroke("mine"))
+        session.saveNow()
+
+        assertEquals(SaveStatus.SAVED, session.status)
+        val reopened = DocumentSession.open(longPdf, 3, clock)
+        assertEquals(listOf("first", "mine"), reopened.strokes.map { it.id.value })
+        val copy = checkNotNull(reopened.conflictCopy)
+        // Its hidden temporary file, "." + name + ".tmp", must fit 255 bytes too.
+        assertTrue(copy.toByteArray(Charsets.UTF_8).size <= 250)
+        reopened.keepTheOther()
+        assertEquals(listOf("first", "theirs"), reopened.strokes.map { it.id.value })
+    }
 }
