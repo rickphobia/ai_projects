@@ -56,3 +56,4 @@ jobs:
       - run: scripts/tests/guard.test.sh
       - run: scripts/tests/agents-md.test.sh
       - run: scripts/tests/server-env.test.sh
+      - run: scripts/tests/unlinked-images.test.sh
