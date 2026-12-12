@@ -122,6 +122,10 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-11-01: repo-wide PRs get no prefix.** Was only "`<project-name>: <imperative summary>`". Why: repo-wide PR titles were mixed (#313 "repo: …", #320 none). The owner chose no prefix, matching `CLAUDE.md` › Git (doc-audit).
 
+### Verification
+
+- **2026-12-13: a required Verification section and a 40-line limit.** Was no such section and no length limit; the body only had Evidence and the `Review:` line. Why: PR bodies did not say which commands were run in the session, so "it works" could not be checked from the PR.
+
 ## docs/new-project.md
 
 ### Steps, step 3
