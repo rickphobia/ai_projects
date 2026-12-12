@@ -3,8 +3,10 @@
 # PR's ci-gate is green, its build is served at https://<machine>.<tailnet>.ts.net:<9000 + PR>/
 # to your Tailscale devices (see scripts/try-pr.sh), and that link is written into the PR body's
 # `▶ Try this version:` line. A new push gets a fresh build once it is green again; a merged or
-# closed PR's preview is stopped. The repo is public, so only a PR opened from a branch of this
-# repo (not a fork) by an allowed author is built: a build runs the PR's code as you.
+# closed PR's preview is stopped. The repo is public and a build runs the PR's code as you, so only
+# a PR opened from a branch of this repo (not a fork) by an allowed author, changing files inside
+# one projects/<project>/ folder only, is built. A PR it can't read all of that for (no author, a
+# file list GitHub cut short) is not built; `list` says why.
 # Each preview is a systemd user service, try-pr-<N>, running scripts/try-pr.sh. No Claude.
 #
 # Usage: scripts/previews.sh <command>
@@ -37,7 +39,7 @@ die() {
 }
 
 usage() {
-  sed -n '10,15p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '12,17p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -129,23 +131,69 @@ allowed_authors() {
   done
 }
 
-# Prints "N<TAB>head sha<TAB>ci-gate result<TAB>project or -<TAB>title" for every open PR from a
-# branch of this repo (not a fork) opened by one of the given logins. A PR GitHub doesn't say both
-# of those for is left out, as if it weren't open.
+# jq: why a PR (from gh pr list or gh pr view) must not be built, or null when it may. It must come
+# from a branch of this repo, not a fork, be opened by one of $allowed, and change only files inside
+# projects/<its project>/. gh lists at most 100 files, so a list shorter than changedFiles, or at
+# that cap, counts as not fully read. Anything GitHub leaves out is a reason too.
+# shellcheck disable=SC2016 # the $ names are jq's, not the shell's
+pr_checks='
+  def inside($p):
+    type == "string" and startswith("projects/\($p)/")
+    and (split("/") | all(. != "" and . != "." and . != ".."));
+  def login:
+    if (.author | type) == "object" and (.author.login | type) == "string" and .author.login != ""
+    then .author.login else null end;
+  def file_paths:
+    if (.files | type) == "array"
+    then [.files[] | if type == "object" and (.path | type) == "string" then .path else null end]
+    else [] end;
+  def project: (file_paths[0] // "" | capture("^projects/(?<p>[^/]+)/").p) // "-";
+  def refusal($allowed):
+    if .isCrossRepository == true then "it comes from a fork"
+    elif .isCrossRepository != false then "GitHub did not say whether it comes from a fork"
+    elif login == null then "GitHub did not say who opened it"
+    elif ((login | ascii_downcase) as $a | $allowed | any(. == $a) | not) then
+      "it was opened by \(login), who is not an allowed author"
+    elif (file_paths | length) as $n | $n == 0 or $n >= 100 or $n != .changedFiles or any(file_paths[]; . == null)
+    then "GitHub did not list all its files"
+    elif project == "-" then "it changes files outside one project folder"
+    elif (project as $p | all(file_paths[]; inside($p)) | not) then "it changes files outside projects/\(project)/"
+    else null end;'
+
+# Prints "N<TAB>head sha<TAB>ci-gate result<TAB>project or -<TAB>why it isn't built, or -<TAB>title"
+# for every open PR; see pr_checks for the reasons.
 open_prs() { # open_prs <allowed login>...
-  gh pr list --state open --limit 200 --json number,title,headRefOid,statusCheckRollup,files,isCrossRepository,author |
-    jq -r --args '
+  gh pr list --state open --limit 200 \
+    --json number,title,headRefOid,statusCheckRollup,files,changedFiles,isCrossRepository,author |
+    jq -r --args "$pr_checks"'
     ($ARGS.positional) as $allowed
     | .[]
-    | select(.isCrossRepository == false)
-    | select(.author.login? | type == "string" and (ascii_downcase as $a | $allowed | any(. == $a)))
     | [
       .number,
       .headRefOid,
       ([.statusCheckRollup[]? | select(.name == "ci-gate")] | last | (.conclusion // .status // "none")),
-      ([.files[].path | capture("^projects/(?<p>[^/]+)/").p] | unique | if length == 1 then .[0] else "-" end),
+      project,
+      (refusal($allowed) // "-"),
       .title
     ] | @tsv' "$@"
+}
+
+# Succeeds when GitHub's REST list of PR N's files has every path, and every path a file was
+# renamed or copied from, inside projects/<project>/. gh pr list shows a renamed file under its new
+# path only, so a file moved in from scripts/ would otherwise look like the project's own.
+renames_inside() { # renames_inside <N> <project>
+  gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
+    jq -e -s --arg p "$2" "$pr_checks"'
+      (add // []) as $files
+      | ($files | length > 0)
+        and all($files[];
+          (.filename | inside($p))
+          and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
+              else (.previous_filename == null or (.previous_filename | inside($p))) end)' >/dev/null
+}
+refused_sha() { cat "$state/refused-$1" 2>/dev/null || true; }
+refused_why() { # refused_why <project>
+  echo "it renames a file in from outside projects/$1/, or its full file list couldn't be read"
 }
 
 # Copies main's versions of the scripts into the state folder, so the timer runs the latest ones.
@@ -186,14 +234,22 @@ cmd_sync() {
   local -A open=() started=()
   local -a prs
   mapfile -t prs < <(open_prs "${allowed[@]}")
-  local n sha gate project title state_now row host
+  local n sha gate project refusal title state_now row host
   for row in "${prs[@]}"; do
-    IFS=$'\t' read -r n sha gate project title <<<"$row"
+    IFS=$'\t' read -r n sha gate project refusal title <<<"$row"
+    # A PR that isn't to be built counts as closed, so a preview it had is stopped below.
+    [[ $refusal == - ]] || continue
     open[$n]=1
     [[ $gate == SUCCESS && " ${web[*]} " == *" $project "* ]] || continue
-    [[ $(stopped_sha "$n") == "$sha" ]] && continue
+    [[ $(stopped_sha "$n") == "$sha" || $(refused_sha "$n") == "$sha" ]] && continue
     state_now=$(unit_state "$n")
     if [[ $(unit_sha "$n") == "$sha" && $state_now =~ ^(active|activating|failed)$ ]]; then
+      continue
+    fi
+    # Read once per push: the REST file list is one more call per PR.
+    if ! renames_inside "$n" "$project"; then
+      echo "PR #$n: not previewed: $(refused_why "$project")"
+      echo "$sha" >"$state/refused-$n"
       continue
     fi
     start_preview "$n" "$sha"
@@ -205,8 +261,8 @@ cmd_sync() {
   host=$(preview_host)
   if [[ -n $host ]]; then
     for row in "${prs[@]}"; do
-      IFS=$'\t' read -r n sha gate project title <<<"$row"
-      [[ $(unit_state "$n") == active && $(unit_sha "$n") == "$sha" ]] || continue
+      IFS=$'\t' read -r n sha gate project refusal title <<<"$row"
+      [[ -n ${open[$n]:-} && $(unit_state "$n") == active && $(unit_sha "$n") == "$sha" ]] || continue
       wait_for_preview "$n" "$([[ -n ${started[$n]:-} ]] && echo "$link_wait_seconds" || echo 0)" ||
         continue
       link_preview "$n" "https://$host:$(port_of "$n")/"
@@ -217,21 +273,28 @@ cmd_sync() {
     if [[ -z ${open[$n]:-} ]]; then
       echo "PR #$n: closed, stopping its preview"
       stop_unit "$n"
-      rm -f "$state/stopped-$n"
+      rm -f "$state/stopped-$n" "$state/refused-$n"
     fi
   done
 }
 
 cmd_list() {
   cd "$repo"
-  local host n sha gate project title port preview authors
-  authors=$(allowed_authors) || die "listing nothing: $authors"
+  local host n sha gate project refusal title port preview authors
+  if ! authors=$(allowed_authors); then
+    echo "(nothing is previewed: $authors)"
+    authors=""
+  fi
   host=$(preview_host)
   local -a web allowed
   mapfile -t allowed <<<"$authors"
   mapfile -t web < <("$state/try-pr.sh" --projects 2>/dev/null || true)
-  while IFS=$'\t' read -r n sha gate project title; do
+  while IFS=$'\t' read -r n sha gate project refusal title; do
     port=$(port_of "$n")
+    if [[ $refusal != - ]]; then
+      printf '#%-4s %-8s %s\n      %s\n' "$n" "${gate,,}" "$title" "not previewed: $refusal"
+      continue
+    fi
     case $(unit_state "$n") in
       active | activating)
         if curl -s -o /dev/null --max-time 2 "http://localhost:$port/"; then
@@ -247,6 +310,8 @@ cmd_list() {
           preview="none (nothing to build for '$project')"
         elif [[ $(stopped_sha "$n") == "$sha" ]]; then
           preview="stopped; starts again after the next push"
+        elif [[ $(refused_sha "$n") == "$sha" ]]; then
+          preview="not previewed: $(refused_why "$project")"
         elif [[ $gate != SUCCESS ]]; then
           preview="starts once ci-gate passes"
         else

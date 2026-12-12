@@ -19,6 +19,15 @@ check() { # check <description> <expected> <actual>
   fi
 }
 
+contains() { # contains <description> <expected substring> <actual>
+  if [[ $3 == *"$2"* ]]; then
+    printf 'ok   %s\n' "$1"
+  else
+    printf 'FAIL %s\n--- expected to find\n%s\n--- got\n%s\n' "$1" "$2" "$3"
+    failures=$((failures + 1))
+  fi
+}
+
 check "replaces the session's placeholder line" \
   "$(printf 'Ticket: t.md\n%s\n\n## Summary' "$link")" \
   "$(printf 'Ticket: t.md\n▶ No Artifact preview (index.wasm is 39.5 MB): try it with scripts/try-pr.sh 88\n\n## Summary' | body_with_link "$url")"
@@ -93,15 +102,16 @@ preview_state=failed answer_from=999
 check "stops waiting as soon as the preview's build or server fails" "gave up after 1 tries" "$(waited 88 60)"
 unset -f curl ctl waited
 
-# A sync with fakes for gh, systemd and the build: a fake gh listing open PRs with a green ci-gate,
-# a fake try-pr.sh that builds project alpha, and a systemd-run that only records what it would
-# start. `gh api user` answers with $gh_login, or fails when it is empty, as when gh is signed out.
+# A sync with fakes for gh, systemd and the build: a fake gh listing open PRs with a green ci-gate
+# and their REST file lists (old paths of renames included; a PR without one makes gh fail), a fake
+# try-pr.sh that builds project alpha, and a systemd-run that only records what it would start.
+# `gh api user` answers with $gh_login, or fails when it is empty, as when gh is signed out.
 work=$(mktemp -d)
 trap 'rm -f "$sent" "$tries"; rm -rf "$work"' EXIT
 pr() { # pr <number> <author login> <changed file>: a PR from a branch of this repo
   jq -n --argjson n "$1" --arg a "$2" --arg f "$3" '{
     number: $n, title: "PR \($n)", headRefOid: "sha\($n)", isCrossRepository: false,
-    author: {login: $a, is_bot: false}, files: [{path: $f}],
+    author: {login: $a, is_bot: false}, files: [{path: $f}], changedFiles: 1,
     statusCheckRollup: [{name: "ci-gate", status: "COMPLETED", conclusion: "SUCCESS"}]}'
 }
 {
@@ -111,8 +121,15 @@ pr() { # pr <number> <author login> <changed file>: a PR from a branch of this r
   pr 24 owner-login scripts/previews.sh
   pr 25 owner-login projects/alpha/main.ts | jq '.author = null'
   pr 26 owner-login projects/alpha/main.ts | jq 'del(.isCrossRepository)'
+  pr 27 owner-login projects/alpha/main.ts | jq '.files += [{path: "scripts/previews.sh"}] | .changedFiles = 2'
+  pr 28 owner-login projects/alpha/main.ts
+  pr 29 owner-login projects/alpha/main.ts | jq '.files = [range(100) | {path: "projects/alpha/f\(.).ts"}] | .changedFiles = 150'
+  pr 30 owner-login projects/alpha/main.ts | jq '.author = []'
+  pr 31 owner-login projects/alpha/main.ts | jq '.files = [{path: "projects/alpha/../../scripts/x.sh"}]'
 } | jq -s . >"$work/prs.json"
-mkdir -p "$work/state"
+mkdir -p "$work/state" "$work/files"
+echo '[{"filename": "projects/alpha/main.ts", "status": "modified"}]' >"$work/files/21.json"
+echo '[{"filename": "projects/alpha/main.ts", "status": "renamed", "previous_filename": "scripts/previews.sh"}]' >"$work/files/28.json"
 printf '#!/usr/bin/env bash\necho alpha\n' >"$work/state/try-pr.sh"
 chmod +x "$work/state/try-pr.sh"
 repo=$work state=$work/state
@@ -122,6 +139,9 @@ gh() {
   case "$1 $2" in
     "pr list") cat "$work/prs.json" ;;
     "api user") [[ -n $gh_login ]] && echo "$gh_login" ;;
+    "api --paginate")
+      local n=${3#*/pulls/}
+      cat "$work/files/${n%%/*}.json" 2>/dev/null ;;
     *) return 1 ;;
   esac
 }
@@ -140,8 +160,12 @@ built() { # built <ALLOWED_PR_AUTHORS> <gh login>: runs a sync and prints the PR
   sed -n -E 's/^try-pr-([0-9]+)$/#\1/p' "$work/run-args" | paste -sd ' '
 }
 
-check "a sync builds only its own PRs from this repo: not a fork's, a stranger's, scripts/ or ones GitHub left facts out of" \
+check "a sync builds only its own PRs from this repo inside one project: not a fork's, a stranger's, one that also edits scripts/, one that moves a file in, or ones GitHub left facts out of" \
   "#21" "$(built "" owner-login)"
+contains "a PR that moves a file in from outside its project says why it isn't previewed" \
+  "PR #28: not previewed: it renames a file in from outside projects/alpha/, or its full file list couldn't be read" "$(cat "$work/out")"
+built "" owner-login >/dev/null
+check "... once per push, not on every sync" "0" "$(grep -c 'pulls/28/files' "$work/gh.log" || true)"
 check "PRs are listed past gh's default of 30" "1" "$(grep -c -- '--limit 200' "$work/gh.log")"
 check "the allow list names the authors, in any case, without asking gh who it is" \
   "#21" "$(built "someone-else, Owner-Login" "")"
@@ -158,6 +182,25 @@ check "a preview gets the allow list, so try-pr.sh checks the PR against the sam
 rm -f "$work/run-args"
 ALLOWED_PR_AUTHORS="" start_preview 21 sha21 >/dev/null
 check "with no allow list, a preview gets none either" "0" "$(grep -c ALLOWED_PR_AUTHORS "$work/run-args" || true)"
+
+listed=$( (ALLOWED_PR_AUTHORS="" gh_login=owner-login cmd_list) 2>&1)
+contains "list still shows a PR by an author not on the list, and why it isn't previewed" \
+  "#23   success  PR 23
+      not previewed: it was opened by stranger, who is not an allowed author" "$listed"
+contains "list still shows a fork's PR, and why it isn't previewed" "not previewed: it comes from a fork" "$listed"
+contains "list says when a PR changes files outside its project" \
+  "#27   success  PR 27
+      not previewed: it changes files outside projects/alpha/" "$listed"
+contains "list says when a PR moved a file in from outside" \
+  "not previewed: it renames a file in from outside projects/alpha/, or its full file list couldn't be read" "$listed"
+contains "list says when GitHub's file list is cut short" "#29   success  PR 29
+      not previewed: GitHub did not list all its files" "$listed"
+contains "list says when the author isn't a GitHub account object" "#30   success  PR 30
+      not previewed: GitHub did not say who opened it" "$listed"
+contains "list says when a path has a '..'" "#31   success  PR 31
+      not previewed: it changes files outside projects/alpha/" "$listed"
+contains "list shows an allowed PR as usual" "#21   success  PR 21
+      starts within a minute" "$listed"
 unset -f gh refresh_scripts ctl preview_host systemd-run
 
 help=$("$(cd "$(dirname "$0")/.." && pwd)/previews.sh" --help)
