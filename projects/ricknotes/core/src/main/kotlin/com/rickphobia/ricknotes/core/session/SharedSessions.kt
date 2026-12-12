@@ -12,6 +12,9 @@ import java.nio.file.Path
  * open reads the file again: anything the sync app brought down meanwhile is seen. Until it is
  * saved it keeps retrying, and opening it again gets the same session back with every change,
  * instead of reading a file that is about to be replaced.
+ *
+ * An entry is only ever removed as the exact object it was when the close was queued: a close that
+ * runs late never ends a newer session opened for the same path in the meantime.
  */
 class SharedSessions<H : Any>(
     private val sessionOf: (H) -> SavingSession,
@@ -70,8 +73,9 @@ class SharedSessions<H : Any>(
             val session = sessionOf(entry.held)
             session.saveNow()
             val saved = session.status == SaveStatus.SAVED
-            // Reopened while it saved: the new Tab or screen keeps it.
-            synchronized(this) { if (saved && entry.users == 0) entries.remove(path) }
+            // Reopened while it saved: the new Tab or screen keeps it. Already let go and opened
+            // again: the newer session is another entry, which this close must not end.
+            synchronized(this) { if (saved && entry.users == 0) entries.remove(path, entry) }
             closed(saved)
         }
     }

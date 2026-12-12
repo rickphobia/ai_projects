@@ -541,4 +541,27 @@ class RevisionLogSessionTest {
         assertSame(first, sessions.open(course) { open() })
         assertEquals(1, first.entries.size)
     }
+
+    @Test
+    fun `a close queued for an earlier Revision log session never ends a newer one`() {
+        // The save thread runs nothing until the test says so.
+        val queued = ArrayDeque<() -> Unit>()
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> queued.addLast(save) })
+        val first = sessions.open(course) { open() }
+        sessions.close(course) {}
+        assertSame(first, sessions.open(course) { open() })
+        sessions.close(course) {}
+
+        // The first close saves and lets the session go; the log is opened again before the second close runs.
+        queued.removeFirst()()
+        val newer = sessions.open(course) { open() }
+        assertNotSame(first, newer)
+        queued.removeFirst()()
+
+        assertTrue(sessions.isOpen(course))
+        assertSame(newer, sessions.held(course))
+        sessions.close(course) {}
+        queued.removeFirst()()
+        assertFalse(sessions.isOpen(course))
+    }
 }
