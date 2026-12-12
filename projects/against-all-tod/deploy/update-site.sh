@@ -6,8 +6,23 @@ set -Eeuo pipefail
 
 REPO_URL="${AGAINST_ALL_TOD_REPO_URL:-https://github.com/rickphobia/ai_projects.git}"
 BRANCH="${AGAINST_ALL_TOD_BRANCH:-main}"
-SRC_DIR="${AGAINST_ALL_TOD_SRC_DIR:-$HOME/homelab/dev/ai_projects}"
-SITE_ROOT="${AGAINST_ALL_TOD_SITE_ROOT:-$HOME/homelab/html}"
+# Where things live on the server isn't in this public repo. AI_PROJECTS_SERVER_ROOT, the folder
+# holding the site root (html/) and the deploy checkout (dev/ai_projects), comes from the
+# environment or from KEY=value lines in ~/.config/ai_projects/server.env; see "Deploy" in the README.
+SERVER_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/ai_projects/server.env"
+if [ -f "$SERVER_ENV" ]; then
+  while IFS='=' read -r name value || [ -n "$name" ]; do
+    value=${value%\"} && value=${value#\"}
+    case "$name" in AI_PROJECTS_*) [ -n "${!name:-}" ] || export "$name=$value" ;; esac
+  done <"$SERVER_ENV"
+fi
+SRC_DIR="${AGAINST_ALL_TOD_SRC_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects}}"
+SITE_ROOT="${AGAINST_ALL_TOD_SITE_ROOT:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/html}}"
+if [ -z "$SRC_DIR" ] || [ -z "$SITE_ROOT" ]; then
+  printf '%s: set AI_PROJECTS_SERVER_ROOT in %s or in the environment; see "Deploy" in the README\n' \
+    "$(basename "$0")" "$SERVER_ENV" >&2
+  exit 1
+fi
 SITE_SUBPATH="${AGAINST_ALL_TOD_SITE_SUBPATH:-ai-projects/against-all-tod}"
 # Keep in step with .nvmrc.
 NODE_IMAGE="${AGAINST_ALL_TOD_NODE_IMAGE:-node:22.22.0-bookworm-slim}"
