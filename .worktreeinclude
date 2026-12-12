@@ -1,2 +1,3 @@
-# Copied into each worktree that `claude -w` creates, so a fresh checkout can build.
-**/.env
+# Copied into each worktree that `claude -w` creates. Real secret files stay out of agent
+# worktrees: only the templates below are copied (copy a secrets file in by hand if a task needs it).
+**/.env.example
