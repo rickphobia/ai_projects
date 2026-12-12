@@ -10,6 +10,7 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -228,5 +229,36 @@ class DocumentSessionConflictTest {
         assertTrue(reopened.readOnly)
         reopened.keepTheOther()
         assertEquals(listOf("first", "theirs"), reopened.strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `another Document's Conflict copy is never offered for this one, even when its name starts with this one's`() {
+        saveInk("mine")
+        // A PDF whose name starts with this Document's Ink file name, less ".json".
+        val other = pdf.resolveSibling("Week 1.pdf.ink-notes.pdf").also { Files.write(it, "%PDF".toByteArray()) }
+        DocumentSession.open(other, 3, clock).apply {
+            addStroke(stroke("first"))
+            saveNow()
+        }
+        val otherSession = DocumentSession.open(other, 3, clock)
+        // The sync app brings down a newer Ink file of the other Document: its save keeps a Conflict copy.
+        DocumentSession.open(other, 3, clock).apply {
+            addStroke(stroke("theirs"))
+            saveNow()
+        }
+        otherSession.addStroke(stroke("other"))
+        otherSession.saveNow()
+        assertNotNull(DocumentSession.open(other, 3, clock).conflictCopy)
+        // Copies of a Document named like this Ink file with more after it, in the app's and FolderSync's forms.
+        val notesInk = "Week 1.pdf.ink.json.notes.pdf.ink.json"
+        Files.write(pdf.resolveSibling("Week 1.pdf.ink.json.notes.pdf"), "%PDF".toByteArray())
+        Files.copy(inkFile, pdf.resolveSibling("$notesInk.2026-12-01_10.00.00.ricknotes.old"))
+        Files.copy(inkFile, pdf.resolveSibling("$notesInk.2026-12-01_10.00.00.foldersync.old"))
+
+        val session = open()
+
+        assertNull(session.conflictCopy)
+        assertFalse(session.readOnly)
+        assertEquals(listOf("mine"), session.strokes.map { it.id.value })
     }
 }

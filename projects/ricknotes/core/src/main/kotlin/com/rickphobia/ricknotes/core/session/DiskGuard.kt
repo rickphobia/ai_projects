@@ -1,11 +1,6 @@
 package com.rickphobia.ricknotes.core.session
 
-import java.nio.file.Files
-import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /**
  * Keeps an [AutoSave] from writing over [file] when it changed on disk since [seen], what the
@@ -38,7 +33,7 @@ internal class DiskGuard(
     ) {
         if (!seen.changedOn(file)) return
         val onDisk = SeenFile.read(file)
-        val copy = onDisk.bytes?.let { bytes -> conflictCopyFor(file, nowMs).also { writeSafely(it, bytes) } }
+        val copy = onDisk.bytes?.let { bytes -> ConflictCopyNames.free(file, nowMs).also { writeSafely(it, bytes) } }
         seen = onDisk.seen
         val copyName = copy?.fileName?.toString()
         copyName?.let(kept::add)
@@ -56,23 +51,4 @@ internal class DiskGuard(
     fun replaced(now: SeenFile) {
         seen = now
     }
-}
-
-// Like FolderSync's own copies (`<name>.<time>.foldersync.old`), so both kinds sort and read alike.
-private val COPY_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss").withZone(ZoneOffset.UTC)
-private const val COPY_SUFFIX = ".ricknotes.old"
-
-/**
- * A free name for a Conflict copy of [file] the app keeps at [nowMs]:
- * `<name>.<UTC time>.ricknotes.old`, with `-2`, `-3`… before `.ricknotes.old` when that is taken.
- * It starts with the file's name, so the sessions find it as they find the sync app's copies.
- */
-internal fun conflictCopyFor(
-    file: Path,
-    nowMs: Long,
-): Path {
-    val stem = "${file.fileName}.${COPY_TIME.format(Instant.ofEpochMilli(nowMs))}"
-    return generateSequence(1) { it + 1 }
-        .map { n -> file.resolveSibling(if (n == 1) "$stem$COPY_SUFFIX" else "$stem-$n$COPY_SUFFIX") }
-        .first { !Files.exists(it, LinkOption.NOFOLLOW_LINKS) }
 }

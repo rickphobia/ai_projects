@@ -88,6 +88,30 @@ class TreeEditsTest {
     }
 
     @Test
+    fun `renaming a Document carries its own Conflict copies in every form, and leaves another Document's`() {
+        write("EE2001/tuto3.pdf", "pdf")
+        write("EE2001/tuto3.pdf.ink.json", "ink")
+        write("EE2001/tuto3.pdf.ink.json.2026-12-01_10.00.00.ricknotes.old", "kept by a save")
+        write("EE2001/tuto3.pdf.ink.json.2026-11-23_23.34.39.foldersync.old", "kept by the sync app")
+        write("EE2001/tuto3.pdf.ink-b.pdf", "other pdf")
+        write("EE2001/tuto3.pdf.ink-b.pdf.ink.json.2026-12-01_10.00.00.ricknotes.old", "other's copy")
+
+        edits().renameDocument("EE2001/tuto3.pdf", "Tutorial 3")
+
+        assertEquals(
+            mapOf(
+                "EE2001/Tutorial 3.pdf" to "pdf",
+                "EE2001/Tutorial 3.pdf.ink.json" to "ink",
+                "EE2001/Tutorial 3.pdf.ink.json.2026-12-01_10.00.00.ricknotes.old" to "kept by a save",
+                "EE2001/Tutorial 3.pdf.ink.json.2026-11-23_23.34.39.foldersync.old" to "kept by the sync app",
+                "EE2001/tuto3.pdf.ink-b.pdf" to "other pdf",
+                "EE2001/tuto3.pdf.ink-b.pdf.ink.json.2026-12-01_10.00.00.ricknotes.old" to "other's copy",
+            ),
+            files(),
+        )
+    }
+
+    @Test
     fun `moving a Document to another course carries every companion into it`() {
         documentWithCompanions("EE2001")
         folder("EE2002")
