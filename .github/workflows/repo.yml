@@ -36,6 +36,7 @@ jobs:
       - run: shellcheck .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh
       - run: scripts/tests/next-tickets.test.sh
       - run: scripts/tests/previews.test.sh
+      - run: scripts/tests/try-pr.test.sh
       - run: scripts/tests/stop-merged.test.sh
       - run: scripts/tests/after-merge.test.sh
       - run: scripts/tests/auto-merge.test.sh

@@ -13,10 +13,15 @@
 #   --projects print the projects it can build, one per line, and exit
 #
 # The PR is checked out in .claude/worktrees/try-pr-<N>-<port>, so no other checkout changes branch.
+# Building runs the PR's code as you, and the repo is public, so it refuses a PR from a fork or by
+# an author not allowed, before fetching anything.
 # Press Ctrl+C to stop; the folder is then removed unless --keep was given.
 #
 # Settings (environment variables, all optional):
 #   TRY_PR_RSS_NEWS_PASSWORD  the password an rss-news preview signs in with (default "preview")
+#   ALLOWED_PR_AUTHORS        the GitHub logins whose PRs it builds, separated by spaces or commas
+#                             (default: the account gh is signed in as; if gh can't say, it builds
+#                             nothing)
 set -euo pipefail
 
 # A preview-only password, not the real site's: a preview has a throwaway database and is reachable
@@ -35,6 +40,47 @@ usage() {
 
 # The projects build_web knows. scripts/previews.sh reads this list through --projects.
 web_projects=(against-all-tod ascii-sky happy-cotton my-piggy pawn-swarm rss-news unfinished-business)
+
+# Prints the GitHub logins whose PRs may be built, in lower case, one per line: ALLOWED_PR_AUTHORS,
+# or else the account gh is signed in as. When neither gives a login it prints why and fails, so
+# the caller builds nothing rather than guess.
+allowed_authors() {
+  local -a given=() logins=()
+  local login
+  IFS=$', \t\n' read -r -d '' -a given <<<"${ALLOWED_PR_AUTHORS:-}" || true
+  for login in "${given[@]}"; do
+    [[ -z $login ]] || logins+=("$login")
+  done
+  if ((${#logins[@]} == 0)); then
+    login=$(gh api user --jq .login 2>/dev/null) || login=""
+    if [[ -z $login ]]; then
+      echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
+      return 1
+    fi
+    logins=("$login")
+  fi
+  for login in "${logins[@]}"; do
+    if [[ ! $login =~ ^[A-Za-z0-9-]+$ ]]; then
+      echo "not a GitHub login: '$login' (ALLOWED_PR_AUTHORS takes logins separated by spaces or commas)"
+      return 1
+    fi
+    printf '%s\n' "${login,,}"
+  done
+}
+
+# Reads a PR's JSON from gh on stdin and prints why it must not be built, or nothing when it may:
+# it must come from a branch of this repo, not a fork, and be opened by one of the given logins.
+# Anything GitHub leaves out counts as a reason.
+pr_refusal() { # pr_refusal <allowed login>...
+  jq -r --args '
+    ($ARGS.positional) as $allowed
+    | if .isCrossRepository == true then "it comes from a fork"
+      elif .isCrossRepository != false then "GitHub did not say whether it comes from a fork"
+      elif (.author.login? | type) != "string" then "GitHub did not say who opened it"
+      elif ((.author.login | ascii_downcase) as $a | $allowed | any(. == $a) | not) then
+        "it was opened by \(.author.login), who is not an allowed author"
+      else empty end' "$@"
+}
 
 # Builds the project in the current folder and prints the folder to serve. Each web project's
 # build steps come from its README. $2 names the build ("PR #41 · 1ae5b74").
@@ -97,8 +143,14 @@ main() {
   [[ -n $pr ]] || usage 1
 
   cd "$(git rev-parse --show-toplevel)"
-  local -a projects
-  mapfile -t projects < <(gh pr view "$pr" --json files --jq '.files[].path' |
+  local authors info refusal
+  local -a allowed projects
+  authors=$(allowed_authors) || die "refusing PR #$pr: $authors"
+  mapfile -t allowed <<<"$authors"
+  info=$(gh pr view "$pr" --json isCrossRepository,author,files) || die "could not read PR #$pr"
+  refusal=$(pr_refusal "${allowed[@]}" <<<"$info") || die "could not read PR #$pr's details"
+  [[ -z $refusal ]] || die "refusing PR #$pr: $refusal"
+  mapfile -t projects < <(jq -r '.files[].path' <<<"$info" |
     sed -n -E 's#^projects/([^/]+)/.*#\1#p' | sort -u)
   ((${#projects[@]} == 1)) || die "PR #$pr should change exactly one project, it changes: ${projects[*]:-none}"
   local project=${projects[0]}
