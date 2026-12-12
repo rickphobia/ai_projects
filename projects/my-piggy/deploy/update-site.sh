@@ -6,8 +6,20 @@ set -Eeuo pipefail
 
 REPO_URL="${MY_PIGGY_REPO_URL:-https://github.com/rickphobia/ai_projects.git}"
 BRANCH="${MY_PIGGY_BRANCH:-main}"
-SRC_DIR="${MY_PIGGY_SRC_DIR:-$HOME/homelab/dev/ai_projects}"
-SITE_ROOT="${MY_PIGGY_SITE_ROOT:-$HOME/homelab/html}"
+# Where things live on the server isn't in this public repo. AI_PROJECTS_SERVER_ROOT, the folder
+# holding the site root (html/) and the deploy checkout (dev/ai_projects), comes from the
+# environment or from KEY=value lines in ~/.config/ai_projects/server.env; see "Deploy" in the README.
+# deploy/server-env.sh reads them and stops on any value it doesn't fully understand.
+# shellcheck source=deploy/server-env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/server-env.sh"
+load_server_env
+SRC_DIR="${MY_PIGGY_SRC_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects}}"
+SITE_ROOT="${MY_PIGGY_SITE_ROOT:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/html}}"
+if [ -z "$SRC_DIR" ] || [ -z "$SITE_ROOT" ]; then
+  printf '%s: set AI_PROJECTS_SERVER_ROOT in %s or in the environment; see "Deploy" in the README\n' \
+    "$(basename "$0")" "$SERVER_ENV" >&2
+  exit 1
+fi
 SITE_SUBPATH="${MY_PIGGY_SITE_SUBPATH:-ai-projects/my-piggy}"
 FORCE="${MY_PIGGY_FORCE:-0}"
 

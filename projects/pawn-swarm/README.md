@@ -43,28 +43,30 @@ CI runs `npm run check`, `npm run build` and `shellcheck deploy/*.sh` on every p
 
 ## Deploy
 
-The game is a static site. It is served at `https://rickphobia.com/ai-projects/pawn-swarm/` by nginx in Docker on the Beelink, with `~/homelab/html` as the site root. GitHub can't reach the home network, so the server pulls: you run one script there, or a timer runs it.
+The game is a static site. It is served at `https://rickphobia.com/ai-projects/pawn-swarm/` by nginx in Docker on the home server, with `$AI_PROJECTS_SERVER_ROOT/html` as the site root. GitHub can't reach the home network, so the server pulls: you run one script there, or a timer runs it.
 
-`deploy/update-site.sh` fetches `main` into `~/homelab/dev/ai_projects`, builds in a pinned `node` Docker image (no Node install needed on the server), copies the result to `~/homelab/html/ai-projects/pawn-swarm.new`, then renames it into place. The old build stays as `pawn-swarm.previous`. If any step fails, the script exits non-zero, names the step, and the live site stays as it was. If `main` hasn't moved since the last deploy, it does nothing.
+Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message when it's missing or isn't an absolute path to an existing folder (see "Server settings" in the root README). The commands below write that folder as `/path/to/server-root`; put yours in its place. Run the deploy scripts from the project's folder in the deploy checkout, as shown, so they read and check the setting themselves.
 
-### First-time setup (on the Beelink)
+`deploy/update-site.sh` fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, builds in a pinned `node` Docker image (no Node install needed on the server), copies the result to `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/pawn-swarm.new`, then renames it into place. The old build stays as `pawn-swarm.previous`. If any step fails, the script exits non-zero, names the step, and the live site stays as it was. If `main` hasn't moved since the last deploy, it does nothing.
+
+### First-time setup (on the home server)
 
 Needs `git`, `docker` (your user can run it without sudo) and `flock` (part of `util-linux`, already on Ubuntu).
 
 ```bash
-mkdir -p ~/homelab/dev && git clone https://github.com/rickphobia/ai_projects.git ~/homelab/dev/ai_projects
-~/homelab/dev/ai_projects/projects/pawn-swarm/deploy/update-site.sh
+mkdir -p /path/to/server-root/dev && git clone https://github.com/rickphobia/ai_projects.git /path/to/server-root/dev/ai_projects
+cd /path/to/server-root/dev/ai_projects/projects/pawn-swarm && deploy/update-site.sh
 ```
 
-**nginx check.** No nginx change is needed if `/ai-projects/` is already served from `~/homelab/html/ai-projects/`. After the first run, `curl -I https://rickphobia.com/ai-projects/pawn-swarm/` should say `200`. If it says `404`, nginx is mapping that path somewhere else; fix its `root`/`location` for `/ai-projects/` and reload nginx. Checked 2026-10-03: the page returns `200` and its JS and CSS bundles load, with no nginx change. Cloudflare sits in front of nginx (responses carry `server: cloudflare`).
+**nginx check.** No nginx change is needed if `/ai-projects/` is already served from `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/`. After the first run, `curl -I https://rickphobia.com/ai-projects/pawn-swarm/` should say `200`. If it says `404`, nginx is mapping that path somewhere else; fix its `root`/`location` for `/ai-projects/` and reload nginx. Checked 2026-10-03: the page returns `200` and its JS and CSS bundles load, with no nginx change. Cloudflare sits in front of nginx (responses carry `server: cloudflare`).
 
 ### Update
 
 ```bash
-~/homelab/dev/ai_projects/projects/pawn-swarm/deploy/update-site.sh
+cd /path/to/server-root/dev/ai_projects/projects/pawn-swarm && deploy/update-site.sh
 ```
 
-To rebuild even though `main` hasn't changed: `PAWN_SWARM_FORCE=1 ~/homelab/dev/ai_projects/projects/pawn-swarm/deploy/update-site.sh`.
+To rebuild even though `main` hasn't changed: `cd /path/to/server-root/dev/ai_projects/projects/pawn-swarm && PAWN_SWARM_FORCE=1 deploy/update-site.sh`.
 
 Settings (all optional, shown with defaults in `.env.example`) are environment variables: `PAWN_SWARM_REPO_URL`, `PAWN_SWARM_BRANCH`, `PAWN_SWARM_SRC_DIR`, `PAWN_SWARM_SITE_ROOT`, `PAWN_SWARM_SITE_SUBPATH`, `PAWN_SWARM_NODE_IMAGE`, `PAWN_SWARM_FORCE`. The scripts do not read `.env`.
 
@@ -73,19 +75,21 @@ Settings (all optional, shown with defaults in `.env.example`) are environment v
 systemd user units, so no root is needed. `loginctl enable-linger` keeps them running when you're logged out.
 
 ```bash
+cd /path/to/server-root/dev/ai_projects/projects/pawn-swarm
 mkdir -p ~/.config/systemd/user
-cp ~/homelab/dev/ai_projects/projects/pawn-swarm/deploy/pawn-swarm-update.{service,timer} ~/.config/systemd/user/
+sed "s|/path/to/deploy-checkout/projects/pawn-swarm|$PWD|" deploy/pawn-swarm-update.service >~/.config/systemd/user/pawn-swarm-update.service
+cp deploy/pawn-swarm-update.timer ~/.config/systemd/user/
 loginctl enable-linger "$USER"
 systemctl --user daemon-reload
 systemctl --user enable --now pawn-swarm-update.timer
 ```
 
-Check it with `systemctl --user list-timers pawn-swarm-update.timer` and `journalctl --user -u pawn-swarm-update.service -e`. The service has the default source path in it; if you changed `PAWN_SWARM_SRC_DIR`, edit the copy in `~/.config/systemd/user/`.
+Check it with `systemctl --user list-timers pawn-swarm-update.timer` and `journalctl --user -u pawn-swarm-update.service -e`. The `sed` writes the deploy checkout's real path into the installed unit (the copy in the repo holds a placeholder path, so it runs nothing until installed this way); the script itself reads and checks `~/.config/ai_projects/server.env`. If you move the checkout or change `PAWN_SWARM_SRC_DIR`, install the unit again from the new folder.
 
 ### Roll back
 
 ```bash
-~/homelab/dev/ai_projects/projects/pawn-swarm/deploy/rollback.sh
+cd /path/to/server-root/dev/ai_projects/projects/pawn-swarm && deploy/rollback.sh
 ```
 
 Swaps `pawn-swarm` and `pawn-swarm.previous`. Run it again to undo. If the timer is on, stop it first (`systemctl --user stop pawn-swarm-update.timer`), or it puts the latest `main` back at its next run. Fix `main`, then start the timer again.
@@ -94,7 +98,7 @@ Swaps `pawn-swarm` and `pawn-swarm.previous`. Run it again to undo. If the timer
 
 ```bash
 curl -I https://rickphobia.com/ai-projects/pawn-swarm/   # expect HTTP 200
-cat ~/homelab/dev/pawn-swarm.deployed-commit  # the commit that is live
+cat /path/to/server-root/dev/pawn-swarm.deployed-commit  # the commit that is live
 ```
 
 Then open the URL and start a run. Scripts are checked with `shellcheck deploy/*.sh` (CI runs it too).
@@ -236,6 +240,6 @@ See `docs/decisions/` for why things are the way they are:
 ## Docs
 
 - `docs/spec.md` — what the demo is
-- `deploy/` — scripts and systemd units that publish the game on the homelab (see Deploy)
+- `deploy/` — scripts and systemd units that publish the game on the home server (see Deploy)
 - `docs/art/` — the approved art direction and samples
 - `GLOSSARY.md` — the game's words

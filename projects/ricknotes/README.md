@@ -8,7 +8,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
 
 ## Requirements
 
-- Linux x86-64 (the Beelink runs Ubuntu 24.04), with `curl`, `unzip` and `sha1sum`
+- Linux x86-64 (the home server runs Ubuntu 24.04), with `curl`, `unzip` and `sha1sum`
 - Java 17 or newer on the `PATH` to start Gradle and the SDK installer (`sudo apt install openjdk-21-jre-headless`). The JDK that compiles the code is pinned by the build and downloaded on first run, so the installed Java's version doesn't matter beyond that.
 - About 2 GB of disk for the Android SDK, Gradle and the JDK
 - No Android Studio and no accounts
@@ -90,7 +90,7 @@ A debug build is signed with this machine's debug key, so it won't install over 
 
 Android installs an update only if it is signed with the same key as the installed app, so every RickNotes and Preview APK is signed with one release key. Losing it means uninstalling RickNotes (losing its settings) to install a build signed with a new one.
 
-Generate it once, on the Beelink, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
+Generate it once, on the home server, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
 
 ```bash
 mkdir -p ~/keys && chmod 700 ~/keys
@@ -100,7 +100,7 @@ keytool -genkeypair -keystore ~/keys/ricknotes-release.jks -storetype PKCS12 \
 
 It asks for a password; with PKCS12 the key password is the same as the store password.
 
-**Back it up:** copy `ricknotes-release.jks` and its password to somewhere off the Beelink (a password manager holds both). Without the backup, a dead disk means a new key.
+**Back it up:** copy `ricknotes-release.jks` and its password to somewhere off the home server (a password manager holds both). Without the backup, a dead disk means a new key.
 
 **Add the GitHub secrets** (repo Settings → Secrets and variables → Actions → New repository secret):
 
@@ -172,54 +172,41 @@ Ink is saved by `core`'s Document session (`session/DocumentSession`), which `in
 
 **Versions** (`session/VersionStore`): opening a Document whose Ink file can be read copies that file into the hidden `.versions` folder beside it, before any new stroke, as `.versions/Week 1.pdf.ink.json.<time in ms>.version`. While you write, the save that comes at least 15 minutes after the last Version first takes another one of the Ink file as it was before that save. Only the newest 10 per Document are kept. Versions are written the same safe way as the Ink file (via a hidden `.tmp` file in `.versions`). A Version that can't be written doesn't stop the Document opening or saving; it is tried again at the next save. A damaged Ink file gets no Version, so it can't push a good one out. Opening takes no Version when the Ink file is byte for byte the same as the newest one, so the 10 kept are 10 different moments (the same applies to a Revision log). To restore one, see [Getting old ink back](#getting-old-ink-back).
 
-**Sync app:** the Study folder is a folder named `usm` on the tablet's own storage that mirrors the Course folders the owner studies from Drive `usm/`, pairing only each course's `_My class 20YY-YY/` folder (what `~/ee` writes; the seniors' material stays on Drive unless a folder of it gets its own pair), with each in a short folder of the owner's choosing on the tablet, such as `usm/y1s1/material` (24 Nov 2026). A course folder that isn't three levels down is marked as a Course folder by long-pressing it in the tree, once. Revision log Entries keep tablet paths, so a course folder isn't renamed once Entries exist (decision [0009](docs/decisions/0009-study-folder-mirrors-usm.md), spec [`docs/specs/one-study-folder.md`](docs/specs/one-study-folder.md)). FolderSync syncs it with one two-way folder pair per Course folder, so the tablet holds only the courses that are paired, plus one small pair for the Presets file. Every pair uses a Google Drive account signed in as **yihung.yeapmagrick**, the account `~/ee` uploads as, where `usm` is under "Shared with me" (decision [0010](docs/decisions/0010-sync-deletions-on.md)). Google lets only a file's owner delete it, so with any other account a delete on the tablet of a file `~/ee` put there fails:
+**Sync app:** the Study folder is a folder on the tablet's own storage that mirrors the Course folders the owner studies from Drive, pairing only each course's own class folder (what the course-files job writes; the seniors' material stays on Drive unless a folder of it gets its own pair), with each in a short folder of the owner's choosing on the tablet. A course folder that isn't three levels down is marked as a Course folder by long-pressing it in the tree, once. Revision log Entries keep tablet paths, so a course folder isn't renamed once Entries exist (decision [0009](docs/decisions/0009-study-folder-mirrors-usm.md), spec [`docs/specs/one-study-folder.md`](docs/specs/one-study-folder.md)). FolderSync syncs it with one two-way folder pair per Course folder, so the tablet holds only the courses that are paired, plus one small pair for the Presets file (`_ricknotes/` on both sides). Every pair uses a Google Drive account signed in as the study account, the account the course-files job uploads as, with the course folders under "Shared with me" (decision [0010](docs/decisions/0010-sync-deletions-on.md)). Google lets only a file's owner delete it, so with any other account a delete on the tablet of a file the course-files job put there fails.
 
-| Pair | Tablet | Drive |
-|---|---|---|
-| One per course: its `_My class` folder | `usm/y1s1/circuit/` | `usm/Year 1/Sem 1/EEE105 Circuit Theory/_My class 2026-27/` |
-| Optional: one seniors' folder of a course | `usm/y1s1/circuit pyq/` | `usm/Year 1/Sem 1/EEE105 Circuit Theory/Past Year Papers/` |
-| Presets | `usm/_ricknotes/` | `usm/_ricknotes/` |
-
-The starting set of courses (chosen 17 Nov 2026) is EBB113, EEE105, EMM101 and EUM113 in `Year 1/Sem 1`; EEE123 holds code repos and isn't paired. To add a course, copy an existing pair (FolderSync's Copy) and change its two folders. To leave part of a course off the tablet (say `Labs/`), add an exclude filter for that folder to its pair. RickNotes' Study folder ("Change folder" in Settings) is the tablet's `usm` folder itself, not a course; it stays on internal storage, since RickNotes refuses an SD card.
+The owner's own pairs (which account, which Drive and tablet folders, which courses) and the one-off cut-over steps are personal setup notes, so they live in `docs/sync-setup.local.md` on the owner's machine, not in this public repo (git ignores `*.local.md`; see "Personal setup notes" in the root README). To add a course, copy an existing pair (FolderSync's Copy) and change its two folders. To leave part of a course off the tablet (say `Labs/`), add an exclude filter for that folder to its pair. RickNotes' Study folder ("Change folder" in Settings) is the tablet's mirror folder itself, not a course; it stays on internal storage, since RickNotes refuses an SD card.
 
 Set up every pair the same way:
 
 1. **Sync type:** two-way, between the folder on the tablet and its course folder on Drive.
 2. **Schedule:** every 15 minutes.
 3. **Instant sync:** on. It syncs when a file in the pair changes, and RickNotes saves the moment it goes to the background, so leaving the app sends the ink up. FolderSync only allows instant sync on a scheduled folder pair, which the schedule above covers.
-4. **Sync deletions:** on. A delete, rename or move on either side follows through to the other, with no duplicate. The cost, seen in the behaviour table: a Course folder that is **empty** on the tablet deletes from Drive everything yeapmagrick owns in it. A missing folder only stops the sync. Files yeapmagrick doesn't own, such as the seniors' material, can't be deleted from the tablet. Everything a sync deletes goes to yeapmagrick's Drive Trash for 30 days (see "Drive lost files" below).
+4. **Sync deletions:** on. A delete, rename or move on either side follows through to the other, with no duplicate. The cost, seen in the behaviour table: a Course folder that is **empty** on the tablet deletes from Drive everything the study account owns in it. A missing folder only stops the sync. Files the study account doesn't own, such as the seniors' material, can't be deleted from the tablet. Everything a sync deletes goes to the study account's Drive Trash for 30 days (see "Drive lost files" below).
 5. **Conflicts** (sync option "If both local and remote file have been modified", default "Skip file"): **Rename oldest**, so both are kept and RickNotes asks which to keep. Never "Use local file", "Use remote file" or an overwrite option: they silently replace one side's ink. Leave "Overwrite old files" on Always: that is how a newer file replaces the older one on the other side.
 6. **Filters** (four excludes): File extension `.tmp`, the app's half-written saves. File extension `.del`: the tablet's file manager doesn't delete a file but renames it to `.fmtrashed-<name>.del` in the same folder (its recycle bin), which would otherwise upload. Folder name equals `.versions`: Versions are per tablet. Folder name equals `needs review`: answer packs that still need checking, and preview packs, wait in `answer packs/needs review/` on Drive and must never reach the tablet. The `.ink.json` files and `.assets` folders must sync.
-7. **File encryption:** off, so `~/ee`, the laptop and the ink backup can read the files.
+7. **File encryption:** off, so the course-files job, the laptop and the ink backup can read the files.
 8. FolderSync needs Android's "All files access" to write the tablet folders; without it every sync fails with `SyncFailedException`.
 
 **Rules for the Study folder:**
 
-- **Never empty or delete a Course folder on the tablet while its pair exists.** Remove the pair in FolderSync first. An empty folder deletes the course's `~/ee` files and ink on Drive.
-- **A seniors' file deleted on the tablet comes back failing.** yeapmagrick can't delete it on Drive, so the pair shows Failed ("File deletion error") on every sync until it is restored from the file manager's recycle bin. Other files still sync. To keep part of a course off the tablet, use an exclude filter on its pair instead.
-- **Notebooks and dropped PDFs go inside a Course folder.** Only Course folders and `_ricknotes` are paired, so a Notebook, a dropped or shared PDF, or a new folder anywhere else (the top of the tree, `Year 1/`) stays on the tablet only, with no copy on Drive.
+- **Never empty or delete a Course folder on the tablet while its pair exists.** Remove the pair in FolderSync first. An empty folder deletes the course's course-files job files and ink on Drive.
+- **A seniors' file deleted on the tablet comes back failing.** The study account can't delete it on Drive, so the pair shows Failed ("File deletion error") on every sync until it is restored from the file manager's recycle bin. Other files still sync. To keep part of a course off the tablet, use an exclude filter on its pair instead.
+- **Notebooks and dropped PDFs go inside a Course folder.** Only Course folders and `_ricknotes` are paired, so a Notebook, a dropped or shared PDF, or a new folder anywhere else (the top of the tree, a year folder) stays on the tablet only, with no copy on Drive.
 
-**FolderSync behaviour** (the spec's step 2): what a two-way pair with the settings above really does, checked by the owner on the tablet on 23–24 Nov 2026 with a throwaway pair, tablet `usm/_sync_test` ↔ Drive `usm/_sync_test`, with the settings above. The first rounds ran with Sync deletions off and FolderSync signed in as yihung.yeap; the duplicates and the refused deletes they gave are why both changed.
+**FolderSync behaviour** (the spec's step 2): what a two-way pair with the settings above really does, checked by the owner on the tablet on 23–24 Nov 2026 with a throwaway pair, with the settings above. The first rounds ran with Sync deletions off and FolderSync signed in as the owner's own account; the duplicates and the refused deletes they gave are why both changed.
 
-| Check | With deletions off, as yihung.yeap | With deletions on, as yeapmagrick (the settings above) |
+| Check | With deletions off, as the owner's own account | With deletions on, as the study account (the settings above) |
 |---|---|---|
-| Delete on the tablet | Stays on Drive, then comes back to the tablet | Deleted on Drive (into yeapmagrick's Trash). A file yeapmagrick doesn't own is refused: "File deletion error", run marked Failed, other files still sync |
+| Delete on the tablet | Stays on Drive, then comes back to the tablet | Deleted on Drive (into the study account's Trash). A file the study account doesn't own is refused: "File deletion error", run marked Failed, other files still sync |
 | Delete on Drive | Copied back from the tablet | Deleted on the tablet |
 | Rename on either side | Both names on both sides (a duplicate) | The new name only, on both sides |
 | Move to… in RickNotes | The PDF and its Ink file in both folders (a duplicate) | In the new folder only |
 | Keep mine on a Conflict copy | The copy comes back from Drive and RickNotes asks again on every sync | Stays resolved: the copy is deleted on Drive too |
 | PDF in `needs review` on Drive | Never reaches the tablet | Never reaches the tablet |
 | Tablet folder renamed away (missing) | — | "Folder not found", nothing deleted on Drive |
-| Tablet folder present but empty | — | Everything yeapmagrick owns in the pair is deleted on Drive; `rclone backend untrash` put all of it back |
+| Tablet folder present but empty | — | Everything the study account owns in the pair is deleted on Drive; `rclone backend untrash` put all of it back |
 
-**Cut-over to the `usm` folder** (the spec's steps 5 and 8), in this order:
-
-1. Check that yeapmagrick doesn't own the seniors' material, or the tablet could delete it: in the Drive app, ⋮ → Details on a file and on the folder in a course's `Past Year Papers/` should show another owner. Then make the four course pairs and the `_ricknotes` pair with the settings above, and let them sync. Neither side has `usm/_ricknotes/` yet: make it on both while setting up the pair. RickNotes writes the Default Presets there the first time Send to opens.
-2. In RickNotes, Settings → "Change folder" → the tablet's `usm` folder. The tree should show the four Course folders, and ink written on one PDF should reach Drive `usm/` within 15 minutes. Reading positions start fresh, since they are keyed by the PDF's path. Ink written in the old folder before the cut-over moves by hand with its PDF; the old folder's names differ, so it shows as Orphaned ink until linked.
-3. By hand, once `~/ee` has stopped filling the old folder and neither RickNotes nor Nebo uses it: remove the old `RickNotes Study` pair in FolderSync, move Drive's `usm/RickNotes Study/` to Drive's Trash, and delete the tablet's copy.
-4. Remove the `_sync_test` pair in FolderSync, then delete `usm/_sync_test` on Drive and `usm/_sync_test_x` and `usm/_sync_test` on the tablet.
-
-**Drive lost files** (a sync deleted what it shouldn't, say after a Course folder was emptied on the tablet): first remove that course's pair in FolderSync so nothing syncs back. Then on the Beelink, `rclone backend untrash "usmdrive:Year 1/Sem 1/<course>"` puts back everything in yeapmagrick's Trash under that folder; it works for 30 days after the delete. Ink is also in the nightly ink backup (`~/homelab/tools/ink-backup`), and `~/ee`'s files are on the Beelink in `~/usm-elearning`. Check the folder on Drive, then make the pair again.
+**Drive lost files** (a sync deleted what it shouldn't, say after a Course folder was emptied on the tablet): first remove that course's pair in FolderSync so nothing syncs back. Then on the home server, `rclone backend untrash "<drive remote>:<course folder>"` puts back everything in the study account's Trash under that folder; it works for 30 days after the delete. Ink is also in the nightly ink backup on the home server, and the course-files job keeps its own copy of its files there. Check the folder on Drive, then make the pair again. The remote's name and the backup's folder are in `docs/sync-setup.local.md`.
 
 **Conflict copies** (ticket 39): when the tablet and Drive both changed an Ink file before a sync, FolderSync keeps both, and the renamed one is the Conflict copy. FolderSync names it after the Ink file with the time and `.foldersync.old` added, like `Week 1.pdf.ink.json.2026-11-23_23.34.39.foldersync.old` (seen on the tablet 23 Nov 2026). `core`'s `session/ConflictCopyNames` counts a file beside the Ink file only when its whole name is a copy of that Ink file's in one of three forms: FolderSync's (`<Ink file>.<UTC time>.foldersync.old`), the app's own (`<Ink file>.<UTC time>.ricknotes.old`, see below) or `<Ink file less .json> (<n>).json`. Another Document's files never count, even when its name starts with this one's: the copies of `Week 1.pdf.ink-notes.pdf`'s Ink file are not `Week 1.pdf`'s. Opening such a Document shows a warning naming the copy, with **Keep mine** and **Keep the other**, and the pen draws nothing until one is picked (the Document session is read-only until then, in every Tab that shows it). Keep mine moves the Conflict copy into `.versions` as a Version (a rename, so it's never copied and deleted). Keep the other reads the copy first (a damaged one is refused with a message and nothing moves), takes a Version of the current Ink file, then renames the copy over it in one step, as the safe write does, and shows its ink. Either way no file is deleted, and with two copies each is asked about in turn. Nothing is ever merged. A Version taken in the same millisecond as another goes one millisecond later rather than writing over it. Renaming or moving the Document in the app carries its Conflict copies too. The log says which copy was found and which side was kept, by file name only. An unreadable Ink file isn't offered its copies, since it is never written; copy one over it by hand.
 

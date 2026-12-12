@@ -8,7 +8,7 @@ An Android money log that turns e-wallet payment notifications (Touch 'n Go eWal
 
 ## Requirements
 
-- Linux x86-64 (the Beelink runs Ubuntu 24.04), with `curl`, `unzip` and `sha1sum`
+- Linux x86-64 (the home server runs Ubuntu 24.04), with `curl`, `unzip` and `sha1sum`
 - Java 17 or newer on the `PATH` to start Gradle and the SDK installer (`sudo apt install openjdk-21-jre-headless`). The JDK that compiles the code is pinned by the build and downloaded on first run, so the installed Java's version doesn't matter beyond that.
 - About 2 GB of disk for the Android SDK, Gradle and the JDK
 - No Android Studio and no accounts
@@ -138,7 +138,7 @@ The recorder collects the Wallets' real wording so the Notification Reader's wor
 
 Android installs an update only if it is signed with the same key as the installed app, so every duit-log and Preview APK is signed with one release key. Losing it means everyone has to uninstall duit-log (losing their data unless they exported it) to install a build signed with a new one.
 
-Generate it once, on the Beelink, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
+Generate it once, on the home server, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
 
 ```bash
 mkdir -p ~/keys && chmod 700 ~/keys
@@ -148,7 +148,7 @@ keytool -genkeypair -keystore ~/keys/duit-log-release.jks -storetype PKCS12 \
 
 It asks for a password; with PKCS12 the key password is the same as the store password.
 
-**Back it up:** copy `duit-log-release.jks` and its password to somewhere off the Beelink (a password manager holds both).
+**Back it up:** copy `duit-log-release.jks` and its password to somewhere off the home server (a password manager holds both).
 
 **Add the GitHub secrets** (repo Settings → Secrets and variables → Actions → New repository secret):
 

@@ -54,6 +54,7 @@ jobs:
       - run: scripts/tests/pr-alerts.test.sh
       - run: scripts/tests/guard.test.sh
       - run: scripts/tests/agents-md.test.sh
+      - run: scripts/tests/server-env.test.sh
       # A session reads .claude/settings.json only from the folder it starts in, so each project
       # carries a copy of the root rules. A project may add rules but must keep the root ones.
       - name: Every project's settings keep the root guardrails

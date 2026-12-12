@@ -18,4 +18,4 @@
 - [x] API tests cover subscribe, test Alert and gone subscriptions; a Vitest test covers the opt-in
 - [x] README explains the Honor battery setting; `.env.example` updated
 
-**Owner steps:** generate the VAPID keys into the Beelink secrets file, turn Alerts on from the phone and send a test Alert.
+**Owner steps:** generate the VAPID keys into the secrets file on the home server, turn Alerts on from the phone and send a test Alert.

@@ -15,5 +15,5 @@
 - [x] Effects reuse pooled sprites; ordinary effects last about 0.2 s
 - [x] Screen shake only for the Goal breaking and bosses, decaying in under half a second
 - [x] The spec's "Look" effects rule is rewritten
-- [x] The debug swarm screen (500 Interns) still runs at 60 fps on the Beelink's browser; the fps is in the PR
+- [x] The debug swarm screen (500 Interns) still runs at 60 fps on the home server's browser; the fps is in the PR
 - [x] The PR has before and after screenshots at desktop and phone size, and updates the matching file in `docs/screenshots/`

@@ -1,6 +1,6 @@
 # 01: Walking skeleton
 
-**What to build:** A new developer can clone the repo, run the commands in the README, and get court-booker running locally and in Docker with `/healthz` answering. Settings are validated at startup, logs are structured, and lint, type checks, tests and the Docker build run locally and in CI. This is the first backend on the Beelink (decision 0001), so the Docker image is part of the skeleton.
+**What to build:** A new developer can clone the repo, run the commands in the README, and get court-booker running locally and in Docker with `/healthz` answering. Settings are validated at startup, logs are structured, and lint, type checks, tests and the Docker build run locally and in CI. This is the first backend on the home server (decision 0001), so the Docker image is part of the skeleton.
 
 **Blocked by:** None (can start immediately)
 
