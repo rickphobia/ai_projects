@@ -71,6 +71,9 @@ mkdir -p "$work/bin" "$work/files"
   ready 23 alpha/23-author-not-object | jq '.author = []'
   ready 24 alpha/24-no-status
   ready 25 alpha/25-unknown-status
+  ready 26 alpha/26-empty-file-entry | jq '.files = [[]]'
+  ready 27 alpha/27-fewer-rows | jq '.files += [{path: "projects/alpha/more.md"}] | .changedFiles = 2'
+  ready 28 alpha/28-non-object-row
 } | jq -s . >"$work/prs.json"
 rest_files 1 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
 rest_files 9 '[{"filename": "projects/gamma/notes.md", "status": "modified"}]'
@@ -78,6 +81,9 @@ rest_files 22 '[{"filename": "projects/alpha/notes.md", "status": "renamed"}]'
 rest_files 23 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
 rest_files 24 '[{"filename": "projects/alpha/notes.md"}]'
 rest_files 25 '[{"filename": "projects/alpha/notes.md", "status": "moved"}]'
+rest_files 26 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
+rest_files 27 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
+rest_files 28 '[{"filename": "projects/alpha/notes.md", "status": "modified"}, []]'
 rest_files 19 '[{"filename": "projects/alpha/notes.md", "status": "renamed", "previous_filename": "scripts/after-merge.sh"}]'
 
 # The stubs' own $* and variables must stay unexpanded here. `gh api user` answers with $GH_LOGIN,
@@ -97,17 +103,20 @@ printf '%s\n' '#!/usr/bin/env bash' 'echo "alert $*" >>"$LOG"' >"$work/alerts.sh
 chmod +x "$work/bin/gh" "$work/alerts.sh"
 export PATH="$work/bin:$PATH" PRS="$work/prs.json" FILES="$work/files" LOG="$work/log" AUTO_MERGE_ALERTS="$work/alerts.sh"
 
-# run <ALLOWED_PR_AUTHORS> <gh login> <project>...: one pass; sets $out, $status and $log.
+# run <ALLOWED_PR_AUTHORS, or - for unset> <gh login> <project>...: one pass; sets $out, $status and $log.
 run() {
   rm -f "$work/log"
   touch "$work/log"
   status=0
-  out="$(ALLOWED_PR_AUTHORS="$1" GH_LOGIN="$2" "$script" "${@:3}" 2>&1)" || status=$?
+  out="$(
+    if [[ $1 == - ]]; then unset ALLOWED_PR_AUTHORS; else export ALLOWED_PR_AUTHORS=$1; fi
+    GH_LOGIN="$2" "$script" "${@:3}" 2>&1
+  )" || status=$?
   log="$(cat "$work/log")"
 }
 
 # With no allow list set, the account gh is signed in as is the one allowed author.
-run "" owner-login alpha gamma
+run - owner-login alpha gamma
 check "a ready ticket PR is merged at the commit its checks ran on" "gh pr merge 1 --merge --match-head-commit sha1" "$log"
 check "the merge is sent to the phone" "alert send PR #1 merged by itself PR 1 https://example/pr/1" "$log"
 check "the merge is reported" "merged #1" "$out"
@@ -139,6 +148,9 @@ refute "a renamed file GitHub gives no old path for is left" "merge 22 " "$log"
 refute "a PR whose author isn't an account object is left" "merge 23 " "$log"
 refute "a file GitHub gives no status for is left" "merge 24 " "$log"
 refute "a file with a status GitHub doesn't document is left" "merge 25 " "$log"
+refute "a PR whose gh file list holds an empty entry is left" "merge 26 " "$log"
+refute "a PR whose REST list has fewer rows than changed files is left" "merge 27 " "$log"
+refute "a PR whose REST list holds an entry that isn't a file is left" "merge 28 " "$log"
 
 run "someone-else, Owner-Login" "" alpha
 check "the allow list names the authors, in any case, without asking gh who it is" "merge 1 " "$log"
@@ -147,10 +159,15 @@ refute "the allow list is read instead of gh's account" "api user" "$log"
 run "someone-else" owner-login alpha
 refute "with an allow list set, gh's own account isn't allowed unless listed" "merge 1 " "$log"
 
-run "" "" alpha
+run - "" alpha
 check "when nobody can be allowed, it says why" "merging nothing: ALLOWED_PR_AUTHORS is not set and gh could not say" "$out"
 refute "when nobody can be allowed, no PR is merged" "pr merge" "$log"
 check "when nobody can be allowed, the run fails" "1" "$status"
+
+run ", ," owner-login alpha
+check "an allow list that is set but names no login says why" "merging nothing: ALLOWED_PR_AUTHORS is set but names no login" "$out"
+refute "... without falling back to gh's account" "api user" "$log"
+refute "... and merges nothing" "pr merge" "$log"
 
 run "owner-login stranger/x" owner-login alpha
 check "a malformed allow list says why" "not a GitHub login: 'stranger/x'" "$out"

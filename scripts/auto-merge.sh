@@ -18,7 +18,8 @@
 # Settings (environment variables, all optional):
 #   AUTO_MERGE_ALERTS   the pr-alerts.sh to send through (default: the one beside this script)
 #   ALLOWED_PR_AUTHORS  the GitHub logins whose PRs it may merge, separated by spaces or commas
-#                       (default: the account gh is signed in as; if gh can't say, nothing merges)
+#                       (only when unset: the account gh is signed in as. Set but naming no login,
+#                       or unset while gh can't say, nothing merges)
 set -euo pipefail
 
 alerts="${AUTO_MERGE_ALERTS:-$(cd "$(dirname "$0")" && pwd)/pr-alerts.sh}"
@@ -28,21 +29,26 @@ usage() {
   exit "${1:-0}"
 }
 
-# Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS,
-# or else the account gh is signed in as. When neither gives a login it prints why and fails, so
-# the caller merges nothing rather than guess: with 2 when gh couldn't say, which a retry may fix.
+# Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS
+# when it is set, or else the account gh is signed in as. When that gives no login (set but empty,
+# or gh can't say) it prints why and fails, so the caller merges nothing rather than guess.
 allowed_authors() {
   local -a given=() logins=()
   local login
-  IFS=$', \t\n' read -r -d '' -a given <<<"${ALLOWED_PR_AUTHORS:-}" || true
-  for login in "${given[@]}"; do
-    [[ -z $login ]] || logins+=("$login")
-  done
-  if ((${#logins[@]} == 0)); then
+  if [[ -n ${ALLOWED_PR_AUTHORS+set} ]]; then
+    IFS=$', \t\n' read -r -d '' -a given <<<"$ALLOWED_PR_AUTHORS" || true
+    for login in "${given[@]}"; do
+      [[ -z $login ]] || logins+=("$login")
+    done
+    if ((${#logins[@]} == 0)); then
+      echo "ALLOWED_PR_AUTHORS is set but names no login"
+      return 1
+    fi
+  else
     login=$(gh api user --jq .login 2>/dev/null) || login=""
     if [[ -z $login ]]; then
       echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
-      return 2
+      return 1
     fi
     logins=("$login")
   fi
@@ -61,7 +67,7 @@ inside_project='def inside($p):
   type == "string" and startswith("projects/\($p)/")
   and (split("/") | all(. != "" and . != "." and . != ".."));'
 
-# Prints "<number>\t<head sha>\t<project>\t<title>\t<url>" for each open, ready ticket PR of the
+# Prints "<number>\t<head sha>\t<project>\t<changed files>\t<title>\t<url>" for each open, ready ticket PR of the
 # given projects that is safe to merge unreviewed: not from a fork, by an allowed author, and
 # changing only files inside its project. A PR still running CI, or whose merge state GitHub hasn't
 # worked out yet, prints nothing until a later pass. gh lists at most 100 files of a PR, so a PR
@@ -83,24 +89,26 @@ ready_prs() { # ready_prs <allowed logins, one per line> <project>...
       | select(.author.login? | type == "string" and (ascii_downcase as $a | $allowed | any(. == $a)))
       | select(.files | type == "array" and length > 0 and length < 100)
       | select((.files | length) == .changedFiles)
-      | select(all(.files[]; .path? | inside($project)))
+      | select(all(.files[]; type == "object" and (.path | inside($project))))
       | ([.statusCheckRollup[]? | select(.name == "ci-gate")] | last) as $gate
       | select($gate != null and $gate.status == "COMPLETED" and $gate.conclusion == "SUCCESS")
       | select(.mergeable == "MERGEABLE")
-      | [.number, .headRefOid, $project, .title, .url] | @tsv' "$@"
+      | [.number, .headRefOid, $project, .changedFiles, .title, .url] | @tsv' "$@"
 }
 
-# Succeeds when GitHub's REST list of PR N's files has every path, and every path a file was
-# renamed or copied from, inside projects/<project>/. A rename without its old path, or a file whose
-# status isn't one GitHub documents, fails. So does a failed read: the PR waits for the next pass. gh pr list shows a renamed file under its new path
-# only, so a file moved in from scripts/ would otherwise look like the project's own.
-renames_inside() { # renames_inside <number> <project>
+# Succeeds when GitHub's REST list of PR N's files has one row per changed file, and every path,
+# and every path a file was renamed or copied from, is inside projects/<project>/. gh pr list shows
+# a renamed file under its new path only, so a file moved in from scripts/ would otherwise look
+# like the project's own. A row that isn't a file, a rename without its old path, or a status
+# GitHub doesn't document fails. So does a failed read: the PR waits for the next pass.
+renames_inside() { # renames_inside <number> <project> <changed files>
   gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
-    jq -e -s --arg p "$2" "$inside_project"'
+    jq -e -s --arg p "$2" --argjson count "$3" "$inside_project"'
       (add // []) as $files
-      | ($files | length > 0)
+      | ($files | length > 0 and length == $count)
         and all($files[];
-          (.status | IN("added", "removed", "modified", "renamed", "copied", "changed", "unchanged"))
+          type == "object"
+          and (.status | IN("added", "removed", "modified", "renamed", "copied", "changed", "unchanged"))
           and (.filename | inside($p))
           and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
               else (.previous_filename == null or (.previous_filename | inside($p))) end)' \
@@ -116,9 +124,9 @@ main() {
     echo "auto-merge: merging nothing: $authors"
     return 1
   fi
-  local number sha project title url failed=0
-  while IFS=$'\t' read -r number sha project title url; do
-    if ! renames_inside "$number" "$project"; then
+  local number sha project changed title url failed=0
+  while IFS=$'\t' read -r number sha project changed title url; do
+    if ! renames_inside "$number" "$project" "$changed"; then
       echo "auto-merge: left #$number ($title): it moves a file in from outside projects/$project/, or its full file list couldn't be read"
       continue
     fi
