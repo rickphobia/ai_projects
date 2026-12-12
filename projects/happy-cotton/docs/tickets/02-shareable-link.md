@@ -18,4 +18,4 @@
 - [x] A loading indicator shows while the web build downloads, and a browser without WebGL 2 gets a clear message instead of a black screen
 - [x] README "Deploy" section: first-time setup, update, rollback, and the nginx/`.wasm` check with a "not checked yet" line for the owner to fill in
 
-**Owner steps:** run the deploy script on the Beelink, check `https://rickphobia.com/ai-projects/happy-cotton/` returns 200, and record the result in the README.
+**Owner steps:** run the deploy script on the home server, check `https://rickphobia.com/ai-projects/happy-cotton/` returns 200, and record the result in the README.
