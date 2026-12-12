@@ -19,7 +19,8 @@
 # Settings (environment variables, all optional):
 #   PREVIEWS_REPO       the ai_projects checkout to work from (default ~/homelab/code/ai_projects)
 #   ALLOWED_PR_AUTHORS  the GitHub logins whose PRs it builds, separated by spaces or commas
-#                       (default: the account gh is signed in as; if gh can't say, nothing builds)
+#                       (only when unset: the account gh is signed in as. Set but naming no login,
+#                       or unset while gh can't say, nothing builds)
 set -euo pipefail
 
 repo="${PREVIEWS_REPO:-$HOME/homelab/code/ai_projects}"
@@ -48,8 +49,6 @@ port_of() { echo $((9000 + $1)); }
 unit_state() { ctl show -p ActiveState --value "try-pr-$1.service"; }
 # The commit a preview was started for, kept in its description ("try-pr <N> <sha>").
 unit_sha() { ctl show -p Description --value "try-pr-$1.service" | awk '$1 == "try-pr" {print $3}'; }
-# How a preview's try-pr.sh ended. 75 means it couldn't reach GitHub, so a later sync tries again.
-unit_exit() { ctl show -p ExecMainStatus --value "try-pr-$1.service"; }
 stopped_sha() { cat "$state/stopped-$1" 2>/dev/null || true; }
 preview_numbers() {
   ctl list-units --all --plain --no-legend 'try-pr-*.service' | sed -n -E 's/^try-pr-([0-9]+)\.service.*/\1/p'
@@ -106,21 +105,26 @@ stop_unit() {
   ctl reset-failed "try-pr-$1.service" 2>/dev/null || true
 }
 
-# Prints the GitHub logins whose PRs may be built, in lower case, one per line: ALLOWED_PR_AUTHORS,
-# or else the account gh is signed in as. When neither gives a login it prints why and fails, so
-# the caller builds nothing rather than guess: with 2 when gh couldn't say, which a retry may fix.
+# Prints the GitHub logins whose PRs may be built, in lower case, one per line: ALLOWED_PR_AUTHORS
+# when it is set, or else the account gh is signed in as. When that gives no login (set but empty,
+# or gh can't say) it prints why and fails, so the caller builds nothing rather than guess.
 allowed_authors() {
   local -a given=() logins=()
   local login
-  IFS=$', \t\n' read -r -d '' -a given <<<"${ALLOWED_PR_AUTHORS:-}" || true
-  for login in "${given[@]}"; do
-    [[ -z $login ]] || logins+=("$login")
-  done
-  if ((${#logins[@]} == 0)); then
+  if [[ -n ${ALLOWED_PR_AUTHORS+set} ]]; then
+    IFS=$', \t\n' read -r -d '' -a given <<<"$ALLOWED_PR_AUTHORS" || true
+    for login in "${given[@]}"; do
+      [[ -z $login ]] || logins+=("$login")
+    done
+    if ((${#logins[@]} == 0)); then
+      echo "ALLOWED_PR_AUTHORS is set but names no login"
+      return 1
+    fi
+  else
     login=$(gh api user --jq .login 2>/dev/null) || login=""
     if [[ -z $login ]]; then
       echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
-      return 2
+      return 1
     fi
     logins=("$login")
   fi
@@ -151,9 +155,12 @@ pr_checks='
     else [] end;
   def project: (file_paths[0] // "" | capture("^projects/(?<p>[^/]+)/").p) // "-";
   def refusal($allowed):
-    if .isCrossRepository == true then "it comes from a fork"
+    if type != "object" then "the answer from GitHub was not a PR"
+    elif .isCrossRepository == true then "it comes from a fork"
     elif .isCrossRepository != false then "GitHub did not say whether it comes from a fork"
     elif login == null then "GitHub did not say who opened it"
+    elif (.headRefOid | type) != "string" or (.headRefOid | test("^[0-9a-f]{40}$") | not)
+    then "GitHub did not give its head commit"
     elif ((login | ascii_downcase) as $a | $allowed | any(. == $a) | not) then
       "it was opened by \(login), who is not an allowed author"
     elif (file_paths | length) as $n | $n == 0 or $n >= 100 or $n != .changedFiles or any(file_paths[]; . == null)
@@ -193,18 +200,17 @@ refresh_scripts() {
   done
 }
 
-start_preview() { # start_preview <N> <sha>
+# Starts try-pr.sh for the commit and project this sync checked: it fetches the PR and builds it
+# only if the fetched commit is that one, without asking GitHub again.
+start_preview() { # start_preview <N> <sha> <project>
   stop_unit "$1"
   rm -f "$state/stopped-$1"
   echo "PR #$1: building ${2:0:7} for port $(port_of "$1")"
-  # A unit doesn't inherit this shell's environment; try-pr.sh checks the PR against the same list.
-  local -a env=(--setenv "PATH=$PATH")
-  [[ -z ${ALLOWED_PR_AUTHORS:-} ]] || env+=(--setenv "ALLOWED_PR_AUTHORS=$ALLOWED_PR_AUTHORS")
   # try-pr.sh exits 130 when stopped; count that as a clean stop, not a failed build, or sync
   # would skip this commit as failed.
   systemd-run --user --quiet --unit "try-pr-$1" --description "try-pr $1 $2" \
-    --working-directory "$repo" "${env[@]}" --property "SuccessExitStatus=130" \
-    "$state/try-pr.sh" "$1" --port "$(port_of "$1")"
+    --working-directory "$repo" --setenv "PATH=$PATH" --property "SuccessExitStatus=130" \
+    "$state/try-pr.sh" "$1" --port "$(port_of "$1")" --commit "$2" --project "$3"
 }
 
 cmd_sync() {
@@ -221,17 +227,16 @@ cmd_sync() {
   local n sha gate project refusal title state_now row host
   for row in "${prs[@]}"; do
     IFS=$'\t' read -r n sha gate project refusal title <<<"$row"
-    # A PR that isn't to be built counts as closed, so a preview it had is stopped below.
-    [[ $refusal == - ]] || continue
     open[$n]=1
+    # A PR the checks leave out is only not started; a preview it already has is left as it is.
+    [[ $refusal == - ]] || continue
     [[ $gate == SUCCESS && " ${web[*]} " == *" $project "* ]] || continue
     [[ $(stopped_sha "$n") == "$sha" ]] && continue
     state_now=$(unit_state "$n")
     if [[ $(unit_sha "$n") == "$sha" && $state_now =~ ^(active|activating|failed)$ ]]; then
-      [[ $state_now == failed && $(unit_exit "$n") == 75 ]] || continue
-      echo "PR #$n: couldn't reach GitHub last time, trying again"
+      continue
     fi
-    start_preview "$n" "$sha"
+    start_preview "$n" "$sha" "$project"
     started[$n]=1
   done
 
@@ -241,7 +246,7 @@ cmd_sync() {
   if [[ -n $host ]]; then
     for row in "${prs[@]}"; do
       IFS=$'\t' read -r n sha gate project refusal title <<<"$row"
-      [[ -n ${open[$n]:-} && $(unit_state "$n") == active && $(unit_sha "$n") == "$sha" ]] || continue
+      [[ $(unit_state "$n") == active && $(unit_sha "$n") == "$sha" ]] || continue
       wait_for_preview "$n" "$([[ -n ${started[$n]:-} ]] && echo "$link_wait_seconds" || echo 0)" ||
         continue
       link_preview "$n" "https://$host:$(port_of "$n")/"
@@ -283,13 +288,7 @@ cmd_list() {
           preview="building… (log: journalctl --user -u try-pr-$n)"
         fi
         ;;
-      failed)
-        if [[ $(unit_exit "$n") == 75 ]]; then
-          preview="couldn't reach GitHub; tries again on the next sync (log: journalctl --user -u try-pr-$n)"
-        else
-          preview="build failed: journalctl --user -u try-pr-$n"
-        fi
-        ;;
+      failed) preview="build failed: journalctl --user -u try-pr-$n" ;;
       *)
         if [[ " ${web[*]} " != *" $project "* ]]; then
           preview="none (nothing to build for '$project')"

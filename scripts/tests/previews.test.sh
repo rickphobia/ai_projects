@@ -108,9 +108,11 @@ unset -f curl ctl waited
 # is signed out.
 work=$(mktemp -d)
 trap 'rm -f "$sent" "$tries"; rm -rf "$work"' EXIT
+# head_of <N>: the made-up head commit of PR N, a full SHA (2121…21 for PR 21).
+head_of() { local h; h=$(printf "$1%.0s" {1..20}); echo "${h:0:40}"; }
 pr() { # pr <number> <author login> <changed file>: a PR from a branch of this repo
-  jq -n --argjson n "$1" --arg a "$2" --arg f "$3" '{
-    number: $n, title: "PR \($n)", headRefOid: "sha\($n)", isCrossRepository: false,
+  jq -n --argjson n "$1" --arg a "$2" --arg f "$3" --arg h "$(head_of "$1")" '{
+    number: $n, title: "PR \($n)", headRefOid: $h, isCrossRepository: false,
     author: {login: $a, is_bot: false}, files: [{path: $f}], changedFiles: 1,
     statusCheckRollup: [{name: "ci-gate", status: "COMPLETED", conclusion: "SUCCESS"}]}'
 }
@@ -125,6 +127,7 @@ pr() { # pr <number> <author login> <changed file>: a PR from a branch of this r
   pr 29 owner-login projects/alpha/main.ts | jq '.files = [range(100) | {path: "projects/alpha/f\(.).ts"}] | .changedFiles = 150'
   pr 30 owner-login projects/alpha/main.ts | jq '.author = []'
   pr 31 owner-login projects/alpha/main.ts | jq '.files = [{path: "projects/alpha/../../scripts/x.sh"}]'
+  pr 32 owner-login projects/alpha/main.ts | jq '.headRefOid = "sha32"'
 } | jq -s . >"$work/prs.json"
 mkdir -p "$work/state"
 printf '#!/usr/bin/env bash\necho alpha\n' >"$work/state/try-pr.sh"
@@ -141,63 +144,72 @@ gh() {
 }
 # shellcheck disable=SC2317
 refresh_scripts() { :; }
-# Every try-pr unit was started for its PR's head commit, is in state $unit_active, and its main
-# process ended with exit status $unit_exit.
+# Every try-pr unit was started for its PR's head commit and is in state $unit_active; the units
+# that exist are those of the PRs in $units. It logs what it is asked to stop.
 # shellcheck disable=SC2317
 ctl() {
   local unit=${*: -1} n
   n=${unit#try-pr-}
+  n=${n%.service}
   case "$1 ${2:-} ${3:-}" in
     "show -p ActiveState") echo "$unit_active" ;;
-    "show -p Description") echo "try-pr ${n%.service} sha${n%.service}" ;;
-    "show -p ExecMainStatus") echo "$unit_exit" ;;
+    "show -p Description") echo "try-pr $n $(head_of "$n")" ;;
+    "stop "*) echo "stop $unit" >>"$work/ctl.log" ;;
+    "list-units "*) for n in $units; do echo "try-pr-$n.service loaded active running try-pr $n"; done ;;
   esac
 }
-unit_active=inactive unit_exit=0
+unit_active=inactive units=""
 # shellcheck disable=SC2317
 preview_host() { :; }
 # shellcheck disable=SC2317
 systemd-run() { printf '%s\n' "$@" >>"$work/run-args"; }
-built() { # built <ALLOWED_PR_AUTHORS> <gh login>: runs a sync and prints the PRs it started
-  rm -f "$work/run-args" "$work/gh.log"
-  touch "$work/run-args"
-  (ALLOWED_PR_AUTHORS=$1 gh_login=$2 cmd_sync) >"$work/out" 2>&1 || true
+built() { # built <ALLOWED_PR_AUTHORS, or - for unset> <gh login>: runs a sync, prints the PRs it started
+  rm -f "$work/run-args" "$work/gh.log" "$work/ctl.log"
+  touch "$work/run-args" "$work/ctl.log"
+  (
+    if [[ $1 == - ]]; then unset ALLOWED_PR_AUTHORS; else export ALLOWED_PR_AUTHORS=$1; fi
+    gh_login=$2 cmd_sync
+  ) >"$work/out" 2>&1 || true
   sed -n -E 's/^try-pr-([0-9]+)$/#\1/p' "$work/run-args" | paste -sd ' '
 }
 
 check "a sync builds only its own PRs from this repo inside one project: not a fork's, a stranger's, one that also edits scripts/, or ones GitHub left facts out of" \
-  "#21" "$(built "" owner-login)"
+  "#21" "$(built - owner-login)"
+contains "it starts try-pr.sh with the commit and project it approved, so try-pr.sh needn't ask GitHub" \
+  "$(printf '%s\n' 21 --port 9021 --commit "$(head_of 21)" --project alpha)" "$(cat "$work/run-args")"
+check "the PR's systemd unit gets no allow list: try-pr.sh needs none" "0" "$(grep -c ALLOWED_PR_AUTHORS "$work/run-args" || true)"
 check "PRs are listed past gh's default of 30" "1" "$(grep -c -- '--limit 200' "$work/gh.log")"
 check "the allow list names the authors, in any case, without asking gh who it is" \
   "#21" "$(built "someone-else, Owner-Login" "")"
 check "with an allow list set, gh's own account isn't allowed unless listed" "" "$(built someone-else owner-login)"
-check "when nobody can be allowed, nothing is built" "" "$(built "" "")"
+check "when nobody can be allowed, nothing is built" "" "$(built - "")"
 check "... and it says why" \
   "previews: building nothing: ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as" \
   "$(cat "$work/out")"
 
-rm -f "$work/run-args"
-ALLOWED_PR_AUTHORS="owner-login other" start_preview 21 sha21 >/dev/null
-check "a preview gets the allow list, so try-pr.sh checks the PR against the same one" \
-  "1" "$(grep -c -x 'ALLOWED_PR_AUTHORS=owner-login other' "$work/run-args")"
-rm -f "$work/run-args"
-ALLOWED_PR_AUTHORS="" start_preview 21 sha21 >/dev/null
-check "with no allow list, a preview gets none either" "0" "$(grep -c ALLOWED_PR_AUTHORS "$work/run-args" || true)"
+unit_active=failed
+check "a preview whose build failed (with exit 75 or any other code) isn't started again for the same commit" \
+  "" "$(built - owner-login)"
+unit_active=active
+check "a running preview for the PR's head commit is left running" "" "$(built - owner-login)"
+unit_active=inactive
 
-# try-pr.sh exits 75 when it couldn't reach GitHub, which a later sync can fix.
-unit_active=failed unit_exit=75
-check "a preview whose worker couldn't reach GitHub is started again on the next sync" "#21" "$(built "" owner-login)"
-contains "... saying so" "PR #21: couldn't reach GitHub last time, trying again" "$(cat "$work/out")"
-contains "list says a preview will try again after GitHub couldn't be reached" \
-  "couldn't reach GitHub; tries again on the next sync (log: journalctl --user -u try-pr-21)" \
-  "$( (gh_login=owner-login cmd_list) 2>&1)"
-unit_active=failed unit_exit=1
-check "a preview whose build failed any other way isn't started again for the same commit" "" "$(built "" owner-login)"
-unit_active=active unit_exit=0
-check "a running preview for the PR's head commit is left running" "" "$(built "" owner-login)"
-unit_active=inactive unit_exit=0
+check "an allow list that is set but names no login builds nothing" "" "$(built ", ," owner-login)"
+contains "... and says why, without falling back to gh's account" \
+  "previews: building nothing: ALLOWED_PR_AUTHORS is set but names no login" "$(cat "$work/out")"
 
-listed=$( (ALLOWED_PR_AUTHORS="" gh_login=owner-login cmd_list) 2>&1)
+# A PR left out by the checks is only not started: its running preview and its state are kept.
+units="21 23"
+built - owner-login >/dev/null
+check "a running preview of a PR the checks leave out isn't stopped by them" "" "$(grep 'try-pr-23' "$work/ctl.log" || true)"
+head_of 21 >"$work/state/stopped-21"
+built someone-else owner-login >/dev/null
+check "a stop marker survives a sync that leaves the PR out" "$(head_of 21)" "$(cat "$work/state/stopped-21" 2>/dev/null)"
+units=""
+check "... so when the PR is checked in again on the same commit, it stays stopped" "" "$(built - owner-login)"
+rm "$work/state/stopped-21"
+
+listed=$( (unset ALLOWED_PR_AUTHORS; gh_login=owner-login cmd_list) 2>&1)
 contains "list still shows a PR by an author not on the list, and why it isn't previewed" \
   "#23   success  PR 23
       not previewed: it was opened by stranger, who is not an allowed author" "$listed"
@@ -211,6 +223,8 @@ contains "list says when the author isn't a GitHub account object" "#30   succes
       not previewed: GitHub did not say who opened it" "$listed"
 contains "list says when a path has a '..'" "#31   success  PR 31
       not previewed: it changes files outside projects/alpha/" "$listed"
+contains "list says when GitHub gives no head commit" "#32   success  PR 32
+      not previewed: GitHub did not give its head commit" "$listed"
 contains "list shows an allowed PR as usual" "#21   success  PR 21
       starts within a minute" "$listed"
 unset -f gh refresh_scripts ctl preview_host systemd-run
