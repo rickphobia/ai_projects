@@ -21,7 +21,7 @@ DATA_DIR="${COURT_BOOKER_DATA_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVE
 NETWORK="${COURT_BOOKER_NETWORK:-${AI_PROJECTS_DOCKER_NETWORK:-}}"
 if [ -z "$SRC_DIR" ] || [ -z "$ENV_FILE" ] || [ -z "$DATA_DIR" ] || [ -z "$NETWORK" ]; then
   printf '%s: set AI_PROJECTS_SERVER_ROOT and AI_PROJECTS_DOCKER_NETWORK in %s or in the environment; see "Deploy" in the README\n' \
-    "$SCRIPT_NAME" "$SERVER_ENV" >&2
+    "${SCRIPT_NAME:-settings.sh}" "$SERVER_ENV" >&2
   exit 1
 fi
 FORCE="${COURT_BOOKER_FORCE:-0}"
