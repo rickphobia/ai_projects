@@ -7,6 +7,7 @@
 #
 # Convention: projects/<name>/ is checked by .github/workflows/<name>.yml. When a PR changes
 # either, that workflow must run on the PR's head commit; if it never shows up, the gate fails.
+# A parked project's workflow runs only by hand (no `pull_request:` trigger), so it isn't waited for.
 #
 # Settings (environment variables):
 #   GH_TOKEN, REPO, PR_NUMBER, HEAD_SHA   required; set by .github/workflows/ci-gate.yml
@@ -27,7 +28,8 @@ readonly self_path=".github/workflows/ci-gate.yml"
 
 log() { printf 'ci-gate: %s\n' "$*"; }
 
-# Prints the workflow file of every project (or project workflow) the PR changes, one per line.
+# Prints the workflow file of every project (or project workflow) the PR changes, one per line,
+# leaving out workflows that don't run on pull requests (parked projects).
 expected_workflows() {
   local files
   files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')"
@@ -35,7 +37,7 @@ expected_workflows() {
     sort -u |
     while read -r name; do
       local path=".github/workflows/$name.yml"
-      if [[ $path != "$self_path" && -f $path ]]; then
+      if [[ $path != "$self_path" && -f $path ]] && grep -qE '^  pull_request:' "$path"; then
         echo "$path"
       fi
     done
