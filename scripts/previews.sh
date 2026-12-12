@@ -178,22 +178,31 @@ open_prs() { # open_prs <allowed login>...
     ] | @tsv' "$@"
 }
 
-# Succeeds when GitHub's REST list of PR N's files has every path, and every path a file was
-# renamed or copied from, inside projects/<project>/. gh pr list shows a renamed file under its new
-# path only, so a file moved in from scripts/ would otherwise look like the project's own.
+# Reads GitHub's REST list of PR N's files and succeeds when every path, and every path a file was
+# renamed or copied from, is inside projects/<project>/. gh pr list shows a renamed file under its
+# new path only, so a file moved in from scripts/ would otherwise look like the project's own.
+# Fails with 1 when a file is outside (or a rename has no old path), and 2 when the list couldn't
+# be read (gh failed, nothing listed, or not the shape expected), which may pass on a retry.
 renames_inside() { # renames_inside <N> <project>
-  gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
-    jq -e -s --arg p "$2" "$pr_checks"'
-      (add // []) as $files
-      | ($files | length > 0)
-        and all($files[];
-          (.filename | inside($p))
-          and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
-              else (.previous_filename == null or (.previous_filename | inside($p))) end)' >/dev/null
+  local listed verdict
+  listed=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100") || return 2
+  verdict=$(jq -r -s --arg p "$2" "$pr_checks"'
+    (add // []) as $files
+    | if ($files | type) != "array" or ($files | length) == 0 then "unreadable"
+      elif all($files[];
+        (.filename | inside($p))
+        and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
+            else (.previous_filename == null or (.previous_filename | inside($p))) end)
+      then "inside" else "outside" end' <<<"$listed" 2>/dev/null) || return 2
+  case $verdict in
+    inside) return 0 ;;
+    outside) return 1 ;;
+    *) return 2 ;;
+  esac
 }
 refused_sha() { cat "$state/refused-$1" 2>/dev/null || true; }
 refused_why() { # refused_why <project>
-  echo "it renames a file in from outside projects/$1/, or its full file list couldn't be read"
+  echo "it renames or copies a file in from outside projects/$1/"
 }
 
 # Copies main's versions of the scripts into the state folder, so the timer runs the latest ones.
@@ -246,10 +255,15 @@ cmd_sync() {
     if [[ $(unit_sha "$n") == "$sha" && $state_now =~ ^(active|activating|failed)$ ]]; then
       continue
     fi
-    # Read once per push: the REST file list is one more call per PR.
-    if ! renames_inside "$n" "$project"; then
+    # A definite refusal is remembered until the next push; a failed read is tried again next sync.
+    local inside=0
+    renames_inside "$n" "$project" || inside=$?
+    if ((inside == 1)); then
       echo "PR #$n: not previewed: $(refused_why "$project")"
       echo "$sha" >"$state/refused-$n"
+      continue
+    elif ((inside != 0)); then
+      echo "PR #$n: not previewed this time: its full file list couldn't be read (will retry)"
       continue
     fi
     start_preview "$n" "$sha"

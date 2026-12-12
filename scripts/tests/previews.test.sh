@@ -126,6 +126,7 @@ pr() { # pr <number> <author login> <changed file>: a PR from a branch of this r
   pr 29 owner-login projects/alpha/main.ts | jq '.files = [range(100) | {path: "projects/alpha/f\(.).ts"}] | .changedFiles = 150'
   pr 30 owner-login projects/alpha/main.ts | jq '.author = []'
   pr 31 owner-login projects/alpha/main.ts | jq '.files = [{path: "projects/alpha/../../scripts/x.sh"}]'
+  pr 32 owner-login projects/alpha/main.ts
 } | jq -s . >"$work/prs.json"
 mkdir -p "$work/state" "$work/files"
 echo '[{"filename": "projects/alpha/main.ts", "status": "modified"}]' >"$work/files/21.json"
@@ -163,9 +164,14 @@ built() { # built <ALLOWED_PR_AUTHORS> <gh login>: runs a sync and prints the PR
 check "a sync builds only its own PRs from this repo inside one project: not a fork's, a stranger's, one that also edits scripts/, one that moves a file in, or ones GitHub left facts out of" \
   "#21" "$(built "" owner-login)"
 contains "a PR that moves a file in from outside its project says why it isn't previewed" \
-  "PR #28: not previewed: it renames a file in from outside projects/alpha/, or its full file list couldn't be read" "$(cat "$work/out")"
-built "" owner-login >/dev/null
-check "... once per push, not on every sync" "0" "$(grep -c 'pulls/28/files' "$work/gh.log" || true)"
+  "PR #28: not previewed: it renames or copies a file in from outside projects/alpha/" "$(cat "$work/out")"
+contains "a PR whose REST file list can't be read is skipped for this sync, saying so" \
+  "PR #32: not previewed this time: its full file list couldn't be read (will retry)" "$(cat "$work/out")"
+check "... and that failed read isn't remembered" "no" "$([[ -e $work/state/refused-32 ]] && echo yes || echo no)"
+echo '[{"filename": "projects/alpha/main.ts", "status": "modified"}]' >"$work/files/32.json"
+check "once GitHub answers, the next sync builds it" "#21 #32" "$(built "" owner-login)"
+rm "$work/files/32.json"
+check "a definite refusal is read once per push, not on every sync" "0" "$(grep -c 'pulls/28/files' "$work/gh.log" || true)"
 check "PRs are listed past gh's default of 30" "1" "$(grep -c -- '--limit 200' "$work/gh.log")"
 check "the allow list names the authors, in any case, without asking gh who it is" \
   "#21" "$(built "someone-else, Owner-Login" "")"
@@ -192,7 +198,7 @@ contains "list says when a PR changes files outside its project" \
   "#27   success  PR 27
       not previewed: it changes files outside projects/alpha/" "$listed"
 contains "list says when a PR moved a file in from outside" \
-  "not previewed: it renames a file in from outside projects/alpha/, or its full file list couldn't be read" "$listed"
+  "not previewed: it renames or copies a file in from outside projects/alpha/" "$listed"
 contains "list says when GitHub's file list is cut short" "#29   success  PR 29
       not previewed: GitHub did not list all its files" "$listed"
 contains "list says when the author isn't a GitHub account object" "#30   success  PR 30

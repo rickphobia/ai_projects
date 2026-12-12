@@ -110,7 +110,7 @@ refute "a PR that also edits scripts/ is never fetched" "fetch" "$log"
 
 run "" owner-login 28
 check "a PR that moves a file in from scripts/ is refused" \
-  "refusing PR #28: it renames a file in from outside projects/alpha/, or its full file list couldn't be read" "$out"
+  "refusing PR #28: it renames or copies a file in from outside projects/alpha/" "$out"
 refute "a PR that moves a file in is never fetched" "fetch" "$log"
 
 run "" owner-login 29
@@ -122,8 +122,14 @@ check "a PR whose author isn't an account object is refused" "refusing PR #30: G
 refute "a PR with a malformed author is never fetched" "fetch" "$log"
 
 run "" owner-login 31
-check "a renamed file GitHub gives no old path for is refused" "refusing PR #31: it renames a file in" "$out"
+check "a renamed file GitHub gives no old path for is refused" "refusing PR #31: it renames or copies a file in" "$out"
 refute "a rename with no old path is never fetched" "fetch" "$log"
+
+rm "$work/files/21.json"
+run "" owner-login 21
+check "a PR whose REST file list can't be read is refused" "refusing PR #21: its full file list couldn't be read" "$out"
+refute "... and never fetched" "fetch" "$log"
+rest_files 21 '[{"filename": "projects/alpha/main.ts", "status": "modified"}]'
 
 run "" owner-login 32
 check "a PR with a '..' in a path is refused" "refusing PR #32: it changes files outside projects/alpha/" "$out"
