@@ -102,7 +102,15 @@ These entries describe the file before the split above; the sections they name n
 
 ### Finish
 
+- **2026-12-13: commit before review.** Was step 1 "use /review-diff against `main` and fix what it finds", with the commit at step 4. Why: /review-diff diffed committed work only, so reviewing before the commit could hand the reviewers a diff without the ticket's changes. Now: tick, README, commit, review, commit fixes on top (upstream `de544d8`, plan task AI-35).
+
 - **2026-11-01: says the 400-line review threshold is deliberate.** Was the same rule without "That covers most full-size tickets (they aim for ~500 lines), on purpose." Why: the 400 threshold (2 Oct) predates the ~500-line ticket aim (3 Oct), so it looked like an oversight. The owner confirmed it stays (doc-audit).
+
+## .claude/skills/domain-modeling/DECISION-FORMAT.md
+
+### Optional sections
+
+- **2026-12-13: "superseded by" status dropped; changed decisions get a new record.** Was "**Status** frontmatter (`proposed | accepted | deprecated | superseded by NNNN`): useful when decisions are revisited". Why: a superseded record left beside its replacement keeps a wrong "why" in the docs; git keeps the old one. Taken from upstream `de544d8` (plan task AI-35).
 
 ## .claude/skills/tdd/SKILL.md
 

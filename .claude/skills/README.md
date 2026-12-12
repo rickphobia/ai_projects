@@ -4,7 +4,7 @@ Project-wide skills for Claude Code. Every session in this repo, local or cloud,
 
 ## Source
 
-All skills here except where noted are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) at commit `d81f3a1` (2026-09-29), MIT licence — see `LICENSE-mattpocock-skills`. The `pr` skill also credits Dex Horthy (see `pr/CREDITS.md`).
+All skills here except where noted are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) at commit `de544d8` (refreshed 2026-12-13; first copied at `d81f3a1`, 2026-09-29), MIT licence — see `LICENSE-mattpocock-skills`. The `pr` skill also credits Dex Horthy (see `pr/CREDITS.md`).
 
 The first commit that added them (`Vendor 11 skills from mattpocock/skills (unmodified)`) is the untouched copy, so `git diff` against it shows every change we made.
 

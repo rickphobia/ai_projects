@@ -11,7 +11,7 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 
 - **One question per frontier decision, at most 4 per call.** A bigger frontier is several calls in a row, most important first.
 - **Each question stands alone.** While the dialog is open the user may see only the question, not your earlier text. So name what is being decided, and the fact that makes it a question.
-- **2–4 options. Your recommended answer is the first option, its label ending in "(Recommended)".** Each option's description gives its trade-off in a line or two.
+- **2–4 options. Your recommended answer is the first option, its label ending in "(Recommended)".** Each option's description gives its trade-off in a line or two. Word the question so "yes" accepts your recommended answer.
 - **Open questions** (a name, a number, a free-form rule) still get options: your best 2–3 guesses. The dialog always adds "Other", where the user can type their own answer.
 - **`multiSelect: true`** when more than one option can be true at once.
 - **`header`** is a short chip naming the topic, at most 12 characters.
