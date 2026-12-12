@@ -87,4 +87,12 @@ class PdfImportTest {
             }
         assertEquals("nowhere", error.folderName)
     }
+
+    @Test
+    fun `a name the file system can't hold is a PdfNotCopied, and nothing is written`() {
+        val error = assertThrows(PdfNotCopied::class.java) { copy("tuto\u00003.pdf") }
+
+        assertEquals("tutorial", error.folderName)
+        assertEquals(emptyList<String>(), tutorial.list()!!.toList())
+    }
 }

@@ -31,8 +31,16 @@ internal class InkConflicts(
 ) {
     private val versions = VersionStore(store.inkFile)
 
-    /** The Conflict copies beside the Ink file now, by name. */
-    fun pending(): List<Path> = store.conflictCopies()
+    /**
+     * The Conflict copies beside the Ink file now, by name.
+     *
+     * @throws InkFileDamaged if the folder can't be listed: without the list, saving could skip a
+     *   Conflict copy the student never chose about, so the Document opens read-only instead.
+     */
+    fun pending(): List<Path> = store.conflictCopies(::notListed)
+
+    private fun notListed(cause: Exception) =
+        InkFileDamaged(store.fileName, "can't list its folder for Conflict copies", cause)
 
     /**
      * Keep mine: moves [copy] into Versions and leaves the Ink file alone.
