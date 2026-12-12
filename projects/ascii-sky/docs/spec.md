@@ -96,7 +96,7 @@ The game opens on an ASCII-art title screen with the key list. It pauses on `P`/
 ### The owner
 
 56. As the owner, I want the game deployed with the same update script pattern as pawn-swarm, so that publishing it is one command on the server.
-57. As the owner, I want each PR to get a preview on the Beelink, so that I can fly a change before merging it.
+57. As the owner, I want each PR to get a preview on the home server, so that I can fly a change before merging it.
 58. As the owner, I want the game to log its start-up and any error to the browser console with clear messages, so that I can tell why a broken build shows a blank Screen.
 59. As the owner, I want CI to run lint, type checks, unit tests and a smoke test on every push, so that a broken game never reaches `main`.
 
@@ -142,7 +142,7 @@ The game opens on an ASCII-art title screen with the key list. It pauses on `P`/
   - The same controls over the same time give the same result whatever the frame lengths, so the fixed-step loop works.
 - **Game core through Draw (Vitest):** given a state and a brightness grid, the Screen is always 45 lines of 120 characters in the range 32–126. A uniform brightness grid shows the expected ramp character. The panel shows the right numbers for a known state, `[STALL]` appears only when the Stall flag is set, and the title screen, PAUSED message and each ending banner appear in their phases.
 - **Smoke test (headless browser via Playwright):** loads the built page, presses a key, and checks the Screen is 45 lines of 120 characters with the view area not blank. It is the only test that proves three.js, the read-back and the wiring run. This adds Playwright and one browser download to CI.
-- **Not tested automatically:** how the 3D picture looks, how the sound sounds and how the flying feels. These are checked by eye and ear on the PR preview on the Beelink.
+- **Not tested automatically:** how the 3D picture looks, how the sound sounds and how the flying feels. These are checked by eye and ear on the PR preview on the home server.
 - **Prior art:** pawn-swarm's Vitest tests on its pure battle logic (driving the simulation step by step and asserting on outcomes) are the model for the Game core tests. No TypeScript project here has a browser smoke test yet, so this one sets the pattern.
 
 ## Out of Scope
