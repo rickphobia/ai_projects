@@ -22,7 +22,9 @@ server_env_stop() {
 server_env_read_file() {
   local text name value number=0
   [ -e "$SERVER_ENV" ] || return 0
-  [ -f "$SERVER_ENV" ] && [ -r "$SERVER_ENV" ] || server_env_stop "$SERVER_ENV is not a readable file"
+  if ! [ -f "$SERVER_ENV" ] || ! [ -r "$SERVER_ENV" ]; then
+    server_env_stop "$SERVER_ENV is not a readable file"
+  fi
   while IFS= read -r text || [ -n "$text" ]; do
     number=$((number + 1))
     case "$text" in '' | '#'*) continue ;; esac
