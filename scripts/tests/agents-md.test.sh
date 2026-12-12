@@ -90,11 +90,11 @@ repeat() {
 }
 
 dir=$(fresh_copy multibyte-short)
-repeat 'é' 201 >>"$dir/AGENTS.md"
+repeat 'é' 201 >"$dir/AGENTS.md"
 expect pass "a line of 201 é (402 bytes, 201 characters)" "$dir"
 
 dir=$(fresh_copy multibyte-long)
-repeat 'é' 401 >>"$dir/AGENTS.md"
+repeat 'é' 401 >"$dir/AGENTS.md"
 expect fail "a line of 401 é (401 characters)" "$dir"
 
 dir=$(fresh_copy too-big)
