@@ -8,7 +8,7 @@
 
 **Touches:** deploy, CI workflow (shell-script check step), README (deploy section), `.env.example`, title screen, pause menu, settings, Piggy controller (sensitivity only)
 
-- [x] Deploy script pulls `main` into the server checkout, exports the web build in a pinned container that has the pinned Godot version and export templates, and swaps the result into `~/homelab/html/ai-projects/my-piggy/`. The previous build is kept for rollback. Any failed step exits non-zero, names the step, and leaves the live site unchanged. It does nothing if `main` hasn't moved, unless forced.
+- [x] Deploy script pulls `main` into the server checkout, exports the web build in a pinned container that has the pinned Godot version and export templates, and swaps the result into `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/my-piggy/`. The previous build is kept for rollback. Any failed step exits non-zero, names the step, and leaves the live site unchanged. It does nothing if `main` hasn't moved, unless forced.
 - [x] Deploy settings are environment variables listed in `.env.example` with defaults
 - [x] README deploy section: first-time setup, update, rollback, and a one-time check that nginx serves `.wasm` as `application/wasm` and `/ai-projects/my-piggy/` returns 200 (record what was found)
   - Not checkable from the dev session (no server access): the README has the commands and a "not checked yet" line for the owner to fill in on first deploy.
