@@ -90,6 +90,10 @@ These entries describe the file before the split above; the sections they name n
 
 ## .claude/skills/to-tickets/SKILL.md
 
+### 1. Gather context, and 3. Draft vertical slices
+
+- **2026-12-13: read `docs/out-of-scope/` first; each ticket names a real failure.** Was neither rule. Why: the repo had hundreds of tickets and dozens of decision records across mostly idle projects; ideas already rejected kept coming back, and tickets were written for problems never seen in a real session or on the device.
+
 ### 5. Write the tickets
 
 - **2026-11-01: says how tickets reach `main`, and which branch names to avoid.** Was "Commit the ticket files on their own (`<name>: Add tickets for <feature>`) so every parallel session starts from the same list." Why: `scripts/next-tickets.sh` reads tickets from `origin/main` and treats a `<project>/<NN>-…` branch as ticket NN in progress, so a docs branch with that name blocks the ticket. The guard was only in Claude's memory. The practice (one spec-and-tickets PR on `<project>/<feature>-spec`, e.g. #310, #317) is now written down. Owner's call (doc-audit).
