@@ -11,6 +11,7 @@ import java.nio.file.Path
  */
 internal class InkFileStore(
     val pdf: Path,
+    private val listing: FolderListing = FolderListing.DISK,
 ) {
     val inkFile: Path = pdf.resolveSibling("${pdf.fileName}$INK_SUFFIX")
     val fileName: String = inkFile.fileName.toString()
@@ -24,17 +25,16 @@ internal class InkFileStore(
      * README. Another Document's Ink file or copy never counts, even when its name starts with this
      * Ink file's name.
      */
-    fun conflictCopies(): List<Path> =
-        Files.list(inkFile.parent).use { files ->
-            files
-                .iterator()
-                .asSequence()
-                .filter { file ->
-                    ConflictCopyNames.isCopyOf(fileName, file.fileName.toString()) &&
-                        Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
-                }.sortedBy { it.fileName.toString() }
-                .toList()
-        }
+    fun conflictCopies(): List<Path> = conflictCopies { throw it }
+
+    /** [conflictCopies], with a listing that fails thrown as [failed]'s error (see [listOr]). */
+    fun <E : Exception> conflictCopies(failed: (Exception) -> E): List<Path> =
+        listing
+            .listOr(inkFile.parent, failed)
+            .filter { file ->
+                ConflictCopyNames.isCopyOf(fileName, file.fileName.toString()) &&
+                    Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+            }.sortedBy { it.fileName.toString() }
 
     companion object {
         const val INK_SUFFIX = ".ink.json"

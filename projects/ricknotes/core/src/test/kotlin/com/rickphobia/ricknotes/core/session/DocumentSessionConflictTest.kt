@@ -17,6 +17,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -287,5 +289,19 @@ class DocumentSessionConflictTest {
         assertTrue(copy.toByteArray(Charsets.UTF_8).size <= 250)
         reopened.keepTheOther()
         assertEquals(listOf("first", "theirs"), reopened.strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `a folder that can't be listed for Conflict copies opens the Document read-only and says why`() {
+        saveInk("mine")
+        val failing = FolderListing { throw UncheckedIOException(IOException("the card was removed")) }
+
+        val session = DocumentSession.open(InkFileStore(pdf, failing), 3, clock, object : SaveListener {})
+
+        assertTrue(session.readOnly)
+        val unreadable = session.warnings.single() as SessionWarning.InkFileUnreadable
+        assertEquals("Week 1.pdf.ink.json", unreadable.error.fileName)
+        assertEquals("can't list its folder for Conflict copies", unreadable.error.reason)
+        assertThrows(IllegalStateException::class.java) { session.addStroke(stroke("more")) }
     }
 }
