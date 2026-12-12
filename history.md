@@ -16,6 +16,7 @@ Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
   - Keep dev cost low: tool-neutral short form kept; model and the named agent exceptions to `CLAUDE.md`; detail already in `docs/workflow.md` › Keeping token use down.
   - Before you start: the loop kept tool-neutral; skill names to `CLAUDE.md`; the tooling pointer kept.
   - Project structure, Code standards, Configuration and secrets, Errors and logging, Testing, Dependencies, Documentation: a short form kept in `AGENTS.md` › Projects and code (secrets also under Safety, "don't commit red" and "update docs in the same commit" under Git); the full text moved word for word to `docs/new-project.md` › Code standards.
+- **2026-12-12: conditions the first cut dropped are back in `AGENTS.md`.** A check against the old `CLAUDE.md` found rules whose meaning had changed in the move. Was: "If it isn't named, ask before changing anything" (now only for a session started at the repo root, as before); "`.github/workflows/<project>.yml`; `main` requires `ci-gate`" (now "running lint, type checks and tests on every push" again, also in `docs/new-project.md` step 6); "split a file past ~300 lines" (now also "or whose name needs "and""); "Merging is the owner's" (now "The owner reviews and merges"); "guessing an API" (now "APIs or library behavior"); the loop started at "spec" (now at "grill with docs"); `history.md` covered "the root docs" (now also the shared skills). Restored lines that had been dropped: "Never pile up a large untested change", "no PR event subscriptions for small changes", "a second local session at the same time needs its own worktree". The pointer to `docs/new-project.md` now says its code standards apply to all code, not only when creating a project. Why: the task was to move and shorten the rules without changing what any of them means (plan task AI-36, review round 2).
 
 ## CLAUDE.md
 
@@ -121,9 +122,14 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-11-01: says why the settings copy still matters.** Was "Claude Code reads that file only from the folder a session starts in, so without the copy a session started in the project has none of the guardrails." Why: sessions now start at the repo root (see `README.md` › Working on a project), so the copy only guards a session started inside the project folder. Owner's call: keep the copies and the CI check (doc-audit).
 
+### Steps, step 6
+
+- **2026-12-12: says the workflow runs lint, type checks and tests on every push.** Was only the `name:` and `paths:` setup. Why: the old `CLAUDE.md` › How to work here said so, and the first cut of `AGENTS.md` dropped it; see `AGENTS.md and CLAUDE.md` › The split.
+
 ### Code standards
 
 - **2026-12-12: new section, the full code standards from the old `CLAUDE.md`.** Why: see `AGENTS.md and CLAUDE.md` › The split.
+- **2026-12-12: says the standards apply to all code in every project.** Was only "The full form of the short list in `AGENTS.md`", in a file read before creating a project, so it could read as applying to new projects only. Why: in the old `CLAUDE.md` they applied to all work; see `AGENTS.md and CLAUDE.md` › The split.
 
 ### Layout
 

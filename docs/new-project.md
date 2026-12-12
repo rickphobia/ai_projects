@@ -40,12 +40,12 @@ This is ticket 01, the walking skeleton, done before any feature.
 3. Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. Claude Code reads that file only from the folder a session starts in. Sessions normally start at the repo root; the copy guards a session someone starts inside the project folder. You may add project rules; CI (`.github/workflows/repo.yml`) fails if a root rule is missing.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
-6. Add `.github/workflows/<name>.yml` with `name: <name>`, scoped to `projects/<name>/**` with `paths:`. Copy an existing one. The file name must match the project folder: `ci-gate` uses it to know which workflow a PR must pass.
+6. Add `.github/workflows/<name>.yml` with `name: <name>`, scoped to `projects/<name>/**` with `paths:`, running lint, type checks and tests on every push. Copy an existing one. The file name must match the project folder: `ci-gate` uses it to know which workflow a PR must pass.
 7. Add a row to the project index in the root `README.md`.
 
 ## Code standards
 
-The full form of the short list in `AGENTS.md` › Projects and code. `/review-diff` checks against both.
+The full form of the short list in `AGENTS.md` › Projects and code. They apply to all code in every project, not only new ones. `/review-diff` checks against both.
 
 - **Structure:** keep the business logic separate from outside services. The logic should not know which AI provider, database or web framework is used, so it tests without network calls and a provider swaps by changing one adapter. One job per module: if a file is past ~300 lines or its name needs "and" to describe it, split it. No `utils`/`helpers`/`misc` dumping grounds; name a module after what it does.
 - **Types:** type hints (Python) or TypeScript with `strict` on. Avoid `Any`.
