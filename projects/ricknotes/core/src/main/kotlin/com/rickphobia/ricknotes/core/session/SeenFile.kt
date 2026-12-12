@@ -6,6 +6,7 @@ import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 
 /** A file's bytes, or null when there was no file, and the file as they were read from it. */
@@ -31,9 +32,12 @@ internal class SeenFile private constructor(
     private val stamp: Stamp?,
     private val digest: ByteArray?,
 ) {
+    // The modified time at the filesystem's own precision (nanoseconds on the tablet's ext4 and
+    // f2fs), not cut to milliseconds: a same-size file written in the same millisecond as the
+    // app's save would otherwise look unchanged.
     private data class Stamp(
         val size: Long,
-        val modifiedMs: Long,
+        val modified: FileTime,
     )
 
     /**
@@ -86,12 +90,12 @@ internal class SeenFile private constructor(
         }
 
         // Matches no file's size and time, so the bytes decide.
-        private val UNKNOWN = Stamp(-1, -1)
+        private val UNKNOWN = Stamp(-1, FileTime.fromMillis(Long.MIN_VALUE))
 
         private fun stampOf(file: Path): Stamp? =
             try {
                 val attributes = Files.readAttributes(file, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-                Stamp(attributes.size(), attributes.lastModifiedTime().toMillis())
+                Stamp(attributes.size(), attributes.lastModifiedTime())
             } catch (_: NoSuchFileException) {
                 null
             }

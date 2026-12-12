@@ -387,16 +387,36 @@ class AutoSaveTest {
         val owner = owner()
         owner.set("mine 1")
         owner.saving.saveNow()
-        Files.writeString(file, "sync 1")
+        Files.writeString(file, "sync 1, longer")
         owner.set("mine 2")
         owner.saving.saveNow()
-        Files.writeString(file, "sync 2, longer")
+        Files.writeString(file, "sync 2, longer still")
 
         owner.set("mine 3")
         owner.saving.saveNow()
 
         assertEquals("mine 3", contents())
-        assertEquals(listOf("sync 1", "sync 2, longer"), conflictCopies().map { contentsOf(it) }.sorted())
+        assertEquals(
+            listOf("sync 1, longer", "sync 2, longer still"),
+            conflictCopies().map { contentsOf(it) }.sorted(),
+        )
+    }
+
+    @Test
+    fun `a change on disk of the same size is caught by its time`() {
+        val owner = owner()
+        owner.set("mine 1")
+        owner.saving.saveNow()
+        val saved = Files.getLastModifiedTime(file)
+        Files.writeString(file, "sync 1")
+        // Set, not left to the clock: the write may land in the same tick as the save.
+        Files.setLastModifiedTime(file, FileTime.fromMillis(saved.toMillis() + 1))
+
+        owner.set("mine 2")
+        owner.saving.saveNow()
+
+        assertEquals("mine 2", contents())
+        assertEquals(listOf("sync 1"), conflictCopies().map { contentsOf(it) })
     }
 
     @Test
