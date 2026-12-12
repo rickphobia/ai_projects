@@ -10,7 +10,7 @@ import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.SeenFile
-import com.rickphobia.ricknotes.core.session.listOr
+import com.rickphobia.ricknotes.core.session.scanOr
 import com.rickphobia.ricknotes.core.session.writeSafely
 import java.io.IOException
 import java.nio.file.Files
@@ -291,11 +291,13 @@ class RevisionLogSession private constructor(
         ): List<String> {
             if (!Files.isDirectory(folder)) return emptyList()
             val stem = LOG_FILE.substringBeforeLast('.')
-            val files = listing.listOr(folder, ::notListed)
-            return files
-                .map { it.fileName.toString() }
-                .filter { it != LOG_FILE && it.startsWith(stem) }
-                .sorted()
+            return listing.scanOr(folder, ::notListed) { files ->
+                files
+                    .map { it.fileName.toString() }
+                    .filter { it != LOG_FILE && it.startsWith(stem) }
+                    .sorted()
+                    .toList()
+            }
         }
 
         private fun notListed(cause: Exception) =

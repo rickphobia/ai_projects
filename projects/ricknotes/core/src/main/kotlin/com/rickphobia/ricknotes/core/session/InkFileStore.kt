@@ -27,14 +27,16 @@ internal class InkFileStore(
      */
     fun conflictCopies(): List<Path> = conflictCopies { throw it }
 
-    /** [conflictCopies], with a listing that fails thrown as [failed]'s error (see [listOr]). */
+    /** [conflictCopies], with a listing that fails thrown as [failed]'s error (see [scanOr]). */
     fun <E : Exception> conflictCopies(failed: (Exception) -> E): List<Path> =
-        listing
-            .listOr(inkFile.parent, failed)
-            .filter { file ->
-                ConflictCopyNames.isCopyOf(fileName, file.fileName.toString()) &&
-                    Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
-            }.sortedBy { it.fileName.toString() }
+        listing.scanOr(inkFile.parent, failed) { files ->
+            files
+                .filter { file ->
+                    ConflictCopyNames.isCopyOf(fileName, file.fileName.toString()) &&
+                        Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                }.sortedBy { it.fileName.toString() }
+                .toList()
+        }
 
     companion object {
         const val INK_SUFFIX = ".ink.json"

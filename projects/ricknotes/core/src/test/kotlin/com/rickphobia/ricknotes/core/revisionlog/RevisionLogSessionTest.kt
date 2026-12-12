@@ -4,12 +4,14 @@ import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.FolderListing
+import com.rickphobia.ricknotes.core.session.HugeFolderListing
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.core.session.failingPartway
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,7 +24,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
-import java.io.UncheckedIOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
@@ -235,7 +236,7 @@ class RevisionLogSessionTest {
     @Test
     fun `a log folder whose listing fails partway opens read-only and says why`() {
         Files.createDirectories(logFolder)
-        val failing = FolderListing { throw UncheckedIOException(IOException("the card was removed")) }
+        val failing = failingPartway("revision_log.json")
 
         val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, failing)
 
@@ -392,6 +393,19 @@ class RevisionLogSessionTest {
 
         assertEquals(listOf("revision_log (conflict 2026-10-23).json"), reopened.conflictCopies)
         assertEquals(1, reopened.entries.size)
+    }
+
+    @Test
+    fun `a Conflict copy is found in a log folder of more files than memory holds`() {
+        val copy = "revision_log (1).json"
+        Files.createDirectories(logFolder)
+        Files.write(logFolder.resolve(copy), "{}".toByteArray())
+
+        val huge = HugeFolderListing(copy)
+
+        val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, huge)
+
+        assertEquals(listOf(copy), session.conflictCopies)
     }
 
     @Test
