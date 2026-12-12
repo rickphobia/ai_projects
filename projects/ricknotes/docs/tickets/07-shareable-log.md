@@ -1,6 +1,6 @@
 # 07: Shareable log
 
-**What to build:** The app keeps a rolling log file that I can send from Settings with "Share log", so I can report a bug from the dorm without the Beelink. The log never holds note content. See the spec's Logging section.
+**What to build:** The app keeps a rolling log file that I can send from Settings with "Share log", so I can report a bug from the dorm without the home server. The log never holds note content. See the spec's Logging section.
 
 **Blocked by:** 06 (Pen test screen)
 
