@@ -13,8 +13,9 @@
 #   --projects print the projects it can build, one per line, and exit
 #
 # The PR is checked out in .claude/worktrees/try-pr-<N>-<port>, so no other checkout changes branch.
-# Building runs the PR's code as you, and the repo is public, so it refuses a PR from a fork or by
-# an author not allowed, before fetching anything.
+# Building runs the PR's code as you, and the repo is public, so before fetching anything it
+# refuses a PR from a fork, one by an author not allowed, one changing any file outside one
+# projects/<project>/ folder, and one it can't read all of that for.
 # Press Ctrl+C to stop; the folder is then removed unless --keep was given.
 #
 # Settings (environment variables, all optional):
@@ -68,20 +69,48 @@ allowed_authors() {
   done
 }
 
-# Reads a PR's JSON from gh on stdin and prints why it must not be built, or nothing when it may:
-# it must come from a branch of this repo, not a fork, and be opened by one of the given logins.
-# Anything GitHub leaves out counts as a reason.
-pr_refusal() { # pr_refusal <allowed login>...
-  jq -r --args '
-    ($ARGS.positional) as $allowed
-    | if .isCrossRepository == true then "it comes from a fork"
-      elif .isCrossRepository != false then "GitHub did not say whether it comes from a fork"
-      elif (.author.login? | type) != "string" then "GitHub did not say who opened it"
-      elif ((.author.login | ascii_downcase) as $a | $allowed | any(. == $a) | not) then
-        "it was opened by \(.author.login), who is not an allowed author"
-      else empty end' "$@"
-}
+# jq: why a PR (from gh pr list or gh pr view) must not be built, or null when it may. It must come
+# from a branch of this repo, not a fork, be opened by one of $allowed, and change only files inside
+# projects/<its project>/. gh lists at most 100 files, so a list shorter than changedFiles, or at
+# that cap, counts as not fully read. Anything GitHub leaves out is a reason too.
+# shellcheck disable=SC2016 # the $ names are jq's, not the shell's
+pr_checks='
+  def inside($p):
+    type == "string" and startswith("projects/\($p)/")
+    and (split("/") | all(. != "" and . != "." and . != ".."));
+  def login:
+    if (.author | type) == "object" and (.author.login | type) == "string" and .author.login != ""
+    then .author.login else null end;
+  def file_paths:
+    if (.files | type) == "array"
+    then [.files[] | if type == "object" and (.path | type) == "string" then .path else null end]
+    else [] end;
+  def project: (file_paths[0] // "" | capture("^projects/(?<p>[^/]+)/").p) // "-";
+  def refusal($allowed):
+    if .isCrossRepository == true then "it comes from a fork"
+    elif .isCrossRepository != false then "GitHub did not say whether it comes from a fork"
+    elif login == null then "GitHub did not say who opened it"
+    elif ((login | ascii_downcase) as $a | $allowed | any(. == $a) | not) then
+      "it was opened by \(login), who is not an allowed author"
+    elif (file_paths | length) as $n | $n == 0 or $n >= 100 or $n != .changedFiles or any(file_paths[]; . == null)
+    then "GitHub did not list all its files"
+    elif project == "-" then "it changes files outside one project folder"
+    elif (project as $p | all(file_paths[]; inside($p)) | not) then "it changes files outside projects/\(project)/"
+    else null end;'
 
+# Succeeds when GitHub's REST list of PR N's files has every path, and every path a file was
+# renamed or copied from, inside projects/<project>/. gh pr list shows a renamed file under its new
+# path only, so a file moved in from scripts/ would otherwise look like the project's own.
+renames_inside() { # renames_inside <N> <project>
+  gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
+    jq -e -s --arg p "$2" "$pr_checks"'
+      (add // []) as $files
+      | ($files | length > 0)
+        and all($files[];
+          (.filename | inside($p))
+          and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
+              else (.previous_filename == null or (.previous_filename | inside($p))) end)' >/dev/null
+}
 # Builds the project in the current folder and prints the folder to serve. Each web project's
 # build steps come from its README. $2 names the build ("PR #41 · 1ae5b74").
 build_web() {
@@ -143,17 +172,17 @@ main() {
   [[ -n $pr ]] || usage 1
 
   cd "$(git rev-parse --show-toplevel)"
-  local authors info refusal
-  local -a allowed projects
+  local authors info refusal project
+  local -a allowed
   authors=$(allowed_authors) || die "refusing PR #$pr: $authors"
   mapfile -t allowed <<<"$authors"
-  info=$(gh pr view "$pr" --json isCrossRepository,author,files) || die "could not read PR #$pr"
-  refusal=$(pr_refusal "${allowed[@]}" <<<"$info") || die "could not read PR #$pr's details"
+  info=$(gh pr view "$pr" --json isCrossRepository,author,files,changedFiles) || die "could not read PR #$pr"
+  refusal=$(jq -r --args "$pr_checks"'refusal($ARGS.positional) // ""' "${allowed[@]}" <<<"$info") ||
+    die "could not read PR #$pr's details"
   [[ -z $refusal ]] || die "refusing PR #$pr: $refusal"
-  mapfile -t projects < <(jq -r '.files[].path' <<<"$info" |
-    sed -n -E 's#^projects/([^/]+)/.*#\1#p' | sort -u)
-  ((${#projects[@]} == 1)) || die "PR #$pr should change exactly one project, it changes: ${projects[*]:-none}"
-  local project=${projects[0]}
+  project=$(jq -r "$pr_checks"'project' <<<"$info")
+  renames_inside "$pr" "$project" ||
+    die "refusing PR #$pr: it renames a file in from outside projects/$project/, or its full file list couldn't be read"
 
   git fetch -q origin "pull/$pr/head" || die "could not fetch PR #$pr"
   local sha worktree=".claude/worktrees/try-pr-$pr-$port"
