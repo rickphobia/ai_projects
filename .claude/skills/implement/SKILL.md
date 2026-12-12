@@ -25,7 +25,7 @@ Implement the ticket or spec the user names, usually `projects/<name>/docs/ticke
 
 ## Finish
 
-1. Tick the acceptance criteria in the ticket file and set its status to `done`. Status is only `ready` or `done`. Steps only the owner can do (a run on the server, a GitHub setting) stay on the ticket's **Owner steps** line and are repeated in the PR body; they don't hold the status back.
+1. Run /verify-done on each acceptance criterion, then tick only the ones its proof shows, in the ticket file, and set its status to `done`. Status is only `ready` or `done`. Steps only the owner can do (a run on the server, a GitHub setting) stay on the ticket's **Owner steps** line and are repeated in the PR body; they don't hold the status back.
 2. Update the project README and `.env.example` if anything they describe changed.
 3. Stage files by name and check `git diff --cached --stat`: only files the ticket needs, no build output, downloaded tools, archives or binaries you didn't make on purpose. Commit with the project prefix: `<project-name>: <imperative summary>`.
 4. Review the committed work. If the change is big (roughly 400+ changed lines, or it changes core rules), use /review-diff against `main`. That covers most full-size tickets (they aim for ~500 lines), on purpose. Otherwise re-read your own diff against the ticket instead: /review-diff starts two extra sessions and costs a lot of tokens. Don't chase judgement-call nits. Fix what it finds and commit the fixes on top, with the same prefix. Either way, note which review ran for the PR's `Review:` line.
