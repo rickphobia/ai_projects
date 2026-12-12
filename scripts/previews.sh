@@ -17,13 +17,20 @@
 #   stop N     stop PR N's preview until its next push
 #
 # Settings (environment variables, all optional):
-#   PREVIEWS_REPO       the ai_projects checkout to work from (default ~/homelab/code/ai_projects)
+#   PREVIEWS_REPO       the ai_projects checkout to work from (default: the main checkout this script
+#                       is in; `install` writes it into the timer's unit, so the installed copy has it)
 #   ALLOWED_PR_AUTHORS  the GitHub logins whose PRs it builds, separated by spaces or commas
 #                       (only when unset: the account gh is signed in as. Set but naming no login,
 #                       or unset while gh can't say, nothing builds)
 set -euo pipefail
 
-repo="${PREVIEWS_REPO:-$HOME/homelab/code/ai_projects}"
+# The main checkout of the repo this script is in (a worktree's too), unless PREVIEWS_REPO says.
+default_repo() {
+  local common
+  common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  dirname "$common"
+}
+repo="${PREVIEWS_REPO:-$(default_repo)}"
 state="$HOME/.local/state/ai-projects-previews"
 units="$HOME/.config/systemd/user"
 timer=ai-projects-previews
@@ -364,6 +371,9 @@ cmd_uninstall() {
 }
 
 main() {
+  if [[ -z $repo && ${1:-} != -h && ${1:-} != --help ]]; then
+    die "no ai_projects checkout: set PREVIEWS_REPO, or run the script from inside one"
+  fi
   case ${1:-} in
     install) cmd_install ;;
     uninstall) cmd_uninstall ;;
