@@ -15,5 +15,5 @@
 - [x] Every kind is readable on a phone at fit-to-window zoom (phone screenshot)
 - [x] Dudes glow in the dark, and older Dudes dim while the eraser is chosen (screenshots)
 - [x] The spec's "Look" section rule for Dudes is rewritten
-- [x] The debug swarm screen (500 Interns) still runs at 60 fps on the Beelink's browser; the fps is in the PR
+- [x] The debug swarm screen (500 Interns) still runs at 60 fps on the home server's browser; the fps is in the PR
 - [x] The PR has before and after screenshots at desktop and phone size, and updates the matching file in `docs/screenshots/`

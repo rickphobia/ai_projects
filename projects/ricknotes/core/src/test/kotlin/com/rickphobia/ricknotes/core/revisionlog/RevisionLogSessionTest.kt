@@ -3,12 +3,15 @@ package com.rickphobia.ricknotes.core.revisionlog
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.FolderListing
+import com.rickphobia.ricknotes.core.session.HugeFolderListing
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.core.session.failingPartway
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
@@ -228,6 +232,33 @@ class RevisionLogSessionTest {
         assertEquals("{ not json", String(Files.readAllBytes(logFile)))
     }
 
+    // RevisionLogAdder (add from a Document) and the Revision log screen both open the log this way.
+    @Test
+    fun `a log folder whose listing fails partway opens read-only and says why`() {
+        Files.createDirectories(logFolder)
+        val failing = failingPartway("revision_log.json")
+
+        val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, failing)
+
+        assertTrue(session.readOnly)
+        assertEquals("revision_log.json", session.damaged?.fileName)
+        assertEquals("can't list its folder for Conflict copies", session.damaged?.reason)
+        assertThrows(IllegalStateException::class.java) {
+            session.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        }
+    }
+
+    @Test
+    fun `a log folder that can't be listed at all opens read-only`() {
+        Files.createDirectories(logFolder)
+        val failing = FolderListing { throw IOException("access denied") }
+
+        val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, failing)
+
+        assertTrue(session.readOnly)
+        assertEquals("can't list its folder for Conflict copies", session.damaged?.reason)
+    }
+
     @Test
     fun `a log from a newer app opens read-only`() {
         Files.createDirectories(logFolder)
@@ -362,6 +393,19 @@ class RevisionLogSessionTest {
 
         assertEquals(listOf("revision_log (conflict 2026-10-23).json"), reopened.conflictCopies)
         assertEquals(1, reopened.entries.size)
+    }
+
+    @Test
+    fun `a Conflict copy is found in a log folder of more files than memory holds`() {
+        val copy = "revision_log (1).json"
+        Files.createDirectories(logFolder)
+        Files.write(logFolder.resolve(copy), "{}".toByteArray())
+
+        val huge = HugeFolderListing(copy)
+
+        val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, huge)
+
+        assertEquals(listOf(copy), session.conflictCopies)
     }
 
     @Test

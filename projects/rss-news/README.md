@@ -4,7 +4,7 @@ A personal news briefing for one owner: it reads many Sources (RSS and Atom feed
 
 ## Status
 
-`working`: feeds arrive in the Inbox and get scored. On first run the starter Sources from [`docs/starter-sources.md`](docs/starter-sources.md) are loaded; every minute the server fetches the Sources that are due, stores new Items once each, and has Claude Haiku give each new Item an Importance from 1 to 5 and a one-line English summary. Every AI call is recorded in a spending ledger. The owner signs in with one password and sees the Inbox, unread Items first (read ones or all on request), latest or most important first, filtered by Folder and Importance, and reads through it Item by Item: scrolling on past the end of one marks it read and opens the next, and a swipe moves to the next or previous one, and manages Sources and Folders: add a feed URL or a subreddit, create, rename and delete Folders, move, pause or remove a Source, and see each Source's last success and last error. It installs to the home screen from Chrome, long-pressing its icon offers Brief me (24h), Chat and Notes shortcuts, and its service worker caches the app shell (never API answers). Deployable to the Beelink. Fetching is polite: Reddit requests are spaced out, retry delays are honoured and failing Sources back off. The home screen is the Chat (like oksskolten's): a greeting, one question box and suggested questions. Brief me is a compact bar at the top of the Inbox (Brief [All Sources or a Folder] over [a window] [Brief me (about $X)]) showing its estimated cost before pressing: it writes a Briefing of all Sources or one Folder over the last 24 hours, 7 days or 30 days (the longer windows only read Items of Importance 3 or higher), a section per Folder with each point linking to its Items, links to the finished Briefing on the Briefings screen, and links the saved one with a Regenerate button when pressed again the same day. Items ticked in the Inbox can be briefed with Brief these, and the Briefings screen lists every saved Briefing. Briefings, Chat answers and Simple summaries keep being written after the page is closed: coming back shows their progress or result, and a finished or failed Briefing sends an Alert that opens it. The Settings screen shows this month's AI cost by feature; the app warns at 80% of the monthly limit, and at 100% Briefings and Chat stop while scoring keeps running. Settings also turns Alerts on for the phone and sends a test Alert, which opens its Item when tapped. After each tick scores new Items, an Item that mentions a Watchlist stock or scores Importance 5 sends one Alert, except in quiet hours or past the daily cap. The Chat API answers questions such as "what happened in Malaysia" from the owner's Items, remembers follow-ups and saves every Chat, searches the web only when asked or when no Items match (and says so), and compacts long Chats. In the PWA the Chat is the home screen: each answer lists its Items as cards (a heading linking to the Item, a two-or-three-sentence summary, the Source, Importance and age) and offers Brief these, and earlier Chats can be reopened and continued. The Stocks screen edits the Watchlist (US and Bursa `.KL` tickers); each Watchlist stock gets its own ticker-news Source in the Stocks Folder, and scoring marks the owner's stocks each Item mentions, shown as tags in the Inbox and the Item view. The Item view's Summarise button explains the whole Item in plain words (a Simple summary), saved so reopening the Item shows it with Summarise again. Newsletters sent to a dedicated Gmail address arrive as Items, each sender its own Source in the Newsletters Folder until the owner moves it. What is left is in [`docs/tickets/`](docs/tickets/).
+`working`: feeds arrive in the Inbox and get scored. On first run the starter Sources from [`docs/starter-sources.md`](docs/starter-sources.md) are loaded; every minute the server fetches the Sources that are due, stores new Items once each, and has Claude Haiku give each new Item an Importance from 1 to 5 and a one-line English summary. Every AI call is recorded in a spending ledger. The owner signs in with one password and sees the Inbox, unread Items first (read ones or all on request), latest or most important first, filtered by Folder and Importance, and reads through it Item by Item: scrolling on past the end of one marks it read and opens the next, and a swipe moves to the next or previous one, and manages Sources and Folders: add a feed URL or a subreddit, create, rename and delete Folders, move, pause or remove a Source, and see each Source's last success and last error. It installs to the home screen from Chrome, long-pressing its icon offers Brief me (24h), Chat and Notes shortcuts, and its service worker caches the app shell (never API answers). Deployable to the home server. Fetching is polite: Reddit requests are spaced out, retry delays are honoured and failing Sources back off. The home screen is the Chat (like oksskolten's): a greeting, one question box and suggested questions. Brief me is a compact bar at the top of the Inbox (Brief [All Sources or a Folder] over [a window] [Brief me (about $X)]) showing its estimated cost before pressing: it writes a Briefing of all Sources or one Folder over the last 24 hours, 7 days or 30 days (the longer windows only read Items of Importance 3 or higher), a section per Folder with each point linking to its Items, links to the finished Briefing on the Briefings screen, and links the saved one with a Regenerate button when pressed again the same day. Items ticked in the Inbox can be briefed with Brief these, and the Briefings screen lists every saved Briefing. Briefings, Chat answers and Simple summaries keep being written after the page is closed: coming back shows their progress or result, and a finished or failed Briefing sends an Alert that opens it. The Settings screen shows this month's AI cost by feature; the app warns at 80% of the monthly limit, and at 100% Briefings and Chat stop while scoring keeps running. Settings also turns Alerts on for the phone and sends a test Alert, which opens its Item when tapped. After each tick scores new Items, an Item that mentions a Watchlist stock or scores Importance 5 sends one Alert, except in quiet hours or past the daily cap. The Chat API answers questions such as "what happened in Malaysia" from the owner's Items, remembers follow-ups and saves every Chat, searches the web only when asked or when no Items match (and says so), and compacts long Chats. In the PWA the Chat is the home screen: each answer lists its Items as cards (a heading linking to the Item, a two-or-three-sentence summary, the Source, Importance and age) and offers Brief these, and earlier Chats can be reopened and continued. The Stocks screen edits the Watchlist (US and Bursa `.KL` tickers); each Watchlist stock gets its own ticker-news Source in the Stocks Folder, and scoring marks the owner's stocks each Item mentions, shown as tags in the Inbox and the Item view. The Item view's Summarise button explains the whole Item in plain words (a Simple summary), saved so reopening the Item shows it with Summarise again. Newsletters sent to a dedicated Gmail address arrive as Items, each sender its own Source in the Newsletters Folder until the owner moves it. What is left is in [`docs/tickets/`](docs/tickets/).
 
 ## Requirements
 
@@ -64,20 +64,22 @@ The smoke test fails if `/healthz`, the page, its script, the manifest or the se
 
 ## Deploy
 
-The app runs as a Docker container on the Beelink, on the shared `homelab_default` network, behind the host nginx (`portfolio-nginx`) at `https://rickphobia.com/ai-projects/rss-news/`. GitHub can't reach the home network, so the server pulls: you run one script there. The scripts are the same as court-booker's.
+The app runs as a Docker container on the home server, on the shared `$AI_PROJECTS_DOCKER_NETWORK` network, behind the host nginx (`portfolio-nginx`) at `https://rickphobia.com/ai-projects/rss-news/`. GitHub can't reach the home network, so the server pulls: you run one script there. The scripts are the same as court-booker's.
 
-`deploy/update-site.sh` fetches `main` into `~/homelab/dev/ai_projects`, builds the image `rss-news:<commit>`, loads `deploy/settings.sh` again from that commit, starts a new container with the env file and the data folder mounted at `/app/data` (where the SQLite file lives), and waits up to 60 seconds for `/healthz`. Only then does it give the new container the network name `rss-news` (which nginx proxies to) and remove the old one. If any step fails, the script exits non-zero, names the step, and the old container keeps serving. If `main` hasn't moved and its container is running, it does nothing. The settings both scripts share are in `deploy/settings.sh`.
+Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the deploy checkout `dev/ai_projects`, `env/` and `data/`) and `AI_PROJECTS_DOCKER_NETWORK` (the Docker network nginx is on) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message when they're missing or malformed (see "Server settings" in the root README). The commands below write the root as `/path/to/server-root`; put yours in its place. Run the deploy scripts from the project's folder in the deploy checkout, as shown, so they read and check the settings themselves.
 
-### One-time setup (on the Beelink)
+`deploy/update-site.sh` fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, builds the image `rss-news:<commit>`, loads `deploy/settings.sh` again from that commit, starts a new container with the env file and the data folder mounted at `/app/data` (where the SQLite file lives), and waits up to 60 seconds for `/healthz`. Only then does it give the new container the network name `rss-news` (which nginx proxies to) and remove the old one. If any step fails, the script exits non-zero, names the step, and the old container keeps serving. If `main` hasn't moved and its container is running, it does nothing. The settings both scripts share are in `deploy/settings.sh`.
+
+### One-time setup (on the home server)
 
 Needs `git`, `docker` (your user can run it without sudo) and `flock` (already on Ubuntu).
 
-1. **Env file** (the secrets file), outside the repo: `mkdir -p ~/homelab/env && cp projects/rss-news/.env.example ~/homelab/env/rss-news.env && chmod 600 ~/homelab/env/rss-news.env`. The deploy forces `RSS_NEWS_HOST`, `RSS_NEWS_DATABASE_PATH` and `RSS_NEWS_PWA_DIR` to the container's values, so leave the rest as is, except the two sign-in secrets: set `RSS_NEWS_PASSWORD_HASH` to the output of `docker run --rm -it rss-news:<commit> rss-news hash-password` (or `uv run rss-news hash-password` in a checkout), `RSS_NEWS_SESSION_SECRET` to `openssl rand -hex 32` and `RSS_NEWS_ANTHROPIC_API_KEY` to your Anthropic API key. Without them the container won't start. For Alerts, also add the line `docker run --rm rss-news:<commit> rss-news vapid-key` (or `uv run rss-news vapid-key`) prints; without it everything else works and Settings says Alerts aren't set up. For newsletters, also set the three `RSS_NEWS_NEWSLETTER_*` lines (see [Newsletters](#newsletters)). Keep the key: with a new one, each phone has to turn Alerts on again in Settings ([decision 0005](docs/decisions/0005-optional-vapid-private-key-with-derived-public-key.md)). Later tickets add more secrets to the Configuration table below; put them in this file and never commit them.
-2. **Data folder** (the SQLite file, kept across deploys and rollbacks): `mkdir -p ~/homelab/data/rss-news`. The container runs as your user, so it can write there.
-3. **nginx.** Save this as `~/homelab/nginx/projects/rss-news.conf` (included inside the existing server block), then check and reload: `docker exec portfolio-nginx nginx -t && docker exec portfolio-nginx nginx -s reload`.
+1. **Env file** (the secrets file), outside the repo: `mkdir -p /path/to/server-root/env && cp projects/rss-news/.env.example /path/to/server-root/env/rss-news.env && chmod 600 /path/to/server-root/env/rss-news.env`. The deploy forces `RSS_NEWS_HOST`, `RSS_NEWS_DATABASE_PATH` and `RSS_NEWS_PWA_DIR` to the container's values, so leave the rest as is, except the two sign-in secrets: set `RSS_NEWS_PASSWORD_HASH` to the output of `docker run --rm -it rss-news:<commit> rss-news hash-password` (or `uv run rss-news hash-password` in a checkout), `RSS_NEWS_SESSION_SECRET` to `openssl rand -hex 32` and `RSS_NEWS_ANTHROPIC_API_KEY` to your Anthropic API key. Without them the container won't start. For Alerts, also add the line `docker run --rm rss-news:<commit> rss-news vapid-key` (or `uv run rss-news vapid-key`) prints; without it everything else works and Settings says Alerts aren't set up. For newsletters, also set the three `RSS_NEWS_NEWSLETTER_*` lines (see [Newsletters](#newsletters)). Keep the key: with a new one, each phone has to turn Alerts on again in Settings ([decision 0005](docs/decisions/0005-optional-vapid-private-key-with-derived-public-key.md)). Later tickets add more secrets to the Configuration table below; put them in this file and never commit them.
+2. **Data folder** (the SQLite file, kept across deploys and rollbacks): `mkdir -p /path/to/server-root/data/rss-news`. The container runs as your user, so it can write there.
+3. **nginx.** Save this as `$AI_PROJECTS_SERVER_ROOT/nginx/projects/rss-news.conf` (included inside the existing server block), then check and reload: `docker exec portfolio-nginx nginx -t && docker exec portfolio-nginx nginx -s reload`.
 
    ```nginx
-   # rss-news: proxied to the container on homelab_default.
+   # rss-news: proxied to the container on $AI_PROJECTS_DOCKER_NETWORK.
    location = /ai-projects/rss-news { return 301 https://$host$uri/; }
 
    # ^~ stops default.conf's regex location for paths ending in / or .html from taking these
@@ -94,25 +96,25 @@ Needs `git`, `docker` (your user can run it without sudo) and `flock` (already o
    }
    ```
 
-4. **First deploy:** if `~/homelab/dev/ai_projects` doesn't exist yet, `mkdir -p ~/homelab/dev && git clone https://github.com/rickphobia/ai_projects.git ~/homelab/dev/ai_projects`; then `~/homelab/dev/ai_projects/projects/rss-news/deploy/update-site.sh`.
+4. **First deploy:** if `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects` doesn't exist yet, `mkdir -p /path/to/server-root/dev && git clone https://github.com/rickphobia/ai_projects.git /path/to/server-root/dev/ai_projects`; then `cd /path/to/server-root/dev/ai_projects/projects/rss-news && deploy/update-site.sh`.
 5. **Uptime Kuma:** add an HTTP(s) monitor on `https://rickphobia.com/ai-projects/rss-news/healthz`, expecting status 200, every 60 seconds.
 
 ### Update
 
 ```bash
-~/homelab/dev/ai_projects/projects/rss-news/deploy/update-site.sh
+cd /path/to/server-root/dev/ai_projects/projects/rss-news && deploy/update-site.sh
 ```
 
-To redeploy even though `main` hasn't changed: `RSS_NEWS_FORCE=1 ~/homelab/dev/ai_projects/projects/rss-news/deploy/update-site.sh`.
+To redeploy even though `main` hasn't changed: `cd /path/to/server-root/dev/ai_projects/projects/rss-news && RSS_NEWS_FORCE=1 deploy/update-site.sh`.
 
 Settings are environment variables with defaults; the scripts do not read `.env`:
 
 | Variable | Default |
 |----------|---------|
-| `RSS_NEWS_ENV_FILE` | `~/homelab/env/rss-news.env` |
-| `RSS_NEWS_DATA_DIR` | `~/homelab/data/rss-news` |
-| `RSS_NEWS_NETWORK` | `homelab_default` |
-| `RSS_NEWS_SRC_DIR` | `~/homelab/dev/ai_projects` |
+| `RSS_NEWS_ENV_FILE` | `$AI_PROJECTS_SERVER_ROOT/env/rss-news.env` |
+| `RSS_NEWS_DATA_DIR` | `$AI_PROJECTS_SERVER_ROOT/data/rss-news` |
+| `RSS_NEWS_NETWORK` | `$AI_PROJECTS_DOCKER_NETWORK` |
+| `RSS_NEWS_SRC_DIR` | `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects` |
 | `RSS_NEWS_REPO_URL` | `https://github.com/rickphobia/ai_projects.git` |
 | `RSS_NEWS_BRANCH` | `main` |
 | `RSS_NEWS_FORCE` | `0` |
@@ -120,16 +122,16 @@ Settings are environment variables with defaults; the scripts do not read `.env`
 ### Roll back
 
 ```bash
-~/homelab/dev/ai_projects/projects/rss-news/deploy/rollback.sh
+cd /path/to/server-root/dev/ai_projects/projects/rss-news && deploy/rollback.sh
 ```
 
-Starts the previous image (recorded in `~/homelab/dev/rss-news.previous-tag`) the same way, health check and data folder included. Run it again to undo. The next `update-site.sh` run puts `main` back, so fix `main` first. Old images stay until you prune them; a pruned previous image can't be rolled back to.
+Starts the previous image (recorded in `$AI_PROJECTS_SERVER_ROOT/dev/rss-news.previous-tag`) the same way, health check and data folder included. Run it again to undo. The next `update-site.sh` run puts `main` back, so fix `main` first. Old images stay until you prune them; a pruned previous image can't be rolled back to.
 
 ### Check that it worked
 
 ```bash
 curl -I https://rickphobia.com/ai-projects/rss-news/healthz   # expect HTTP 200
-cat ~/homelab/dev/rss-news.deployed-tag                      # the commit that is live
+cat /path/to/server-root/dev/rss-news.deployed-tag                      # the commit that is live
 docker ps --filter name=rss-news-                            # one container, healthy
 ```
 
@@ -137,7 +139,7 @@ Logs: `docker logs rss-news-<tag>-<n>`, or Dozzle.
 
 ### Try a PR before merging
 
-`scripts/try-pr.sh <PR number>` (at the repo root) checks the PR out in its own worktree, builds the PWA and runs the backend on `localhost:8000` with a throwaway database. The Beelink preview timer (`scripts/previews.sh`) does this for every open rss-news PR and links it in the PR body. The app answers both at `/` and under `/ai-projects/rss-news/`. A preview signs in with the password `preview` (set `TRY_PR_RSS_NEWS_PASSWORD` to change it), not the real site's.
+`scripts/try-pr.sh <PR number>` (at the repo root) checks the PR out in its own worktree, builds the PWA and runs the backend on `localhost:8000` with a throwaway database. The home server preview timer (`scripts/previews.sh`) does this for every open rss-news PR and links it in the PR body. The app answers both at `/` and under `/ai-projects/rss-news/`. A preview signs in with the password `preview` (set `TRY_PR_RSS_NEWS_PASSWORD` to change it), not the real site's.
 
 ## Alerts on the phone
 

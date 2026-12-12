@@ -244,7 +244,7 @@ The art pass (`docs/specs/art-pass.md`, decision 0005) replaces these rules one 
 ### Delivery
 
 - Built as static files, deployed by `deploy/update-site.sh` like pawn-swarm, and zipped for itch.io from the same build.
-- Added to `scripts/try-pr.sh` so the Beelink serves PR previews, and each PR also gets an Artifact preview while the build fits.
+- Added to `scripts/try-pr.sh` so the home server serves PR previews, and each PR also gets an Artifact preview while the build fits.
 - CI workflow `against-all-tod` runs lint, format check, type check, tests and build.
 
 ## Testing Decisions

@@ -324,8 +324,14 @@ class DocumentSession private constructor(
             pdfPageCount: Int,
             clock: Clock,
             listener: SaveListener = object : SaveListener {},
+        ): DocumentSession = open(InkFileStore(pdf), pdfPageCount, clock, listener)
+
+        internal fun open(
+            store: InkFileStore,
+            pdfPageCount: Int,
+            clock: Clock,
+            listener: SaveListener,
         ): DocumentSession {
-            val store = InkFileStore(pdf)
             val (contents, loaded) =
                 try {
                     load(store)
@@ -340,8 +346,13 @@ class DocumentSession private constructor(
                     },
                 )
             val start = Opened(loaded ?: InkFile.empty(pdfPageCount), contents.seen)
-            return DocumentSession(store, clock, listener, start, pdfPageCount, warnings).also {
-                if (loaded != null) it.saving.takeVersion()
+            return try {
+                DocumentSession(store, clock, listener, start, pdfPageCount, warnings).also {
+                    if (loaded != null) it.saving.takeVersion()
+                }
+            } catch (e: InkFileDamaged) {
+                // The folder couldn't be listed for Conflict copies (InkConflicts.pending).
+                readOnly(store, clock, listener, pdfPageCount, e)
             }
         }
 

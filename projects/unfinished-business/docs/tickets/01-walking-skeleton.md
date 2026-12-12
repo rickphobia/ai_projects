@@ -19,4 +19,4 @@
 - [x] `deploy/update-site.sh` and `deploy/rollback.sh` copied from pawn-swarm's pattern; project added to `web_projects` and `build_web` in `scripts/try-pr.sh`
 - [x] README filled in from `templates/project/README.md` (install, run, test, deploy, layout; status `in progress`); row added to the root `README.md` index
 
-**Owner steps:** run `projects/unfinished-business/deploy/update-site.sh` on the Beelink after merge.
+**Owner steps:** run `projects/unfinished-business/deploy/update-site.sh` on the home server after merge.

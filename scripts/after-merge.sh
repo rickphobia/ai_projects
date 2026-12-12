@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the ticket loop every 5 minutes on the Beelink, so nobody has to say "merged" or watch a
+# Runs the ticket loop every 5 minutes on the home server, so nobody has to say "merged" or watch a
 # PR: auto-merge.sh merges the ready ticket PRs of projects switched to auto-merge and
 # fix-conflicts.sh starts a session to merge main into their conflicting ones, stop-merged.sh stops finished ticket sessions (every project), next-tickets.sh --yes starts
 # the next unblocked tickets of each project that is switched on, and pr-alerts.sh tells the
@@ -16,13 +16,20 @@
 #   run           one pass now (what the timer runs)
 #
 # Settings (environment variables, all optional):
-#   AFTER_MERGE_REPO     the ai_projects checkout to work from (default ~/homelab/code/ai_projects)
+#   AFTER_MERGE_REPO     the ai_projects checkout to work from (default: the main checkout this script
+#                        is in; `install` writes it into the timer's unit, so the installed copy has it)
 #   AFTER_MERGE_STATE    where the switched-on list and script copies live (default above)
 #   AFTER_MERGE_SCRIPTS  run auto-merge.sh, fix-conflicts.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh from this folder instead of
 #                        main's latest versions (for tests)
 set -euo pipefail
 
-repo="${AFTER_MERGE_REPO:-$HOME/homelab/code/ai_projects}"
+# The main checkout of the repo this script is in (a worktree's too), unless AFTER_MERGE_REPO says.
+default_repo() {
+  local common
+  common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  dirname "$common"
+}
+repo="${AFTER_MERGE_REPO:-$(default_repo)}"
 state="${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 units="$HOME/.config/systemd/user"
 timer=ai-projects-after-merge
@@ -205,6 +212,9 @@ cmd_uninstall() {
 }
 
 main() {
+  if [[ -z $repo && ${1:-} != -h && ${1:-} != --help ]]; then
+    die "no ai_projects checkout: set AFTER_MERGE_REPO, or run the script from inside one"
+  fi
   case ${1:-} in
     install) cmd_install ;;
     uninstall) cmd_uninstall ;;

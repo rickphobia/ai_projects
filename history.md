@@ -12,7 +12,7 @@ Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
   - Intro, How to work here, Scope, Git, When finishing: kept, shorter, in `AGENTS.md`. "Reproducible setup" and "Observable by default" moved to `docs/new-project.md` › Code standards; "`.claude/settings.json` enforces the common cases" to `CLAUDE.md`; "Automate the checks" kept as one line under Projects and code.
   - Hosting: the rule (server pulls, `deploy/update-site.sh`, merge then run it) moved to `docs/new-project.md` › Layout, without the server's paths; those are in `projects/pawn-swarm/README.md` › Deploy and `docs/workflow.md` › The loop.
   - Sessions: worktrees and effort were already in `docs/workflow.md` and `README.md`; the merge rule (with the auto-merge exception) moved to `AGENTS.md` › Safety; stop-merged-first kept; the stale-checkout fix was already in `docs/workflow.md` › Stopping them after merge.
-  - Every PR has a preview: rule kept in `AGENTS.md` › Pull requests; the Artifact step to `CLAUDE.md`; "RickNotes gets a Preview APK from CI" moved to `docs/workflow.md` › Previews on the Beelink; the timer was already there.
+  - Every PR has a preview: rule kept in `AGENTS.md` › Pull requests; the Artifact step to `CLAUDE.md`; "RickNotes gets a Preview APK from CI" moved to `docs/workflow.md` › Previews on the home server; the timer was already there.
   - Keep dev cost low: tool-neutral short form kept; model and the named agent exceptions to `CLAUDE.md`; detail already in `docs/workflow.md` › Keeping token use down.
   - Before you start: the loop kept tool-neutral; skill names to `CLAUDE.md`; the tooling pointer kept.
   - Project structure, Code standards, Configuration and secrets, Errors and logging, Testing, Dependencies, Documentation: a short form kept in `AGENTS.md` › Projects and code (secrets also under Safety, "don't commit red" and "update docs in the same commit" under Git); the full text moved word for word to `docs/new-project.md` › Code standards.
@@ -29,7 +29,7 @@ These entries describe the file before the split above; the sections they name n
 ### Hosting and how we work here
 
 - **2026-11-30: auto-merge per project.** Was "The owner reviews and merges. Never merge for them." Why: the owner asked for Unfinished Business's ticket PRs to merge by themselves ("auto merge and start next ticket"), and chose a per-project switch in the after-merge timer over ticket sessions merging their own PRs, so a session that stops early can't stall the chain. Other projects stay manual. Owner's call (30 Nov 2026).
-- **2026-11-01: "Every PR has a preview" cut to the rule plus a pointer.** Was: "…The session publishes an Artifact for it (`/implement` step 5). A build too big for an Artifact gets the "No Artifact preview" placeholder, and the Beelink preview timer (`scripts/previews.sh`, see "Previews on the Beelink" in `docs/workflow.md`) builds each green PR with `scripts/try-pr.sh`, writes its link into the PR body, and stops the preview and removes its worktree once the PR is merged or closed. … A new web project must be added to `scripts/try-pr.sh` to get previews." Why: the file loads every session and only PR-opening tasks need the detail, which lives in `/implement` step 5, `docs/workflow.md` ("Previews on the Beelink", now also saying the worktree is removed) and `docs/new-project.md`. It also implied the timer only acts on the placeholder; `scripts/previews.sh` replaces any `▶` line, Artifact link included, and the owner confirmed the Beelink link should win (doc-audit).
+- **2026-11-01: "Every PR has a preview" cut to the rule plus a pointer.** Was: "…The session publishes an Artifact for it (`/implement` step 5). A build too big for an Artifact gets the "No Artifact preview" placeholder, and the home server's preview timer (`scripts/previews.sh`, see "Previews on the home server" in `docs/workflow.md`) builds each green PR with `scripts/try-pr.sh`, writes its link into the PR body, and stops the preview and removes its worktree once the PR is merged or closed. … A new web project must be added to `scripts/try-pr.sh` to get previews." Why: the file loads every session and only PR-opening tasks need the detail, which lives in `/implement` step 5, `docs/workflow.md` ("Previews on the home server", now also saying the worktree is removed) and `docs/new-project.md`. It also implied the timer only acts on the placeholder; `scripts/previews.sh` replaces any `▶` line, Artifact link included, and the owner confirmed the home-server link should win (doc-audit).
 
 ### Hosting and how we work here › Keep dev cost low
 
@@ -38,6 +38,12 @@ These entries describe the file before the split above; the sections they name n
 ### When finishing work on a project
 
 - **2026-11-01: the project README's status counts too.** Was "Status in the root index is up to date." Why: the root index said `working` for six projects whose own README › Status still said `in progress`, because only the index was named. In the same change those six READMEs (against-all-tod, ascii-sky, court-booker, gloss, my-piggy, rss-news) became `working`, and duit-log's list now says ticket 06 is done apart from TNG's wordings (its ticket is still `ready`, waiting on recorded samples) and adds tickets 21 and 22. Owner's call: keep status in both places (doc-audit).
+
+## All root docs, the shared skills and the projects' docs
+
+### The server's names, accounts and paths (plan task AI-10)
+
+- **2026-12-12: the server's machine and network names, a phone's address and device name, two personal account names, a Drive folder layout and home-folder paths were replaced with placeholders.** Prose says "the home server", "the study account", "your phone"; deploy scripts read `AI_PROJECTS_SERVER_ROOT` and `AI_PROJECTS_DOCKER_NETWORK` from the environment or `~/.config/ai_projects/server.env`; the preview and after-merge timers default to their own checkout. Personal setup notes moved to untracked `*.local.md` files (README › Server settings and personal notes); RickNotes' pairs, accounts and cut-over steps are in `projects/ricknotes/docs/sync-setup.local.md` on the owner's machine. The old values are deliberately not repeated here. Why: the repo is public, and none of these values is a secret, but together they were a map of the owner's setup. Old commits still hold them; rewriting history is the owner's call.
 
 ## README.md
 
@@ -59,9 +65,9 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-11-01: split into lists; dated incident moved here.** Was "RickNotes sets 1, because each Android build takes 2–4 GB and most of the CPU; on 2026-10-23 two at once, beside two web tickets, filled the swap." Why: the main file keeps the guard ("two at once beside web tickets fill the swap"); the 2026-10-23 incident is the evidence behind it.
 
-### Previews on the Beelink
+### Previews on the home server
 
-- **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the Beelink serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the Beelink link should win (doc-audit).
+- **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the home server serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the home-server link should win (doc-audit).
 
 ### What protects `main` › Guardrails
 

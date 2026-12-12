@@ -20,4 +20,4 @@
 - [x] Core tests with a fake AI cover the answer, each failure and the saved Lookup
 - [ ] Checked by hand on the phone in Legado and Chrome
 
-**Owner steps:** the hand check on the phone (no phone is attached to the Beelink): install the Preview, save the key (a wrong one is refused), Define a word and a sentence in Legado and in Chrome, try airplane mode, and Share log.
+**Owner steps:** the hand check on the phone (no phone is attached to the home server): install the Preview, save the key (a wrong one is refused), Define a word and a sentence in Legado and in Chrome, try airplane mode, and Share log.

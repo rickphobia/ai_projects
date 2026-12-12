@@ -4,8 +4,9 @@
 # Run: scripts/tests/previews.test.sh
 set -euo pipefail
 
+here="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=scripts/previews.sh
-source "$(cd "$(dirname "$0")/.." && pwd)/previews.sh"
+source "$here/previews.sh"
 failures=0
 url="https://box.tailnet.ts.net:9088/"
 link="▶ Try this version: $url"
@@ -56,7 +57,7 @@ check "only the first preview line is replaced" \
   "$(printf '%s\n\n▶ quoted later in the body' "$link")" \
   "$(printf '▶ No Artifact preview\n\n▶ quoted later in the body' | body_with_link "$url")"
 
-# A fake gh that behaves like gh 2.45 on the Beelink: `gh pr edit` fails on the Projects (classic)
+# A fake gh that behaves like gh 2.45 on the home server: `gh pr edit` fails on the Projects (classic)
 # sunset, `gh api` works. It records the body the PR would get in a file: link_preview pipes into
 # gh, so gh runs in a subshell.
 sent=$(mktemp)
@@ -232,6 +233,20 @@ unset -f gh refresh_scripts ctl preview_host systemd-run
 help=$("$(cd "$(dirname "$0")/.." && pwd)/previews.sh" --help)
 check "help starts at the usage line" "Usage: scripts/previews.sh <command>" "$(head -1 <<<"$help")"
 check "help ends at the last command" "  stop N     stop PR N's preview until its next push" "$(tail -1 <<<"$help")"
+
+# Its checkout: the main one of the repo it is in, also from a worktree; outside a repo, with
+# PREVIEWS_REPO unset, a command stops with a clear message instead of guessing a folder.
+git init -q -b main "$work/main"
+git -C "$work/main" -c user.name=t -c user.email=t@t commit -q --allow-empty -m seed
+git -C "$work/main" worktree add -q "$work/main-wt"
+mkdir -p "$work/outside"
+# Sourced with $0 inside the worktree, as if the script were run from there.
+# shellcheck disable=SC2016 # $1 and $repo belong to the inner shell
+check "from a worktree, the default checkout is the main one" "$work/main" \
+  "$(env -u PREVIEWS_REPO bash -c 'source "$1" && echo "$repo"' "$work/main-wt/x" "$here/previews.sh")"
+cp "$here/previews.sh" "$work/outside/previews.sh"
+contains "outside a checkout with PREVIEWS_REPO unset, a command says what to set" "set PREVIEWS_REPO" \
+  "$(env -u PREVIEWS_REPO "$work/outside/previews.sh" list 2>&1 || true)"
 
 if ((failures > 0)); then
   printf '%d failed\n' "$failures"

@@ -94,6 +94,13 @@ check "auto-merge can be switched off" "Auto-merge off: alpha" "$("$script" auto
 check "with auto-merge off, nothing is merged" "0" "$(grep -c auto-merge "$work/log" || true)"
 check "with auto-merge off, no conflict is fixed" "0" "$(grep -c fix-conflicts "$work/log" || true)"
 
+# Outside a checkout, with AFTER_MERGE_REPO unset, a command stops with a clear message instead of
+# guessing a folder.
+mkdir -p "$work/outside"
+cp "$script" "$work/outside/after-merge.sh"
+check "outside a checkout with AFTER_MERGE_REPO unset, a command says what to set" "set AFTER_MERGE_REPO" \
+  "$(env -u AFTER_MERGE_REPO "$work/outside/after-merge.sh" status 2>&1 || true)"
+
 if ((failures > 0)); then
   echo "$failures check(s) failed"
   exit 1

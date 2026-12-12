@@ -148,7 +148,7 @@ A value outside its range blocks Start and says which setting is wrong and what 
 - **Screens:** new night (settings and names), board (clock, dice grid, roll button, menu: round log, end night, undo, new night), change sheet, accusation answer, round log, summary. Rendering reads queries and sends actions. It holds no rules.
 - **Look:** dark theme with cards, like the owner's Cashflow tracker: a big clock card at the top, dice as cards in a grid (4 across on a phone, more on a wide screen), and one full-width primary button. Eliminated dice are greyed and struck through. Face colours (red 1, yellow 3, blue 6) come from one number-to-colour mapping, shared by every screen, as a glow on the number, readable on the dark theme.
 - **Config module:** the base settings and allowed ranges live in one place, validated at startup; no environment variables are needed beyond Vite's base path for deploy.
-- **Deploy:** like pawn-swarm: `deploy/update-site.sh` builds `main` and swaps it into `~/homelab/html/ai-projects/unfinished-business/`; `deploy/rollback.sh`; added to `scripts/try-pr.sh` for Beelink PR previews.
+- **Deploy:** like pawn-swarm: `deploy/update-site.sh` builds `main` and swaps it into `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/unfinished-business/`; `deploy/rollback.sh`; added to `scripts/try-pr.sh` for PR previews on the home server.
 - **Logging:** a small logger that writes warnings and errors (e.g. a failed load or save) to the console with what was being done; no user data beyond die names.
 
 ## Testing Decisions

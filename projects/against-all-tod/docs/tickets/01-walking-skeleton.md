@@ -1,6 +1,6 @@
 # 01: Walking skeleton, live on the site
 
-**What to build:** A new developer can clone the repo, run the commands in the README, and see the empty 20×14 Board in the browser, drawn with PixiJS. Lint, format, type checks, tests and the build run locally and in CI. The same build can be deployed to `rickphobia.com/ai-projects/against-all-tod/`, zipped for itch.io, and served as a Beelink PR preview.
+**What to build:** A new developer can clone the repo, run the commands in the README, and see the empty 20×14 Board in the browser, drawn with PixiJS. Lint, format, type checks, tests and the build run locally and in CI. The same build can be deployed to `rickphobia.com/ai-projects/against-all-tod/`, zipped for itch.io, and served as a PR preview on the home server.
 
 **Blocked by:** None (can start immediately)
 
@@ -23,4 +23,4 @@
 - [x] The project is added to `web_projects` and `build_web` in `scripts/try-pr.sh`
 - [x] README filled in from the template (install, run, test, config table, folder layout, Deploy section); root README index row added with status `in progress`
 
-**Owner steps:** run `projects/against-all-tod/deploy/update-site.sh` on the Beelink after merge; create the itch.io page and upload the zip when there is something to play.
+**Owner steps:** run `projects/against-all-tod/deploy/update-site.sh` on the home server after merge; create the itch.io page and upload the zip when there is something to play.

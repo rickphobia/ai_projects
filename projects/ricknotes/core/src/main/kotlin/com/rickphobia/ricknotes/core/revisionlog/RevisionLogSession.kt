@@ -4,12 +4,15 @@ import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.FolderListing
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.SeenFile
+import com.rickphobia.ricknotes.core.session.scanOr
 import com.rickphobia.ricknotes.core.session.writeSafely
+import com.rickphobia.ricknotes.core.studyfolder.renamedPath
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -27,7 +30,11 @@ import java.util.UUID
  * thread; the app keeps one per Course folder while a screen uses it, so the log is read again
  * after the sync app had a chance to bring down a newer one. A save that finds the log changed on
  * disk since it was read keeps that file as a Conflict copy and writes this session's log.
+ *
+ * It is the one seam for every change to a log, so its operations stay together even past
+ * detekt's function count.
  */
+@Suppress("TooManyFunctions")
 class RevisionLogSession private constructor(
     private val folder: Path,
     private val clock: Clock,
@@ -191,6 +198,32 @@ class RevisionLogSession private constructor(
         }
     }
 
+    /**
+     * The Document or folder at tree path [from] was renamed or moved to [to]: its Entries, and the
+     * red stroke IDs of its deleted ones, follow it. Saved like any change. Returns how many
+     * Entries changed.
+     */
+    fun renamed(
+        from: String,
+        to: String,
+    ): Int {
+        check(!readOnly) { "$LOG_FILE in ${folder.parent.fileName} is open read-only" }
+        synchronized(lock) {
+            var carried = 0
+            all.replaceAll { entry ->
+                val moved = renamedPath(entry.source.documentPath, from, to) ?: return@replaceAll entry
+                carried++
+                entry.copy(source = entry.source.copy(documentPath = moved))
+            }
+            val deletedMoved = deleted.keys.mapNotNull { path -> renamedPath(path, from, to)?.let { path to it } }
+            for ((path, moved) in deletedMoved) {
+                deleted.remove(path)?.let { deleted.getOrPut(moved) { mutableSetOf() }.addAll(it) }
+            }
+            if (carried > 0 || deletedMoved.isNotEmpty()) saving.changed()
+            return carried
+        }
+    }
+
     /** The Entries due today or earlier in the tablet's time zone: oldest due first, then oldest added. */
     fun due(): List<Entry> {
         val today = dayIn(zone, clock.nowMs())
@@ -241,14 +274,24 @@ class RevisionLogSession private constructor(
             clock: Clock,
             zone: ZoneId,
             listener: SaveListener = object : SaveListener {},
+        ): RevisionLogSession = open(courseFolder, clock, zone, listener, FolderListing.DISK)
+
+        internal fun open(
+            courseFolder: Path,
+            clock: Clock,
+            zone: ZoneId,
+            listener: SaveListener,
+            listing: FolderListing,
         ): RevisionLogSession {
             val folder = courseFolder.resolve(FOLDER)
-            val conflicts = conflictCopiesIn(folder)
+            var conflicts = emptyList<String>()
             val contents =
                 try {
+                    conflicts = conflictCopiesIn(folder, listing)
                     read(folder.resolve(LOG_FILE))
                 } catch (e: RevisionLogDamaged) {
                     // No Version of a damaged file: it would push a good Version out of the newest 10.
+                    // A folder that can't be listed is never written either: a save could skip a Conflict copy.
                     return RevisionLogSession(
                         folder,
                         clock,
@@ -273,10 +316,13 @@ class RevisionLogSession private constructor(
          * the log whose name starts with the log's own name counts: "revision_log (1).json",
          * "revision_log.json.conflict" and the like. Hidden files are the app's own temporary files.
          */
-        private fun conflictCopiesIn(folder: Path): List<String> {
+        private fun conflictCopiesIn(
+            folder: Path,
+            listing: FolderListing,
+        ): List<String> {
             if (!Files.isDirectory(folder)) return emptyList()
             val stem = LOG_FILE.substringBeforeLast('.')
-            return Files.list(folder).use { files ->
+            return listing.scanOr(folder, ::notListed) { files ->
                 files
                     .map { it.fileName.toString() }
                     .filter { it != LOG_FILE && it.startsWith(stem) }
@@ -284,6 +330,9 @@ class RevisionLogSession private constructor(
                     .toList()
             }
         }
+
+        private fun notListed(cause: Exception) =
+            RevisionLogDamaged(LOG_FILE, "can't list its folder for Conflict copies", cause)
 
         // The log, or null if there is no log yet, and the file as it was read.
         private fun read(file: Path): ReadLog {

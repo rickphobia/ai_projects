@@ -288,4 +288,29 @@ class DocumentSessionConflictTest {
         reopened.keepTheOther()
         assertEquals(listOf("first", "theirs"), reopened.strokes.map { it.id.value })
     }
+
+    @Test
+    fun `a folder that can't be listed for Conflict copies opens the Document read-only and says why`() {
+        saveInk("mine")
+        val store = InkFileStore(pdf, failingPartway("Week 1.pdf"))
+
+        val session = DocumentSession.open(store, 3, clock, object : SaveListener {})
+
+        assertTrue(session.readOnly)
+        val unreadable = session.warnings.single() as SessionWarning.InkFileUnreadable
+        assertEquals("Week 1.pdf.ink.json", unreadable.error.fileName)
+        assertEquals("can't list its folder for Conflict copies", unreadable.error.reason)
+        assertThrows(IllegalStateException::class.java) { session.addStroke(stroke("more")) }
+    }
+
+    @Test
+    fun `a Conflict copy is found in a folder of more files than memory holds`() {
+        conflict()
+
+        val store = InkFileStore(pdf, HugeFolderListing(COPY_NAME))
+
+        val session = DocumentSession.open(store, 3, clock, object : SaveListener {})
+
+        assertEquals(COPY_NAME, session.conflictCopy)
+    }
 }

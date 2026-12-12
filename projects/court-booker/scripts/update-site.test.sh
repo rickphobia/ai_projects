@@ -29,9 +29,26 @@ chmod +x "$work/bin/docker"
 
 mkdir "$work/data"
 touch "$work/env"
+# The server's paths come from the environment or ~/.config/ai_projects/server.env; neither is set
+# here, so with nothing set the deploy must stop before touching anything and say what to set.
+export XDG_CONFIG_HOME="$work/config"
+if PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" \
+  env -u AI_PROJECTS_SERVER_ROOT -u AI_PROJECTS_DOCKER_NETWORK \
+  "$work/src/projects/court-booker/deploy/update-site.sh" 2>"$work/deploy.log"; then
+  echo "FAIL: update-site.sh ran with no server settings" >&2
+  exit 1
+fi
+if ! grep -q "set AI_PROJECTS_SERVER_ROOT and AI_PROJECTS_DOCKER_NETWORK" "$work/deploy.log" || [ -e "$work/docker.log" ]; then
+  echo "FAIL: with no server settings, update-site.sh didn't stop with a message before calling docker:" >&2
+  cat "$work/deploy.log" >&2
+  exit 1
+fi
+echo "OK: update-site.sh stops and names the settings when they are missing"
+
 PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" \
   COURT_BOOKER_REPO_URL="$work/origin" COURT_BOOKER_SRC_DIR="$work/src" \
   COURT_BOOKER_ENV_FILE="$work/env" COURT_BOOKER_DATA_DIR="$work/data" \
+  COURT_BOOKER_NETWORK=test-network \
   "$work/src/projects/court-booker/deploy/update-site.sh" 2>"$work/deploy.log" || {
   echo "FAIL: update-site.sh failed:" >&2
   cat "$work/deploy.log" >&2

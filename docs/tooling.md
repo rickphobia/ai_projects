@@ -68,7 +68,7 @@ Only for a project whose job is to inspect software we don't have the source for
 |------|--------------|---------|
 | [REA](https://github.com/morluto/rea) | Inspects native binaries (via Hopper, Ghidra or IDA), Electron/JS apps, APKs, .NET assemblies, firmware, websites and HAR captures | `claude mcp add --scope project rea -- npx -y rea-agents@6.4.0 mcp` (checked 2026-10-11; bump the pin on purpose) |
 
-⚠️ Don't run `npx rea-agents setup`: it writes user-level config and installs its own workflow skill, which competes with ours. Prefer the static analyzers (JS, APK, .NET), which read files without running them. Runtime capture executes the target as your user, so don't run it on the Beelink, which also serves the site. Use a container or a cloud session instead.
+⚠️ Don't run `npx rea-agents setup`: it writes user-level config and installs its own workflow skill, which competes with ours. Prefer the static analyzers (JS, APK, .NET), which read files without running them. Runtime capture executes the target as your user, so don't run it on the home server, which also serves the site. Use a container or a cloud session instead.
 
 ## Sharing config through the repo
 
