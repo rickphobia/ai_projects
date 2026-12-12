@@ -564,4 +564,53 @@ class RevisionLogSessionTest {
         queued.removeFirst()()
         assertFalse(sessions.isOpen(course))
     }
+
+    @Test
+    fun `a Revision log session closed while its save failed is read again from disk once a retry saves it`() {
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        val temporary = logFolder.resolve(".revision_log.json.tmp")
+        Files.createDirectory(temporary)
+        Files.write(temporary.resolve("keep"), byteArrayOf(0))
+        val saved = mutableListOf<Boolean>()
+        sessions.close(course) { saved.add(it) }
+        assertEquals(listOf(false), saved)
+
+        // The disk is fixed and the retry saves the log.
+        Files.delete(temporary.resolve("keep"))
+        Files.delete(temporary)
+        clock.advance(RevisionLogSession.RETRY_DELAY_MS)
+        assertEquals(SaveStatus.SAVED, first.status)
+        // Then the sync app brings down a log with one more Entry.
+        open().apply {
+            addEntry(EntryKind.KEY_POINT, source, Snips(FRONT, BACK))
+            saveNow()
+        }
+
+        val reopened = sessions.open(course) { open() }
+        assertNotSame(first, reopened)
+        assertEquals(2, reopened.entries.size)
+    }
+
+    @Test
+    fun `a Revision log session reopened while its retry is still pending keeps its unsaved change`() {
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        val temporary = logFolder.resolve(".revision_log.json.tmp")
+        Files.createDirectory(temporary)
+        Files.write(temporary.resolve("keep"), byteArrayOf(0))
+        sessions.close(course) {}
+        clock.advance(RevisionLogSession.RETRY_DELAY_MS)
+        assertEquals(SaveStatus.FAILED, first.status)
+
+        assertSame(first, sessions.open(course) { open() })
+        assertEquals(1, first.entries.size)
+        Files.delete(temporary.resolve("keep"))
+        Files.delete(temporary)
+        sessions.close(course) {}
+        assertFalse(sessions.isOpen(course))
+        assertEquals(1, open().entries.size)
+    }
 }

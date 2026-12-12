@@ -11,7 +11,8 @@ import java.nio.file.Path
  * Closing the last user saves on [saveThread] and ends the session once it is saved, so the next
  * open reads the file again: anything the sync app brought down meanwhile is seen. Until it is
  * saved it keeps retrying, and opening it again gets the same session back with every change,
- * instead of reading a file that is about to be replaced.
+ * instead of reading a file that is about to be replaced. Once a retry saves it, it is let go at the
+ * next use of these sessions, as if that close had saved.
  *
  * An entry is only ever removed as the exact object it was when the close was queued: a close that
  * runs late never ends a newer session opened for the same path in the meantime.
@@ -28,6 +29,9 @@ class SharedSessions<H : Any>(
 
         // Tabs moving to the other Pane, counted in [users] until they open there.
         var handedOver = 0
+
+        // The last close's save failed: let it go once a retry has saved it, if nothing reopened it.
+        var closedUnsaved = false
     }
 
     private val entries = mutableMapOf<Path, Entry<H>>()
@@ -38,8 +42,10 @@ class SharedSessions<H : Any>(
         path: Path,
         open: () -> H,
     ): H {
+        letGoSaved()
         val entry = entries.getOrPut(path) { Entry(open()) }
         if (entry.handedOver > 0) entry.handedOver-- else entry.users++
+        entry.closedUnsaved = false
         return entry.held
     }
 
@@ -50,6 +56,7 @@ class SharedSessions<H : Any>(
      */
     @Synchronized
     fun handOver(pdf: Path) {
+        letGoSaved()
         val entry = entries[pdf] ?: return
         entry.users++
         entry.handedOver++
@@ -73,22 +80,41 @@ class SharedSessions<H : Any>(
             val session = sessionOf(entry.held)
             session.saveNow()
             val saved = session.status == SaveStatus.SAVED
-            // Reopened while it saved: the new Tab or screen keeps it. Already let go and opened
-            // again: the newer session is another entry, which this close must not end.
-            synchronized(this) { if (saved && entry.users == 0) entries.remove(path, entry) }
+            synchronized(this) {
+                // Reopened while it saved: the new Tab or screen keeps it. Already let go and opened
+                // again: the newer session is another entry, which this close must not end.
+                if (entry.users == 0) {
+                    if (saved) entries.remove(path, entry) else entry.closedUnsaved = true
+                }
+            }
             closed(saved)
         }
     }
 
     /** True while a Tab or screen shows [path], or its session is not yet saved. */
     @Synchronized
-    fun isOpen(path: Path): Boolean = path in entries
+    fun isOpen(path: Path): Boolean {
+        letGoSaved()
+        return path in entries
+    }
 
     /** The open session of [path] without counting a Tab, or null when it isn't open. */
     @Synchronized
-    fun held(path: Path): H? = entries[path]?.held
+    fun held(path: Path): H? {
+        letGoSaved()
+        return entries[path]?.held
+    }
 
     /** Every open session, shown or still saving, without counting a Tab. */
     @Synchronized
-    fun allHeld(): List<H> = entries.values.map { it.held }
+    fun allHeld(): List<H> {
+        letGoSaved()
+        return entries.values.map { it.held }
+    }
+
+    // Ends the sessions closed while their save failed that a retry has since saved. Nothing can
+    // change them (no Tab or screen has them), so SAVED means everything is in the file.
+    private fun letGoSaved() {
+        entries.values.removeAll { it.closedUnsaved && it.users == 0 && sessionOf(it.held).status == SaveStatus.SAVED }
+    }
 }
