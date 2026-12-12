@@ -79,4 +79,4 @@ Follow [`docs/new-project.md`](docs/new-project.md). It is ticket 01 of the proj
 | [gloss](projects/gloss) | Android selection-menu helper that defines and explains words in the book open in Legado, using what the book has said so far | Kotlin, Jetpack Compose, Android | abandoned |
 | [unfinished-business](projects/unfinished-business) | Phone tracker for an in-person dice game: rolls a night of rounds, hides the host's secret changes, answers accusations | TypeScript, Vite | abandoned |
 
-Status values: `idea`, `in progress`, `working`, `abandoned`. Statuses checked 12 Dec 2026. An `abandoned` project is parked: its CI runs only by hand, and no previews or ticket sessions start for it.
+Status values: `idea`, `in progress`, `working`, `abandoned`. Statuses checked 12 Dec 2026. An `abandoned` project is parked: its CI runs only by hand (gloss and duit-log still delete a closed PR's Preview prerelease), and no previews or ticket sessions start for it.

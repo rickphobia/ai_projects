@@ -2,8 +2,16 @@ name: gloss
 
 on:
   # Parked (`abandoned` in the root README index): runs only by hand. To unpark, restore the push
-  # and pull_request triggers from git history.
+  # and pull_request triggers from git history. .github/scripts/ci-gate.sh skips this workflow only
+  # while this block keeps exactly this shape.
   workflow_dispatch:
+  # Kept so closing a PR still deletes its Preview prerelease (remove-preview); the build jobs
+  # skip "closed".
+  pull_request:
+    types: [closed]
+    paths:
+      - "projects/gloss/**"
+      - ".github/workflows/gloss.yml"
 
 permissions:
   contents: read
