@@ -7,6 +7,7 @@ import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.SeenFile
 import com.rickphobia.ricknotes.core.session.writeSafely
 import java.io.IOException
@@ -23,8 +24,9 @@ import java.util.UUID
  * Snips per Entry. The log is saved like an Ink file, through an [AutoSave]: safely,
  * [SAVE_DELAY_MS] after the last change or at once on [saveNow], with a Version on open and at
  * most every [VERSION_INTERVAL_MS] while changing (decision 0007). It may be called from any
- * thread; the app keeps one per Course folder. A save that finds the log changed on disk since it
- * was read keeps that file as a Conflict copy and writes this session's log.
+ * thread; the app keeps one per Course folder while a screen uses it, so the log is read again
+ * after the sync app had a chance to bring down a newer one. A save that finds the log changed on
+ * disk since it was read keeps that file as a Conflict copy and writes this session's log.
  */
 class RevisionLogSession private constructor(
     private val folder: Path,
@@ -32,7 +34,7 @@ class RevisionLogSession private constructor(
     private val zone: ZoneId,
     listener: SaveListener,
     loaded: Loaded,
-) {
+) : SavingSession {
     /** Why the log couldn't be read, when it couldn't: it is then open read-only and never written. */
     val damaged: RevisionLogDamaged? = loaded.damaged
 
@@ -67,7 +69,7 @@ class RevisionLogSession private constructor(
      */
     val conflictCopies: List<String> get() = conflictCopiesOnOpen + saving.conflictCopiesKept
 
-    val status: SaveStatus get() = saving.status
+    override val status: SaveStatus get() = saving.status
 
     /**
      * Adds an Entry of [kind] from [source], first due [ReviewSchedule.FIRST_GAP_DAYS] days from today. Its
@@ -208,7 +210,7 @@ class RevisionLogSession private constructor(
     fun backSnip(entry: Entry): Path = folder.resolve("${entry.id.value}$BACK_SUFFIX")
 
     /** Saves any changes now, for when the app goes to the background. */
-    fun saveNow() = saving.saveNow()
+    override fun saveNow() = saving.saveNow()
 
     // What open found on disk.
     private class Loaded(

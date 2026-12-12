@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.revisionlog
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +43,7 @@ internal sealed interface RevisionLogNote {
         val courseName: String,
     ) : RevisionLogNote
 
-    /** "Added to EE2001 · Edit". */
+    /** "Added to EE2001 · Edit". Holds [session] open until the note goes. */
     data class Added(
         val courseName: String,
         val entry: Entry,
@@ -90,13 +91,16 @@ internal fun rememberRevisionLogAdder(
     ink: DocumentInk,
 ): RevisionLogAdder {
     val scope = rememberCoroutineScope()
-    return remember(ink, course) { RevisionLogAdder(document, course, pages, pageSizes, ink, scope) }
+    val adder = remember(ink, course) { RevisionLogAdder(document, course, pages, pageSizes, ink, scope) }
+    DisposableEffect(adder) { onDispose { adder.release() } }
+    return adder
 }
 
 /**
  * Adds the Lasso selection or a Red mark of one open Document to its Course folder's Revision log,
  * as a Mistake or a Key point, and holds the [note] that says so. Rendering the Snips and writing the files
- * happen off the main thread; the Document's ink and its PDF are only read. Call on the main thread.
+ * happen off the main thread; the Document's ink and its PDF are only read. Call on the main thread,
+ * and [release] it when the Document closes.
  */
 internal class RevisionLogAdder(
     private val document: PdfEntry,
@@ -108,6 +112,12 @@ internal class RevisionLogAdder(
 ) {
     var note by mutableStateOf<RevisionLogNote?>(null)
         private set
+
+    // The Course folder whose Revision log the Added note holds open for Edit, counted once in
+    // RevisionLogSessions; null when none. Guarded by [holding], as an add sets it off the main thread.
+    private val holding = Any()
+    private var held: File? = null
+    private var released = false
 
     /** The Document's path in the Study folder, as its Entries name it. */
     val documentPath: String get() = document.treePath
@@ -234,7 +244,34 @@ internal class RevisionLogAdder(
     }
 
     fun dismiss() {
-        if (note !is RevisionLogNote.Adding) note = null
+        if (note !is RevisionLogNote.Adding) {
+            note = null
+            letGo()
+        }
+    }
+
+    /** The Document closed: lets go of the Revision log the note held, and of any added later. */
+    fun release() {
+        synchronized(holding) { released = true }
+        letGo()
+    }
+
+    // Off the main thread, with [folder]'s log just opened for the Added note: holds it in place of
+    // the one held before, or closes it at once if the Document has already closed.
+    private fun hold(folder: File) {
+        val (keep, previous) =
+            synchronized(holding) {
+                val previous = held
+                if (!released) held = folder
+                !released to previous
+            }
+        previous?.let(RevisionLogSessions::close)
+        if (!keep) RevisionLogSessions.close(folder)
+    }
+
+    private fun letGo() {
+        val previous = synchronized(holding) { held.also { held = null } }
+        previous?.let(RevisionLogSessions::close)
     }
 
     private suspend fun added(
@@ -246,10 +283,14 @@ internal class RevisionLogAdder(
     ): RevisionLogNote =
         withContext(Dispatchers.IO) {
             val session = RevisionLogSessions.open(course.folder)
-            val damaged = session.damaged
-            if (damaged != null) return@withContext RevisionLogNote.LogUnreadable(course.name, damaged.reason)
+            // Closed here unless the Added note holds it, whatever goes wrong.
+            var heldForNote = false
             try {
+                val damaged = session.damaged
+                if (damaged != null) return@withContext RevisionLogNote.LogUnreadable(course.name, damaged.reason)
                 val entry = session.addEntry(kind, source, snips, redInk.strokeIds, redInk.box)
+                hold(course.folder)
+                heldForNote = true
                 if (redInk.box != null) {
                     AppLog.i("Mistake added from a Red mark to ${course.name}: ${entry.id.value}")
                 } else {
@@ -262,6 +303,8 @@ internal class RevisionLogAdder(
             } catch (e: SnipSaveFailed) {
                 AppLog.e("Entry not added to ${course.name}", e)
                 RevisionLogNote.Failed(course.name)
+            } finally {
+                if (!heldForNote) RevisionLogSessions.close(course.folder)
             }
         }
 }

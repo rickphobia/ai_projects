@@ -50,6 +50,14 @@ interface SaveListener {
     ) {}
 }
 
+/** A session that keeps one file saved, as [SharedSessions] needs it to end the session safely. */
+interface SavingSession {
+    val status: SaveStatus
+
+    /** Saves any changes now. */
+    fun saveNow()
+}
+
 /**
  * Keeps one file saved for the session that owns it (a Document session's Ink file, a Revision
  * log's `revision_log.json`). It saves [SAVE_DELAY_MS] after the last change or at once on

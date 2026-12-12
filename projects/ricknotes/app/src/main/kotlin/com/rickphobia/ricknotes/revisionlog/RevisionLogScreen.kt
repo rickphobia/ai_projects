@@ -21,7 +21,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,8 +34,6 @@ import com.rickphobia.ricknotes.core.revisionlog.Redo
 import com.rickphobia.ricknotes.core.revisionlog.RevisionLogSession
 import com.rickphobia.ricknotes.ink.SavedRedo
 import com.rickphobia.ricknotes.logging.AppLog
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -51,9 +48,12 @@ fun RevisionLogScreen(
     onOpenDocument: (Entry) -> Boolean,
     onBack: () -> Unit,
 ) {
-    val session by produceState<RevisionLogSession?>(null, courseFolder) {
-        value = withContext(Dispatchers.IO) { RevisionLogSessions.open(courseFolder) }
-    }
+    // Held only while this screen shows, so coming back reads the log again.
+    val session by rememberOpenWhileShown(
+        courseFolder,
+        open = { RevisionLogSessions.open(courseFolder) },
+        close = { RevisionLogSessions.close(courseFolder) },
+    )
     var showing by remember(courseFolder) { mutableStateOf<Entry?>(null) }
     // Kept here, not in the list, so the filter is still set on coming back from an Entry.
     var kind by remember(courseFolder) { mutableStateOf<EntryKind?>(null) }

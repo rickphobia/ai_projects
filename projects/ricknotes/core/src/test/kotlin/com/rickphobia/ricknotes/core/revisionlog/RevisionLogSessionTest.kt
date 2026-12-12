@@ -8,10 +8,13 @@ import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.Scheduled
+import com.rickphobia.ricknotes.core.session.SharedSessions
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -492,5 +495,50 @@ class RevisionLogSessionTest {
         assertEquals(SaveStatus.SAVED, mine.status)
         val copyEntries = RevisionLogCodec.decode(String(newer, Charsets.UTF_8), copy).entries
         assertEquals(listOf(kept, theirs), copyEntries)
+    }
+
+    @Test
+    fun `a Revision log session closed by its last screen is read again from disk on the next open`() {
+        // Runs each save at once, as if the save thread were idle.
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        val saved = mutableListOf<Boolean>()
+
+        sessions.close(course) { saved.add(it) }
+
+        assertEquals(listOf(true), saved)
+        assertFalse(sessions.isOpen(course))
+        // The sync app brings down a log with one more Entry.
+        open().apply {
+            addEntry(EntryKind.KEY_POINT, source, Snips(FRONT, BACK))
+            saveNow()
+        }
+        val reopened = sessions.open(course) { open() }
+        assertNotSame(first, reopened)
+        assertEquals(2, reopened.entries.size)
+        reopened.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        sessions.close(course) { saved.add(it) }
+        assertEquals(3, open().entries.size)
+        assertEquals(emptyList<String>(), open().conflictCopies)
+    }
+
+    @Test
+    fun `a Revision log session whose save fails when its last screen closes is kept with its change`() {
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        // A folder where the temporary file goes makes every write fail, as a full disk would.
+        val temporary = logFolder.resolve(".revision_log.json.tmp")
+        Files.createDirectory(temporary)
+        Files.write(temporary.resolve("keep"), byteArrayOf(0))
+        val saved = mutableListOf<Boolean>()
+
+        sessions.close(course) { saved.add(it) }
+
+        assertEquals(listOf(false), saved)
+        assertTrue(sessions.isOpen(course))
+        assertSame(first, sessions.open(course) { open() })
+        assertEquals(1, first.entries.size)
     }
 }

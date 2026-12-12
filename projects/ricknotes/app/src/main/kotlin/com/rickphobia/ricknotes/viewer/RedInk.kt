@@ -122,9 +122,12 @@ internal class RedInk(
     private suspend fun loggedStrokes(): Set<StrokeId> {
         val folder = course?.folder ?: return emptySet()
         return try {
-            val session = withContext(Dispatchers.IO) { RevisionLogSessions.open(folder) }
-            logReadOnly = session.readOnly
-            withContext(Dispatchers.Default) { session.loggedRedStrokes(adder.documentPath) }
+            val (readOnly, logged) =
+                withContext(Dispatchers.IO) {
+                    RevisionLogSessions.using(folder) { it.readOnly to it.loggedRedStrokes(adder.documentPath) }
+                }
+            logReadOnly = readOnly
+            logged
         } catch (e: IOException) {
             AppLog.w("Red ink: the Revision log of ${folder.name} can't be opened, so no badge", e)
             logReadOnly = true

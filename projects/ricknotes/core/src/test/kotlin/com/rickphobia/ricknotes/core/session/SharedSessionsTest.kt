@@ -18,14 +18,14 @@ import org.junit.rules.TemporaryFolder
 import java.nio.file.Files
 import java.nio.file.Path
 
-class DocumentSessionsTest {
+class SharedSessionsTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val clock = FakeClock()
     private val closed = mutableListOf<Boolean>()
 
     // Runs each save at once, as if the save thread were idle.
-    private val sessions = DocumentSessions<DocumentSession>({ it }, { save -> save() })
+    private val sessions = SharedSessions<DocumentSession>({ it }, { save -> save() })
     private var opened = 0
 
     private val pdf: Path by lazy {

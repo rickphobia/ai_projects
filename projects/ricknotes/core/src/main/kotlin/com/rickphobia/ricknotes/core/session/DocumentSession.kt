@@ -49,7 +49,7 @@ class DocumentSession private constructor(
     opened: Opened,
     pdfPageCount: Int,
     val warnings: List<SessionWarning>,
-) {
+) : SavingSession {
     private val unreadable = warnings.any { it is SessionWarning.InkFileUnreadable }
     private val pageCount = pdfPageCount
     private val assets = PictureAssets(store.pdf)
@@ -124,7 +124,7 @@ class DocumentSession private constructor(
     /** The folder that holds the Pictures' images: a Picture's image is `assetsFolder/imageFile`. */
     val assetsFolder: Path get() = assets.folder
 
-    val status: SaveStatus get() = saving.status
+    override val status: SaveStatus get() = saving.status
 
     val canUndo: Boolean get() = synchronized(lock) { history.canUndo }
 
@@ -298,7 +298,7 @@ class DocumentSession private constructor(
         }
 
     /** Saves any changes now, for when the app goes to the background or the Document closes. */
-    fun saveNow() = saving.saveNow()
+    override fun saveNow() = saving.saveNow()
 
     // What a session starts from: its ink, and the Ink file as read, or null when it couldn't be
     // read and so is never written.
