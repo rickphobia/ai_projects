@@ -9,7 +9,8 @@ Think of this repo as a bookshelf: every project is a separate book. Books sit s
 ```
 ai_projects/
 ├── README.md            # this file: what the repo is and the project index
-├── CLAUDE.md            # rules Claude Code follows when working here
+├── AGENTS.md            # rules every coding agent follows here (Codex, Antigravity, Claude Code)
+├── CLAUDE.md            # @AGENTS.md plus the Claude Code-only lines
 ├── .claude/skills/      # shared workflow skills: /grill-with-docs, /to-spec, /to-tickets, /implement ...
 ├── .claude/agents/      # fact-finder: cheap read-only lookups on Haiku, used by /grilling
 ├── .claude/settings.json  # guardrails (permission rules); each project keeps a copy
@@ -32,7 +33,7 @@ ai_projects/
 2. **No sharing between projects.** A project never imports code from another project. If two need the same thing, copy it.
 3. **Each project manages its own dependencies** (`package.json`, `requirements.txt`, etc.) inside its own folder. Nothing is installed at the repo root.
 4. **Each project has a README** based on `templates/project/README.md`.
-5. **Each project is built to company standards**: clear structure, tests, typed code, real logging, no hard-coded secrets. The full rules are in `CLAUDE.md`.
+5. **Each project is built to company standards**: clear structure, tests, typed code, real logging, no hard-coded secrets. The rules are in `AGENTS.md`; the full code standards in `docs/new-project.md`.
 6. **Add the project to the index below** when you create it.
 
 ## Working on a project

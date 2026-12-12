@@ -23,6 +23,7 @@ concurrency:
 
 defaults:
   run:
+    shell: bash
     working-directory: projects/ricknotes
 
 env:
@@ -39,21 +40,23 @@ jobs:
       # alias ("ricknotes") is a secret. The publish jobs find the APK in the artifact instead.
       signed: ${{ steps.signed.outcome }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Runs the Gradle launcher; the build's own JDK comes from gradle/gradle-daemon-jvm.properties.
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
       # Caches Gradle's downloads and checks the committed wrapper jar is genuine.
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       # shellcheck comes preinstalled on the runner.
       - run: shellcheck scripts/*.sh scripts/tests/*.sh
       - run: scripts/tests/pr-try-link.test.sh
+      - run: scripts/tests/retry-on-download-error.test.sh
       # Install the pinned SDK with the same script a developer uses, instead of the runner's own SDK.
       - run: echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
       - run: scripts/setup-android-sdk.sh
-      - run: ./gradlew lintAll test assembleDebug
+      # Gradle downloads plugins live: retry once on a download blip, never on a real failure.
+      - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug
       # main builds RickNotes, a pull request builds RickNotes Preview. Other pushes (a PR branch
       # also gets one) and pull requests from forks, which get no secrets, stop here.
       - id: signed
@@ -82,13 +85,13 @@ jobs:
           mkdir "$RUNNER_TEMP/apk"
           cp "app/build/outputs/apk/$build_type/app-$build_type.apk" "$RUNNER_TEMP/apk/$apk"
       - if: steps.signed.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ricknotes-apk
           path: ${{ runner.temp }}/apk/
           retention-days: 7
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ricknotes-reports
           path: projects/ricknotes/*/build/reports/
@@ -105,7 +108,7 @@ jobs:
       run:
         working-directory: .
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ricknotes-apk
           path: ${{ runner.temp }}/apk
@@ -134,10 +137,10 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           sparse-checkout: projects/ricknotes/scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ricknotes-apk
           path: ${{ runner.temp }}/apk
@@ -156,7 +159,9 @@ jobs:
           gh release create "$tag" "${apk[0]}" --prerelease --title "$tag" --target "$HEAD_SHA" \
             --notes "RickNotes Preview build $RICKNOTES_BUILD_NUMBER for #$PR_NUMBER, from $HEAD_SHA. Not for Obtainium: open the APK on the tablet to install it beside RickNotes."
           url="https://github.com/$GH_REPO/releases/download/$tag/$(basename "${apk[0]}")"
-          gh pr view "$PR_NUMBER" --json body --jq .body \
+          # Read the body first: piping a failed read would replace the whole body with the link line.
+          body=$(gh pr view "$PR_NUMBER" --json body --jq .body)
+          printf '%s' "$body" \
             | scripts/pr-try-link.sh "RickNotes Preview build $RICKNOTES_BUILD_NUMBER (APK)" "$url" \
             | gh pr edit "$PR_NUMBER" --body-file -
 

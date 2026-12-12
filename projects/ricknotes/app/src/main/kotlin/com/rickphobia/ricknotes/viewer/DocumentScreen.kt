@@ -40,7 +40,6 @@ import com.rickphobia.ricknotes.toolbar.SplitButton
 import com.rickphobia.ricknotes.toolbar.TreeButton
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 
 private sealed interface Opening {
@@ -165,21 +164,29 @@ fun DocumentScreen(
     }
 }
 
-/** Opens [pages] and the ink of [pdf], off the main thread. */
+/**
+ * Opens [pages] and the ink of [pdf], off the main thread. A Tab closed while the ink is still
+ * opening closes it again, so the Document is not left counted as open (and its Rename and Move
+ * refused); once the ink is shown, [SaveWhenLeaving] closes it.
+ */
 @Composable
 private fun rememberOpening(
     pdf: PdfEntry,
     pages: PdfPages,
 ): State<Opening> =
     produceState<Opening>(Opening.InProgress, pages) {
-        value =
-            try {
-                val sizes = pages.open()
-                Opening.Ready(sizes, withContext(Dispatchers.IO) { DocumentInk.open(File(pdf.path), sizes.size) })
-            } catch (e: DocumentOpenException) {
-                AppLog.w("opening a Document failed: ${e.message}", e)
-                Opening.Failed(e)
-            }
+        try {
+            val sizes = pages.open()
+            openOrClose(
+                Dispatchers.IO,
+                open = { DocumentInk.open(File(pdf.path), sizes.size) },
+                deliver = { value = Opening.Ready(sizes, it) },
+                close = DocumentInk::close,
+            )
+        } catch (e: DocumentOpenException) {
+            AppLog.w("opening a Document failed: ${e.message}", e)
+            value = Opening.Failed(e)
+        }
     }
 
 /** Back, the tree drawer and split, then [tools] at the end; the tab bar above names the Document. */

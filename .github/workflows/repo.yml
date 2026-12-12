@@ -1,12 +1,14 @@
 name: repo
 
-# Checks the repo-level tooling: the scripts and the Claude Code settings files.
+# Checks the repo-level tooling: the scripts, the Claude Code settings files and the root rule files.
 on:
   push:
     paths:
       - ".github/**"
       - "scripts/**"
       - ".claude/settings.json"
+      - "AGENTS.md"
+      - "CLAUDE.md"
       - ".claude/hooks/**"
       - "projects/*/.claude/settings.json"
       # A PR that adds a project folder must bring its settings copy (checked below).
@@ -16,6 +18,8 @@ on:
       - ".github/**"
       - "scripts/**"
       - ".claude/settings.json"
+      - "AGENTS.md"
+      - "CLAUDE.md"
       - ".claude/hooks/**"
       - "projects/*/.claude/settings.json"
       # A PR that adds a project folder must bring its settings copy (checked below).
@@ -28,12 +32,16 @@ concurrency:
   group: repo-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # shellcheck and jq come preinstalled on the runner.
       - run: shellcheck .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh
       - run: scripts/tests/next-tickets.test.sh
@@ -45,6 +53,7 @@ jobs:
       - run: scripts/tests/fix-conflicts.test.sh
       - run: scripts/tests/pr-alerts.test.sh
       - run: scripts/tests/guard.test.sh
+      - run: scripts/tests/agents-md.test.sh
       # A session reads .claude/settings.json only from the folder it starts in, so each project
       # carries a copy of the root rules. A project may add rules but must keep the root ones.
       - name: Every project's settings keep the root guardrails
