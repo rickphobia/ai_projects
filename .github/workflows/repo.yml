@@ -44,6 +44,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # shellcheck and jq come preinstalled on the runner.
       - run: shellcheck .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh
+      - run: scripts/tests/ci-gate.test.sh
       - run: scripts/tests/next-tickets.test.sh
       - run: scripts/tests/previews.test.sh
       - run: scripts/tests/try-pr.test.sh
@@ -54,6 +55,7 @@ jobs:
       - run: scripts/tests/pr-alerts.test.sh
       - run: scripts/tests/guard.test.sh
       - run: scripts/tests/agents-md.test.sh
+      - run: scripts/tests/server-env.test.sh
       # A session reads .claude/settings.json only from the folder it starts in, so each project
       # carries a copy of the root rules. A project may add rules but must keep the root ones.
       - name: Every project's settings keep the root guardrails

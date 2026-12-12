@@ -27,6 +27,7 @@
 #                             (only when unset: the account gh is signed in as. Set but naming no
 #                             login, or unset while gh can't say, nothing builds). Not read with
 #                             --commit: the caller has checked the PR.
+#   TRY_PR_WEB_PROJECTS       the projects it builds, space-separated (default none: all parked)
 set -euo pipefail
 
 # A preview-only password, not the real site's: a preview has a throwaway database and is reachable
@@ -43,8 +44,11 @@ usage() {
   exit "${1:-0}"
 }
 
-# The projects build_web knows. scripts/previews.sh reads this list through --projects.
-web_projects=(against-all-tod ascii-sky happy-cotton my-piggy pawn-swarm rss-news unfinished-business)
+# The projects it builds. scripts/previews.sh reads this list through --projects. Parked projects
+# (`abandoned` in the root README's index) are left out, though build_web keeps their steps for
+# when one is unparked; all web projects are parked now, so the list is empty. TRY_PR_WEB_PROJECTS
+# (space-separated) replaces it, for tests.
+read -r -a web_projects <<<"${TRY_PR_WEB_PROJECTS-}"
 
 # Prints the GitHub logins whose PRs may be built, in lower case, one per line: ALLOWED_PR_AUTHORS
 # when it is set, or else the account gh is signed in as. When that gives no login (set but empty,
@@ -181,7 +185,7 @@ main() {
       --keep) keep=1 ;;
       --commit) commit=${2:?--commit needs a commit}; shift ;;
       --project) project=${2:?--project needs a project}; shift ;;
-      --projects) printf '%s\n' "${web_projects[@]}"; exit 0 ;;
+      --projects) ((${#web_projects[@]} == 0)) || printf '%s\n' "${web_projects[@]}"; exit 0 ;;
       -h | --help) usage 0 ;;
       -*) die "unknown option $1 (see --help)" ;;
       *) [[ -z $pr && $1 =~ ^[0-9]+$ ]] || die "not a PR number: $1"; pr=$1 ;;

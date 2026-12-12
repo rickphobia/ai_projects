@@ -8,7 +8,7 @@ An Android app that explains English words and sentences you highlight in a book
 
 ## Requirements
 
-- Linux x86-64 (the Beelink runs Ubuntu 24.04), with `curl`, `unzip` and `sha1sum`
+- Linux x86-64 (the home server runs Ubuntu 24.04), with `curl`, `unzip` and `sha1sum`
 - Java 17 or newer on the `PATH` to start Gradle and the SDK installer (`sudo apt install openjdk-21-jre-headless`). The JDK that compiles the code is pinned by the build and downloaded on first run, so the installed Java's version doesn't matter beyond that.
 - About 2 GB of disk for the Android SDK, Gradle and the JDK
 - No Android Studio and no accounts
@@ -108,7 +108,7 @@ Android lists Gloss's entries in the menu that appears over selected text. Legad
 
 Android installs an update only if it is signed with the same key as the installed app, so every Gloss and Preview APK is signed with one release key. Losing it means uninstalling Gloss (and its data) to install a build signed with a new one.
 
-Generate it once, on the Beelink, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
+Generate it once, on the home server, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
 
 ```bash
 mkdir -p ~/keys && chmod 700 ~/keys
@@ -118,7 +118,7 @@ keytool -genkeypair -keystore ~/keys/gloss-release.jks -storetype PKCS12 \
 
 It asks for a password; with PKCS12 the key password is the same as the store password. The alias is `gloss-release` rather than `gloss` because GitHub hides every secret's value in CI logs, and `gloss` appears in nearly every line.
 
-**Back it up:** copy `gloss-release.jks` and its password to somewhere off the Beelink (a password manager holds both).
+**Back it up:** copy `gloss-release.jks` and its password to somewhere off the home server (a password manager holds both).
 
 **Add the GitHub secrets** (repo Settings → Secrets and variables → Actions → New repository secret), or with `gh secret set <name>` from the repo:
 

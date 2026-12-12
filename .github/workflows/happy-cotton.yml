@@ -1,14 +1,9 @@
 name: happy-cotton
 
 on:
-  push:
-    paths:
-      - "projects/happy-cotton/**"
-      - ".github/workflows/happy-cotton.yml"
-  pull_request:
-    paths:
-      - "projects/happy-cotton/**"
-      - ".github/workflows/happy-cotton.yml"
+  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, restore the push
+  # and pull_request triggers from git history.
+  workflow_dispatch:
 
 permissions:
   contents: read

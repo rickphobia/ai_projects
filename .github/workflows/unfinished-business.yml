@@ -1,14 +1,9 @@
 name: unfinished-business
 
 on:
-  push:
-    paths:
-      - "projects/unfinished-business/**"
-      - ".github/workflows/unfinished-business.yml"
-  pull_request:
-    paths:
-      - "projects/unfinished-business/**"
-      - ".github/workflows/unfinished-business.yml"
+  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, restore the push
+  # and pull_request triggers from git history.
+  workflow_dispatch:
 
 permissions:
   contents: read

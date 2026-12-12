@@ -4,11 +4,11 @@
 
 The owner follows a lot of news: AI releases and what researchers, analysts and Reddit think of them; world events like wars, outbreaks and disasters; macro news like the Fed; news about the stocks they hold or watch; Malaysian news; and tech news. Reading every Item is too much, so most days they only want about ten minutes of overview and then open the few Items that interest them.
 
-They used oksskolten, an AI RSS reader, but it uses a lot of RAM, and it is designed for reading full articles inside the app rather than for a short overview first. They want their own app on the Beelink that costs well under 100 USD a month in Claude API calls.
+They used oksskolten, an AI RSS reader, but it uses a lot of RAM, and it is designed for reading full articles inside the app rather than for a short overview first. They want their own app on the home server that costs well under 100 USD a month in Claude API calls.
 
 ## Solution
 
-rss-news is a private, single-user PWA on the Beelink at `rickphobia.com/ai-projects/rss-news/`.
+rss-news is a private, single-user PWA on the home server at `rickphobia.com/ai-projects/rss-news/`.
 
 - **Collecting:** it collects Items from Sources (feeds, subreddits, newsletters, ticker news) that the owner puts in Folders.
 - **Scoring on arrival:** a cheap model gives every new Item an Importance score and a one-line summary.
@@ -149,7 +149,7 @@ rss-news is a private, single-user PWA on the Beelink at `rickphobia.com/ai-proj
 
 ### Running it
 
-82. As the owner, I want the app to run as one Docker container on the Beelink using under 300MB of RAM, so that it doesn't starve my other services.
+82. As the owner, I want the app to run as one Docker container on the home server using under 300MB of RAM, so that it doesn't starve my other services.
 83. As the owner, I want a health check that reports the database and how long ago the last tick ran, so that I can tell when it's stuck.
 84. As the owner, I want structured logs that name the Source, step and outside call that failed, so that I can debug without re-running.
 85. As the owner, I want to deploy with the same `deploy/update-site.sh` and `deploy/rollback.sh` pattern as my other projects, so that releases work the same everywhere.

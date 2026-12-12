@@ -1,13 +1,26 @@
 # Settings and the container swap shared by update-site.sh and rollback.sh. Sourced, not run.
-# Every setting is an environment variable with a default; see "Deploy" in the project README.
+# Every setting is an environment variable; see "Deploy" in the project README.
 # shellcheck shell=bash disable=SC2034  # variables are used by the scripts that source this
 
 REPO_URL="${RSS_NEWS_REPO_URL:-https://github.com/rickphobia/ai_projects.git}"
 BRANCH="${RSS_NEWS_BRANCH:-main}"
-SRC_DIR="${RSS_NEWS_SRC_DIR:-$HOME/homelab/dev/ai_projects}"
-ENV_FILE="${RSS_NEWS_ENV_FILE:-$HOME/homelab/env/rss-news.env}"
-DATA_DIR="${RSS_NEWS_DATA_DIR:-$HOME/homelab/data/rss-news}"
-NETWORK="${RSS_NEWS_NETWORK:-homelab_default}"
+# Where things live on the server isn't in this public repo. AI_PROJECTS_SERVER_ROOT, the folder
+# holding the deploy checkout (dev/ai_projects), env files (env/) and data folders (data/), and
+# AI_PROJECTS_DOCKER_NETWORK, the Docker network nginx is on, come from the environment or from
+# KEY=value lines in ~/.config/ai_projects/server.env; see "Deploy" in the README.
+# deploy/server-env.sh reads them and stops on any value it doesn't fully understand.
+# shellcheck source=deploy/server-env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/server-env.sh"
+load_server_env
+SRC_DIR="${RSS_NEWS_SRC_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/dev/ai_projects}}"
+ENV_FILE="${RSS_NEWS_ENV_FILE:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/env/rss-news.env}}"
+DATA_DIR="${RSS_NEWS_DATA_DIR:-${AI_PROJECTS_SERVER_ROOT:+$AI_PROJECTS_SERVER_ROOT/data/rss-news}}"
+NETWORK="${RSS_NEWS_NETWORK:-${AI_PROJECTS_DOCKER_NETWORK:-}}"
+if [ -z "$SRC_DIR" ] || [ -z "$ENV_FILE" ] || [ -z "$DATA_DIR" ] || [ -z "$NETWORK" ]; then
+  printf '%s: set AI_PROJECTS_SERVER_ROOT and AI_PROJECTS_DOCKER_NETWORK in %s or in the environment; see "Deploy" in the README\n' \
+    "${SCRIPT_NAME:-settings.sh}" "$SERVER_ENV" >&2
+  exit 1
+fi
 FORCE="${RSS_NEWS_FORCE:-0}"
 
 IMAGE_REPO="rss-news"

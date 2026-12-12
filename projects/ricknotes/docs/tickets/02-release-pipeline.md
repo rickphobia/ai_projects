@@ -19,4 +19,4 @@
 - [x] README explains generating the key, backing it up, and adding the GitHub secrets
 - [x] CI is green
 
-**Owner steps:** generate the signing key on the Beelink and back it up; add the GitHub secrets; install Obtainium on the tablet and add RickNotes; allow it to install apps.
+**Owner steps:** generate the signing key on the home server and back it up; add the GitHub secrets; install Obtainium on the tablet and add RickNotes; allow it to install apps.

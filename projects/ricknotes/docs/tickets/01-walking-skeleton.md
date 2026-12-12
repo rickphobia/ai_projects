@@ -12,7 +12,7 @@
 
 - [x] Current stable versions of the Android Gradle Plugin, Kotlin, Compose, Jetpack Ink and other AndroidX libraries looked up (not assumed) and pinned in a version catalog; the versions and where they were checked are written in the README
 - [x] Gradle wrapper and JDK toolchain pinned; the app requires API 36 and targets the newest stable SDK
-- [x] A setup script inside the project installs the pinned Android command-line tools and SDK packages into a documented location; running it on the Beelink and then the build command produces an APK
+- [x] A setup script inside the project installs the pinned Android command-line tools and SDK packages into a documented location; running it on the home server and then the build command produces an APK
 - [x] `core` is a Kotlin/JVM module with no Android dependencies; a build check fails if one is added
 - [x] `app` module with a thin Activity showing "RickNotes" and the version name
 - [x] ktlint, detekt and Android lint configured and clean; one command runs them all

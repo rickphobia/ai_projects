@@ -123,7 +123,7 @@ def test_reads_every_setting_from_the_environment(pwa_dir: Path) -> None:
             "RSS_NEWS_ALERT_QUIET_HOURS": "22:30-06:15",
             "RSS_NEWS_ALERT_DAILY_CAP": "5",
             "RSS_NEWS_NEWSLETTER_IMAP_HOST": "imap.example.com",
-            "RSS_NEWS_NEWSLETTER_ADDRESS": "owner.newsletters@gmail.com",
+            "RSS_NEWS_NEWSLETTER_ADDRESS": "newsletters@example.com",
             "RSS_NEWS_NEWSLETTER_APP_PASSWORD": "abcd efgh ijkl mnop",
         }
     )
@@ -176,7 +176,7 @@ def test_reads_every_setting_from_the_environment(pwa_dir: Path) -> None:
         alert_daily_cap=5,
         newsletter_mailbox=NewsletterMailbox(
             imap_host="imap.example.com",
-            address="owner.newsletters@gmail.com",
+            address="newsletters@example.com",
             # Gmail shows it in groups of four; the spaces aren't part of it.
             app_password="abcdefghijklmnop",
         ),
@@ -233,7 +233,7 @@ def test_reads_every_setting_from_the_environment(pwa_dir: Path) -> None:
         ("RSS_NEWS_ALERT_QUIET_HOURS", "23:00-24:00", "must be two 24-hour times"),
         ("RSS_NEWS_ALERT_QUIET_HOURS", "23:00", "must be two 24-hour times"),
         ("RSS_NEWS_ALERT_DAILY_CAP", "0", "RSS_NEWS_ALERT_DAILY_CAP must be at least 1"),
-        ("RSS_NEWS_NEWSLETTER_ADDRESS", "news@gmail.com", "set both for newsletters, or neither"),
+        ("RSS_NEWS_NEWSLETTER_ADDRESS", "news@example.com", "set both for newsletters, or neither"),
         ("RSS_NEWS_NEWSLETTER_APP_PASSWORD", "abcd", "set both for newsletters, or neither"),
     ],
 )
@@ -251,7 +251,7 @@ def test_the_secrets_are_kept_out_of_the_settings_repr(pwa_dir: Path) -> None:
                 "RSS_NEWS_PWA_DIR": str(pwa_dir),
                 **SECRETS,
                 "RSS_NEWS_VAPID_PRIVATE_KEY": VAPID_PRIVATE_KEY,
-                "RSS_NEWS_NEWSLETTER_ADDRESS": "owner.newsletters@gmail.com",
+                "RSS_NEWS_NEWSLETTER_ADDRESS": "newsletters@example.com",
                 "RSS_NEWS_NEWSLETTER_APP_PASSWORD": "abcdefghijklmnop",
             }
         )
