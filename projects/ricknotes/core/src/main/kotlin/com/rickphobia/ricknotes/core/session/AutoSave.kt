@@ -1,6 +1,5 @@
 package com.rickphobia.ricknotes.core.session
 
-import java.io.IOException
 import java.nio.file.Path
 
 enum class SaveStatus {
@@ -17,7 +16,7 @@ enum class SaveStatus {
 /** A save that didn't reach the file; the old file is untouched and the changes are kept. */
 class InkSaveFailed(
     val fileName: String,
-    cause: Exception,
+    cause: Throwable,
 ) : Exception("couldn't save $fileName: ${cause.message}", cause)
 
 /**
@@ -109,56 +108,49 @@ internal class AutoSave<T>(
         if (readOnly) return
         synchronized(writing) {
             val changes = synchronized(lock) { (snapshot() to revision).takeIf { revision != savedRevision } }
-            changes?.let { (contents, savingRevision) ->
-                val now = clock.nowMs()
-                // A failed Version is retried at the next save.
-                if (now - lastVersionMs >= VERSION_INTERVAL_MS && takeVersion(now)) lastVersionMs = now
-                write(contents, savingRevision)
-            }
+            changes?.let { (contents, savingRevision) -> write(contents, savingRevision) }
         }
     }
 
+    // Catches every Throwable, Errors too: the contents stay in memory, so showing "Not saved" and
+    // retrying keeps the ink, while letting an OutOfMemoryError from encoding a big file escape would
+    // leave the status at PENDING with no retry, and a force-close would lose the changes.
+    @Suppress("TooGenericExceptionCaught")
     private fun write(
         contents: T,
         savingRevision: Long,
     ) {
         val started = clock.nowMs()
-        val bytes = encode(contents)
-        val failure =
+        val bytes =
             try {
-                writeSafely(file, bytes)
-                null
-            } catch (e: IOException) {
-                e
-            } catch (e: SecurityException) {
-                e
+                // A failed Version is retried at the next save.
+                if (started - lastVersionMs >= VERSION_INTERVAL_MS && takeVersion(started)) lastVersionMs = started
+                encode(contents).also { writeSafely(file, it) }
+            } catch (e: Throwable) {
+                synchronized(lock) {
+                    scheduleSave(RETRY_DELAY_MS)
+                    setStatus(SaveStatus.FAILED)
+                }
+                listener.saveFailed(InkSaveFailed(fileName, e))
+                return
             }
-        if (failure != null) {
-            synchronized(lock) {
-                scheduleSave(RETRY_DELAY_MS)
-                setStatus(SaveStatus.FAILED)
-            }
-            listener.saveFailed(InkSaveFailed(fileName, failure))
-        } else {
-            synchronized(lock) {
-                savedRevision = savingRevision
-                setStatus(if (savedRevision == revision) SaveStatus.SAVED else SaveStatus.PENDING)
-            }
-            listener.saved(fileName, bytes.size, clock.nowMs() - started)
+        synchronized(lock) {
+            savedRevision = savingRevision
+            setStatus(if (savedRevision == revision) SaveStatus.SAVED else SaveStatus.PENDING)
         }
+        listener.saved(fileName, bytes.size, clock.nowMs() - started)
     }
 
     // True if the Version was taken; a failure is reported and must not stop the file opening or saving.
     private fun takeVersion(nowMs: Long): Boolean = tryVersion { versions.take(nowMs) } != null
 
-    // The result of [attempt], or null after reporting its failure to the listener.
+    // The result of [attempt], or null after reporting its failure to the listener. A Version is a
+    // spare copy, so any Exception from it is reported and the save goes on.
+    @Suppress("TooGenericExceptionCaught")
     private fun <R : Any> tryVersion(attempt: () -> R): R? =
         try {
             attempt()
-        } catch (e: IOException) {
-            listener.versionFailed(VersionFailed(fileName, e))
-            null
-        } catch (e: SecurityException) {
+        } catch (e: Exception) {
             listener.versionFailed(VersionFailed(fileName, e))
             null
         }

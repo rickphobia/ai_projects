@@ -55,9 +55,10 @@ private class TextOwner(
     clock: Clock,
     listener: SaveListener,
     readOnly: Boolean = false,
+    encode: (String) -> ByteArray = { it.toByteArray() },
 ) {
     private var text = ""
-    val saving = AutoSave(file, clock, listener, readOnly, snapshot = { text }) { it.toByteArray() }
+    val saving = AutoSave(file, clock, listener, readOnly, snapshot = { text }, encode = encode)
 
     fun set(newText: String) =
         synchronized(saving.lock) {
@@ -77,7 +78,45 @@ class AutoSaveTest {
     private fun owner(
         listener: SaveListener = object : SaveListener {},
         readOnly: Boolean = false,
-    ) = TextOwner(file, clock, listener, readOnly)
+        encode: (String) -> ByteArray = { it.toByteArray() },
+    ) = TextOwner(file, clock, listener, readOnly, encode)
+
+    // Fails with [failure] while [failing] is true, then encodes as the real owners do.
+    private class FlakyEncoder(
+        private val failure: () -> Throwable,
+    ) : (String) -> ByteArray {
+        var failing = true
+
+        override fun invoke(text: String): ByteArray = if (failing) throw failure() else text.toByteArray()
+    }
+
+    private fun assertEncodeFailureIsRetried(failure: () -> Throwable) {
+        val listener = FailureCounter()
+        val encoder = FlakyEncoder(failure)
+        val owner = owner(listener, encode = encoder)
+        owner.set("first")
+
+        clock.advance(AutoSave.SAVE_DELAY_MS)
+
+        assertEquals(SaveStatus.FAILED, owner.saving.status)
+        assertEquals(1, listener.failures)
+        assertFalse(Files.exists(file))
+
+        // Exactly one retry is waiting: it runs once, 5 seconds later, not before.
+        clock.advance(AutoSave.RETRY_DELAY_MS - 1)
+        assertEquals(1, listener.failures)
+        clock.advance(1)
+        assertEquals(2, listener.failures)
+
+        // The retry saves the latest contents, not the ones that failed, and clears "Not saved".
+        owner.set("second")
+        encoder.failing = false
+        clock.advance(AutoSave.SAVE_DELAY_MS)
+
+        assertEquals("second", contents())
+        assertEquals(SaveStatus.SAVED, owner.saving.status)
+        assertEquals(2, listener.failures)
+    }
 
     private fun versions(): List<String> =
         if (Files.isDirectory(versionsFolder)) {
@@ -141,6 +180,33 @@ class AutoSaveTest {
 
         assertEquals("new", contents())
         assertEquals(SaveStatus.SAVED, owner.saving.status)
+    }
+
+    @Test
+    fun `an encoder that throws marks the save failed and retries it`() {
+        assertEncodeFailureIsRetried { IllegalStateException("bad stroke") }
+    }
+
+    @Test
+    fun `running out of memory while encoding marks the save failed and retries it`() {
+        assertEncodeFailureIsRetried { OutOfMemoryError("big document") }
+    }
+
+    @Test
+    fun `a failed save is retried on its own, with no new change`() {
+        val listener = FailureCounter()
+        val encoder = FlakyEncoder { IllegalStateException("bad stroke") }
+        val owner = owner(listener, encode = encoder)
+        owner.set("only")
+        clock.advance(AutoSave.SAVE_DELAY_MS)
+        assertEquals(SaveStatus.FAILED, owner.saving.status)
+
+        encoder.failing = false
+        clock.advance(AutoSave.RETRY_DELAY_MS)
+
+        assertEquals("only", contents())
+        assertEquals(SaveStatus.SAVED, owner.saving.status)
+        assertEquals(1, listener.failures)
     }
 
     @Test
