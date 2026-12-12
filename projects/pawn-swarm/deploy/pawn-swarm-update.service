@@ -5,6 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-# %h is the home folder of the user running the unit. The path matches the default PAWN_SWARM_SRC_DIR.
-ExecStart=%h/homelab/dev/ai_projects/projects/pawn-swarm/deploy/update-site.sh
+# %h is the home folder of the user running the unit. server.env sets AI_PROJECTS_SERVER_ROOT, the
+# folder holding the deploy checkout (dev/ai_projects); see "Deploy" in the README.
+EnvironmentFile=%h/.config/ai_projects/server.env
+ExecStart=/bin/bash -c 'exec "$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/pawn-swarm/deploy/update-site.sh"'
 # Add Environment=PAWN_SWARM_... lines here if you changed a default.
