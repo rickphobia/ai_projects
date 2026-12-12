@@ -222,3 +222,4 @@ The app requires API 29 (Android 10) and targets API 37. Android lint's "newer v
 ## Licence
 
 MIT; see [`LICENSE`](LICENSE).
+
