@@ -51,10 +51,12 @@ jobs:
       # shellcheck comes preinstalled on the runner.
       - run: shellcheck scripts/*.sh scripts/tests/*.sh
       - run: scripts/tests/pr-try-link.test.sh
+      - run: scripts/tests/retry-on-download-error.test.sh
       # Install the pinned SDK with the same script a developer uses, instead of the runner's own SDK.
       - run: echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
       - run: scripts/setup-android-sdk.sh
-      - run: ./gradlew lintAll test assembleDebug
+      # Gradle downloads plugins live: retry once on a download blip, never on a real failure.
+      - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug
       # main builds RickNotes, a pull request builds RickNotes Preview. Other pushes (a PR branch
       # also gets one) and pull requests from forks, which get no secrets, stop here.
       - id: signed

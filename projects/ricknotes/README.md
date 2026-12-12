@@ -54,6 +54,7 @@ There are two apps from one codebase, and they install side by side, each with i
 
 ```bash
 scripts/tests/pr-try-link.test.sh   # the script CI uses to put the Preview link in a PR body
+scripts/tests/retry-on-download-error.test.sh   # CI's one retry of the build on a download error
 ```
 
 CI (`.github/workflows/ricknotes.yml`) runs shellcheck, the script tests and `./gradlew lintAll test assembleDebug` on every push that changes this folder. Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
@@ -300,7 +301,7 @@ app/src/test/kotlin/   JUnit tests for app code that runs on the JVM
 app/src/preview/res/   the Preview app's label
 config/detekt.yml      detekt rules on top of the defaults
 gradle/                version catalog, wrapper, pinned daemon JDK
-scripts/               setup-android-sdk.sh; pr-try-link.sh (CI's PR-body link), with tests in scripts/tests/
+scripts/               setup-android-sdk.sh; pr-try-link.sh (CI's PR-body link); retry-on-download-error.sh (CI's build retry), with tests in scripts/tests/
 docs/                  spec, tickets, decisions
 ```
 
