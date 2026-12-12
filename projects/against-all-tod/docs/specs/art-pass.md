@@ -126,7 +126,7 @@ The UI becomes a chunky cartoon game UI to match: thick rounded buttons that pre
 
 ## Testing Decisions
 
-- The renderer, DOM UI, banners and title screen are checked by running the game, as the spec's testing decisions already say. Every art ticket's PR includes before and after screenshots of the same scene, at desktop and phone size, and adds or updates the matching file in `docs/screenshots/`.
+- The renderer, DOM UI, banners and title screen are checked by running the game, as the spec's testing decisions already say. Every art ticket's PR includes before and after screenshots of the same scene, at desktop and phone size, attached to the pull request, not committed: add a file to `docs/screenshots/` only when a document links to it (`scripts/unlinked-images.sh` lists the ones nothing uses).
 - **Performance:** every ticket that changes how Dudes or effects are drawn runs the debug swarm screen (500 Interns charging) and reports the fps in the PR. It must stay at 60 fps on the home server's browser and inside the existing benchmark's budget.
 - **Unit tests** where there is logic: the art kit builds a texture for every Dude kind and every Piece in the catalog (so a new kind can't ship without a drawing); seeded decoration is the same for the same seed and never lands on a Piece; the title screen's Play continues a saved Run and New Run starts one; banners skip on tap. Prior art: the existing renderer helper tests (`fit-to-view`, `camera`) and the UI tests (shop, settings).
 - **Dark mode** is checked by a screenshot with Brightness down in each Board, Dude and Piece ticket.
