@@ -70,7 +70,7 @@ CI (`.github/workflows/my-piggy.yml`) runs `scripts/check.sh`, the web export an
 
 The game is a static site, served at `https://rickphobia.com/ai-projects/my-piggy/` by nginx in Docker on the home server, with `$AI_PROJECTS_SERVER_ROOT/html` as the site root. GitHub can't reach the home network, so the server pulls: you run one script there.
 
-Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message naming it when it's missing (see "Server settings" in the root README). The paths below use it.
+Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message when it's missing or isn't an absolute path to an existing folder (see "Server settings" in the root README). The commands below write that folder as `/path/to/server-root`; put yours in its place. Run the deploy scripts from the project's folder in the deploy checkout, as shown, so they read and check the setting themselves.
 
 `deploy/update-site.sh` fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, builds a small Docker image with the pinned Godot and its web export templates (`deploy/Dockerfile`, tagged with the Godot version, so it is built once per version), exports the web build inside it, copies the result to `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/my-piggy.new`, then renames it into place. The old build stays as `my-piggy.previous`. If any step fails, the script exits non-zero, names the step, and the live site stays as it was. If `main` hasn't moved since the last deploy, it does nothing.
 
@@ -79,8 +79,8 @@ Where things live on the server isn't in this public repo: the scripts read `AI_
 Needs `git`, `docker` (your user can run it without sudo) and `flock` (part of `util-linux`, already on Ubuntu). The checkout is shared with `pawn-swarm`; skip the clone if it is already there.
 
 ```bash
-mkdir -p $AI_PROJECTS_SERVER_ROOT/dev && git clone https://github.com/rickphobia/ai_projects.git $AI_PROJECTS_SERVER_ROOT/dev/ai_projects
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/my-piggy/deploy/update-site.sh
+mkdir -p /path/to/server-root/dev && git clone https://github.com/rickphobia/ai_projects.git /path/to/server-root/dev/ai_projects
+cd /path/to/server-root/dev/ai_projects/projects/my-piggy && deploy/update-site.sh
 ```
 
 The first run downloads the Godot export templates (1.3 GB) while building the image, so it takes a few minutes. Later runs reuse the image.
@@ -99,7 +99,7 @@ A `404` means nginx maps `/ai-projects/` somewhere other than `$AI_PROJECTS_SERV
 `index.html` and `index.pck` keep their names on every deploy, so without a `Cache-Control` header a browser may keep showing the previous build. `deploy/nginx.conf` makes browsers check with the server on each visit (a cheap 304 when nothing changed). Install it into the home server's nginx drop-box, check it, and reload:
 
 ```bash
-cp projects/my-piggy/deploy/nginx.conf $AI_PROJECTS_SERVER_ROOT/nginx/projects/my-piggy.conf
+cp projects/my-piggy/deploy/nginx.conf /path/to/server-root/nginx/projects/my-piggy.conf
 docker exec portfolio-nginx nginx -t && docker exec portfolio-nginx nginx -s reload
 curl -sI https://rickphobia.com/ai-projects/my-piggy/index.pck | grep -i cache-control   # no-cache
 ```
@@ -120,17 +120,17 @@ Check it: run `curl -I https://rickphobia.com/ai-projects/my-piggy/index.wasm` t
 ### Update
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/my-piggy/deploy/update-site.sh
+cd /path/to/server-root/dev/ai_projects/projects/my-piggy && deploy/update-site.sh
 ```
 
-To rebuild even though `main` hasn't changed: `MY_PIGGY_FORCE=1 $AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/my-piggy/deploy/update-site.sh`.
+To rebuild even though `main` hasn't changed: `cd /path/to/server-root/dev/ai_projects/projects/my-piggy && MY_PIGGY_FORCE=1 deploy/update-site.sh`.
 
 Settings (all optional, shown with defaults in `.env.example`) are environment variables: `MY_PIGGY_REPO_URL`, `MY_PIGGY_BRANCH`, `MY_PIGGY_SRC_DIR`, `MY_PIGGY_SITE_ROOT`, `MY_PIGGY_SITE_SUBPATH`, `MY_PIGGY_FORCE`. The scripts do not read `.env`. The Godot version comes from `scripts/godot-pin.env`, the same pin CI uses.
 
 ### Roll back
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/my-piggy/deploy/rollback.sh
+cd /path/to/server-root/dev/ai_projects/projects/my-piggy && deploy/rollback.sh
 ```
 
 Swaps `my-piggy` and `my-piggy.previous`. Run it again to undo. The next `update-site.sh` run puts the latest `main` back, so fix `main` first.
@@ -139,7 +139,7 @@ Swaps `my-piggy` and `my-piggy.previous`. Run it again to undo. The next `update
 
 ```bash
 curl -I https://rickphobia.com/ai-projects/my-piggy/   # expect HTTP 200
-cat $AI_PROJECTS_SERVER_ROOT/dev/my-piggy.deployed-commit            # the commit that is live
+cat /path/to/server-root/dev/my-piggy.deployed-commit            # the commit that is live
 ```
 
 Then open the URL, click the title screen and walk around.

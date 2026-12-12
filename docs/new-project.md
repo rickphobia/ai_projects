@@ -29,7 +29,7 @@ projects/<name>/
 
 Web projects are hosted by the owner's own nginx on a home server, each under `/ai-projects/<name>/` on the public site. GitHub can't reach the server, so the server pulls: `deploy/update-site.sh` builds `main` and swaps it in, so a fix reaches the site by merging the PR, then running that script on the server.
 
-Web projects that go on the home server also get `deploy/update-site.sh` and `deploy/rollback.sh`; copy the pattern from `projects/pawn-swarm/deploy/` and its README "Deploy" section. Their scripts take the server's paths from `AI_PROJECTS_SERVER_ROOT`, never a path written into the repo, which is public (see "Server settings and personal notes" in the root README). Also add the project to `web_projects` and `build_web` in `scripts/try-pr.sh`, or its PRs get no preview on the home server (see "Previews on the home server" in `docs/workflow.md`).
+Web projects that go on the home server also get `deploy/update-site.sh` and `deploy/rollback.sh`; copy the pattern from `projects/pawn-swarm/deploy/` and its README "Deploy" section, including an unchanged copy of `deploy/server-env.sh`. Their scripts take the server's paths from `AI_PROJECTS_SERVER_ROOT`, read and checked by that file, never a path written into the repo, which is public (see "Server settings and personal notes" in the root README). Also add the project to `web_projects` and `build_web` in `scripts/try-pr.sh`, or its PRs get no preview on the home server (see "Previews on the home server" in `docs/workflow.md`).
 
 ## Steps
 

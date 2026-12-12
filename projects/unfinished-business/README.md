@@ -52,7 +52,7 @@ CI (`.github/workflows/unfinished-business.yml`) runs `npm run check`, `npm run 
 
 The page is a static site, served at `https://rickphobia.com/ai-projects/unfinished-business/` by nginx in Docker on the home server, with `$AI_PROJECTS_SERVER_ROOT/html` as the site root. GitHub can't reach the home network, so the server pulls: you run one script there.
 
-Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message naming it when it's missing (see "Server settings" in the root README). The paths below use it.
+Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message when it's missing or isn't an absolute path to an existing folder (see "Server settings" in the root README). The commands below write that folder as `/path/to/server-root`; put yours in its place. Run the deploy scripts from the project's folder in the deploy checkout, as shown, so they read and check the setting themselves.
 
 `deploy/update-site.sh` fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, builds in a pinned `node` Docker image (no Node install needed on the server), copies the result to `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/unfinished-business.new`, then renames it into place. The old build stays as `unfinished-business.previous`. If any step fails, the script exits non-zero, names the step, and the live site stays as it was. If `main` hasn't moved since the last deploy, it does nothing.
 
@@ -61,7 +61,7 @@ Where things live on the server isn't in this public repo: the scripts read `AI_
 Needs `git`, `docker` (your user can run it without sudo) and `flock` (part of `util-linux`, already on Ubuntu). The checkout in `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects` is shared with the other web projects; clone it only if it isn't there yet.
 
 ```bash
-mkdir -p $AI_PROJECTS_SERVER_ROOT/dev && git clone https://github.com/rickphobia/ai_projects.git $AI_PROJECTS_SERVER_ROOT/dev/ai_projects
+mkdir -p /path/to/server-root/dev && git clone https://github.com/rickphobia/ai_projects.git /path/to/server-root/dev/ai_projects
 ```
 
 No nginx change is needed: `/ai-projects/` is already served from `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/` (see pawn-swarm's README, "Deploy").
@@ -69,17 +69,17 @@ No nginx change is needed: `/ai-projects/` is already served from `$AI_PROJECTS_
 ### Update
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/unfinished-business/deploy/update-site.sh
+cd /path/to/server-root/dev/ai_projects/projects/unfinished-business && deploy/update-site.sh
 ```
 
-To rebuild even though `main` hasn't changed: `UNFINISHED_BUSINESS_FORCE=1 $AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/unfinished-business/deploy/update-site.sh`.
+To rebuild even though `main` hasn't changed: `cd /path/to/server-root/dev/ai_projects/projects/unfinished-business && UNFINISHED_BUSINESS_FORCE=1 deploy/update-site.sh`.
 
 Settings (all optional, shown with defaults in `.env.example`) are environment variables: `UNFINISHED_BUSINESS_REPO_URL`, `UNFINISHED_BUSINESS_BRANCH`, `UNFINISHED_BUSINESS_SRC_DIR`, `UNFINISHED_BUSINESS_SITE_ROOT`, `UNFINISHED_BUSINESS_SITE_SUBPATH`, `UNFINISHED_BUSINESS_NODE_IMAGE`, `UNFINISHED_BUSINESS_FORCE`. The scripts do not read `.env`.
 
 ### Roll back
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/unfinished-business/deploy/rollback.sh
+cd /path/to/server-root/dev/ai_projects/projects/unfinished-business && deploy/rollback.sh
 ```
 
 Swaps `unfinished-business` and `unfinished-business.previous`. Run it again to undo. The next `update-site.sh` run builds the latest `main` again, so fix `main` first.
@@ -88,7 +88,7 @@ Swaps `unfinished-business` and `unfinished-business.previous`. Run it again to 
 
 ```bash
 curl -I https://rickphobia.com/ai-projects/unfinished-business/   # expect HTTP 200
-cat $AI_PROJECTS_SERVER_ROOT/dev/unfinished-business.deployed-commit   # the commit that is live
+cat /path/to/server-root/dev/unfinished-business.deployed-commit   # the commit that is live
 ```
 
 Then open the URL on a phone: a dark page titled "Unfinished Business" with a clock card, 16 dice cards 4 across, and a "Roll 12:00am" button, with no sideways scrolling.

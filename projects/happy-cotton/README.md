@@ -82,7 +82,7 @@ CI (`.github/workflows/happy-cotton.yml`) runs `scripts/check.sh`, the web expor
 
 The game is a static site, served at `https://rickphobia.com/ai-projects/happy-cotton/` by nginx in Docker on the home server, with `$AI_PROJECTS_SERVER_ROOT/html` as the site root. GitHub can't reach the home network, so the server pulls: you run one script there.
 
-Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message naming it when it's missing (see "Server settings" in the root README). The paths below use it.
+Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message when it's missing or isn't an absolute path to an existing folder (see "Server settings" in the root README). The commands below write that folder as `/path/to/server-root`; put yours in its place. Run the deploy scripts from the project's folder in the deploy checkout, as shown, so they read and check the setting themselves.
 
 `deploy/update-site.sh` fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, builds the `happy-cotton-godot:<version>` Docker image from `deploy/Dockerfile` (a digest-pinned Ubuntu plus the Godot and web templates pinned in `scripts/godot-pin.env`, checksum-verified; no Godot install needed on the server), writes `version.txt` (short commit and date), exports the web build in that image, copies it to `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/happy-cotton.new`, then renames it into place. The old build stays as `happy-cotton.previous`. If any step fails, the script exits non-zero, names the step, and the live site stays as it was. If `main` hasn't moved since the last deploy, it does nothing.
 
@@ -108,17 +108,17 @@ If the page is `404`, fix nginx's `root`/`location` for `/ai-projects/`; if the 
 ### Update
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/happy-cotton/deploy/update-site.sh
+cd /path/to/server-root/dev/ai_projects/projects/happy-cotton && deploy/update-site.sh
 ```
 
-To rebuild even though `main` hasn't changed: `HAPPY_COTTON_FORCE=1 $AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/happy-cotton/deploy/update-site.sh`.
+To rebuild even though `main` hasn't changed: `cd /path/to/server-root/dev/ai_projects/projects/happy-cotton && HAPPY_COTTON_FORCE=1 deploy/update-site.sh`.
 
 Settings (all optional, shown with defaults in `.env.example`) are environment variables: `HAPPY_COTTON_REPO_URL`, `HAPPY_COTTON_BRANCH`, `HAPPY_COTTON_SRC_DIR`, `HAPPY_COTTON_SITE_ROOT`, `HAPPY_COTTON_SITE_SUBPATH`, `HAPPY_COTTON_FORCE`. The scripts do not read `.env`.
 
 ### Roll back
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/happy-cotton/deploy/rollback.sh
+cd /path/to/server-root/dev/ai_projects/projects/happy-cotton && deploy/rollback.sh
 ```
 
 Swaps `happy-cotton` and `happy-cotton.previous`. Run it again to undo. The next `update-site.sh` run puts the latest `main` back, so fix `main` before running it.
@@ -127,7 +127,7 @@ Swaps `happy-cotton` and `happy-cotton.previous`. Run it again to undo. The next
 
 ```bash
 curl -I https://rickphobia.com/ai-projects/happy-cotton/   # expect HTTP 200
-cat $AI_PROJECTS_SERVER_ROOT/dev/happy-cotton.deployed-commit            # the commit that is live
+cat /path/to/server-root/dev/happy-cotton.deployed-commit            # the commit that is live
 ```
 
 Then open the URL: the loading bar fills, then the field shows. The browser console's first game line is `[info] game started version="<commit> <date>"`.

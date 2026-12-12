@@ -57,7 +57,7 @@ claude -w pawn-swarm-16    # worktree in .claude/worktrees/pawn-swarm-16, on its
 
 This repo is public, so the server's own names and paths stay out of it.
 
-- **Server settings.** The web projects' `deploy/*.sh` scripts read where things live on the server from the environment or from `~/.config/ai_projects/server.env` (`KEY=value` lines, not in git); a variable already set in the environment wins. They stop with a message naming what's missing.
+- **Server settings.** The web projects' `deploy/*.sh` scripts read where things live on the server from the environment or from `~/.config/ai_projects/server.env` (`KEY=value` lines, not in git); a variable already set in the environment wins. The file is read, never sourced. Each project's `deploy/server-env.sh` does the reading (an identical copy per project, since projects share no code; `scripts/tests/server-env.test.sh` checks the copies match and tests them). It accepts only blank lines, whole-line comments and the two keys below, each value bare or in one matched pair of quotes, and a root that is an absolute path to an existing folder (not `/`, no `.` or `..` part). Anything else, or a missing setting, stops the script with a message before it touches a file or Docker. Run a deploy script from its project folder in the deploy checkout (`cd /path/to/server-root/dev/ai_projects/projects/<name> && deploy/update-site.sh`), not by a path built from the variable.
 
   ```bash
   # ~/.config/ai_projects/server.env: comments on their own lines only, no quotes needed.

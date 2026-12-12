@@ -108,7 +108,7 @@ docs/                spec, tickets, decisions
 
 The game is a static site, served at `https://rickphobia.com/ai-projects/ascii-sky/` by nginx in Docker on the home server, with `$AI_PROJECTS_SERVER_ROOT/html` as the site root. GitHub can't reach the home network, so the server pulls: you run one script there.
 
-Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message naming it when it's missing (see "Server settings" in the root README). The paths below use it.
+Where things live on the server isn't in this public repo: the scripts read `AI_PROJECTS_SERVER_ROOT` (the folder holding the site root `html/` and the deploy checkout `dev/ai_projects`) from the environment or from `~/.config/ai_projects/server.env`, and stop with a message when it's missing or isn't an absolute path to an existing folder (see "Server settings" in the root README). The commands below write that folder as `/path/to/server-root`; put yours in its place. Run the deploy scripts from the project's folder in the deploy checkout, as shown, so they read and check the setting themselves.
 
 `deploy/update-site.sh` fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects`, builds in a pinned `node` Docker image (no Node install needed on the server), copies the result to `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/ascii-sky.new`, then renames it into place. The old build stays as `ascii-sky.previous`. If any step fails, the script exits non-zero, names the step, and the live site stays as it was. If `main` hasn't moved since the last deploy, it does nothing.
 
@@ -117,8 +117,8 @@ Where things live on the server isn't in this public repo: the scripts read `AI_
 Needs `git`, `docker` (your user can run it without sudo) and `flock` (part of `util-linux`, already on Ubuntu). The clone is shared with the other projects, so skip it if `$AI_PROJECTS_SERVER_ROOT/dev/ai_projects` exists.
 
 ```bash
-mkdir -p $AI_PROJECTS_SERVER_ROOT/dev && git clone https://github.com/rickphobia/ai_projects.git $AI_PROJECTS_SERVER_ROOT/dev/ai_projects
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/ascii-sky/deploy/update-site.sh
+mkdir -p /path/to/server-root/dev && git clone https://github.com/rickphobia/ai_projects.git /path/to/server-root/dev/ai_projects
+cd /path/to/server-root/dev/ai_projects/projects/ascii-sky && deploy/update-site.sh
 ```
 
 No nginx change is needed: `/ai-projects/` is already served from `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/` (see pawn-swarm's README).
@@ -126,17 +126,17 @@ No nginx change is needed: `/ai-projects/` is already served from `$AI_PROJECTS_
 ### Update
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/ascii-sky/deploy/update-site.sh
+cd /path/to/server-root/dev/ai_projects/projects/ascii-sky && deploy/update-site.sh
 ```
 
-To rebuild even though `main` hasn't changed: `ASCII_SKY_FORCE=1 $AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/ascii-sky/deploy/update-site.sh`.
+To rebuild even though `main` hasn't changed: `cd /path/to/server-root/dev/ai_projects/projects/ascii-sky && ASCII_SKY_FORCE=1 deploy/update-site.sh`.
 
 Settings (all optional, shown with defaults in `.env.example`) are environment variables: `ASCII_SKY_REPO_URL`, `ASCII_SKY_BRANCH`, `ASCII_SKY_SRC_DIR`, `ASCII_SKY_SITE_ROOT`, `ASCII_SKY_SITE_SUBPATH`, `ASCII_SKY_NODE_IMAGE`, `ASCII_SKY_FORCE`. The scripts do not read `.env`.
 
 ### Roll back
 
 ```bash
-$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/ascii-sky/deploy/rollback.sh
+cd /path/to/server-root/dev/ai_projects/projects/ascii-sky && deploy/rollback.sh
 ```
 
 Swaps `ascii-sky` and `ascii-sky.previous`. Run it again to undo. The next `update-site.sh` run puts the latest `main` back.
@@ -145,7 +145,7 @@ Swaps `ascii-sky` and `ascii-sky.previous`. Run it again to undo. The next `upda
 
 ```bash
 curl -I https://rickphobia.com/ai-projects/ascii-sky/   # expect HTTP 200
-cat $AI_PROJECTS_SERVER_ROOT/dev/ascii-sky.deployed-commit            # the commit that is live
+cat /path/to/server-root/dev/ascii-sky.deployed-commit            # the commit that is live
 ```
 
 Then open the URL: the console's start-up line shows the same commit.
