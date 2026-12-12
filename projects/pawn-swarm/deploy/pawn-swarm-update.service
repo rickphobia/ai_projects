@@ -5,8 +5,9 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-# %h is the home folder of the user running the unit. server.env sets AI_PROJECTS_SERVER_ROOT, the
-# folder holding the deploy checkout (dev/ai_projects); see "Deploy" in the README.
-EnvironmentFile=%h/.config/ai_projects/server.env
-ExecStart=/bin/bash -c 'exec "$AI_PROJECTS_SERVER_ROOT/dev/ai_projects/projects/pawn-swarm/deploy/update-site.sh"'
+# Install fills in the deploy checkout's real path (see "Update every 15 minutes" in the README).
+# The path is fixed, never built from a variable, so a missing setting can't send it anywhere else;
+# until it is filled in, systemd can't find the script and runs nothing. update-site.sh reads and
+# checks the server settings itself, from ~/.config/ai_projects/server.env.
+ExecStart=/path/to/deploy-checkout/projects/pawn-swarm/deploy/update-site.sh
 # Add Environment=PAWN_SWARM_... lines here if you changed a default.
