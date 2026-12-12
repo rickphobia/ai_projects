@@ -8,15 +8,15 @@ Experienced engineers all land on the same loop: **spec → plan → build in sm
 
 | # | Step | You type | What you get |
 |---|------|----------|--------------|
-| 1 | Start a session on `main`: in the cloud (claude.ai/code), or on the Beelink in `~/homelab/code/ai_projects` | "New project: `pdf-summarizer`" (or "work on `projects/pdf-summarizer`") | Claude knows which folder it owns |
+| 1 | Start a session on `main`: in the cloud (claude.ai/code), or on the home server in your checkout of the repo | "New project: `pdf-summarizer`" (or "work on `projects/pdf-summarizer`") | Claude knows which folder it owns |
 | 2 | Describe it | What you want and what the finished product looks like | — |
 | 3 | Get grilled | `/grill-with-docs` | Rounds of questions in Claude Code's question picker, your recommended answer first. Builds `GLOSSARY.md` and decision records as you go |
 | 4 | Write the spec | `/to-spec` | `docs/spec.md`. **Read it.** |
 | 5 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
 | 6 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
 | 7 | Build in parallel | `scripts/next-tickets.sh <name>`: one background session per ticket that can start now | One PR per ticket |
-| 8 | Review and merge | Try the PR: its `▶ Try this version` link, or on the Beelink `pr-list` (see "Previews on the Beelink"), skim the diff, check its `Review:` line, then merge. GitHub only allows it once `ci-gate` is green | Tickets marked `done` on `main` |
-| 9 | Deploy | On the Beelink: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
+| 8 | Review and merge | Try the PR: its `▶ Try this version` link, or on the home server `pr-list` (see "Previews on the home server"), skim the diff, check its `Review:` line, then merge. GitHub only allows it once `ci-gate` is green | Tickets marked `done` on `main` |
+| 9 | Deploy | On the home server: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
 | 10 | Repeat 7–9 | Tell your main session "merged": it **first** runs `scripts/stop-merged.sh <name>` (stops the finished sessions), then `scripts/next-tickets.sh <name>` again | — |
 
 New feature on an existing project: start again at step 2 — `/to-spec` writes `docs/specs/<feature>.md` and `/to-tickets` continues the numbering.
@@ -27,13 +27,13 @@ Bug: `/diagnosing-bugs`. It builds a failing check first, then fixes.
 
 - Only run tickets in parallel when all their blockers are `done` **and** their **Touches** don't overlap. Two sessions editing the same area is like two painters on the same wall.
 - Each parallel ticket gets its own fresh session, branch and PR. Two small tickets of the same kind can share one session to save its start-up cost.
-- **On the Beelink, each parallel session needs its own worktree.** Cloud sessions each get their own clone; local sessions share `~/homelab/code/ai_projects` and would switch branches under each other. Start the extra ones from the repo root with `claude -w <project>-<NN>`: a worktree under `.claude/worktrees/`, on its own branch from `origin/main`, removed when you exit if it has nothing unsaved.
+- **On the home server, each parallel session needs its own worktree.** Cloud sessions each get their own clone; local sessions share one checkout and would switch branches under each other. Start the extra ones from the repo root with `claude -w <project>-<NN>`: a worktree under `.claude/worktrees/`, on its own branch from `origin/main`, removed when you exit if it has nothing unsaved.
 - Each ticket's session watches its own PR until it is green and mergeable: it fixes merge conflicts (by merging `main` in) and failing CI by itself, so a PR only waits on you once it is green. A local session runs `gh pr checks --watch` (one command, not an event stream), tells you it is ready, and stops (reopen it with `claude --resume` to answer comments). A cloud session keeps watching until merge and answers review comments only for a big change; for a small one it opens the PR and stops, and you resume it if CI fails. You still review and merge.
 - Merge one PR at a time; merging one can make the next conflict, and its session then fixes that.
 
 ## Starting tickets with `scripts/next-tickets.sh`
 
-On the Beelink, from `~/homelab/code/ai_projects` (any branch):
+On the home server, from your checkout of the repo (any branch):
 
 ```bash
 scripts/next-tickets.sh my-piggy --dry-run   # show the plan, start nothing
@@ -47,7 +47,7 @@ It reads the tickets from `origin/main` and starts a ticket when:
 - nobody is working on it: no `<project>/<NN>-…` branch, no open PR, no running session named `<project>-<NN>`;
 - none of its **Touches** areas is taken by a running or starting ticket.
 
-Limits keep the Beelink usable (4 cores, 15 GB):
+Limits keep the home server usable (4 cores, 15 GB):
 
 - At most 3 ticket sessions run at once across all projects (`NEXT_TICKETS_MAX_SESSIONS` changes that).
 - A project can set its own limit in `docs/tickets/.max-parallel`. RickNotes sets 1: each Android build takes 2–4 GB and most of the CPU, and two at once beside web tickets fill the swap.
@@ -62,15 +62,15 @@ Each one runs as `claude --bg` with Opus 5.5 in auto permission mode, at the tic
 
 **Merging without you.** `scripts/after-merge.sh automerge on <project>` (`off` undoes it, `status` lists them) makes each pass first run `scripts/auto-merge.sh` for those projects. It merges a ticket PR (branch `<project>/<NN>-…`) once it isn't a draft, `ci-gate` is green and it has no merge conflict, at the exact commit whose checks passed, and pushes "PR #N merged by itself" to your phone. Spec, docs and repo PRs are never auto-merged. The repo is public, so it also requires the PR to come from a branch of this repo (not a fork), opened by an allowed author, with every changed file (and every file it renames from) inside `projects/<project>/`; a PR it can't read all of that for, such as one with 100 or more files (gh lists at most 100), is left for you. The allowed authors are the account `gh` is signed in as, unless `ALLOWED_PR_AUTHORS` (logins separated by spaces or commas) says otherwise; if neither gives a login, nothing merges and the log says why. If such a ticket PR gets a merge conflict (another ticket merged first and its session has stopped), the same pass runs `scripts/fix-conflicts.sh`: it starts a session under the ticket's name that merges `main` in, runs the checks and pushes, once per PR head commit; an idle or blocked ticket session holding that name is stopped first. If that session can't resolve it, the `pr-alerts.sh` conflict alert is your cue. The same pass then stops the merged session and starts the tickets it unblocked. You don't review those PRs before they merge; the site still changes only when you run the project's `deploy/update-site.sh`. It runs main's latest copies of both scripts, never the root checkout's, and uses no Claude itself; each ticket it starts is a normal session that costs tokens. A paused ticket (a branch but no running session) is never restarted by it. Log: `journalctl --user -u ai-projects-after-merge --since today`.
 
-**Hearing when a PR needs you.** Each pass also runs `scripts/pr-alerts.sh`, which pushes one notification to your phone per ticket PR head commit: when it's ready (`ci-gate` green, no merge conflict, with its `▶ Try this version` link as a button), when `ci-gate` fails, and when it gets a merge conflict (its session has stopped by then, so ask a session to merge `main` in). A background ticket session can't do this itself: only a Remote Control session can reach the phone. It sends to an [ntfy](https://ntfy.sh) topic, a free push app. Set it up once: run `scripts/pr-alerts.sh setup` on the Beelink, which makes a long random topic in `~/.config/ai-projects/ntfy-url` (not in the repo, which is public; anyone who knows the topic can read it), then install the ntfy app on the phone, subscribe to that topic, and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log. After a change to `after-merge.sh` itself, run `scripts/after-merge.sh install` again: the timer runs an installed copy of it (the other five scripts it fetches from `main` on every pass).
+**Hearing when a PR needs you.** Each pass also runs `scripts/pr-alerts.sh`, which pushes one notification to your phone per ticket PR head commit: when it's ready (`ci-gate` green, no merge conflict, with its `▶ Try this version` link as a button), when `ci-gate` fails, and when it gets a merge conflict (its session has stopped by then, so ask a session to merge `main` in). A background ticket session can't do this itself: only a Remote Control session can reach the phone. It sends to an [ntfy](https://ntfy.sh) topic, a free push app. Set it up once: run `scripts/pr-alerts.sh setup` on the home server, which makes a long random topic in `~/.config/ai-projects/ntfy-url` (not in the repo, which is public; anyone who knows the topic can read it), then install the ntfy app on the phone, subscribe to that topic, and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log. After a change to `after-merge.sh` itself, run `scripts/after-merge.sh install` again: the timer runs an installed copy of it (the other five scripts it fetches from `main` on every pass).
 
 **Cost.** A background session costs the same as opening a new session by hand: same model, same prompt caching, same start-up read of `AGENTS.md` and the ticket. Running three at once spends the same tokens sooner; it doesn't add any. Two things do add cost: a session left waiting for more than an hour loses its cache, so answer within the hour; and auto mode's safety check on risky actions uses a little extra.
 
-## Previews on the Beelink
+## Previews on the home server
 
 RickNotes (Android) gets a Preview APK from CI instead of a link.
 
-Some builds (my-piggy's) are too big for an Artifact link, so the Beelink serves the PRs of every web project in `scripts/try-pr.sh` itself. `scripts/previews.sh install` (once) starts a systemd user timer that, every minute, builds each such open PR whose `ci-gate` is green, comes from a branch of this repo (not a fork), was opened by an allowed author (as for auto-merge above: the account `gh` is signed in as, or `ALLOWED_PR_AUTHORS`) and changes files inside one `projects/<project>/` folder only (a PR whose file list gh can't give in full is not built; `list` says why), and serves it at `https://beelink-mini-s.taildfbd18.ts.net:<9000 + PR number>/` (PR 41 → port 9041). Browsers only run a Godot build over HTTPS or on localhost, so it goes through Tailscale HTTPS: open it on a device signed in to your tailnet. Setup once: `sudo tailscale set --operator=$USER`, so the scripts can add the HTTPS ports without sudo. Without that, a preview only opens on the Beelink itself (`http://localhost:<port>/`). Once a preview answers (usually within a minute of `ci-gate` going green), the timer writes its link into the PR body as the `▶ Try this version:` line, replacing whatever `▶` line the session wrote (an Artifact link or the "No Artifact preview" placeholder), so the link is on the PR itself. An rss-news preview signs in with the password `preview`. A new push is rebuilt once it is green; a merged or closed PR's preview stops and its worktree is removed. It runs only scripts, no Claude, so it costs no tokens.
+Some builds (my-piggy's) are too big for an Artifact link, so the home server serves the PRs of every web project in `scripts/try-pr.sh` itself. `scripts/previews.sh install` (once) starts a systemd user timer that, every minute, builds each such open PR whose `ci-gate` is green, comes from a branch of this repo (not a fork), was opened by an allowed author (as for auto-merge above: the account `gh` is signed in as, or `ALLOWED_PR_AUTHORS`) and changes files inside one `projects/<project>/` folder only (a PR whose file list gh can't give in full is not built; `list` says why), and serves it at `https://<server>.<tailnet>.ts.net:<9000 + PR number>/` (the server's Tailscale HTTPS name, which the scripts read from `tailscale status`) (PR 41 → port 9041). Browsers only run a Godot build over HTTPS or on localhost, so it goes through Tailscale HTTPS: open it on a device signed in to your tailnet. Setup once: `sudo tailscale set --operator=$USER`, so the scripts can add the HTTPS ports without sudo. Without that, a preview only opens on the home server itself (`http://localhost:<port>/`). Once a preview answers (usually within a minute of `ci-gate` going green), the timer writes its link into the PR body as the `▶ Try this version:` line, replacing whatever `▶` line the session wrote (an Artifact link or the "No Artifact preview" placeholder), so the link is on the PR itself. An rss-news preview signs in with the password `preview`. A new push is rebuilt once it is green; a merged or closed PR's preview stops and its worktree is removed. It runs only scripts, no Claude, so it costs no tokens.
 
 ```bash
 scripts/previews.sh list     # open PRs, ci-gate result, preview link (shell function: pr-list)
@@ -78,7 +78,7 @@ scripts/previews.sh stop 41  # stop PR 41's preview until its next push (shell f
 scripts/try-pr.sh 41         # build and serve one PR by hand on port 8000, Ctrl+C to stop
 ```
 
-A failed build shows in `list` with its log command (`journalctl --user -u try-pr-41`). `scripts/previews.sh uninstall` turns it all off. The timer runs while your user is logged in on the Beelink; to keep it running with nobody logged in, run `sudo loginctl enable-linger $USER` once.
+A failed build shows in `list` with its log command (`journalctl --user -u try-pr-41`). `scripts/previews.sh uninstall` turns it all off. The timer runs while your user is logged in on the home server; to keep it running with nobody logged in, run `sudo loginctl enable-linger $USER` once.
 
 ## What protects `main`
 

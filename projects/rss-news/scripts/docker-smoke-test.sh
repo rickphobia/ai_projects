@@ -10,7 +10,7 @@ container=rss-news-smoke-test-$$
 port=${SMOKE_TEST_PORT:-18001}
 base="http://127.0.0.1:$port/ai-projects/rss-news"
 data_mount=/app/data
-# The spec's budget for the whole container on the Beelink.
+# The spec's budget for the whole container on the home server.
 memory_limit_mb=300
 # Dummy sign-in settings: the hash of "smoke-test-password" at a cheap scrypt cost.
 password_hash='scrypt:1024:8:1:Z9WoarkUVoyaavJVR0X6dA:4irJ3FUPtkdh7tXovAesrXBpg9esvbpvgNV23aSyAhU'

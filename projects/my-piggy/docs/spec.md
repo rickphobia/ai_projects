@@ -177,7 +177,7 @@ Godot adapters (thin, smoke-tested):
 
 ### Deploy
 
-- Same model as `pawn-swarm`: a script in the project's deploy folder pulls `main` on the server, exports the web build inside a pinned container that has the pinned Godot version and its export templates, and swaps the result into `~/homelab/html/ai-projects/my-piggy/`. The old build is kept for rollback, and a failed step leaves the live site as it was.
+- Same model as `pawn-swarm`: a script in the project's deploy folder pulls `main` on the server, exports the web build inside a pinned container that has the pinned Godot version and its export templates, and swaps the result into `$AI_PROJECTS_SERVER_ROOT/html/ai-projects/my-piggy/`. The old build is kept for rollback, and a failed step leaves the live site as it was.
 - `.env.example` lists the deploy script's settings, the only environment variables the project reads.
 
 ### CI

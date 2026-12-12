@@ -1,14 +1,9 @@
 name: against-all-tod
 
 on:
-  push:
-    paths:
-      - "projects/against-all-tod/**"
-      - ".github/workflows/against-all-tod.yml"
-  pull_request:
-    paths:
-      - "projects/against-all-tod/**"
-      - ".github/workflows/against-all-tod.yml"
+  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, restore the push
+  # and pull_request triggers from git history.
+  workflow_dispatch:
 
 permissions:
   contents: read

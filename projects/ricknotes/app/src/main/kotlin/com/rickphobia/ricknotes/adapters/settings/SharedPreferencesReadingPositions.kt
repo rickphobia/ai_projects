@@ -31,6 +31,10 @@ class SharedPreferencesReadingPositions(
         preferences.edit { putString(documentPath, position.encode()) }
     }
 
+    override fun delete(documentPath: String) {
+        preferences.edit { remove(documentPath) }
+    }
+
     companion object {
         private const val FILE_NAME = "reading_positions"
 

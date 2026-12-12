@@ -60,6 +60,8 @@ internal class TabPositions(
         }
     }
 
+    override fun delete(documentPath: String) = documents.delete(documentPath)
+
     private fun tabIndex(layout: Layout): Int? =
         layout.panes
             .getOrNull(pane)

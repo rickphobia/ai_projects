@@ -105,3 +105,11 @@ class SnipSaveFailed(
     val fileName: String,
     cause: Exception,
 ) : Exception("couldn't save the Snip $fileName: ${cause.message}", cause)
+
+/**
+ * A `revision_log.json` holding fields this version of the app doesn't know, which a save would
+ * drop: a rename leaves it as it is instead of rewriting it.
+ */
+class RevisionLogUnknownFields(
+    val fileName: String,
+) : Exception("$fileName holds fields this app doesn't know")

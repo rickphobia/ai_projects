@@ -184,6 +184,8 @@ run "owner-login stranger/x" owner-login "" 21
 check "a malformed allow list is refused" "not a GitHub login: 'stranger/x'" "$out"
 
 # From the preview timer: it approved this commit of this project, so try-pr.sh asks GitHub nothing.
+# The list of web projects is empty while they are all parked; the build path is tested with one.
+export TRY_PR_WEB_PROJECTS=pawn-swarm
 run - "" "$checked" 21 --commit "$checked" --project pawn-swarm --port 9021
 check "with an approved commit it is fetched" "git fetch -q origin pull/21/head" "$log"
 refute "... with no gh call at all" "gh " "$log"
@@ -206,6 +208,12 @@ refute "... before fetching" "fetch" "$log"
 run - "" "$checked" 21 --commit "$checked"
 check "an approved commit needs its project" "--commit and --project go together" "$out"
 refute "... before fetching" "fetch" "$log"
+
+unset TRY_PR_WEB_PROJECTS
+out="$("$script" --projects 2>&1)"
+[[ -z $out ]] || { echo "FAIL --projects printed: $out"; failures=$((failures + 1)); }
+run - "" "$checked" 21 --commit "$checked" --project pawn-swarm
+check "a parked project is refused" "can't build project 'pawn-swarm'" "$out"
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"

@@ -32,4 +32,7 @@ interface ReadingPositions {
         documentPath: String,
         position: ReadingPosition,
     )
+
+    /** Forgets [documentPath]'s position, for a Document that is no longer there under that name. */
+    fun delete(documentPath: String)
 }

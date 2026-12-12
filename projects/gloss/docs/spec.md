@@ -176,11 +176,11 @@ One entry point the card and screens use; tests drive it with fakes for every po
 - Reading EPUB files directly when Legado can't serve a chapter (decision 0001's fallback; only if Legado's folder grant problem comes back).
 - Warning about untrusted Wi-Fi from inside Gloss (needs the location permission).
 - A "spoilers OK" switch.
-- Sync, accounts, or a web or desktop version; using Gloss's data from the Beelink.
+- Sync, accounts, or a web or desktop version; using Gloss's data from the home server.
 - Book context from the previous chapter when the Selection is near a chapter's start.
 
 ## Further Notes
 
 - Legado's GitHub repo was emptied in 2026 after legal action, so its web-service API is undocumented; everything Gloss relies on was tested on the owner's phone on 2026-10-23 and is pinned by Seam 2's recorded responses.
 - A local EPUB served "Permission Denial" until the book was opened in Legado; if it comes back, the README should say to re-open the book or re-import the folder in Legado.
-- The owner's phone is reachable from the Beelink over Tailscale at `100.87.90.10:1122` while the Web service and VPN are on, which a session can use to record fresh responses.
+- The owner's phone is reachable from the home server over Tailscale, at its Tailscale address on port 1122 (in `docs/phone.local.md` on the owner's machine, not in this public repo), while the Web service and VPN are on, which a session can use to record fresh responses.

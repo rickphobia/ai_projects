@@ -16,6 +16,8 @@ Tickets are files in the project, not GitHub issues, so they work in every sessi
 
 Work from whatever is already in the conversation context. If the user passes a spec path as an argument, read it in full.
 
+Read `docs/out-of-scope/` before proposing any ticket: don't propose an idea listed there unless you say why its reason no longer holds.
+
 ### 2. Explore the codebase (optional)
 
 If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the vocabulary in `projects/<name>/GLOSSARY.md`, and respect the decision records in `projects/<name>/docs/decisions/`.
@@ -32,6 +34,7 @@ Break the work into **tracer bullet** tickets.
 - A completed slice is demoable or verifiable on its own
 - Each slice is sized to fit in a single fresh context window, and small enough to review: aim for a PR of about 500 changed lines of hand-written code or less (lock files, generated files, vendored code and binary assets don't count). Split a slice that would be bigger.
 - Any prefactoring should be done first
+- Each new ticket names the real failure it fixes: something that went wrong in a real session or on the real device. A ticket with no such failure behind it is not proposed (a new feature the user asked for counts as its own reason)
 - **For a new project, ticket 01 is always the walking skeleton:** the project installs, runs, has one passing test, and lint, type checks and CI are green. Every other ticket is blocked by it.
 
 </vertical-slice-rules>
@@ -85,7 +88,7 @@ Commit the ticket files on their own (`<name>: Add tickets for <feature>`), toge
 - [ ] Acceptance criterion 1
 - [ ] Acceptance criterion 2
 
-**Owner steps:** only if there are any, e.g. "run `deploy/update-site.sh` on the Beelink". Leave the line out otherwise.
+**Owner steps:** only if there are any, e.g. "run `deploy/update-site.sh` on the home server". Leave the line out otherwise.
 
 </ticket-template>
 
