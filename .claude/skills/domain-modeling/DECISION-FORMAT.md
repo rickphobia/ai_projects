@@ -20,9 +20,12 @@ That's it. A decision record can be a single paragraph. The value is in recordin
 
 Only include these when they add genuine value. Most records won't need them.
 
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by NNNN`): useful when decisions are revisited
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
+
+## When a decision changes
+
+The code says _what_ the project does and stays the source of truth for it; a decision record adds _why_. When the code moves on from a record, write a new record for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and delete the old record. Git keeps it. Don't mark records "superseded by".
 
 ## Numbering
 
