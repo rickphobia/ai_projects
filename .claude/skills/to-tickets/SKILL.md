@@ -85,7 +85,7 @@ Commit the ticket files on their own (`<name>: Add tickets for <feature>`), toge
 - [ ] Acceptance criterion 1
 - [ ] Acceptance criterion 2
 
-**Owner steps:** only if there are any, e.g. "run `deploy/update-site.sh` on the Beelink". Leave the line out otherwise.
+**Owner steps:** only if there are any, e.g. "run `deploy/update-site.sh` on the home server". Leave the line out otherwise.
 
 </ticket-template>
 
