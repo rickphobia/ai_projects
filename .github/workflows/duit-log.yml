@@ -165,7 +165,9 @@ jobs:
           gh release create "$tag" "${apk[0]}" --prerelease --title "$tag" --target "$HEAD_SHA" \
             --notes "duit-log Preview build $DUITLOG_BUILD_NUMBER for #$PR_NUMBER, from $HEAD_SHA. Not for Obtainium: open the APK on the phone to install it beside duit-log."
           url="https://github.com/$GH_REPO/releases/download/$tag/$(basename "${apk[0]}")"
-          gh pr view "$PR_NUMBER" --json body --jq .body \
+          # Read the body first: piping a failed read would replace the whole body with the link line.
+          body=$(gh pr view "$PR_NUMBER" --json body --jq .body)
+          printf '%s' "$body" \
             | scripts/pr-try-link.sh "duit-log Preview build $DUITLOG_BUILD_NUMBER (APK)" "$url" \
             | gh pr edit "$PR_NUMBER" --body-file -
 
