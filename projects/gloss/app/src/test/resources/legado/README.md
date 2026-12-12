@@ -5,7 +5,7 @@
 **Not yet recorded on the phone.** They are written in the format of Legado's `ReturnData` and `Book` (`{isSuccess, errorMsg, data}`, with the `durChapter*` fields), because the phone was offline on Tailscale when they were made. Replace each with the real reply, recorded with the Web service and Tailscale on:
 
 ```bash
-phone=<the phone's Tailscale address>   # kept in docs/phone.local.md on the owner's machine, not in the repo
+phone="<the phone's Tailscale address>"   # kept in docs/phone.local.md on the owner's machine, not in the repo
 curl -s "http://$phone:1122/getBookshelf" > bookshelf.json
 curl -s "http://$phone:1122/getBookContent?url=<book URL, URL-encoded>&index=<durChapterIndex>" > chapter-local-epub.json
 ```
