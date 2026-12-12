@@ -77,3 +77,4 @@ Only for a project whose job is to inspect software we don't have the source for
 - **Plugins:** `enabledPlugins` in `.claude/settings.json`. ⚠️ Cloud sessions (claude.ai/code) do **not** load plugins from this file; `.mcp.json` and `.claude/skills/` do work there.
 
 Docs: [MCP](https://code.claude.com/docs/en/mcp) · [Skills](https://code.claude.com/docs/en/skills) · [Plugins](https://code.claude.com/docs/en/discover-plugins)
+Test line for AI-09 (do not merge).
