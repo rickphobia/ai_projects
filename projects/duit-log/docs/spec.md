@@ -148,7 +148,7 @@ Each milestone ends in something installable and useful on its own.
 - CI (`name: duit-log`, scoped to the project folder) runs ktlint, detekt, Android lint, the JVM tests and a signed release build. On `main`, when the version name is new, it publishes a GitHub Release `duit-log-v<version>` with the APK; green PRs publish a `duit-log-pr-<N>` prerelease with the Preview APK, deleted when the PR closes. The version code is the CI run number.
 - One release signing key, kept outside the repo with a backup and in CI as a secret, as in RickNotes. Updates must be signed with it or Android refuses them.
 - MIT licence for this project only.
-- Gradle wrapper, version catalog and JDK toolchain pin every tool; a setup script installs the pinned Android SDK so the Beelink and a cloud session can build without Android Studio.
+- Gradle wrapper, version catalog and JDK toolchain pin every tool; a setup script installs the pinned Android SDK so the home server and a cloud session can build without Android Studio.
 
 ### Module layout
 
