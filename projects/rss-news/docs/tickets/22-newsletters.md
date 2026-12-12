@@ -17,4 +17,4 @@
 - [x] Adapter test against a saved newsletter email; API tests cover new and known senders
 - [x] README explains setting up the Gmail app password; `.env.example` updated
 
-**Owner steps:** create the Gmail address and app password, put them in the Beelink secrets file, and subscribe the address to newsletters.
+**Owner steps:** create the Gmail address and app password, put them in the secrets file on the home server, and subscribe the address to newsletters.
