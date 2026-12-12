@@ -11,6 +11,20 @@ max_bytes=6000
 max_line=400
 failures=0
 
+# long_lines <file>: prints "<name>:<line>: <length>" for each line over max_line characters.
+# Characters, not bytes: bash's ${#line} counts characters under a UTF-8 locale (mawk's length()
+# counts bytes, so a line of 201 "é" would wrongly fail). The 201-é self-test below catches a
+# machine without the C.UTF-8 locale.
+long_lines() {
+  local LC_ALL=C.UTF-8 line number=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    number=$((number + 1))
+    if ((${#line} > max_line)); then
+      echo "${1##*/}:$number: ${#line}"
+    fi
+  done <"$1"
+}
+
 # check_rules <dir>: prints what is wrong with <dir>/AGENTS.md and <dir>/CLAUDE.md, exit 1 if anything.
 check_rules() {
   local dir=$1 bad=0 bytes file long
@@ -20,10 +34,9 @@ check_rules() {
     bad=1
   fi
   for file in AGENTS.md CLAUDE.md; do
-    # Measured in bytes (LC_ALL=C), which is never less than the character count.
-    long=$(LC_ALL=C awk -v max="$max_line" 'length($0) > max { print FILENAME ":" FNR ": " length($0) }' "$dir/$file")
+    long=$(long_lines "$dir/$file")
     if [[ -n $long ]]; then
-      echo "lines over $max_line characters: ${long//$dir\//}"
+      echo "lines over $max_line characters: $long"
       bad=1
     fi
   done
@@ -68,6 +81,21 @@ expect fail "CLAUDE.md with a 401-character line" "$dir"
 dir=$(fresh_copy line-at-limit)
 printf '%0400d\n' 0 >"$dir/AGENTS.md"
 expect pass "a 400-character line" "$dir"
+
+# repeat <text> <count>: prints <text> <count> times, then a newline.
+repeat() {
+  local out="" i
+  for ((i = 0; i < $2; i++)); do out+=$1; done
+  printf '%s\n' "$out"
+}
+
+dir=$(fresh_copy multibyte-short)
+repeat 'é' 201 >>"$dir/AGENTS.md"
+expect pass "a line of 201 é (402 bytes, 201 characters)" "$dir"
+
+dir=$(fresh_copy multibyte-long)
+repeat 'é' 401 >>"$dir/AGENTS.md"
+expect fail "a line of 401 é (401 characters)" "$dir"
 
 dir=$(fresh_copy too-big)
 for _ in $(seq 1 100); do printf '%080d\n' 0; done >"$dir/AGENTS.md"
