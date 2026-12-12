@@ -19,6 +19,7 @@ concurrency:
 
 defaults:
   run:
+    shell: bash
     working-directory: projects/pawn-swarm
 
 jobs:
