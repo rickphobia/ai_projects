@@ -1,14 +1,9 @@
 name: ascii-sky
 
 on:
-  push:
-    paths:
-      - "projects/ascii-sky/**"
-      - ".github/workflows/ascii-sky.yml"
-  pull_request:
-    paths:
-      - "projects/ascii-sky/**"
-      - ".github/workflows/ascii-sky.yml"
+  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, restore the push
+  # and pull_request triggers from git history.
+  workflow_dispatch:
 
 permissions:
   contents: read
