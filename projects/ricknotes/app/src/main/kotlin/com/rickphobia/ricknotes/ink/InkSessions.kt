@@ -90,4 +90,15 @@ internal class SaveStatusState(
     override fun versionSkipped(fileName: String) {
         AppLog.d("no Version of $fileName on open: same as the newest")
     }
+
+    override fun changedOnDisk(
+        fileName: String,
+        conflictCopy: String?,
+    ) {
+        if (conflictCopy != null) {
+            AppLog.w("$fileName changed on disk since it was read; kept it as Conflict copy $conflictCopy")
+        } else {
+            AppLog.w("$fileName was deleted on disk since it was read; writing it again")
+        }
+    }
 }

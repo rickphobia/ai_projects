@@ -465,4 +465,32 @@ class RevisionLogSessionTest {
 
         assertFalse(String(Files.readAllBytes(logFile), Charsets.UTF_8).contains("deletedRedStrokes"))
     }
+
+    @Test
+    fun `a log changed on disk between open and save becomes a Conflict copy, and both versions survive`() {
+        val first = open()
+        val kept = first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        first.saveNow()
+        val mine = open()
+        // The sync app brings down a newer log: the same Entry and a Key point added elsewhere.
+        val elsewhere = open()
+        val theirs = elsewhere.addEntry(EntryKind.KEY_POINT, source, Snips(FRONT, BACK))
+        elsewhere.saveNow()
+        val newer = Files.readAllBytes(logFile)
+
+        val added = mine.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        mine.saveNow()
+
+        // Mine keeps the log's name, with every change made in this session.
+        val reopened = open()
+        assertEquals(listOf(kept, added), reopened.entries)
+        // The newer log from disk is kept whole beside it, as a Conflict copy the screen warns about.
+        val copy = reopened.conflictCopies.single()
+        assertArrayEquals(newer, Files.readAllBytes(logFolder.resolve(copy)))
+        assertTrue(copy.startsWith("revision_log.json."))
+        assertEquals(listOf(copy), mine.conflictCopies)
+        assertEquals(SaveStatus.SAVED, mine.status)
+        val copyEntries = RevisionLogCodec.decode(String(newer, Charsets.UTF_8), copy).entries
+        assertEquals(listOf(kept, theirs), copyEntries)
+    }
 }

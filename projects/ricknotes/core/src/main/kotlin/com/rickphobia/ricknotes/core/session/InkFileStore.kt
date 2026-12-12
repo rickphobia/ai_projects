@@ -2,7 +2,6 @@ package com.rickphobia.ricknotes.core.session
 
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 
 /**
@@ -16,14 +15,8 @@ internal class InkFileStore(
     val inkFile: Path = pdf.resolveSibling("${pdf.fileName}$INK_SUFFIX")
     val fileName: String = inkFile.fileName.toString()
 
-    /** The Ink file's text, or null if this Document has none yet. */
-    fun read(): String? =
-        try {
-            // Not Files.readString: Android only has it from API 36.1, and the tablet is on 36.
-            String(Files.readAllBytes(inkFile), Charsets.UTF_8)
-        } catch (_: NoSuchFileException) {
-            null
-        }
+    /** The Ink file's bytes, or null if this Document has none yet, and the file as they were read. */
+    fun read(): FileContents = SeenFile.read(inkFile)
 
     /** What the name of a Conflict copy of the Ink file starts with: the Ink file's name without `.json`. */
     val copyStem: String = fileName.removeSuffix(JSON_EXTENSION)

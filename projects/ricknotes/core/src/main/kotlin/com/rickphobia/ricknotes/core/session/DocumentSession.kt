@@ -34,7 +34,9 @@ sealed interface SessionWarning {
  * beside the PDF, keeps the strokes and Pictures, and saves them through an [AutoSave]: [SAVE_DELAY_MS] after
  * the last change or at once on [saveNow], with a Version of the Ink file on open and, while ink is
  * being added, before the first save at least [VERSION_INTERVAL_MS] after the last one. It may be
- * called from any thread.
+ * called from any thread. A save that finds the Ink file changed on disk since it was read keeps
+ * that file as a Conflict copy, offered with Keep mine and Keep the other on the next open; this
+ * session stays writable, so the pen is never stopped mid-page.
  *
  * It is the one seam for every change to a Document's ink, so its operations stay together even
  * past detekt's function count.
@@ -44,7 +46,7 @@ class DocumentSession private constructor(
     private val store: InkFileStore,
     clock: Clock,
     listener: SaveListener,
-    loaded: InkFile,
+    opened: Opened,
     pdfPageCount: Int,
     val warnings: List<SessionWarning>,
 ) {
@@ -54,8 +56,8 @@ class DocumentSession private constructor(
     private val conflicts = InkConflicts(store, clock)
 
     // Guarded by [lock], like [pendingConflicts]. Replaced only by Keep the other.
-    private var content = loaded
-    private var history = historyOf(loaded)
+    private var content = opened.ink
+    private var history = historyOf(opened.ink)
 
     // The Conflict copies found on open, each dropped once resolved. An unreadable Ink file isn't
     // offered them: it is never written.
@@ -64,9 +66,9 @@ class DocumentSession private constructor(
     private val saving =
         AutoSave(
             store.inkFile,
+            opened.seen,
             clock,
             listener,
-            unreadable,
             snapshot = {
                 InkFile(
                     pageCount,
@@ -256,10 +258,14 @@ class DocumentSession private constructor(
      * @throws ConflictNotResolved if the copy can't be read or moved; the ink stays as it was then.
      */
     fun keepTheOther(): Unit =
-        synchronized(lock) {
-            content = conflicts.keepTheOther(nextConflict())
-            history = historyOf(content)
-            pendingConflicts = pendingConflicts.drop(1)
+        saving.replaceFile {
+            synchronized(lock) {
+                val kept = conflicts.keepTheOther(nextConflict())
+                content = kept.ink
+                history = historyOf(content)
+                pendingConflicts = pendingConflicts.drop(1)
+                kept.seen
+            }
         }
 
     private fun nextConflict(): Path =
@@ -294,6 +300,13 @@ class DocumentSession private constructor(
     /** Saves any changes now, for when the app goes to the background or the Document closes. */
     fun saveNow() = saving.saveNow()
 
+    // What a session starts from: its ink, and the Ink file as read, or null when it couldn't be
+    // read and so is never written.
+    private class Opened(
+        val ink: InkFile,
+        val seen: SeenFile?,
+    )
+
     companion object {
         const val SAVE_DELAY_MS = AutoSave.SAVE_DELAY_MS
         const val RETRY_DELAY_MS = AutoSave.RETRY_DELAY_MS
@@ -313,7 +326,7 @@ class DocumentSession private constructor(
             listener: SaveListener = object : SaveListener {},
         ): DocumentSession {
             val store = InkFileStore(pdf)
-            val loaded =
+            val (contents, loaded) =
                 try {
                     load(store)
                 } catch (e: InkFileDamaged) {
@@ -326,22 +339,21 @@ class DocumentSession private constructor(
                         SessionWarning.PdfPageCountChanged(it.pdfPageCount, pdfPageCount)
                     },
                 )
-            val start = loaded ?: InkFile.empty(pdfPageCount)
+            val start = Opened(loaded ?: InkFile.empty(pdfPageCount), contents.seen)
             return DocumentSession(store, clock, listener, start, pdfPageCount, warnings).also {
                 if (loaded != null) it.saving.takeVersion()
             }
         }
 
-        /** The Ink file's contents, or null if there is none. */
-        private fun load(store: InkFileStore): InkFile? {
-            val fileName = store.fileName
-            val text =
+        /** The Ink file as read, and its ink, or null if there is none. */
+        private fun load(store: InkFileStore): Pair<FileContents, InkFile?> {
+            val contents =
                 try {
                     store.read()
                 } catch (e: IOException) {
-                    throw InkFileDamaged(fileName, "can't read it", e)
+                    throw InkFileDamaged(store.fileName, "can't read it", e)
                 }
-            return text?.let { InkFileCodec.decode(it, fileName) }
+            return contents to contents.bytes?.let { InkFileCodec.decode(String(it, Charsets.UTF_8), store.fileName) }
         }
 
         private fun readOnly(
@@ -354,7 +366,8 @@ class DocumentSession private constructor(
             store,
             clock,
             listener,
-            InkFile.empty(pdfPageCount),
+            // No file seen: it is never written.
+            Opened(InkFile.empty(pdfPageCount), null),
             pdfPageCount,
             listOf(SessionWarning.InkFileUnreadable(error)),
         )

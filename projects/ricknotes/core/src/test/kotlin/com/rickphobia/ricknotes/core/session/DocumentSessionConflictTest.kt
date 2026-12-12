@@ -194,4 +194,39 @@ class DocumentSessionConflictTest {
         // The ticket's guess at FolderSync's naming; see the README's "Sync app" section.
         const val COPY_NAME = "Week 1.pdf.ink (1).json"
     }
+
+    @Test
+    fun `after Keep the other, the next save writes the kept file with no Conflict copy of it`() {
+        conflict()
+        val session = open()
+        session.keepTheOther()
+
+        session.addStroke(stroke("new"))
+        session.saveNow()
+
+        assertEquals(listOf("Week 1.pdf", "Week 1.pdf.ink.json"), files().filter { !it.startsWith(".") })
+        assertEquals(listOf("theirs", "new"), open().strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `an Ink file changed on disk while its Document is open becomes a Conflict copy offered on the next open`() {
+        saveInk("first")
+        val session = open()
+        // The sync app brings down another Ink file while the Document is open.
+        saveInk("theirs")
+        val newer = Files.readAllBytes(inkFile)
+
+        session.addStroke(stroke("mine"))
+        session.saveNow()
+
+        assertEquals(SaveStatus.SAVED, session.status)
+        val reopened = open()
+        assertEquals(listOf("first", "mine"), reopened.strokes.map { it.id.value })
+        val copy = checkNotNull(reopened.conflictCopy)
+        assertTrue(copy.startsWith("Week 1.pdf.ink.json."))
+        assertArrayEquals(newer, Files.readAllBytes(pdf.resolveSibling(copy)))
+        assertTrue(reopened.readOnly)
+        reopened.keepTheOther()
+        assertEquals(listOf("first", "theirs"), reopened.strokes.map { it.id.value })
+    }
 }

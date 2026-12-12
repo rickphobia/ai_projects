@@ -39,6 +39,15 @@ interface SaveListener {
 
     /** No Version was taken on open because the file is the same as its newest Version. */
     fun versionSkipped(fileName: String) {}
+
+    /**
+     * A save found [fileName] changed on disk since the app last read or wrote it, and kept what
+     * was there as [conflictCopy] before writing; null when the file had been deleted.
+     */
+    fun changedOnDisk(
+        fileName: String,
+        conflictCopy: String?,
+    ) {}
 }
 
 /**
@@ -46,8 +55,10 @@ interface SaveListener {
  * log's `revision_log.json`). It saves [SAVE_DELAY_MS] after the last change or at once on
  * [saveNow], tries a failed save again every [RETRY_DELAY_MS] until it works, and writes through
  * [writeSafely] so a failed save leaves the old file whole. Just before a save overwrites the file,
- * it takes a Version of it if the last one is at least [VERSION_INTERVAL_MS] old. A read-only file
- * is never written.
+ * it takes a Version of it if the last one is at least [VERSION_INTERVAL_MS] old. It never writes
+ * over a file that changed on disk since the owner read it ([seen]) or since its own last write:
+ * a [DiskGuard] keeps that file as a Conflict copy first. A file the owner couldn't read (no
+ * [seen]) is read-only and never written.
  *
  * The owner guards its contents with [lock], so changes and saves never interleave, and calls
  * [changed] with it held after each change.
@@ -55,9 +66,9 @@ interface SaveListener {
  */
 internal class AutoSave<T>(
     private val file: Path,
+    seen: SeenFile?,
     private val clock: Clock,
     private val listener: SaveListener,
-    private val readOnly: Boolean,
     private val snapshot: () -> T,
     private val encode: (T) -> ByteArray,
 ) {
@@ -77,6 +88,12 @@ internal class AutoSave<T>(
     // Starts at open, whether or not there was a file to take a Version of. Guarded by [writing].
     private var lastVersionMs = clock.nowMs()
 
+    // Null for a read-only file.
+    private val disk = seen?.let { DiskGuard(file, it) }
+
+    /** The names of the Conflict copies kept by saves, oldest first. */
+    val conflictCopiesKept: List<String> get() = disk?.copiesKept.orEmpty()
+
     val status: SaveStatus get() = synchronized(lock) { currentStatus }
 
     /**
@@ -86,6 +103,18 @@ internal class AutoSave<T>(
      */
     fun takeVersion() {
         if (tryVersion { versions.takeUnlessSame(clock.nowMs()) } == true) listener.versionSkipped(fileName)
+    }
+
+    /**
+     * Runs [replace], which puts another file in place of the file and returns it as now seen,
+     * between saves, so the next save doesn't take it for a change made by the sync app. [replace]
+     * may take [lock], so don't call this with [lock] held.
+     */
+    fun replaceFile(replace: () -> SeenFile) {
+        synchronized(writing) {
+            val now = replace()
+            disk?.replaced(now)
+        }
     }
 
     /** Call with [lock] held, after the owner's contents changed: schedules a save. */
@@ -105,10 +134,10 @@ internal class AutoSave<T>(
     }
 
     private fun save() {
-        if (readOnly) return
+        val disk = disk ?: return
         synchronized(writing) {
             val changes = synchronized(lock) { (snapshot() to revision).takeIf { revision != savedRevision } }
-            changes?.let { (contents, savingRevision) -> write(contents, savingRevision) }
+            changes?.let { (contents, savingRevision) -> write(contents, savingRevision, disk) }
         }
     }
 
@@ -119,13 +148,18 @@ internal class AutoSave<T>(
     private fun write(
         contents: T,
         savingRevision: Long,
+        disk: DiskGuard,
     ) {
         val started = clock.nowMs()
         val bytes =
             try {
+                val encoded = encode(contents)
+                disk.keepChange(started) { copy -> listener.changedOnDisk(fileName, copy) }
                 // A failed Version is retried at the next save.
                 if (started - lastVersionMs >= VERSION_INTERVAL_MS && takeVersion(started)) lastVersionMs = started
-                encode(contents).also { writeSafely(file, it) }
+                writeSafely(file, encoded)
+                disk.wrote(encoded)
+                encoded
             } catch (e: Throwable) {
                 synchronized(lock) {
                     scheduleSave(RETRY_DELAY_MS)

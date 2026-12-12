@@ -81,4 +81,15 @@ private class SaveLog(
     override fun versionFailed(error: VersionFailed) {
         AppLog.w("Revision log Version failed for $courseName", error)
     }
+
+    override fun changedOnDisk(
+        fileName: String,
+        conflictCopy: String?,
+    ) {
+        if (conflictCopy != null) {
+            AppLog.w("$fileName of $courseName changed on disk since it was read; kept it as $conflictCopy")
+        } else {
+            AppLog.w("$fileName of $courseName was deleted on disk since it was read; writing it again")
+        }
+    }
 }
