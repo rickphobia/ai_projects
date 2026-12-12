@@ -60,8 +60,8 @@ class AppStorage<S>(
 
     /**
      * The Document or folder at tree path [from] in [studyFolder] was renamed or moved to [to] in
-     * the app: its Tabs, Recent Documents and the reading positions of the [documents] it carried
-     * follow it.
+     * the app: its Tabs, Recent Documents, the reading positions of the [documents] it carried and
+     * the Revision log Entries from them follow it.
      */
     fun renamed(
         studyFolder: String,
@@ -74,8 +74,12 @@ class AppStorage<S>(
         for (document in documents) {
             val moved = renamedPath(document, from, to)
             val position = readingPositions.load(pdfAt(studyFolder, document).path)
-            if (moved != null && position != null) readingPositions.save(pdfAt(studyFolder, moved).path, position)
+            if (moved != null && position != null) {
+                readingPositions.save(pdfAt(studyFolder, moved).path, position)
+                readingPositions.delete(pdfAt(studyFolder, document).path)
+            }
         }
+        RevisionLogSessions.followRename(File(studyFolder), from, to)
     }
 }
 
@@ -85,7 +89,7 @@ private fun treeEditHooks(
     storage: AppStorage<*>,
     courseFolders: CourseFoldersSetting<*>,
 ) = TreeEditHooks(
-    stillSaving = { pdf -> InkSessions.isOpen(pdf.toFile()) },
+    stillSaving = { file -> InkSessions.isOpen(file.toFile()) || RevisionLogSessions.isSaving(file) },
     followed = { from, to, documents ->
         storage.renamed(studyFolder, from, to, documents)
         courseFolders.renamed(from, to)

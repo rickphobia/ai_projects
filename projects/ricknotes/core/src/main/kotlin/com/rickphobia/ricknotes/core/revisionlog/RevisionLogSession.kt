@@ -10,6 +10,7 @@ import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.SeenFile
 import com.rickphobia.ricknotes.core.session.writeSafely
+import com.rickphobia.ricknotes.core.studyfolder.renamedPath
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -27,7 +28,11 @@ import java.util.UUID
  * thread; the app keeps one per Course folder while a screen uses it, so the log is read again
  * after the sync app had a chance to bring down a newer one. A save that finds the log changed on
  * disk since it was read keeps that file as a Conflict copy and writes this session's log.
+ *
+ * It is the one seam for every change to a log, so its operations stay together even past
+ * detekt's function count.
  */
+@Suppress("TooManyFunctions")
 class RevisionLogSession private constructor(
     private val folder: Path,
     private val clock: Clock,
@@ -188,6 +193,32 @@ class RevisionLogSession private constructor(
             all[index] = all[index].copy(redos = all[index].redos + redo)
             saving.changed()
             return all[index]
+        }
+    }
+
+    /**
+     * The Document or folder at tree path [from] was renamed or moved to [to]: its Entries, and the
+     * red stroke IDs of its deleted ones, follow it. Saved like any change. Returns how many
+     * Entries changed.
+     */
+    fun renamed(
+        from: String,
+        to: String,
+    ): Int {
+        check(!readOnly) { "$LOG_FILE in ${folder.parent.fileName} is open read-only" }
+        synchronized(lock) {
+            var carried = 0
+            all.replaceAll { entry ->
+                val moved = renamedPath(entry.source.documentPath, from, to) ?: return@replaceAll entry
+                carried++
+                entry.copy(source = entry.source.copy(documentPath = moved))
+            }
+            val deletedMoved = deleted.keys.mapNotNull { path -> renamedPath(path, from, to)?.let { path to it } }
+            for ((path, moved) in deletedMoved) {
+                deleted.remove(path)?.let { deleted.getOrPut(moved) { mutableSetOf() }.addAll(it) }
+            }
+            if (carried > 0 || deletedMoved.isNotEmpty()) saving.changed()
+            return carried
         }
     }
 
