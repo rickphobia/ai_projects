@@ -5,6 +5,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import com.rickphobia.ricknotes.core.revisionlog.DueCourse
 import com.rickphobia.ricknotes.core.revisionlog.ReviewQueue
+import com.rickphobia.ricknotes.core.revisionlog.RevisionLogDamaged
+import com.rickphobia.ricknotes.core.revisionlog.RevisionLogRenames
 import com.rickphobia.ricknotes.core.revisionlog.RevisionLogSession
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.SaveListener
@@ -106,6 +108,39 @@ internal object RevisionLogSessions {
         closeDue(studyFolder, due)
         return due.sumOf { it.entries.size }
     }
+
+    /**
+     * The Document or folder at tree path [from] in [studyFolder] was renamed or moved to [to] in
+     * the app: the Entries from it follow it, through these sessions, on the save thread. A log
+     * that can't be read keeps its old paths and is logged; the rename stands.
+     */
+    fun followRename(
+        studyFolder: File,
+        from: String,
+        to: String,
+    ) = SaveThread.run {
+        val carried =
+            RevisionLogRenames.follow(
+                studyFolder.toPath(),
+                from,
+                to,
+                using = { folder, use -> using(folder.toFile(), use) },
+            ) { folder, error ->
+                // A damaged log's reason names only its file; any other error's message may hold full paths.
+                val why = (error as? RevisionLogDamaged)?.message ?: error.javaClass.simpleName
+                AppLog.w("Revision log of ${folder.fileName} kept its old Document paths after a rename: $why")
+            }
+        AppLog.i("Revision log: $carried Entries followed a rename")
+    }
+
+    /**
+     * True when [file] is a Revision log whose session is open or not yet saved: moving its Course
+     * folder then would leave that session saving under the old path.
+     */
+    fun isSaving(file: Path): Boolean =
+        file.fileName?.toString() == RevisionLogSession.LOG_FILE &&
+            file.parent?.fileName?.toString() == RevisionLogSession.FOLDER &&
+            file.parent.parent?.let(sessions::isOpen) == true
 
     /** Saves every open log's changes on the save thread without waiting: for when the app goes to the background. */
     fun saveAllInBackground() {

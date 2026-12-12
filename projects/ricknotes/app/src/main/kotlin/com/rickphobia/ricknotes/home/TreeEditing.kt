@@ -49,8 +49,9 @@ sealed interface TreeEditOutcome {
 
 /**
  * What a tree edit needs beside the files: [stillSaving] says whether the ink of a Document (its
- * PDF on disk) is still being saved from a closed Tab, and [followed] makes the Layout, Recent
- * Documents, Course folder marks and reading positions follow a renamed or moved path.
+ * PDF on disk) is still being saved from a closed Tab, or a Revision log (its file) by its session,
+ * and [followed] makes the Layout, Recent Documents, Course folder marks, reading positions and
+ * Revision log Entries follow a renamed or moved path.
  */
 class TreeEditHooks(
     val stillSaving: (Path) -> Boolean,
