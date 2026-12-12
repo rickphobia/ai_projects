@@ -11,12 +11,22 @@
 #   --port N   port to serve on (default 8000)
 #   --keep     keep the build folder after you stop the server (faster next time)
 #   --projects print the projects it can build, one per line, and exit
+#   --commit SHA --project P  build this commit of project P, which the caller checked (what
+#              scripts/previews.sh passes); nothing is read from GitHub
 #
 # The PR is checked out in .claude/worktrees/try-pr-<N>-<port>, so no other checkout changes branch.
+# Building runs the PR's code as you, and the repo is public. Run by hand, it reads the PR first
+# and refuses one from a fork, one by an author not allowed, one changing any file outside one
+# projects/<project>/ folder, and one whose details it can't read in full. Either way it builds
+# only if the commit it fetches is the one checked.
 # Press Ctrl+C to stop; the folder is then removed unless --keep was given.
 #
 # Settings (environment variables, all optional):
 #   TRY_PR_RSS_NEWS_PASSWORD  the password an rss-news preview signs in with (default "preview")
+#   ALLOWED_PR_AUTHORS        the GitHub logins whose PRs it builds, separated by spaces or commas
+#                             (only when unset: the account gh is signed in as. Set but naming no
+#                             login, or unset while gh can't say, nothing builds). Not read with
+#                             --commit: the caller has checked the PR.
 set -euo pipefail
 
 # A preview-only password, not the real site's: a preview has a throwaway database and is reachable
@@ -35,6 +45,70 @@ usage() {
 
 # The projects build_web knows. scripts/previews.sh reads this list through --projects.
 web_projects=(against-all-tod ascii-sky happy-cotton my-piggy pawn-swarm rss-news unfinished-business)
+
+# Prints the GitHub logins whose PRs may be built, in lower case, one per line: ALLOWED_PR_AUTHORS
+# when it is set, or else the account gh is signed in as. When that gives no login (set but empty,
+# or gh can't say) it prints why and fails, so the caller builds nothing rather than guess.
+allowed_authors() {
+  local -a given=() logins=()
+  local login
+  if [[ -n ${ALLOWED_PR_AUTHORS+set} ]]; then
+    IFS=$', \t\n' read -r -d '' -a given <<<"$ALLOWED_PR_AUTHORS" || true
+    for login in "${given[@]}"; do
+      [[ -z $login ]] || logins+=("$login")
+    done
+    if ((${#logins[@]} == 0)); then
+      echo "ALLOWED_PR_AUTHORS is set but names no login"
+      return 1
+    fi
+  else
+    login=$(gh api user --jq .login 2>/dev/null) || login=""
+    if [[ -z $login ]]; then
+      echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
+      return 1
+    fi
+    logins=("$login")
+  fi
+  for login in "${logins[@]}"; do
+    if [[ ! $login =~ ^[A-Za-z0-9-]+$ ]]; then
+      echo "not a GitHub login: '$login' (ALLOWED_PR_AUTHORS takes logins separated by spaces or commas)"
+      return 1
+    fi
+    printf '%s\n' "${login,,}"
+  done
+}
+
+# jq: why a PR (from gh pr list or gh pr view) must not be built, or null when it may. It must come
+# from a branch of this repo, not a fork, be opened by one of $allowed, and change only files inside
+# projects/<its project>/. gh lists at most 100 files, so a list shorter than changedFiles, or at
+# that cap, counts as not fully read. Anything GitHub leaves out is a reason too.
+# shellcheck disable=SC2016 # the $ names are jq's, not the shell's
+pr_checks='
+  def inside($p):
+    type == "string" and startswith("projects/\($p)/")
+    and (split("/") | all(. != "" and . != "." and . != ".."));
+  def login:
+    if (.author | type) == "object" and (.author.login | type) == "string" and .author.login != ""
+    then .author.login else null end;
+  def file_paths:
+    if (.files | type) == "array"
+    then [.files[] | if type == "object" and (.path | type) == "string" then .path else null end]
+    else [] end;
+  def project: (file_paths[0] // "" | capture("^projects/(?<p>[^/]+)/").p) // "-";
+  def refusal($allowed):
+    if type != "object" then "the answer from GitHub was not a PR"
+    elif .isCrossRepository == true then "it comes from a fork"
+    elif .isCrossRepository != false then "GitHub did not say whether it comes from a fork"
+    elif login == null then "GitHub did not say who opened it"
+    elif (.headRefOid | type) != "string" or (.headRefOid | test("^[0-9a-f]{40}$") | not)
+    then "GitHub did not give its head commit"
+    elif ((login | ascii_downcase) as $a | $allowed | any(. == $a) | not) then
+      "it was opened by \(login), who is not an allowed author"
+    elif (file_paths | length) as $n | $n == 0 or $n >= 100 or $n != .changedFiles or any(file_paths[]; . == null)
+    then "GitHub did not list all its files"
+    elif project == "-" then "it changes files outside one project folder"
+    elif (project as $p | all(file_paths[]; inside($p)) | not) then "it changes files outside projects/\(project)/"
+    else null end;'
 
 # Builds the project in the current folder and prints the folder to serve. Each web project's
 # build steps come from its README. $2 names the build ("PR #41 · 1ae5b74").
@@ -81,12 +155,32 @@ cleanup() {
   for step in "${cleanup_steps[@]}"; do eval "$step" || true; done
 }
 
+# Reads PR $pr from GitHub and, if it may be built, sets the caller's $commit (its head commit) and
+# $project. Anything it can't read in full is refused, never guessed.
+check_pr() {
+  local authors info refusal
+  local -a allowed
+  authors=$(allowed_authors) || die "refusing PR #$pr: $authors"
+  mapfile -t allowed <<<"$authors"
+  info=$(gh pr view "$pr" --json isCrossRepository,author,files,changedFiles,headRefOid) ||
+    die "could not read PR #$pr"
+  jq -s -e 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1 <<<"$info" ||
+    die "refusing PR #$pr: GitHub's answer could not be read"
+  refusal=$(jq -r --args "$pr_checks"'refusal($ARGS.positional) // ""' "${allowed[@]}" <<<"$info") ||
+    die "refusing PR #$pr: GitHub's answer could not be read"
+  [[ -z $refusal ]] || die "refusing PR #$pr: $refusal"
+  commit=$(jq -r .headRefOid <<<"$info")
+  project=$(jq -r "$pr_checks"'project' <<<"$info")
+}
+
 main() {
-  local pr="" port=8000 keep=0
+  local pr="" port=8000 keep=0 commit="" project=""
   while (($# > 0)); do
     case $1 in
       --port) port=${2:?--port needs a number}; shift ;;
       --keep) keep=1 ;;
+      --commit) commit=${2:?--commit needs a commit}; shift ;;
+      --project) project=${2:?--project needs a project}; shift ;;
       --projects) printf '%s\n' "${web_projects[@]}"; exit 0 ;;
       -h | --help) usage 0 ;;
       -*) die "unknown option $1 (see --help)" ;;
@@ -96,16 +190,21 @@ main() {
   done
   [[ -n $pr ]] || usage 1
 
+  [[ (-n $commit && -n $project) || (-z $commit && -z $project) ]] || die "--commit and --project go together"
+
   cd "$(git rev-parse --show-toplevel)"
-  local -a projects
-  mapfile -t projects < <(gh pr view "$pr" --json files --jq '.files[].path' |
-    sed -n -E 's#^projects/([^/]+)/.*#\1#p' | sort -u)
-  ((${#projects[@]} == 1)) || die "PR #$pr should change exactly one project, it changes: ${projects[*]:-none}"
-  local project=${projects[0]}
+  if [[ -n $commit ]]; then
+    [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "refusing PR #$pr: not a full commit SHA: $commit"
+    [[ " ${web_projects[*]} " == *" $project "* ]] || die "refusing PR #$pr: can't build project '$project'"
+  else
+    check_pr
+  fi
 
   git fetch -q origin "pull/$pr/head" || die "could not fetch PR #$pr"
   local sha worktree=".claude/worktrees/try-pr-$pr-$port"
   sha=$(git rev-parse FETCH_HEAD)
+  # A push after the check would otherwise be built unchecked.
+  [[ $sha == "$commit" ]] || die "refusing PR #$pr: GitHub now has ${sha:0:7} for it, not the checked ${commit:0:7}"
   if [[ -d $worktree ]]; then
     git -C "$worktree" checkout -q --detach "$sha"
   else
