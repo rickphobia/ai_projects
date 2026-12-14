@@ -137,10 +137,11 @@ field() {
   sed -n -E "s/^\*\*$2:\*\*[[:space:]]*//p" <<<"$1" | head -n 1
 }
 
-# Prints the ticket numbers in a "Blocked by" value, ignoring titles in parentheses, dates,
-# versions, years and single-digit prose numbers.
+# Prints the ticket numbers (2+ digits) in a "Blocked by" value, ignoring titles in parentheses,
+# ISO dates (YYYY-MM-DD), dotted versions (v?N.N+), and single-digit prose numbers.
 blocker_numbers() {
-  sed -E 's/\([^)]*\)//g' <<<"$1" | tr ',; \t\r' '\n' | grep -E '^[0-9]{2,3}$' || true
+  sed -E 's/\([^)]*\)//g; s/\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b/ /g; s/\b[vV]?[0-9]+(\.[0-9]+)+/ /g' \
+    <<<"$1" | grep -oE '\b[0-9]{2,}\b' || true
 }
 
 # Prints a "Touches" value as one lowercase area per line, without parenthesised details.
