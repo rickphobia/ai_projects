@@ -11,7 +11,7 @@ on:
       - "CLAUDE.md"
       - ".claude/hooks/**"
       - "projects/*/.claude/settings.json"
-      # A PR that adds a project folder must bring its settings copy (checked below).
+      # A PR that adds a project folder must bring its settings link (guard.test.sh checks it).
       - "projects/**"
   pull_request:
     paths:
@@ -22,7 +22,7 @@ on:
       - "CLAUDE.md"
       - ".claude/hooks/**"
       - "projects/*/.claude/settings.json"
-      # A PR that adds a project folder must bring its settings copy (checked below).
+      # A PR that adds a project folder must bring its settings link (guard.test.sh checks it).
       - "projects/**"
 
 permissions:
@@ -57,17 +57,3 @@ jobs:
       - run: scripts/tests/agents-md.test.sh
       - run: scripts/tests/server-env.test.sh
       - run: scripts/tests/unlinked-images.test.sh
-      # A session reads .claude/settings.json only from the folder it starts in, so each project
-      # carries a copy of the root rules. A project may add rules but must keep the root ones.
-      - name: Every project's settings keep the root guardrails
-        run: |
-          jq empty .claude/settings.json
-          for copy in projects/*/.claude/settings.json; do
-            jq -e --slurpfile root .claude/settings.json '
-              ($root[0].permissions.deny - (.permissions.deny // []) | length == 0) and
-              ($root[0].permissions.ask - (.permissions.ask // []) | length == 0)
-            ' "$copy" >/dev/null || { echo "$copy is missing rules from .claude/settings.json"; exit 1; }
-          done
-          for project in projects/*/; do
-            [[ -f ${project}.claude/settings.json ]] || { echo "${project} has no .claude/settings.json"; exit 1; }
-          done

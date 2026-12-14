@@ -14,11 +14,19 @@
 #   at the end or before the same characters (or ) * ? [). So `.env.example`, `.env.test`,
 #   `.venv`, `.envrc`, `printenv` and `environment.yml` pass. A commit message that names `.env`
 #   is blocked too: write it to a file and use `git commit -F`.
-# - Edit, Write, MultiEdit, NotebookEdit: blocked when the path lands under
-#   $CLAUDE_PROJECT_DIR/scripts/ or $CLAUDE_PROJECT_DIR/.github/. A relative path is taken from
-#   $CLAUDE_PROJECT_DIR; `.` and `..` are resolved as text, without following symlinks. A path
-#   outside the project dir passes. AI_PROJECTS_ALLOW_INFRA_EDITS=1 turns this rule off (for
-#   sessions whose task is the tooling); it never turns off the .env rule.
+# - Edit, Write, MultiEdit, NotebookEdit: the guard finds the repo's physical root from its own
+#   location (two folders above this file) and checks $CLAUDE_PROJECT_DIR against it: the session
+#   must be at the repo root or in one project folder (projects/<name>), or edits are blocked. A
+#   relative path is taken from $CLAUDE_PROJECT_DIR, and `.` and `..` are resolved as text. An
+#   edit is blocked when the result is under scripts/ or .github/ (or is either folder itself)
+#   relative to either the session's logical root or the physical root, so a session started
+#   through a symlinked repo path or in a project folder still protects the repo's tooling while
+#   a project's own scripts/ stays editable. When the normalised path is under either root, the
+#   guard also walks the path as given (before `..` is resolved) and blocks if any existing part
+#   is a symlink, skipping the logical root and its ancestors; that blocks edits to each
+#   project's .claude/settings.json link itself and through projects/<name>/.claude/hooks. A path
+#   outside both roots passes. AI_PROJECTS_ALLOW_INFRA_EDITS=1 turns off the edit rules only; it
+#   never turns off the .env rule.
 # - Any other tool passes. Input the hook can't read (not one JSON value, NaN or Infinity in it,
 #   missing or wrong-typed fields) is blocked, so a change in the input format fails closed.
 # - Without jq the hook can't check anything: it warns on stderr and lets the call run, as
@@ -42,13 +50,22 @@ field() {
     | if any(.. | numbers; isnan or isinfinite) then error("NaN or Infinity") else . end
     | '"$1"' | if type == "string" then . else error("not a string") end' <<<"$input" 2>/dev/null
 }
+# raw_field <jq path>: sets REPLY to the exact string field, keeping any trailing newlines.
+raw_field() {
+  local out
+  out="$(field "$1" && printf x)" || return 1
+  REPLY="${out%$'\n'x}"
+}
 tool="$(field .tool_name)" || block "the tool call on stdin is not JSON with a string tool_name."
 
-# normalise <absolute path>: resolves `.`, `..` and repeated slashes as text.
+# normalise <absolute path>: sets REPLY to the path with `.`, `..` and repeated slashes resolved
+# as text.
 normalise() {
-  local part parts out=()
-  IFS=/ read -ra parts <<<"$1"
-  for part in "${parts[@]}"; do
+  local rest=$1 part out=()
+  while [[ -n $rest ]]; do
+    rest="${rest#/}"
+    part="${rest%%/*}"
+    if [[ $rest == */* ]]; then rest="${rest#*/}"; else rest=''; fi
     case $part in
       '' | .) ;;
       ..) ((${#out[@]})) && unset 'out[-1]' ;;
@@ -56,7 +73,35 @@ normalise() {
     esac
   done
   local IFS=/
-  echo "/${out[*]}"
+  REPLY="/${out[*]}"
+}
+
+# check_symlinks <absolute path> <logical root> <display path>: walks the path before `..` is
+# resolved and blocks if any existing part is a symlink, skipping prefixes whose normalised text
+# is the logical root or one of its ancestors.
+check_symlinks() {
+  local rest=$1 logical=$2 raw=$3
+  local part prefix='' norm_prefix norm_parts=()
+  local IFS=/
+  while [[ -n $rest ]]; do
+    rest="${rest#/}"
+    part="${rest%%/*}"
+    if [[ $rest == */* ]]; then rest="${rest#*/}"; else rest=''; fi
+    [[ -z $part ]] && continue
+    prefix="$prefix/$part"
+    case $part in
+      .) ;;
+      ..) ((${#norm_parts[@]})) && unset 'norm_parts[-1]' ;;
+      *) norm_parts+=("$part") ;;
+    esac
+    norm_prefix="/${norm_parts[*]}"
+    if [[ $norm_prefix == "$logical" || $norm_prefix == / || $logical == "$norm_prefix/"* ]]; then
+      continue
+    fi
+    if [[ -L $prefix || -L $norm_prefix ]]; then
+      block "$raw goes through a symlink, which is not allowed inside the repo."
+    fi
+  done
 }
 
 case $tool in
@@ -72,17 +117,53 @@ case $tool in
   Edit | Write | MultiEdit | NotebookEdit)
     key=.tool_input.file_path
     [[ $tool == NotebookEdit ]] && key=.tool_input.notebook_path
-    path="$(field "$key")" || block "$tool call without a string $key."
+    raw_field "$key" || block "$tool call without a string $key."
+    path="$REPLY"
     [[ ${AI_PROJECTS_ALLOW_INFRA_EDITS:-} == 1 ]] && exit 0
-    [[ -n ${CLAUDE_PROJECT_DIR:-} ]] || block "CLAUDE_PROJECT_DIR is not set, so $path can't be checked."
-    project="$(normalise "$CLAUDE_PROJECT_DIR")"
-    [[ $path == /* ]] || path="$project/$path"
-    path="$(normalise "$path")"
-    for dir in scripts .github; do
-      if [[ $path == "$project/$dir/"* ]]; then
-        block "$path is under $dir/, the repo's own tooling. Only a session whose task is that tooling edits it: start it with AI_PROJECTS_ALLOW_INFRA_EDITS=1."
+    hooks_dir="$(CDPATH='' cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)" ||
+      block "can't find the repo root from $0, so $path can't be checked."
+    root="$(CDPATH='' cd -P -- "$hooks_dir/../.." 2>/dev/null && pwd -P)" ||
+      block "can't find the repo root from $0, so $path can't be checked."
+    [[ ${CLAUDE_PROJECT_DIR:-} == /* && -d $CLAUDE_PROJECT_DIR ]] ||
+      block "CLAUDE_PROJECT_DIR is not an existing absolute folder, so $path can't be checked."
+    proj="$(CDPATH='' cd -P -- "$CLAUDE_PROJECT_DIR" 2>/dev/null && pwd -P)" ||
+      block "can't resolve CLAUDE_PROJECT_DIR, so $path can't be checked."
+    root_prefix="${root%/}"
+    if [[ $proj == "$root" ]]; then
+      normalise "$CLAUDE_PROJECT_DIR"
+      logical_root="$REPLY"
+    elif [[ $proj == "$root_prefix/projects/"* ]]; then
+      sub="${proj#"$root_prefix/projects/"}"
+      [[ -n $sub && $sub != */* ]] ||
+        block "CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR) is neither the repo root nor a project folder, so $path can't be checked."
+      normalise "$CLAUDE_PROJECT_DIR/../.."
+      logical_root="$REPLY"
+    else
+      block "CLAUDE_PROJECT_DIR ($CLAUDE_PROJECT_DIR) is neither the repo root nor a project folder, so $path can't be checked."
+    fi
+    raw_path="$path"
+    [[ $raw_path == /* ]] || raw_path="$CLAUDE_PROJECT_DIR/$raw_path"
+    normalise "$raw_path"
+    norm_path="$REPLY"
+    for check_root in "$logical_root" "$root"; do
+      check_prefix="${check_root%/}"
+      for dir in scripts .github; do
+        if [[ $norm_path == "$check_prefix/$dir" || $norm_path == "$check_prefix/$dir/"* ]]; then
+          block "$path is under $dir/, the repo's own tooling. Only a session whose task is that tooling edits it: start it with AI_PROJECTS_ALLOW_INFRA_EDITS=1."
+        fi
+      done
+    done
+    in_repo=0
+    for check_root in "$logical_root" "$root"; do
+      check_prefix="${check_root%/}"
+      if [[ $norm_path == "$check_root" || $norm_path == "$check_prefix/"* ]]; then
+        in_repo=1
+        break
       fi
     done
+    if ((in_repo)); then
+      check_symlinks "$raw_path" "$logical_root" "$path"
+    fi
     ;;
 esac
 exit 0
