@@ -2,6 +2,8 @@
 # Tests scripts/lint-ratchet.py against throwaway git repos and against this repo.
 # Run: scripts/tests/lint-ratchet.test.sh
 set -euo pipefail
+# GitHub Actions exports CI=true to every step; the local-mode cases below must not inherit it.
+unset CI
 
 repo="$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)"
 script="$repo/scripts/lint-ratchet.py"
