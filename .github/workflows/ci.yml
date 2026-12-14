@@ -70,7 +70,7 @@ jobs:
       # The shellcheck sessions run (`uvx --from shellcheck-py==0.9.0.6 shellcheck`), not the
       # runner's, so a script that passes locally passes here. pipx comes preinstalled.
       - name: shellcheck 0.9.0.6
-        run: pipx run --spec shellcheck-py==0.9.0.6 shellcheck scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh
+        run: pipx run --spec shellcheck-py==0.9.0.6 shellcheck .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh
       - name: actionlint 1.7.12
         env:
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
@@ -190,11 +190,19 @@ jobs:
   ricknotes-release:
     needs: ricknotes
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      # Serialize releases per branch without cancelling an in-flight publish; combined with the
+      # build-number check in ricknotes-release.sh, an older push finishing late never takes Latest.
+      group: ricknotes-release-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github/scripts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ricknotes-apk
@@ -205,15 +213,14 @@ jobs:
           RICKNOTES_BUILD_NUMBER: ${{ needs.ricknotes.outputs.build-number }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          tag="ricknotes-v$RICKNOTES_BUILD_NUMBER"
+          shopt -s nullglob
           apk=("$RUNNER_TEMP"/apk/*.apk)
-          # A re-run of the same workflow run reuses its number, so replace the APK instead.
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "${apk[0]}" --clobber
-          else
-            gh release create "$tag" "${apk[0]}" --title "$tag" --target "$GITHUB_SHA" --latest \
-              --notes "RickNotes build $RICKNOTES_BUILD_NUMBER, from $GITHUB_SHA: ${COMMIT_MESSAGE%%$'\n'*}"
+          if ((${#apk[@]} != 1)); then
+            echo "::error::Expected 1 APK in $RUNNER_TEMP/apk, found ${#apk[@]}" >&2
+            exit 1
           fi
+          bash .github/scripts/ricknotes-release.sh \
+            "$RICKNOTES_BUILD_NUMBER" "${apk[0]}" "$GITHUB_SHA" "$COMMIT_MESSAGE"
 
   # One prerelease per pull request, replaced on every green run, installed as RickNotes Preview.
   ricknotes-preview:
