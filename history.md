@@ -112,7 +112,7 @@ These entries describe the file before the split above; the sections they name n
 
 ### Finish
 
-- **2026-12-13: step 1 runs /verify-done before ticking.** Was "Tick the acceptance criteria in the ticket file and set its status to `done`." Why: tickets were marked done with boxes ticked that were not true (gloss, happy-cotton, duit-log); a box is now ticked only on proof produced in the session (plan task AI-38).
+- **2026-12-13: `/verify-done` is Finish step 1, before ticking in step 2 (renumbering steps 3–9), and failed proof leaves the ticket `ready`.** Was step 1: "Tick the acceptance criteria in the ticket file and set its status to `done`." Why: tickets were marked done with boxes ticked that were not true (gloss, happy-cotton, duit-log); now each box is ticked only on proof produced in the session, and a criterion that fails its proof stays unticked with the ticket left `ready` and the reason in the PR body (plan task AI-38).
 
 - **2026-12-13: commit before review.** Was step 1 "use /review-diff against `main` and fix what it finds", with the commit at step 4. Why: /review-diff diffed committed work only, so reviewing before the commit could hand the reviewers a diff without the ticket's changes. Now: tick, README, commit, review, commit fixes on top (upstream `de544d8`, plan task AI-35).
 
