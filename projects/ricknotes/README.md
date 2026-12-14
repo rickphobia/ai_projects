@@ -72,6 +72,8 @@ scripts/tests/pr-try-link.test.sh   # the script CI uses to put the Preview link
 scripts/tests/retry-on-download-error.test.sh   # CI's one retry of the build on a download error
 ```
 
+To check a user-facing feature end to end on the local Android emulator, use the [`verify-ricknotes`](../../.agents/skills/verify-ricknotes/SKILL.md) skill.
+
 CI (the `ricknotes` jobs in `.github/workflows/ci.yml`) runs shellcheck, the script tests and `./gradlew lintAll test assembleDebug` on every pull request and `main` push that changes this folder. Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
 
 - **On `main`:** a signed RickNotes APK as the GitHub Release `ricknotes-v<N>` (`N` is the run number plus 1000, so it keeps rising past the old `ricknotes` workflow's numbers), marked latest.

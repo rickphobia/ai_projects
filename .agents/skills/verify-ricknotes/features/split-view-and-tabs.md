@@ -1,0 +1,25 @@
+# Split view, Tabs and tree drawer
+
+Source: tickets `29-tabs-in-one-pane.md`, `30-split-into-two-panes.md`, `31-divider-and-moving-tabs.md`, `32-tree-drawer.md`, and `33-drops-and-missing-documents-in-panes.md`; `projects/ricknotes/docs/how-it-works.md` (Panes and Tabs, Tree drawer).
+
+## What it does
+
+Documents open as Tabs in up to two Panes side by side (in landscape) with a draggable divider, a `Study folder tree` drawer to open more Documents without going home, and a Layout persisted in settings and restored on app restart.
+
+## Drive
+
+1. Push two PDFs (`sample.pdf` and a copy `second.pdf`) into `/sdcard/RickNotesTest` and open `sample.pdf` as in `open-a-pdf.md`.
+2. Tap `Study folder tree` (`tap-text.sh "Study folder tree"`), dump the UI, and tap `second.pdf` to open a second Tab in the same Pane; close the drawer with `Close the tree` if still open.
+3. Tap `Open in the other Pane` (`tap-text.sh "Open in the other Pane"`), dump the UI, and capture a screenshot showing two side-by-side Panes.
+4. Force-stop and relaunch without `--fresh` (`adb -e shell am force-stop com.rickphobia.ricknotes` then `adb -e shell monkey -p com.rickphobia.ricknotes -c android.intent.category.LAUNCHER 1`), dump the UI, and confirm the two-Pane Layout is restored. Capture screenshot and logcat.
+5. Dragging Tabs across Panes and dragging/double-tapping the divider are best verified on the tablet if emulator touch drags are flaky.
+
+## Evidence
+
+- Screenshot of two side-by-side Panes with Tabs visible.
+- Screenshot after app restart showing the restored Layout.
+- `$EVIDENCE/logcat.txt` containing `layout: 2 Panes,` and `layout restored: 2 Panes,`.
+
+## Cleanup
+
+Remove `/sdcard/RickNotesTest` on the emulator (`adb -e shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.
