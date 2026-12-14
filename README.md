@@ -11,9 +11,10 @@ ai_projects/
 ├── README.md            # this file: what the repo is and the project index
 ├── AGENTS.md            # rules every coding agent follows here (Codex, Antigravity, Claude Code)
 ├── CLAUDE.md            # @AGENTS.md plus the Claude Code-only lines
-├── .agents/skills/      # shared workflow skills (linked from .claude/skills for Claude Code): /grill-with-docs, /to-spec, /to-tickets, /implement ...
+├── .agents/             # shared skills (linked from .claude/skills) and Antigravity hooks.json
 ├── .claude/agents/      # fact-finder: cheap read-only lookups on Haiku, used by /grilling
 ├── .claude/settings.json  # guardrails (permission rules, guard hook); each project links to it
+├── .codex/hooks.json    # Codex PreToolUse hook wiring to .claude/hooks/guard-adapter.sh
 ├── .github/             # ci.yml: one CI workflow; its last job, ci-gate, is the check main requires
 ├── scripts/             # next-tickets.sh: start ticket sessions; after-merge.sh: the ticket loop's timer
 ├── docs/                # how we work (workflow.md), new projects (new-project.md), tools (tooling.md)
@@ -43,6 +44,8 @@ Start Claude Code at the repo root, locally or in the cloud (claude.ai/code, whi
 The rules are shared; the code is not. Like a company handbook that every team follows, while each team keeps its own codebase.
 
 A session started inside a project folder would also load that project's own `CLAUDE.md` and `.mcp.json`; no project has either yet (checked 1 Nov 2026). It reads `.claude/settings.json` (the guardrails: no reading `.env`, ask before force-pushes and `rm -rf`, and the hook `.claude/hooks/guard.sh`) only from the folder it starts in, so each project links both `.claude/settings.json` and `.claude/hooks` to the root ones (see "Guardrails" in `docs/workflow.md`).
+
+Codex (`.codex/hooks.json`) and Antigravity (`.agents/hooks.json`) run the same `guard.sh` checks through `.claude/hooks/guard-adapter.sh`. One-time trust step: Codex loads `.codex/` only for a trusted project and runs a project hook only after `/hooks` trusts it (again after every change to the hook); Antigravity loads hooks only in a trusted workspace.
 
 **Two local sessions at once** (on the home server) must not share a checkout, or they switch branches under each other. Start the second one from the repo root in its own worktree:
 
