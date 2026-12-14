@@ -38,7 +38,7 @@ Rules for any coding agent working in this repo of independent AI projects. `REA
 **Before creating a project, adding a top-level folder or adding a deploy, read `docs/new-project.md`.** It has the layout, how web projects are hosted and the full code standards, which apply to all code. In short:
 
 - Business logic is separate from outside services (`adapters/`), so it tests without the network.
-- One job per module; split a file past ~300 lines or whose name needs "and" to describe it. No `utils`/`helpers`/`misc`.
+- One job per module; split a file past ~300 lines or whose name needs "and" to describe it. No `utils`/`helpers`/`misc`. `scripts/lint-ratchet.py` enforces this in CI; run it after shortening a file to tighten `scripts/lint-baseline.json`.
 - Typed code (type hints, TypeScript `strict`), standard formatter and linter kept clean, names that say what a thing does, comments that say why.
 - Settings from env vars or a config file, validated at startup in one config module. No hard-coded keys, URLs, model names or paths. `.env.example` lists every variable.
 - Never swallow errors. A real logger, enough context to debug without re-running.

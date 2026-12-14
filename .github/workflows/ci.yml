@@ -83,6 +83,8 @@ jobs:
           "$RUNNER_TEMP/actionlint" -color
       - name: zizmor 1.33.1
         run: pipx run --spec zizmor==1.33.1 zizmor --offline --min-severity high .github/workflows/
+      - name: lint ratchet
+        run: python3 scripts/lint-ratchet.py
       # Every test in scripts/tests, so a new one runs without editing this file.
       - name: scripts/tests
         run: |
