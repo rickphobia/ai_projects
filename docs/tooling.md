@@ -8,17 +8,14 @@ Researched 2026-10-01 from GitHub and official docs. Reddit and YouTube were blo
 
 ## Every project
 
-Worth adding to any project. Apart from mattpocock/skills, none of these is set up in the repo (checked 1 Nov 2026).
+What is installed in the repo today (checked 2026-12-14). No MCP servers (`.mcp.json`), Claude Code plugins (`enabledPlugins` in `.claude/settings.json`) or `.agents/` tools are set up at the repo root or in any project.
 
-| Tool | What it does | Install |
-|------|--------------|---------|
-| [Context7](https://github.com/upstash/context7) | Feeds Claude current, version-correct library docs. Stops invented APIs. | `claude mcp add --transport http context7 https://mcp.context7.com/mcp` |
-| Official `code-review` / `pr-review-toolkit` plugins | Multi-agent review of a diff or PR | `/plugin install code-review@claude-plugins-official` |
-| Official LSP plugin for the language (`pyright-lsp`, `typescript-lsp`, ...) | Real go-to-definition and type errors | `/plugin install pyright-lsp@claude-plugins-official` |
-| `security-guidance` plugin | Warns on risky edits | `/plugin install security-guidance@claude-plugins-official` |
-| [mattpocock/skills](https://github.com/mattpocock/skills) — **already in `.claude/skills/`**, adapted to this repo | Grill → spec → tickets → TDD → review workflow | Nothing to install. Don't also add Superpowers: two workflow packs fight each other |
-
-Optional: [Playwright MCP](https://github.com/microsoft/playwright-mcp) for web UIs, [GitHub MCP](https://github.com/github/github-mcp-server) with `--toolsets` limited.
+| Tool | What it does | Where |
+|------|--------------|-------|
+| [mattpocock/skills](https://github.com/mattpocock/skills) and `verify-done` (from [obra/superpowers](https://github.com/obra/superpowers)) | Grill → spec → tickets → TDD → verify → review workflow (12 skills; see [`.claude/skills/README.md`](../.claude/skills/README.md)). Don't add a second workflow pack: two workflow packs fight each other | `.claude/skills/` |
+| `fact-finder` subagent | Cheap read-only repo lookups on Haiku, used by `/grilling` | `.claude/agents/fact-finder.md` |
+| Guardrails and `guard.sh` hook | Denies reading `.env`, asks before destructive commands, guards Bash and file edits via a `PreToolUse` hook; linked into every project | `.claude/settings.json`, `.claude/hooks/guard.sh` |
+| CI checks (`shellcheck` 0.9.0.6, `actionlint` 1.7.12, `zizmor` 1.33.1, `gitleaks` 8.30.1) | Shell linting, workflow linting and security audit, and secret scanning on every PR and push | `.github/workflows/ci.yml` |
 
 Skipped: Sequential Thinking (built-in thinking covers it), Serena (its own docs report Claude Code ignoring its tools), big mixed marketplaces (context bloat).
 
