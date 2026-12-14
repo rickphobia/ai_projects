@@ -71,6 +71,8 @@ jobs:
       # runner's, so a script that passes locally passes here. pipx comes preinstalled.
       - name: shellcheck 0.9.0.6
         run: pipx run --spec shellcheck-py==0.9.0.6 shellcheck .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh
+      - name: planted injection (throwaway test for AI-14, never to land)
+        run: echo "${{ github.event.pull_request.title }}"
       - name: actionlint 1.7.12
         env:
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
