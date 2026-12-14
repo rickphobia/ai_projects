@@ -19,8 +19,13 @@
 #   AFTER_MERGE_REPO     the ai_projects checkout to work from (default: the main checkout this script
 #                        is in; `install` writes it into the timer's unit, so the installed copy has it)
 #   AFTER_MERGE_STATE    where the switched-on list and script copies live (default above)
+#   AFTER_MERGE_TAG      the tag the five scripts are installed from (default server-scripts)
 #   AFTER_MERGE_SCRIPTS  run auto-merge.sh, fix-conflicts.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh from this folder instead of
-#                        main's latest versions (for tests)
+#                        the tag's versions (for tests)
+#
+# The five scripts come from the tag, which the owner moves by hand to a commit of main they have
+# read, never from main itself: a merge must not change what this server runs by itself. Move it:
+#   git tag -f server-scripts origin/main && git push -f origin server-scripts
 set -euo pipefail
 
 # The main checkout of the repo this script is in (a worktree's too), unless AFTER_MERGE_REPO says.
@@ -31,6 +36,9 @@ default_repo() {
 }
 repo="${AFTER_MERGE_REPO:-$(default_repo)}"
 state="${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
+tag="${AFTER_MERGE_TAG:-server-scripts}"
+# The five scripts each pass runs, installed together from the tag.
+pass_scripts=(auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh)
 units="$HOME/.config/systemd/user"
 timer=ai-projects-after-merge
 projects_file="$state/projects"
@@ -67,21 +75,57 @@ require_project() {
   git -C "$repo" cat-file -e "origin/main:projects/$1" 2>/dev/null || die "no project $1 on origin/main"
 }
 
-# The folder holding the auto-merge.sh, fix-conflicts.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh to run: main's latest versions, so
-# the repo checkout (which nobody pulls) can't run stale ones.
+# Copies the five scripts from the tag into $state/scripts, all or none. Fails, saying why, when
+# the tag can't be fetched, isn't a commit, or lacks one of them; the installed copies then stay.
+# The tag is fetched into a ref of its own, so the checkout's tags are left alone.
+install_from_tag() {
+  local ref="refs/after-merge/$tag" commit file staging
+  git -C "$repo" fetch -q --no-tags origin "+refs/tags/$tag:$ref" 2>/dev/null ||
+    { echo "origin has no tag $tag, or it could not be fetched"; return 1; }
+  commit=$(git -C "$repo" rev-parse -q --verify "$ref^{commit}") ||
+    { echo "tag $tag does not point at a commit"; return 1; }
+  for file in "${pass_scripts[@]}"; do
+    [[ $(git -C "$repo" cat-file -t "$commit:scripts/$file" 2>/dev/null) == blob ]] ||
+      { echo "tag $tag (${commit:0:7}) has no scripts/$file"; return 1; }
+  done
+  # Called in a condition, where set -e is off, so each step checks its own result.
+  if ! { mkdir -p "$state/scripts" && staging=$(mktemp -d "$state/scripts.XXXXXX"); }; then
+    echo "could not make a folder in $state"
+    return 1
+  fi
+  for file in "${pass_scripts[@]}"; do
+    if ! { git -C "$repo" show "$commit:scripts/$file" >"$staging/$file" && chmod +x "$staging/$file"; }; then
+      rm -rf "$staging"
+      echo "could not copy scripts/$file from tag $tag"
+      return 1
+    fi
+  done
+  for file in "${pass_scripts[@]}"; do
+    mv "$staging/$file" "$state/scripts/$file" || { echo "could not install $file"; return 1; }
+  done
+  rmdir "$staging"
+  if [[ $(cat "$state/scripts-commit" 2>/dev/null) != "$commit" ]]; then
+    echo "$commit" >"$state/scripts-commit"
+    echo "installed the scripts from tag $tag (${commit:0:7})" >&2
+  fi
+}
+
+# The folder holding the five scripts to run: the tag's versions, or the ones installed earlier
+# when the tag can't be read (one warning), never main's. Its messages go to stderr, the folder to
+# stdout.
 scripts_dir() {
   if [[ -n ${AFTER_MERGE_SCRIPTS:-} ]]; then
     echo "$AFTER_MERGE_SCRIPTS"
     return
   fi
-  git -C "$repo" fetch -q origin main
-  local file
-  mkdir -p "$state/scripts"
-  for file in auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
-    git -C "$repo" show "origin/main:scripts/$file" >"$state/scripts/$file.new"
-    chmod +x "$state/scripts/$file.new"
-    mv "$state/scripts/$file.new" "$state/scripts/$file"
-  done
+  local why file
+  if ! why=$(install_from_tag); then
+    for file in "${pass_scripts[@]}"; do
+      [[ -x $state/scripts/$file ]] ||
+        die "$why, and no scripts are installed yet. Make the tag from a checkout: git tag -f $tag origin/main && git push -f origin $tag"
+    done
+    echo "after-merge: warning: could not read tag $tag ($why); running the scripts installed earlier" >&2
+  fi
   echo "$state/scripts"
 }
 
@@ -201,6 +245,8 @@ EOF
   # that's been up for days, so without a first run the timer would never fire.
   ctl start --no-block "$timer.service"
   echo "Installed. Switch projects on with: scripts/after-merge.sh on <project>"
+  echo "Each pass installs its scripts from tag $tag. Move it to a commit you have read:"
+  echo "  git tag -f $tag origin/main && git push -f origin $tag"
 }
 
 cmd_uninstall() {
@@ -212,6 +258,7 @@ cmd_uninstall() {
 }
 
 main() {
+  git check-ref-format "refs/tags/$tag" || die "not a tag name: $tag (AFTER_MERGE_TAG)"
   if [[ -z $repo && ${1:-} != -h && ${1:-} != --help ]]; then
     die "no ai_projects checkout: set AFTER_MERGE_REPO, or run the script from inside one"
   fi

@@ -15,7 +15,7 @@ ai_projects/
 ├── .claude/agents/      # fact-finder: cheap read-only lookups on Haiku, used by /grilling
 ├── .claude/settings.json  # guardrails (permission rules); each project keeps a copy
 ├── .github/             # ci.yml: one CI workflow; its last job, ci-gate, is the check main requires
-├── scripts/             # next-tickets.sh: start ticket sessions; try-pr.sh / previews.sh: play PRs before merging
+├── scripts/             # next-tickets.sh: start ticket sessions; after-merge.sh: the ticket loop's timer
 ├── docs/                # how we work (workflow.md), new projects (new-project.md), tools (tooling.md)
 ├── projects/
 │   └── <project-name>/  # one folder per project, fully self-contained
@@ -67,7 +67,7 @@ This repo is public, so the server's own names and paths stay out of it.
   AI_PROJECTS_DOCKER_NETWORK=<network>
   ```
 
-  The preview and after-merge timers (`scripts/previews.sh`, `scripts/after-merge.sh`) need nothing: they work from the checkout they are run from, and `install` writes that path into their units.
+  The after-merge timer (`scripts/after-merge.sh`) needs nothing: it works from the checkout it is run from, and `install` writes that path into its unit.
 - **Personal setup notes** (which account a device signs in as, a phone's address, your own folder layout) go in a `*.local.md` file beside the doc they belong to, such as `projects/ricknotes/docs/sync-setup.local.md`. Git ignores `*.local.md`, so they stay on your machine; the public doc says what kind of value goes there, not the value.
 
 ## Further reading

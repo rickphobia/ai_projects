@@ -59,7 +59,9 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-11-01: statuses updated.** Was `in progress` for every project except pawn-swarm. Now `working` for my-piggy, court-booker, rss-news, ascii-sky, against-all-tod and gloss (all their tickets done); ricknotes, duit-log (tickets 06–20 ready) and happy-cotton (tickets 38–41 ready) stay `in progress`. Owner's answer (doc-audit).
 
-### Layout
+### Layout and Server settings
+
+- **2026-12-13: drops the PR previews.** Was "`scripts/` # next-tickets.sh: start ticket sessions; try-pr.sh / previews.sh: play PRs before merging" and "The preview and after-merge timers (`scripts/previews.sh`, `scripts/after-merge.sh`) need nothing". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-12-13: `.github/` holds one CI workflow.** Was "one CI workflow per project, plus ci-gate (the check main requires)". Why: see `docs/workflow.md` › What protects `main` › `ci-gate`.
 
@@ -71,9 +73,13 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
+
 - **2026-11-01: split into lists; dated incident moved here.** Was "RickNotes sets 1, because each Android build takes 2–4 GB and most of the CPU; on 2026-10-23 two at once, beside two web tickets, filled the swap." Why: the main file keeps the guard ("two at once beside web tickets fill the swap"); the 2026-10-23 incident is the evidence behind it.
 
-### Previews on the home server
+### Previews (was "Previews on the home server")
+
+- **2026-12-13: the home server builds no PR.** Was a timer (`scripts/previews.sh`) that built each green PR of the web projects in `scripts/try-pr.sh` and served it over Tailscale HTTPS, with `list`, `stop` and `try-pr.sh <N>` commands, and wrote its link into the PR body. Step 8 of the loop said to try a PR "on the home server `pr-list`". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the home server serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the home-server link should win (doc-audit).
 
@@ -122,6 +128,10 @@ These entries describe the file before the split above; the sections they name n
 
 ## .claude/skills/implement/SKILL.md
 
+### Step 5, the preview
+
+- **2026-12-13: the "No Artifact preview" line no longer points at `scripts/try-pr.sh`.** Was "write `▶ No Artifact preview (<file> is <size>): try it with scripts/try-pr.sh <PR number>` instead; for projects that `scripts/try-pr.sh` builds, the home server's preview timer replaces that line". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
+
 ### Finish
 
 - **2026-12-13: commit before review.** Was step 1 "use /review-diff against `main` and fix what it finds", with the commit at step 4. Why: /review-diff diffed committed work only, so reviewing before the commit could hand the reviewers a diff without the ticket's changes. Now: tick, README, commit, review, commit fixes on top (upstream `de544d8`, plan task AI-35).
@@ -167,6 +177,8 @@ These entries describe the file before the split above; the sections they name n
 - **2026-12-12: says the standards apply to all code in every project.** Was only "The full form of the short list in `AGENTS.md`", in a file read before creating a project, so it could read as applying to new projects only. Why: in the old `CLAUDE.md` they applied to all work; see `AGENTS.md and CLAUDE.md` › The split.
 
 ### Layout
+
+- **2026-12-13: drops "add the project to `scripts/try-pr.sh`".** Was "Also add the project to `web_projects` and `build_web` in `scripts/try-pr.sh`, or its PRs get no preview on the home server". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-12-12: says how web projects are hosted.** Was only in `CLAUDE.md` › Hosting, with the server's paths. Why: see `AGENTS.md and CLAUDE.md` › The split.
 
