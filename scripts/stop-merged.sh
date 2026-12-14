@@ -17,7 +17,7 @@ die() {
 }
 
 usage() {
-  sed -n '6,8p' "$0" | sed 's/^# \{0,1\}//'
+  awk '/^# Usage:/ {p=1} p { if (!/^# .*[^[:space:]]/) exit; sub(/^# /, ""); print }' "$0"
   exit "${1:-0}"
 }
 
@@ -45,7 +45,7 @@ main() {
 
   local id name state prefix pr stopped=0
   while IFS=$'\t' read -r id name state; do
-    [[ $name =~ ^(.+)-([0-9]{2})$ ]] || continue
+    [[ $name =~ ^(.+)-([0-9]+)$ ]] || continue
     [[ -z $project || ${BASH_REMATCH[1]} == "$project" ]] || continue
     prefix="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}-"
     pr="$(awk -F'\t' -v p="$prefix" 'index($1, p) == 1 { print $2; exit }' <<<"$merged")"

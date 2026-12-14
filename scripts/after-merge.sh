@@ -52,7 +52,7 @@ die() {
 }
 
 usage() {
-  sed -n '7,14p' "$0" | sed 's/^# \{0,1\}//'
+  awk '/^# Usage:/ {p=1} p { if (!/^# .*[^[:space:]]/) exit; sub(/^# /, ""); print }' "$0"
   exit "${1:-0}"
 }
 

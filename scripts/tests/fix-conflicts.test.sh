@@ -43,6 +43,7 @@ mkdir -p "$work/bin"
   pr 5 alpha/06-clean MERGEABLE false
   pr 6 alpha/07-draft CONFLICTING true
   pr 7 alpha/night-spec CONFLICTING false
+  pr 8 alpha/100-hundredth CONFLICTING false
 } | jq -s . >"$work/prs.json"
 echo '[{"kind":"background","id":"w4","name":"alpha-04","state":"working"},
        {"kind":"background","id":"b5","name":"alpha-05","state":"blocked"},
@@ -50,7 +51,7 @@ echo '[{"kind":"background","id":"w4","name":"alpha-04","state":"working"},
 
 # The stubs' own $* and variables must stay unexpanded here.
 # shellcheck disable=SC2016
-printf '%s\n' '#!/usr/bin/env bash' 'cat "$PRS"' >"$work/bin/gh"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>"$GH_LOG"' 'cat "$PRS"' >"$work/bin/gh"
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' \
   'case $1 in' \
@@ -60,7 +61,7 @@ printf '%s\n' '#!/usr/bin/env bash' \
   'esac' >"$work/bin/claude"
 chmod +x "$work/bin/gh" "$work/bin/claude"
 export PATH="$work/bin:$PATH" PRS="$work/prs.json" SESSIONS="$work/sessions.json" LOG="$work/log" \
-  FIX_CONFLICTS_STATE="$work/state" NEXT_TICKETS_OWN_SCOPE=0 NEXT_TICKETS_MAX_SESSIONS=10
+  GH_LOG="$work/gh.log" FIX_CONFLICTS_STATE="$work/state" NEXT_TICKETS_OWN_SCOPE=0 NEXT_TICKETS_MAX_SESSIONS=10
 
 out="$(CLAUDE_CODE_EFFORT_LEVEL=high "$script" alpha)"
 log="$(cat "$work/log")"
@@ -93,6 +94,18 @@ NEXT_TICKETS_MAX_SESSIONS=10 "$script" alpha >/dev/null
 check "a PR held back by the limit is tried on a later pass" "--name alpha-03" "$(cat "$work/log")"
 
 check "no project given is a usage error" "Usage" "$("$script" 2>&1 || true)"
+check "a conflicting 3-digit ticket PR (100) gets a session" "--name alpha-100" "$log"
+check "gh pr list passes --limit 200" "--limit 200" "$(cat "$work/gh.log")"
+
+# A 3-digit live session counts toward NEXT_TICKETS_MAX_SESSIONS.
+rm -rf "$work/state"
+: >"$work/log"
+echo '[{"kind":"background","id":"w100","name":"beta-100","state":"working"}]' >"$work/sessions.json"
+out100="$(NEXT_TICKETS_MAX_SESSIONS=1 "$script" alpha)"
+check "a 3-digit live session counts toward the session limit" "#1 waits: 1 ticket sessions already running" "$out100"
+
+help_out="$("$script" --help)"
+check "--help prints Usage:" "Usage: scripts/fix-conflicts.sh <project>..." "$help_out"
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"

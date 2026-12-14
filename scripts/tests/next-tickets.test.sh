@@ -35,15 +35,24 @@ EOF
 }
 
 # Stubs: `claude agents --json` reports one running background session of this project and one
-# of another; `claude --bg` logs its arguments; `gh` reports no open PRs.
+# of another; `claude --bg` logs its arguments; `gh` logs its arguments and reports open PRs.
 mkdir -p "$work/bin" "$work/repo/projects/fixture/docs/tickets"
 cat >"$work/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 if [[ $1 == agents ]]; then
-  echo '[{"kind":"background","state":"blocked","name":"fixture-07"},
-         {"kind":"background","state":"working","name":"other-03"},
-         {"kind":"background","state":"done","name":"fixture-04"},
-         {"kind":"interactive","state":null,"name":"fixture-02"}]'
+  if [[ -n ${CLAUDE_AGENTS_LOG:-} ]]; then printf '%s\n' "$*" >>"$CLAUDE_AGENTS_LOG"; fi
+  if [[ -n ${CLAUDE_FAIL:-} ]]; then
+    echo "claude: auth expired" >&2
+    exit 1
+  fi
+  if [[ -n ${CLAUDE_AGENTS_JSON+set} ]]; then
+    printf '%s\n' "$CLAUDE_AGENTS_JSON"
+  else
+    echo '[{"kind":"background","state":"blocked","name":"fixture-07"},
+           {"kind":"background","state":"working","name":"other-03"},
+           {"kind":"background","state":"done","name":"fixture-04"},
+           {"kind":"interactive","state":null,"name":"fixture-02"}]'
+  fi
 else
   printf '%s|' "$@" >>"$CLAUDE_STUB_LOG"
   # Record anything the session would read from stdin: it would land in its prompt.
@@ -53,7 +62,15 @@ else
   echo >>"$CLAUDE_STUB_LOG"
 fi
 EOF
-printf '#!/usr/bin/env bash\necho ""\n' >"$work/bin/gh"
+cat >"$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+if [[ -n ${GH_STUB_LOG:-} ]]; then printf '%s\n' "$*" >>"$GH_STUB_LOG"; fi
+if [[ -n ${GH_FAIL:-} ]]; then
+  echo "gh: rate limited" >&2
+  exit 1
+fi
+printf '%s\n' "${GH_OPEN_PRS:-}"
+EOF
 # `systemd-run` logs its options, then runs the command after them.
 cat >"$work/bin/systemd-run" <<'EOF'
 #!/usr/bin/env bash
@@ -63,7 +80,8 @@ printf 'scope:%s|' "${options[*]}" >>"$CLAUDE_STUB_LOG"
 exec "$@"
 EOF
 chmod +x "$work/bin/claude" "$work/bin/gh" "$work/bin/systemd-run"
-export PATH="$work/bin:$PATH" CLAUDE_STUB_LOG="$work/claude.log"
+export PATH="$work/bin:$PATH" CLAUDE_STUB_LOG="$work/claude.log" GH_STUB_LOG="$work/gh.log" \
+  NEXT_TICKETS_FAILURE_FILE="$work/state/failures"
 # A limit high enough that only the ticket rules decide; the limits have their own checks below.
 export NEXT_TICKETS_REF=main NEXT_TICKETS_FETCH=0 NEXT_TICKETS_MAX_SESSIONS=10
 
@@ -165,6 +183,259 @@ git -c user.name=t -c user.email=t@t commit -q -m limit
 capped="$("$script" fixture --dry-run)"
 check "the project limit starts what fits" "02 alpha                                    START (effort low)" "$capped"
 check "the project limit holds back the rest" "04 gamma                                    held back, machine busy (2 ticket session(s) running, limit 10; 1 of fixture's, limit 2)" "$capped"
+
+# gh pr list asks for --limit 200.
+check "gh pr list passes --limit 200" "--limit 200" "$(cat "$GH_STUB_LOG")"
+
+# Failing gh or claude exits non-zero, prints why, and starts nothing.
+rm -f "$CLAUDE_STUB_LOG" "$NEXT_TICKETS_FAILURE_FILE"
+status=0
+gh_err="$(GH_FAIL=1 "$script" fixture --yes 2>&1)" || status=$?
+check "a failing gh makes next-tickets exit non-zero" "1" "$status"
+check "a failing gh explains what failed" "gh pr list" "$gh_err"
+if [[ -e $CLAUDE_STUB_LOG ]]; then
+  echo "FAIL a failing gh still launched a session"
+  failures=$((failures + 1))
+else
+  echo "ok   a failing gh starts nothing"
+fi
+
+rm -f "$CLAUDE_STUB_LOG" "$NEXT_TICKETS_FAILURE_FILE"
+status=0
+claude_err="$(CLAUDE_FAIL=1 "$script" fixture --yes 2>&1)" || status=$?
+check "a failing claude makes next-tickets exit non-zero" "1" "$status"
+check "a failing claude explains what failed" "could not list sessions (claude agents" "$claude_err"
+if [[ -e $CLAUDE_STUB_LOG ]]; then
+  echo "FAIL a failing claude still launched a session"
+  failures=$((failures + 1))
+else
+  echo "ok   a failing claude starts nothing"
+fi
+
+rm -f "$CLAUDE_STUB_LOG" "$NEXT_TICKETS_FAILURE_FILE"
+status=0
+bad_json_err="$(CLAUDE_AGENTS_JSON='not-json' "$script" fixture --yes 2>&1)" || status=$?
+check "malformed claude JSON exits non-zero" "1" "$status"
+check "malformed claude JSON explains what failed" "could not list sessions (claude agents" "$bad_json_err"
+
+# Failure counter: 4 failures followed by a success resets the count; 5 in a row stops.
+rm -f "$NEXT_TICKETS_FAILURE_FILE" "$CLAUDE_STUB_LOG"
+for _ in 1 2 3 4; do
+  GH_FAIL=1 "$script" fixture --dry-run >/dev/null 2>&1 || true
+done
+check "4 failures are recorded in the failure file" "4" "$(cat "$NEXT_TICKETS_FAILURE_FILE" 2>/dev/null || true)"
+"$script" fixture --dry-run >/dev/null
+check "a successful run resets the failure count" "0" "$(cat "$NEXT_TICKETS_FAILURE_FILE" 2>/dev/null || true)"
+
+for i in 1 2 3 4; do
+  out="$(GH_FAIL=1 "$script" fixture --dry-run 2>&1 || true)"
+  if [[ $out == *"stopped after 5"* ]]; then
+    printf 'FAIL stopped early on failure %s\n' "$i"
+    failures=$((failures + 1))
+  else
+    printf 'ok   failure %s does not stop early\n' "$i"
+  fi
+done
+status=0
+out5="$(GH_FAIL=1 "$script" fixture --yes 2>&1)" || status=$?
+check "5th consecutive failure exits non-zero" "1" "$status"
+check "5th consecutive failure prints one notification line" "1" "$(grep -c "stopped after 5" <<<"$out5" || true)"
+
+: >"$GH_STUB_LOG"
+: >"$work/agents.log"
+rm -f "$CLAUDE_STUB_LOG"
+status=0
+out6="$(CLAUDE_AGENTS_LOG="$work/agents.log" "$script" fixture --yes 2>&1)" || status=$?
+check "after 5 failures, a later run exits non-zero even when gh works" "1" "$status"
+check "after 5 failures, a later run prints one notification line" "1" "$(grep -c "stopped after 5" <<<"$out6" || true)"
+check "after 5 failures, gh is not called" "0" "$(wc -l <"$GH_STUB_LOG")"
+check "after 5 failures, claude agents is not called" "0" "$(wc -l <"$work/agents.log")"
+if [[ -e $CLAUDE_STUB_LOG ]]; then
+  echo "FAIL after 5 failures, a session still started"
+  failures=$((failures + 1))
+else
+  echo "ok   after 5 failures, nothing starts"
+fi
+
+# --help still works when stopped and includes every flag named in # Usage:.
+help_out="$("$script" --help)"
+check "--help prints Usage:" "Usage: scripts/next-tickets.sh" "$help_out"
+check "--help includes --dry-run" "--dry-run" "$help_out"
+check "--help includes --yes" "--yes" "$help_out"
+if [[ $help_out == *"RickNotes"* ]]; then
+  echo "FAIL --help leaks lines above # Usage:"
+  failures=$((failures + 1))
+else
+  echo "ok   --help does not leak header lines above # Usage:"
+fi
+
+# Default failure file respects XDG_STATE_HOME.
+rm -rf "$work/xdg"
+GH_FAIL=1 env -u NEXT_TICKETS_FAILURE_FILE XDG_STATE_HOME="$work/xdg" "$script" fixture --dry-run >/dev/null 2>&1 || true
+check "default failure file lives under XDG_STATE_HOME" "1" "$(cat "$work/xdg/ai-projects-next-tickets/failures" 2>/dev/null || true)"
+
+# Ticket numbered 100+ is matched everywhere: file, CLI filter, blocker, session, branch, PR, .max-parallel.
+rm -f "$NEXT_TICKETS_FAILURE_FILE"
+ticket 100-hundredth.md ready "01 (Skeleton)" "Hundred"
+ticket 101-after-hundred.md ready "100 (Hundredth)" "AfterHundred"
+ticket 102-date-text.md ready "after 2026-12-01" "DateText"
+ticket 103-year-text.md ready "after 2026" "YearText"
+ticket 104-version-text.md ready "v1.2" "VersionText"
+ticket 105-phase-text.md ready "phase 1" "PhaseText"
+git add projects/fixture/docs/tickets/10*.md
+git -c user.name=t -c user.email=t@t commit -q -m "tickets 100+"
+
+plan100="$("$script" fixture 100 101 --dry-run)"
+check "ticket 100 is matched and ready to start" "100 hundredth                                START (effort low)" "$plan100"
+check "ticket 101 waits on ticket 100" "101 after-hundred                            waiting on 100" "$plan100"
+
+plan_pr100="$(GH_OPEN_PRS="fixture/100-hundredth" "$script" fixture 100 --dry-run)"
+check "open PR on ticket 100 is recognized as in progress" "100 hundredth                                in progress: open PR on fixture/100-hundredth" "$plan_pr100"
+
+plan_sess100="$(CLAUDE_AGENTS_JSON='[{"kind":"background","state":"working","name":"fixture-100"}]' "$script" fixture 100 2 --dry-run)"
+check "running session fixture-100 is recognized as in progress" "100 hundredth                                in progress: background session fixture-100" "$plan_sess100"
+check "running session fixture-100 counts against project .max-parallel" "02 alpha                                    START (effort low)" "$plan_sess100"
+plan_sess100_cap="$(CLAUDE_AGENTS_JSON='[{"kind":"background","state":"working","name":"fixture-100"},{"kind":"background","state":"working","name":"fixture-07"}]' "$script" fixture 2 --dry-run)"
+check "two 3-digit+2-digit project sessions fill .max-parallel=2" "2 of fixture's, limit 2" "$plan_sess100_cap"
+
+plan_text_102="$("$script" fixture 102 --dry-run)"
+plan_text_103="$("$script" fixture 103 --dry-run)"
+plan_text_104="$("$script" fixture 104 --dry-run)"
+plan_text_105="$("$script" fixture 105 --dry-run)"
+check "blocker text 'after 2026-12-01' is not parsed as ticket numbers" "102 date-text                                START (effort low)" "$plan_text_102"
+check "blocker text 'after 2026' is not parsed as a ticket number" "103 year-text                                START (effort low)" "$plan_text_103"
+check "blocker text 'v1.2' is not parsed as a ticket number" "104 version-text                             START (effort low)" "$plan_text_104"
+check "blocker text 'phase 1' is not parsed as a ticket number" "105 phase-text                               START (effort low)" "$plan_text_105"
+
+# Odd-input checks: malformed values, empty/whitespace, relative paths, ~, symlinks, .. after
+# symlink, missing paths, damaged files, spaces/newlines, inherited env vars.
+rm -f "$NEXT_TICKETS_FAILURE_FILE"
+for bad_json in '{}' 'null' ''; do
+  status=0
+  CLAUDE_AGENTS_JSON="$bad_json" "$script" fixture 2 --dry-run >/dev/null 2>&1 || status=$?
+  check "malformed claude JSON ($bad_json) exits non-zero" "1" "$status"
+  rm -f "$NEXT_TICKETS_FAILURE_FILE"
+done
+
+status=0
+bad_num="$("$script" fixture 100a --dry-run 2>&1)" || status=$?
+check "non-numeric ticket arg 100a is refused" "1" "$status"
+check "non-numeric ticket arg explains why" "not a ticket number" "$bad_num"
+
+# shellcheck disable=SC2088 # intentionally testing an unexpanded tilde
+for bad_path in "" "   " '~/failures' '~' "$work/trailing-slash/"; do
+  status=0
+  NEXT_TICKETS_FAILURE_FILE="$bad_path" "$script" fixture 2 --dry-run >/dev/null 2>&1 || status=$?
+  check "invalid NEXT_TICKETS_FAILURE_FILE ('$bad_path') is refused" "1" "$status"
+done
+if [[ -e "$work/repo/~" ]]; then
+  echo "FAIL unexpanded ~ created a literal ~ folder"
+  failures=$((failures + 1))
+else
+  echo "ok   unexpanded ~ creates no literal ~ folder"
+fi
+
+# Damaged failure files: empty, whitespace, text, negative, multiline, directory.
+mkdir -p "$work/odd/adir"
+printf '' >"$work/odd/empty"
+printf '   \n' >"$work/odd/spaces"
+printf 'corrupt\n' >"$work/odd/text"
+printf -- '-1\n' >"$work/odd/neg"
+printf '1\n2\n' >"$work/odd/multi"
+printf '5\n\n' >"$work/odd/double-nl"
+for damaged in "$work/odd/empty" "$work/odd/spaces" "$work/odd/text" "$work/odd/neg" "$work/odd/multi" "$work/odd/double-nl" "$work/odd/adir"; do
+  status=0
+  NEXT_TICKETS_FAILURE_FILE="$damaged" "$script" fixture 2 --dry-run >/dev/null 2>&1 || status=$?
+  check "damaged failure file (${damaged##*/}) is refused" "1" "$status"
+done
+
+# Huge integer in failure file does not wrap negative; stops safely.
+printf '99999999999999999999999999\n' >"$work/odd/huge"
+status=0
+huge_out="$(NEXT_TICKETS_FAILURE_FILE="$work/odd/huge" "$script" fixture 2 --dry-run 2>&1)" || status=$?
+check "huge failure count exits non-zero" "1" "$status"
+check "huge failure count stops safely" "stopped after 5" "$huge_out"
+
+# Symlinks: broken symlink, symlink to dir, symlink to 5, symlink to 0 (target not clobbered),
+# and '..' after a symlink.
+ln -s "$work/odd/does-not-exist" "$work/odd/broken-link"
+status=0
+NEXT_TICKETS_FAILURE_FILE="$work/odd/broken-link" "$script" fixture 2 --dry-run >/dev/null 2>&1 || status=$?
+check "broken symlink failure file is refused" "1" "$status"
+
+ln -s "$work/odd/adir" "$work/odd/dir-link"
+status=0
+NEXT_TICKETS_FAILURE_FILE="$work/odd/dir-link" "$script" fixture 2 --dry-run >/dev/null 2>&1 || status=$?
+check "symlink to directory is refused" "1" "$status"
+
+printf '5\n' >"$work/odd/target5"
+ln -s "$work/odd/target5" "$work/odd/link5"
+status=0
+link5_out="$(NEXT_TICKETS_FAILURE_FILE="$work/odd/link5" "$script" fixture 2 --dry-run 2>&1)" || status=$?
+check "symlink to count 5 stops safely" "stopped after 5" "$link5_out"
+
+printf '0\n' >"$work/odd/target0"
+ln -s "$work/odd/target0" "$work/odd/link0"
+GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="$work/odd/link0" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true
+check "writing to symlinked failure file does not clobber symlink target" "0" "$(cat "$work/odd/target0")"
+
+mkdir -p "$work/odd/real/sub"
+ln -s "$work/odd/real/sub" "$work/odd/symdir"
+GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="$work/odd/symdir/../after-sym" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true
+check "'..' after a symlink writes consistently" "1" "$(cat "$work/odd/real/after-sym" 2>/dev/null || true)"
+
+# Relative path from a subdirectory stays anchored to caller's cwd, not repo root.
+mkdir -p "$work/repo/projects/fixture/sub"
+(
+  cd "$work/repo/projects/fixture/sub"
+  GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true
+)
+check "relative NEXT_TICKETS_FAILURE_FILE writes relative to caller cwd" "1" \
+  "$(cat "$work/repo/projects/fixture/sub/rel-state/failures" 2>/dev/null || true)"
+if [[ -e "$work/repo/rel-state/failures" ]]; then
+  echo "FAIL relative path leaked to repo root"
+  failures=$((failures + 1))
+else
+  echo "ok   relative path does not leak to repo root"
+fi
+(
+  cd "$work/repo/projects/fixture/sub"
+  NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null
+)
+check "relative NEXT_TICKETS_FAILURE_FILE resets relative to caller cwd" "0" \
+  "$(cat "$work/repo/projects/fixture/sub/rel-state/failures" 2>/dev/null || true)"
+
+# Missing parent directories, spaces, and trailing newline in NEXT_TICKETS_FAILURE_FILE.
+deep_file="$work/odd/missing/deep/failures"
+GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="$deep_file" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true
+check "missing parent directories are created on failure" "1" "$(cat "$deep_file" 2>/dev/null || true)"
+
+space_file="$work/odd/dir with spaces/my failures"
+GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="$space_file" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true
+check "failure file path with spaces records failure" "1" "$(cat "$space_file" 2>/dev/null || true)"
+NEXT_TICKETS_FAILURE_FILE="$space_file" "$script" fixture 2 --dry-run >/dev/null
+check "failure file path with spaces resets on success" "0" "$(cat "$space_file" 2>/dev/null || true)"
+
+nl_file="$work/odd/dir with spaces/trail"$'\n'
+GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="$nl_file" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true
+check "failure file path with trailing newline records failure" "1" "$(cat "$nl_file" 2>/dev/null || true)"
+NEXT_TICKETS_FAILURE_FILE="$nl_file" "$script" fixture 2 --dry-run >/dev/null
+check "failure file path with trailing newline resets on success" "0" "$(cat "$nl_file" 2>/dev/null || true)"
+
+# Inherited environment variables: CDPATH, GIT_DIR, GIT_WORK_TREE.
+rm -f "$NEXT_TICKETS_FAILURE_FILE"
+cdpath_out="$(CDPATH="$work" "$script" fixture 2 --dry-run)"
+check "inherited CDPATH does not break next-tickets" "02 alpha                                    START (effort low)" "$cdpath_out"
+
+status=0
+GIT_DIR="$work/no-such-git-dir" "$script" fixture 2 --dry-run >/dev/null 2>&1 || status=$?
+check "invalid inherited GIT_DIR exits non-zero" "1" "$status"
+rm -f "$NEXT_TICKETS_FAILURE_FILE"
+
+# No || true masking gh or claude in scripts/*.sh.
+scripts_dir="$(dirname "$script")"
+masked="$(grep -rn "|| true" "$scripts_dir"/*.sh | grep -E '\b(gh|claude)\b' || true)"
+check "no || true line in scripts/*.sh mentions gh or claude" "0" "${#masked}"
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"

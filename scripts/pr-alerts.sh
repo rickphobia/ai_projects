@@ -31,7 +31,7 @@ die() {
 }
 
 usage() {
-  sed -n '11,15p' "$0" | sed 's/^# \{0,1\}//'
+  awk '/^# Usage:/ {p=1} p { if (!/^# .*[^[:space:]]/) exit; sub(/^# /, ""); print }' "$0"
   exit "${1:-0}"
 }
 
@@ -65,7 +65,7 @@ notify() {
 # needs the owner: kind is ready, failed or conflict. A PR still running CI, or whose merge state
 # GitHub hasn't worked out yet, prints nothing until a later pass.
 needing_owner() {
-  gh pr list --state open --limit 100 \
+  gh pr list --state open --limit 200 \
     --json number,title,url,headRefName,headRefOid,mergeable,statusCheckRollup,body |
     jq -r '
       .[]

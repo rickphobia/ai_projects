@@ -30,19 +30,19 @@ own_scope="${NEXT_TICKETS_OWN_SCOPE:-1}"
 readonly tried_keep=500
 
 usage() {
-  sed -n '14p' "$0" | sed 's/^# \{0,1\}//'
+  awk '/^# Usage:/ {p=1} p { if (!/^# .*[^[:space:]]/) exit; sub(/^# /, ""); print }' "$0"
   exit "${1:-0}"
 }
 
 # Prints "<number>\t<head sha>\t<branch>\t<project>\t<NN>" for each open ticket PR of the given
 # projects that GitHub says conflicts with main.
 conflicting_prs() {
-  gh pr list --state open --limit 100 --json number,headRefName,headRefOid,isDraft,mergeable |
+  gh pr list --state open --limit 200 --json number,headRefName,headRefOid,isDraft,mergeable |
     jq -r --args '
       ($ARGS.positional) as $projects
       | .[]
       | select((.isDraft | not) and .mergeable == "CONFLICTING")
-      | (.headRefName | capture("^(?<p>[a-z0-9-]+)/(?<n>[0-9]{2})-")) as $t
+      | (.headRefName | capture("^(?<p>[a-z0-9-]+)/(?<n>[0-9]+)-")) as $t
       | select($projects | index($t.p))
       | [.number, .headRefOid, .headRefName, $t.p, $t.n] | @tsv' "$@"
 }
@@ -53,7 +53,7 @@ background_sessions() {
 }
 
 live_count() {
-  background_sessions | awk -F'\t' '$2 ~ /^[a-z0-9-]+-[0-9][0-9]$/ && ($3 == "working" || $3 == "blocked")' | wc -l
+  background_sessions | awk -F'\t' '$2 ~ /^[a-z0-9-]+-[0-9]+$/ && ($3 == "working" || $3 == "blocked")' | wc -l
 }
 
 prompt_for() { # prompt_for <number> <branch> <project> <NN>

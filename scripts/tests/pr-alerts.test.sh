@@ -30,11 +30,11 @@ refute() { # refute <description> <unexpected substring> <actual text>
 mkdir -p "$work/bin"
 # The stubs' own variables must stay unexpanded here.
 # shellcheck disable=SC2016
-printf '#!/usr/bin/env bash\ncat "$GH_PRS"\n' >"$work/bin/gh"
+printf '#!/usr/bin/env bash\necho "$*" >>"$GH_LOG"\ncat "$GH_PRS"\n' >"$work/bin/gh"
 # shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\nprintf "%%s " "$@" >>"$CURL_LOG"\necho >>"$CURL_LOG"\n' >"$work/bin/curl"
 chmod +x "$work/bin/gh" "$work/bin/curl"
-export PATH="$work/bin:$PATH" GH_PRS="$work/prs.json" CURL_LOG="$work/curl.log" \
+export PATH="$work/bin:$PATH" GH_PRS="$work/prs.json" GH_LOG="$work/gh.log" CURL_LOG="$work/curl.log" \
   PR_ALERTS_STATE="$work/state" PR_ALERTS_NTFY_URL="https://ntfy.example/topic-abc" HOME="$work/home"
 
 gate() { # gate <status> <conclusion>
@@ -90,6 +90,13 @@ check "setup keeps the topic private to the user" "600" "$(stat -c %a "$work/hom
 topic="$(cat "$work/home/.config/ai-projects/ntfy-url")"
 "$script" setup >/dev/null
 check "setup keeps an existing topic" "$topic" "$(cat "$work/home/.config/ai-projects/ntfy-url")"
+check "gh pr list passes --limit 200" "--limit 200" "$(cat "$work/gh.log")"
+
+help_out="$("$script" --help)"
+check "--help prints Usage:" "Usage: scripts/pr-alerts.sh" "$help_out"
+check "--help includes setup" "setup" "$help_out"
+check "--help includes test" "test" "$help_out"
+check "--help includes send" "send <title>" "$help_out"
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"
