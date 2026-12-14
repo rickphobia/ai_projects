@@ -196,6 +196,17 @@ check "a tag name git would not take is refused" "not a tag name" \
   "$(AFTER_MERGE_TAG='bad..name' pass "$work/pinned" || true)"
 check "after-merge.sh copies no script from main" "0" "$(grep -c 'origin/main:scripts' "$script" || true)"
 
+help_out="$("$script" --help)"
+check "--help starts with Usage:" "Usage: scripts/after-merge.sh <command>" "$(head -n 1 <<<"$help_out")"
+check "--help includes install" "install" "$help_out"
+check "--help includes uninstall" "uninstall" "$help_out"
+check "--help includes on" "on <project>" "$help_out"
+check "--help includes off" "off <project>" "$help_out"
+check "--help includes automerge" "automerge on|off" "$help_out"
+check "--help includes status" "status" "$help_out"
+check "--help includes run" "run" "$help_out"
+refute "--help does not leak lines above # Usage:" "cost tokens" "$help_out"
+
 if ((failures > 0)); then
   echo "$failures check(s) failed"
   exit 1

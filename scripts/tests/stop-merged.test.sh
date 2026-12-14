@@ -28,6 +28,7 @@ if [[ $1 == agents ]]; then
          {"kind":"background","state":"working","name":"alpha-05","id":"a5"},
          {"kind":"background","state":"done","name":"alpha-06","id":"a6"},
          {"kind":"background","state":"done","name":"alpha-07","id":"a7"},
+         {"kind":"background","state":"done","name":"alpha-100","id":"a100"},
          {"kind":"background","state":"done","name":"beta-01","id":"b1"},
          {"kind":"background","state":"done","name":"scratch","id":"s0"},
          {"kind":"interactive","state":null,"name":"alpha-08","id":"a8"}]'
@@ -39,7 +40,7 @@ cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 if [[ " $* " == *" merged "* ]]; then
   printf '%s\n' "alpha/03-first	11" "alpha/04-second	12" "alpha/05-third	13" \
-    "alpha/06-fourth	14" "alpha/08-sixth	16" "beta/01-skeleton	21"
+    "alpha/06-fourth	14" "alpha/08-sixth	16" "alpha/100-hundredth	100" "beta/01-skeleton	21"
 else
   printf '%s\n' "alpha/06-fourth-follow-up"
 fi
@@ -67,9 +68,10 @@ check "a done session with a merged PR is stopped" "alpha-03                    
 check "a session waiting for input with a merged PR is stopped" "alpha-04                     stopped (PR #12 merged" "$out"
 check "a working session is kept" "alpha-05                     kept: PR #13 is merged but the session is still working" "$out"
 check "a ticket with another open PR is kept" "alpha-06                     kept: PR #14 is merged but another PR on alpha/06-… is open" "$out"
-check "the count is right" "Stopped 2 session(s)." "$out"
-check "exactly the merged, idle sessions get claude stop" "a3 a4 " "$stops"
-if [[ $stops == "a3 a4 " ]]; then
+check "the count is right" "Stopped 3 session(s)." "$out"
+check "a 3-digit ticket session (100) with a merged PR is stopped" "alpha-100                    stopped (PR #100 merged; reopen with: claude attach a100)" "$out"
+check "exactly the merged, idle sessions get claude stop" "a3 a4 a100 " "$stops"
+if [[ $stops == "a3 a4 a100 " ]]; then
   echo "ok   nothing else is stopped (no PR, other project, interactive)"
 else
   echo "FAIL stopped: $stops"
@@ -79,6 +81,10 @@ fi
 rm "$CLAUDE_STUB_LOG"
 all="$("$script")"
 check "without a project, every project's sessions are checked" "beta-01                      stopped (PR #21 merged" "$all"
+
+help_out="$("$script" --help)"
+check "--help prints Usage:" "Usage: scripts/stop-merged.sh" "$help_out"
+check "--help includes --dry-run" "--dry-run" "$help_out"
 
 if ((failures > 0)); then
   printf '\n%d check(s) failed\n' "$failures"
