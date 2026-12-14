@@ -11,7 +11,8 @@ projects/<name>/
 ├── README.md          # from templates/project/README.md
 ├── .env.example       # every env var the project reads, with dummy values
 ├── .claude/
-│   └── settings.json  # copy of the root .claude/settings.json (see below)
+│   ├── settings.json  # link to the root .claude/settings.json (see below)
+│   └── hooks          # link to the root .claude/hooks (see below)
 ├── src/ (or the language's standard source folder)
 │   ├── config         # loads and validates settings in one place
 │   ├── <domain>/      # business logic, grouped by feature, not by file type
@@ -37,7 +38,7 @@ This is ticket 01, the walking skeleton, done before any feature.
 
 1. Create `projects/<name>/` (lowercase, hyphens) with the layout above.
 2. Copy `templates/project/README.md` into it and fill it in.
-3. Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. Claude Code reads that file only from the folder a session starts in. Sessions normally start at the repo root; the copy guards a session someone starts inside the project folder. You may add project rules; CI (the `repo` job in `.github/workflows/ci.yml`) fails if a root rule is missing.
+3. Link the root settings and hooks into the project: `mkdir -p projects/<name>/.claude && ln -s ../../../.claude/settings.json projects/<name>/.claude/settings.json && ln -s ../../../.claude/hooks projects/<name>/.claude/hooks`. Claude Code reads `settings.json` only from the folder a session starts in, and its hook command runs `"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.sh`. Sessions normally start at the repo root; the two links give a session started inside the project folder the same rules and guard hook. A change to the rules goes in the root file. `scripts/tests/guard.test.sh` (run by CI) fails if a project's `.claude/` doesn't have both links pointing at those targets.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
 6. Add the project to `.github/workflows/ci.yml`: a filter for `projects/<name>/**` in the `changes` job, a job named `<name>` running lint, type checks and tests with `if:` on that filter, and the new job in `ci-gate`'s `needs:` (`scripts/tests/ci-workflow.test.sh` fails without it). Copy the `ricknotes` job's shape.
