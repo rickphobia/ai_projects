@@ -11,7 +11,7 @@ ai_projects/
 ├── README.md            # this file: what the repo is and the project index
 ├── AGENTS.md            # rules every coding agent follows here (Codex, Antigravity, Claude Code)
 ├── CLAUDE.md            # @AGENTS.md plus the Claude Code-only lines
-├── .claude/skills/      # shared workflow skills: /grill-with-docs, /to-spec, /to-tickets, /implement ...
+├── .agents/skills/      # shared workflow skills (linked from .claude/skills for Claude Code): /grill-with-docs, /to-spec, /to-tickets, /implement ...
 ├── .claude/agents/      # fact-finder: cheap read-only lookups on Haiku, used by /grilling
 ├── .claude/settings.json  # guardrails (permission rules, guard hook); each project links to it
 ├── .github/             # ci.yml: one CI workflow; its last job, ci-gate, is the check main requires

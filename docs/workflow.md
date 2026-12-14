@@ -1,6 +1,6 @@
 # How we work with Claude Code
 
-Distilled 2026-10-01 from Anthropic's [best practices](https://code.claude.com/docs/en/best-practices), Harper Reed's codegen workflow, and talks by Boris Cherny (creator of Claude Code), Matt Pocock, Dex Horthy and Andrej Karpathy. The skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) and live in `.claude/skills/`.
+Distilled 2026-10-01 from Anthropic's [best practices](https://code.claude.com/docs/en/best-practices), Harper Reed's codegen workflow, and talks by Boris Cherny (creator of Claude Code), Matt Pocock, Dex Horthy and Andrej Karpathy. The skills are adapted from [mattpocock/skills](https://github.com/mattpocock/skills) and live in `.agents/skills/` (`.claude/skills` links to it for Claude Code).
 
 Experienced engineers all land on the same loop: **spec → plan → build in small steps → verify → review → merge.** The difference between "vibe coding" and real engineering is that you stay responsible for the code — you read it.
 

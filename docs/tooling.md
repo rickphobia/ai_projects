@@ -8,11 +8,11 @@ Researched 2026-10-01 from GitHub and official docs. Reddit and YouTube were blo
 
 ## Every project
 
-What is installed in the repo today (checked 2026-12-14). No MCP servers (`.mcp.json`), Claude Code plugins (`enabledPlugins` in `.claude/settings.json`) or `.agents/` tools are set up at the repo root or in any project.
+What is installed in the repo today (checked 2026-12-14). No MCP servers (`.mcp.json`) or Claude Code plugins (`enabledPlugins` in `.claude/settings.json`) are set up at the repo root or in any project.
 
 | Tool | What it does | Where |
 |------|--------------|-------|
-| [mattpocock/skills](https://github.com/mattpocock/skills) and `verify-done` (from [obra/superpowers](https://github.com/obra/superpowers)) | Grill → spec → tickets → TDD → verify → review workflow (12 skills; see [`.claude/skills/README.md`](../.claude/skills/README.md)). Don't add a second workflow pack: two workflow packs fight each other | `.claude/skills/` |
+| [mattpocock/skills](https://github.com/mattpocock/skills) and `verify-done` (from [obra/superpowers](https://github.com/obra/superpowers)) | Grill → spec → tickets → TDD → verify → review workflow (12 skills; see [`.agents/skills/README.md`](../.agents/skills/README.md)). Don't add a second workflow pack: two workflow packs fight each other | `.agents/skills/` (`.claude/skills` links to it) |
 | `fact-finder` subagent | Cheap read-only repo lookups on Haiku, used by `/grilling` | `.claude/agents/fact-finder.md` |
 | Guardrails and `guard.sh` hook | Denies reading `.env`, asks before destructive commands, guards Bash and file edits via a `PreToolUse` hook; linked into every project | `.claude/settings.json`, `.claude/hooks/guard.sh` |
 | CI checks (`shellcheck` 0.9.0.6, `actionlint` 1.7.12, `zizmor` 1.33.1, `gitleaks` 8.30.1) | Shell linting, workflow linting and security audit, and secret scanning on every PR and push | `.github/workflows/ci.yml` |
@@ -70,7 +70,7 @@ Only for a project whose job is to inspect software we don't have the source for
 ## Sharing config through the repo
 
 - **MCP servers:** `claude mcp add --scope project ...` writes `.mcp.json`. Commit it. Put secrets in env vars as `${VAR}`, never in the file.
-- **Skills:** `.claude/skills/<name>/SKILL.md`, committed. Works per project folder too.
-- **Plugins:** `enabledPlugins` in `.claude/settings.json`. ⚠️ Cloud sessions (claude.ai/code) do **not** load plugins from this file; `.mcp.json` and `.claude/skills/` do work there.
+- **Skills:** `.agents/skills/<name>/SKILL.md`, committed (Codex and Antigravity read `.agents/skills/`; `.claude/skills` is a link to it for Claude Code). Works per project folder too.
+- **Plugins:** `enabledPlugins` in `.claude/settings.json`. ⚠️ Cloud sessions (claude.ai/code) do **not** load plugins from this file; `.mcp.json` and the skills in `.agents/skills/` (via the `.claude/skills` link) do work there.
 
 Docs: [MCP](https://code.claude.com/docs/en/mcp) · [Skills](https://code.claude.com/docs/en/skills) · [Plugins](https://code.claude.com/docs/en/discover-plugins)

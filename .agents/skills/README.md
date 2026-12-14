@@ -1,6 +1,6 @@
 # Skills
 
-Project-wide skills for Claude Code. Every session in this repo, local or cloud, loads them.
+Project-wide skills for Codex, Antigravity and Claude Code. The real folder is `.agents/skills/` (Codex and Antigravity read it directly); `.claude/skills` is a link to it for Claude Code. Every session in this repo, local or cloud, loads them.
 
 ## Source
 

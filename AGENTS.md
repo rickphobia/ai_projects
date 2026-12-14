@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for any coding agent working in this repo of independent AI projects. `README.md` has the layout. Why the root docs and the shared skills in `.claude/skills/` say what they do, and what they said before, is in `history.md`: read it before changing or questioning a rule.
+Rules for any coding agent working in this repo of independent AI projects. `README.md` has the layout. Why the root docs and the shared skills in `.agents/skills/` say what they do, and what they said before, is in `history.md`: read it before changing or questioning a rule.
 
 **Work here the way an engineer at a real software company would.** Every project must be easy for a stranger to set up, understand, change and debug. No quick hacks that only work today. If a rule gets in the way of a task, say so instead of quietly skipping it.
 
