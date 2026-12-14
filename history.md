@@ -22,6 +22,14 @@ Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
 
 - **2026-12-13: each project is a job in `ci.yml`.** Was "Each project has `.github/workflows/<project>.yml` running lint, type checks and tests on every push; `main` requires `ci-gate`, which waits for it." Why: see `docs/workflow.md` › What protects `main` › `ci-gate`.
 
+### Code Review Rules
+
+- **2026-12-14: every change gets a fresh reviewer against the ticket; big changes also get a standards reviewer.** Was "A big change (about 400+ changed lines, or one that changes core rules) gets a full review against the standards and the ticket; a small one gets a self-review of the diff against the ticket." Why: a session re-reading its own diff shares the context that wrote it, so smaller tickets now get one fresh Spec reviewer instead of a self-review (plan task AI-40).
+
+### Claude Code only
+
+- **2026-12-14: `/review-diff` runs on every ticket (`--spec-only` on small changes, both axes on big ones).** Was "The full review for big changes is `/review-diff`." and "The only agents started unasked: `/grilling`'s `fact-finder` lookups, and the sub-agents `/review-diff` and Design It Twice start by design." Why: `/implement` now starts `/review-diff`'s Spec sub-agent on small tickets too, so both lines say when one vs two sub-agents run (plan task AI-40).
+
 ## CLAUDE.md
 
 These entries describe the file before the split above; the sections they name now live where "The split" says.
@@ -93,12 +101,18 @@ These entries describe the file before the split above; the sections they name n
 
 ### Keeping token use down
 
+- **2026-12-14: small tickets run `/review-diff --spec-only` (one extra agent) instead of skipping `/review-diff`.** Was "`/review-diff` only for big tickets (see `/implement`). It starts two extra sessions." and "the two reviewers `/review-diff` starts, which is why it runs only on big tickets;". Why: a session re-reading its own diff shares its blind spots; running the Spec reviewer alone adds one fresh agent for small tickets while keeping the two-agent full review for big ones (plan task AI-40).
 - **2026-11-01: lists the agent exceptions.** Was "The `fact-finder` lookups above are the one exception." Why: see `CLAUDE.md` › Keep dev cost low.
 - **2026-11-01: "Keep `CLAUDE.md` short" merged into "Habits that prevent slop".** It was in both sections; its cost reason ("loaded into every session, so each extra line is paid for every time") moved with it.
 
 ### Habits that prevent slop
 
+- **2026-12-14: Guard the tests notes that every ticket gets a fresh `/review-diff` check.** Was "`/review-diff` checks the diff against the ticket." Why: small tickets previously did only a self-review; now every ticket gets a fresh Spec reviewer (`--spec-only` on small ones, both axes on big ones) (plan task AI-40).
 - **2026-12-12: "Keep CLAUDE.md short" now names `AGENTS.md` and its size test.** Was "Keep CLAUDE.md short. It loads into every session… would Claude make a mistake without this?" Why: see `AGENTS.md and CLAUDE.md` › The split.
+
+### What protects `main` › Review line
+
+- **2026-12-14: small changes run `/review-diff --spec-only` instead of a self-review.** Was "Every PR body says which review ran: `/review-diff` for big or core-rule changes, a self-review for small ones." Why: small tickets now get one fresh Spec reviewer rather than self-reviewing in the same context (plan task AI-40).
 
 ### What protects `main` › `ci-gate`
 
@@ -138,6 +152,7 @@ These entries describe the file before the split above; the sections they name n
 
 ### Finish
 
+- **2026-12-14: Finish step 5 runs `/review-diff main --spec-only` on small tickets instead of self-reviewing.** Was "If the change is big (roughly 400+ changed lines, or it changes core rules), use /review-diff against `main`. That covers most full-size tickets (they aim for ~500 lines), on purpose. Otherwise re-read your own diff against the ticket instead: /review-diff starts two extra sessions and costs a lot of tokens." Why: self-reviewing in the same context misses mistakes the session just made; running only the Spec reviewer gives every ticket a fresh empty-context check against its acceptance lines at one extra agent instead of two, while keeping both reviewers at 400+ lines or core-rule changes (plan task AI-40).
 - **2026-12-13: `/verify-done` is Finish step 1, before ticking in step 2 (renumbering steps 3–9), and failed proof leaves the ticket `ready`.** Was step 1: "Tick the acceptance criteria in the ticket file and set its status to `done`." Why: tickets were marked done with boxes ticked that were not true (gloss, happy-cotton, duit-log); now each box is ticked only on proof produced in the session, and a criterion that fails its proof stays unticked with the ticket left `ready` and the reason in the PR body (plan task AI-38).
 
 - **2026-12-13: commit before review.** Was step 1 "use /review-diff against `main` and fix what it finds", with the commit at step 4. Why: /review-diff diffed committed work only, so reviewing before the commit could hand the reviewers a diff without the ticket's changes. Now: tick, README, commit, review, commit fixes on top (upstream `de544d8`, plan task AI-35).
@@ -157,6 +172,10 @@ These entries describe the file before the split above; the sections they name n
 - **2026-11-01: cut a "be thorough" line.** Was "Every section applies on every cycle: consult them before and during the loop, not after." Why: scaffolding for older models; the sections apply anyway.
 
 ## .claude/skills/pr/SKILL.md
+
+### Review line
+
+- **2026-12-14: small-change example is `/review-diff --spec-only` instead of `self-review`.** Was "or `Review: self-review (small change)`." Why: small tickets now run `/review-diff main --spec-only` rather than self-reviewing (plan task AI-40).
 
 ### Title
 
@@ -195,3 +214,9 @@ These entries describe the file before the split above; the sections they name n
 ### Testing strategy: replace, don't layer
 
 - **2026-11-01: deleting old tests waits for coverage.** Was "Old unit tests on shallow modules become waste once tests at the deepened module's interface exist; delete them." Why: read against `CLAUDE.md`'s "Never delete, skip or weaken a test", nothing said the new tests must cover the same behaviour first. Owner's call (doc-audit).
+
+## .claude/skills/review-diff/SKILL.md
+
+### `--spec-only` mode and Spec reviewer proof rule
+
+- **2026-12-14: added `--spec-only` mode and required the Spec reviewer to prove each finding.** Previously `/review-diff` always ran both Standards and Spec sub-agents and reported both `## Standards` and `## Spec`, and the Spec sub-agent brief was "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. One line per finding plus its quote; no preamble and no recap of the diff." Why: small tickets now need a single fresh Spec sub-agent (one extra agent, reporting only `## Spec`) and only findings proved with a file and line or a failing command, dropping unproved speculation; the default two-axis run is unchanged (plan task AI-40).

@@ -1,6 +1,6 @@
 ---
 name: review-diff
-description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating ticket/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
+description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating ticket/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side (or the Spec axis alone with --spec-only). Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
 ---
 
 Two-axis review of the changes since a fixed point (default `main`), committed or not:
@@ -9,6 +9,8 @@ Two-axis review of the changes since a fixed point (default `main`), committed o
 - **Spec**: does the code faithfully implement the originating ticket / spec?
 
 Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings.
+
+Pass `--spec-only` (e.g. `/review-diff <fixed-point> --spec-only`, or `/review-diff --spec-only` against `main`) to run only the **Spec** sub-agent (one fresh sub-agent with an empty context, skipping step 3 and the Standards axis). The default runs both axes.
 
 Specs and tickets are files under `projects/<name>/docs/`.
 
@@ -32,6 +34,8 @@ Look for the originating spec, in this order:
 4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
 
 ### 3. Identify the standards sources
+
+Skip this step when `--spec-only` is passed.
 
 The root `AGENTS.md` (the rules every task follows, with its `## Code Review Rules`) and `docs/new-project.md` (the project layout and the full code standards: config, logging, testing rules), plus the project's own `CLAUDE.md` and decision records in `projects/<name>/docs/decisions/` if they exist.
 
@@ -57,6 +61,8 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
+With `--spec-only`, start only the **Spec** sub-agent (one fresh sub-agent with an empty context) and skip the Standards sub-agent. Otherwise start both in parallel.
+
 **Standards sub-agent prompt** should include:
 
 - Both diff commands and the commit list.
@@ -67,7 +73,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 - Both diff commands and the commit list.
 - The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. One line per finding plus its quote; no preamble and no recap of the diff."
+- The brief: "Report: (a) requirements or acceptance lines the ticket/spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Report only findings you can prove with a file and line or a failing command; drop anything else. Quote the spec or ticket line for each finding. One line per finding plus its quote; no preamble and no recap of the diff."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
@@ -76,6 +82,8 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+
+With `--spec-only`, the report has only `## Spec` (verbatim or lightly cleaned) and a one-line summary for Spec.
 
 ## Why two axes
 

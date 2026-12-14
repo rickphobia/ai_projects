@@ -11,7 +11,7 @@ metadata:
 
 Title the PR `<project-name>: <imperative summary>` (e.g. `pdf-summarizer: Add retry to model adapter`). A repo-wide change (outside `projects/`) gets no prefix, as `AGENTS.md` › Git says. If the PR delivers a ticket, put `Ticket: projects/<name>/docs/tickets/<NN>-<slug>.md` as the first line of the body. If there is a playable or viewable build, its link goes on the next line: `▶ Try this version: <link>`.
 
-Put a `Review:` line right after the Evidence section: which review ran and what came of it, e.g. `Review: /review-diff, 3 findings fixed, 1 judgement call left (see below)` or `Review: self-review (small change)`. The owner skims big PRs, so this line is how they know a real review happened.
+Put a `Review:` line right after the Evidence section: which review ran and what came of it, e.g. `Review: /review-diff, 3 findings fixed, 1 judgement call left (see below)` or `Review: /review-diff --spec-only, 0 findings`. The owner skims big PRs, so this line is how they know a real review happened.
 
 Every PR body has a `## Verification` heading: each command run in this session to check the change (tests, lint, type checks, the app itself) and its result, one line each, e.g. `` `uv run pytest` — 42 passed ``. Only commands actually run; say plainly if something failed or was not run. A PR without a Verification section must not be opened. Keep the whole body under 40 lines.
 
