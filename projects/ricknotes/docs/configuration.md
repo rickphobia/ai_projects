@@ -66,20 +66,24 @@ They can run in one command or, on a machine short of memory, in several command
 After changing a version in `gradle/libs.versions.toml` (or the settings plugin in `settings.gradle.kts`), refresh both the lock files and `gradle/verification-metadata.xml` from `projects/ricknotes/` on Linux x86-64 (so native artifacts such as `aapt2` match CI):
 
 ```bash
+export GRADLE_USER_HOME="$(mktemp -d)"
 rm -f gradle/verification-metadata.xml
 ./gradlew --write-locks --write-verification-metadata sha256 \
   --no-configuration-cache --rerun-tasks \
   lintAll test assembleDebug assembleRelease assemblePreview
 ```
 
+The empty `GRADLE_USER_HOME` makes Gradle download and read every file, as CI's fresh runner does.
+With a warm cache it skips parent POMs and BOM modules it has already read, leaves their checksums out, and CI then fails verification.
 `rm -f gradle/verification-metadata.xml` clears old-version entries before regenerating;
 `--no-configuration-cache --rerun-tasks` prevents cached tasks from skipping resolution.
 Without the four `RICKNOTES_KEY*` signing variables exported, `assembleRelease` and `assemblePreview` stop at `checkReleaseSigning`; add `-x checkReleaseSigning` to refresh lock files and checksums without loading the release key.
 
-Then verify the build passes offline with the new files:
+Then verify the build passes offline with the new files, and online from a second empty Gradle home, as CI runs it:
 
 ```bash
 ./gradlew lintAll test assembleDebug --offline
+GRADLE_USER_HOME="$(mktemp -d)" ./gradlew lintAll test assembleDebug
 ```
 
 Review the diff in the `*.lockfile` files and `gradle/verification-metadata.xml` and commit them with the version change.
