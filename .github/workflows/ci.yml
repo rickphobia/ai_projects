@@ -51,6 +51,8 @@ jobs:
               - "scripts/**"
               - ".claude/settings.json"
               - ".claude/hooks/**"
+              - ".codex/**"
+              - ".agents/hooks.json"
               - "AGENTS.md"
               - "CLAUDE.md"
               # A PR that adds a project folder must bring its settings link (guard.test.sh checks it).
