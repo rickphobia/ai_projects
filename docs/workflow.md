@@ -76,7 +76,7 @@ The next pass (within 5 minutes) installs them and logs the commit. If the tag c
 
 ## Previews
 
-The home server never fetches or builds pull request code: a build runs that code as the server's user, and the repo is public. RickNotes (Android) gets a Preview APK from CI, which writes its link into the PR body's `▶ Try this version:` line (`projects/ricknotes/scripts/pr-try-link.sh`). A project with something to look at gets an Artifact link from its session (`/implement` step 5).
+The home server never fetches or builds pull request code: a build runs that code as the server's user, and the repo is public. RickNotes (Android) gets a Preview APK from CI, which writes its link into the PR body's `▶ Try this version:` line (`projects/ricknotes/scripts/pr-try-link.sh`). A project with something to look at gets an Artifact link from its session (`/implement` step 6).
 
 The old web previews are off. `scripts/previews.sh sync`, which the old previews timer still runs every minute, only stops any preview left running. Switch that timer off for good from your checkout:
 
@@ -104,7 +104,7 @@ Each step in a session re-reads everything the session has seen so far, so long 
 - **The one exception: plain lookups go to Haiku 5.5.** The `fact-finder` subagent (`.claude/agents/fact-finder.md`, read-only, low effort) answers questions like "where is X used" or "what does the tuning file say" at about 1/40 of Opus's price per token ($0.10/$0.50 vs $4/$20 per million). It got six happy-cotton lookups right in a 2026-10-08 test, about 1 cent for 63k tokens. Haiku isn't careful enough for anything important, so it never reviews, designs, debugs or makes a judgment call: those stay on Opus. `/grilling` uses it for its fact lookups.
 - **Keep the saved default at medium.** `/effort <level>` is saved as the default for every new session, so raising it for one hard task raises it for all of them. Set it back with `/effort medium` when that task is done.
 - **Keep sessions short.** Start a fresh session when the topic changes or the old one has run all day. Ticket files hold the status (`ready` / `done`), so nothing is lost. The planning session ends once the tickets are committed; changes to the workflow itself get their own short session.
-- **Watch a PR only when it matters.** Every GitHub event adds a few thousand tokens that are re-read for the rest of the session, so only big changes subscribe to PR activity (see `/implement` step 7). A local `gh pr checks --watch` is a single command and fine for any size. The planning session never watches PRs; a second watcher doubles the cost.
+- **Watch a PR only when it matters.** Every GitHub event adds a few thousand tokens that are re-read for the rest of the session, so only big changes subscribe to PR activity (see `/implement` step 8). A local `gh pr checks --watch` is a single command and fine for any size. The planning session never watches PRs; a second watcher doubles the cost.
 - **Batch small changes.** Collect small fixes (a rename, a doc line) into one session instead of one session each.
 - **`/review-diff` only for big tickets** (see `/implement`). It starts two extra sessions.
 - **No agents or multi-agent workflows in parallel** unless the owner asks. Each one has its own full cost. The exceptions, which start agents by design:
