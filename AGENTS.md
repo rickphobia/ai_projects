@@ -53,7 +53,7 @@ Rules for any coding agent working in this repo of independent AI projects. `REA
 ## Code Review Rules
 
 - Every PR body has a `Review:` line saying which review ran and what came of it.
-- A big change (about 400+ changed lines, or one that changes core rules) gets a full review against the standards and the ticket; a small one gets a self-review of the diff against the ticket. Don't chase judgement-call nits.
+- Every change gets a fresh reviewer on the diff against the ticket; a big one (about 400+ changed lines, or one that changes core rules) gets a standards reviewer too. Don't chase judgement-call nits.
 - Standards are this file, `docs/new-project.md`, the project's own rule file and its decision records.
 - Check that the diff doesn't mock, edit, hard-code or weaken tests to go green.
 - A ticket aims at about 500 changed lines; well past that, suggest splitting it.
