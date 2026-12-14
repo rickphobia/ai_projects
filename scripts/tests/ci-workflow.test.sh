@@ -18,7 +18,7 @@ fail() {
   failures=$((failures + 1))
 }
 
-# Prints "<other jobs>\t<needs>\t<if>\t<repo_checks>\t<secrets_checks>\t<no_expr_in_run>"
+# Prints "<other jobs>\t<needs>\t<if>\t<repo_checks>\t<lint_ratchet>\t<secrets_checks>\t<no_expr_in_run>"
 # and writes the gate's one run script to $work/gate.sh.
 facts="$(python3 -I - "$workflow" "$work/gate.sh" <<'PY'
 import sys, yaml
@@ -35,6 +35,7 @@ has_repo_checks = (
     "actionlint" in repo_runs
     and "zizmor --offline --min-severity high .github/workflows/" in repo_runs
 )
+has_lint_ratchet = "python3 scripts/lint-ratchet.py" in repo_runs
 
 secrets = jobs.get("secrets", {})
 secrets_steps = secrets.get("steps", [])
@@ -62,13 +63,14 @@ print(
     " ".join(sorted(needs)),
     gate.get("if", ""),
     str(has_repo_checks),
+    str(has_lint_ratchet),
     str(has_secrets_checks),
     str(not expr_in_run),
     sep="\t",
 )
 PY
 )"
-IFS=$'\t' read -r others needs condition has_repo_checks has_secrets_checks no_expr_in_run <<<"$facts"
+IFS=$'\t' read -r others needs condition has_repo_checks has_lint_ratchet has_secrets_checks no_expr_in_run <<<"$facts"
 
 if [[ $others == "$needs" ]]; then
   pass "ci-gate needs every other job ($needs)"
@@ -84,6 +86,11 @@ if [[ $has_repo_checks == "True" ]]; then
   pass "repo job runs actionlint and zizmor over .github/workflows/"
 else
   fail "repo job runs actionlint and zizmor over .github/workflows/" "missing actionlint or zizmor step in repo job"
+fi
+if [[ $has_lint_ratchet == "True" ]]; then
+  pass "repo job runs scripts/lint-ratchet.py"
+else
+  fail "repo job runs scripts/lint-ratchet.py" "missing lint ratchet step in repo job"
 fi
 if [[ $has_secrets_checks == "True" ]]; then
   pass "secrets job checks out full history and runs gitleaks-scan.sh"

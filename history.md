@@ -220,3 +220,21 @@ These entries describe the file before the split above; the sections they name n
 ### `--spec-only` mode and Spec reviewer proof rule
 
 - **2026-12-14: added `--spec-only` mode and required the Spec reviewer to prove each finding.** Previously `/review-diff` always ran both Standards and Spec sub-agents and reported both `## Standards` and `## Spec`, and the Spec sub-agent brief was "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. One line per finding plus its quote; no preamble and no recap of the diff." Why: small tickets now need a single fresh Spec sub-agent (one extra agent, reporting only `## Spec`) and only findings proved with a file and line or a failing command, dropping unproved speculation; the default two-axis run is unchanged (plan task AI-40).
+
+## docs/tooling.md
+
+### Every project
+
+- **2026-12-14: cut to what is installed today.** Why: line 11 recommended tools and then noted none apart from `mattpocock/skills` was set up; replaced with what is actually installed in `.claude/` and `.github/workflows/ci.yml` (and noted no `.mcp.json`, `enabledPlugins` or `.agents/` exist) (plan task AI-19). Removed lines verbatim:
+
+  > Worth adding to any project. Apart from mattpocock/skills, none of these is set up in the repo (checked 1 Nov 2026).
+  >
+  > | Tool | What it does | Install |
+  > |------|--------------|---------|
+  > | [Context7](https://github.com/upstash/context7) | Feeds Claude current, version-correct library docs. Stops invented APIs. | `claude mcp add --transport http context7 https://mcp.context7.com/mcp` |
+  > | Official `code-review` / `pr-review-toolkit` plugins | Multi-agent review of a diff or PR | `/plugin install code-review@claude-plugins-official` |
+  > | Official LSP plugin for the language (`pyright-lsp`, `typescript-lsp`, ...) | Real go-to-definition and type errors | `/plugin install pyright-lsp@claude-plugins-official` |
+  > | `security-guidance` plugin | Warns on risky edits | `/plugin install security-guidance@claude-plugins-official` |
+  > | [mattpocock/skills](https://github.com/mattpocock/skills) — **already in `.claude/skills/`**, adapted to this repo | Grill → spec → tickets → TDD → review workflow | Nothing to install. Don't also add Superpowers: two workflow packs fight each other |
+  >
+  > Optional: [Playwright MCP](https://github.com/microsoft/playwright-mcp) for web UIs, [GitHub MCP](https://github.com/github/github-mcp-server) with `--toolsets` limited.
