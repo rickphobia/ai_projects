@@ -68,15 +68,20 @@ if ! printf '%s\n' "$avds" | grep -Fx -- "$avd" >/dev/null; then
   exit 1
 fi
 
-if ! read_adb_devices "$adb_bin"; then
-  printf 'error: cannot check running emulators before boot: %s\n' "$ADB_DEVICES_ERROR" >&2
-  exit 1
-fi
-if ((${#ADB_ANY_EMULATORS[@]} > 0)); then
-  existing="$(adb_join_list ", " "${ADB_ANY_EMULATORS[@]}")"
-  printf 'error: an emulator is already running (%s); shut it down with helpers/shutdown.sh first\n' "$existing" >&2
-  exit 1
-fi
+emu_st=0
+emu_out="$(require_single_emulator "$adb_bin" 2>&1)" || emu_st=$?
+case "$emu_st" in
+  1)
+    ;;
+  0|2)
+    printf 'error: an emulator is already running (%s); shut it down with helpers/shutdown.sh first\n' "$emu_out" >&2
+    exit 1
+    ;;
+  *)
+    printf 'error: cannot check running emulators before boot (exit %d): %s\n' "$emu_st" "$emu_out" >&2
+    exit 1
+    ;;
+esac
 
 printf 'Starting emulator %s (log: %s)...\n' "$avd" "$emu_log"
 "$emulator_bin" -avd "$avd" -no-window -no-audio -no-boot-anim -no-snapshot \
@@ -91,8 +96,10 @@ while ((elapsed <= boot_timeout)); do
     tail -n 20 "$emu_log" >&2 || true
     exit 1
   fi
-  if ! read_adb_devices "$adb_bin"; then
-    printf 'error: adb devices failed while waiting for emulator: %s\n' "$ADB_DEVICES_ERROR" >&2
+  adb_rc=0
+  read_adb_devices "$adb_bin" || adb_rc=$?
+  if ((adb_rc != 0)); then
+    printf 'error: adb devices failed while waiting for emulator (exit %d): %s\n' "$adb_rc" "$ADB_DEVICES_ERROR" >&2
     kill "$emu_pid" 2>/dev/null || true
     exit 1
   fi

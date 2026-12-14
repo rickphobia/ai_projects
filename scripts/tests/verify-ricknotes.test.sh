@@ -150,7 +150,8 @@ assert_eq "build-debug: refuses when adb devices fails" "1" "$st"
 assert_eq "build-debug: skips gradlew when adb devices fails" "0" "$(wc -l <"$glog" | tr -d '[:space:]')"
 for bad_adb in "empty|" "whitespace|   \n" "no header|random error\n" \
   "duplicate header|List of devices attached\nList of devices attached\n" \
-  "malformed line|List of devices attached\nbroken_only_serial\n"; do
+  "malformed line|List of devices attached\nbroken_only_serial\n" \
+  "protocol fault|List of devices attached\nerror: protocol fault\n"; do
   : >"$glog"; run_cap env ANDROID_HOME="$space_sdk" FAKE_ADB_DEVICES="${bad_adb#*|}" GRADLE_LOG="$glog" bash "$bd"
   assert_eq "build-debug: refuses unreadable adb devices (${bad_adb%%|*})" "1" "$st"
   assert_eq "build-debug: skips gradlew on unreadable adb devices (${bad_adb%%|*})" "0" "$(wc -l <"$glog" | tr -d '[:space:]')"
@@ -209,13 +210,13 @@ assert_eq "install-and-start: accepts relative symlink/.. path with spaces and o
 # --- 3. Verified emulator targeting & unknown adb state (stub adb on PATH) ---
 emu_serial="$helpers_dir/emulator-serial.sh"
 run_path_adb() { run_cap env -u ANDROID_HOME HOME="$no_sdk_home" PATH="$stub_path_bin:$PATH" ADB_LOG="$adb_log" RICKNOTES_SHUTDOWN_TIMEOUT=0 "$@"; }
-wireless_only='List of devices attached\n192.168.1.5:5555 device\n'
-emu_and_tablet='List of devices attached\nemulator-5554\tdevice\n192.168.1.5:5555\tdevice\n'
+wireless_only='List of devices attached\n192.0.2.5:5555\tdevice\n'
+emu_and_tablet='List of devices attached\nemulator-5554\tdevice\n192.0.2.5:5555\tdevice\n'
 two_emus='List of devices attached\nemulator-5554\tdevice\nemulator-5556\tdevice\n'
 offline_emu='List of devices attached\nemulator-5554\toffline\n'
 
 : >"$adb_log"; run_path_adb FAKE_ADB_DEVICES="$wireless_only" bash "$install_src" --fresh "$apk"
-assert_ne "wireless-only: install-and-start refuses" "0" "$st"; assert_has "wireless-only: install-and-start names wireless serial" "192.168.1.5:5555" "$out"
+assert_ne "wireless-only: install-and-start refuses" "0" "$st"; assert_has "wireless-only: install-and-start names wireless serial" "192.0.2.5:5555" "$out"
 run_path_adb FAKE_ADB_DEVICES="$wireless_only" bash -c 'serial="$(bash "$1")" && adb -s "$serial" shell rm -rf /sdcard/RickNotesTest' _ "$emu_serial"
 assert_ne "wireless-only: cleanup refuses" "0" "$st"
 run_path_adb FAKE_ADB_DEVICES="$wireless_only" bash "$helpers_dir/screenshot.sh" "$work/shot.png"
@@ -233,7 +234,7 @@ run_path_adb FAKE_ADB_DEVICES="$emu_and_tablet" bash "$helpers_dir/logcat.sh" "$
 run_path_adb FAKE_ADB_DEVICES="$emu_and_tablet" bash -c 'serial="$(bash "$1")" && adb -s "$serial" shell rm -rf /sdcard/RickNotesTest' _ "$emu_serial"
 assert_eq "emu+tablet: cleanup succeeds" "0" "$st"
 seq_file="$work/shutdown-seq.txt"
-printf '%s\n%s\n' 'List of devices attached\nemulator-5554\tdevice\n192.168.1.5:5555\tdevice\n' 'List of devices attached\n192.168.1.5:5555\tdevice\n' >"$seq_file"
+printf '%s\n%s\n' 'List of devices attached\nemulator-5554\tdevice\n192.0.2.5:5555\tdevice\n' 'List of devices attached\n192.0.2.5:5555\tdevice\n' >"$seq_file"
 run_path_adb FAKE_ADB_DEVICES_SEQ_FILE="$seq_file" bash "$helpers_dir/shutdown.sh"; assert_eq "emu+tablet: shutdown succeeds" "0" "$st"
 assert_eq "emu+tablet: every non-devices adb call carries -s emulator-5554" "" "$(awk '$0 != "devices" && $0 !~ /^-s emulator-5554 / {print}' "$adb_log")"
 
@@ -251,7 +252,7 @@ for case_item in "two emulators|$two_emus|emulator-5556" "offline emulator|$offl
 done
 
 emu_log="$work/emu.log"
-for bad_mode in "exit1|1|" "noheader|0|broken output\n"; do
+for bad_mode in "exit1|1|" "noheader|0|broken output\n" "protofault|0|List of devices attached\nerror: protocol fault\n"; do
   mname="${bad_mode%%|*}"; rest="${bad_mode#*|}"; mfail="${rest%%|*}"; mdev="${rest#*|}"
   run_cap env ANDROID_HOME="$fake_home/Android/Sdk" PATH="$stub_path_bin:$PATH" FAKE_ADB_DEVICES_FAIL="$mfail" FAKE_ADB_DEVICES="$mdev" bash "$helpers_dir/doctor.sh"
   assert_ne "adb $mname: doctor exits non-zero" "0" "$st"
@@ -262,13 +263,20 @@ for bad_mode in "exit1|1|" "noheader|0|broken output\n"; do
   assert_ne "adb $mname: boot-emulator refuses" "0" "$st"
   assert_eq "adb $mname: boot-emulator does not launch emulator" "0" "$(wc -l <"$emu_log" | tr -d '[:space:]')"
 done
-printf '%s\nFAIL\n' 'List of devices attached\nemulator-5554\tdevice\n' >"$seq_file"
-run_path_adb FAKE_ADB_DEVICES_SEQ_FILE="$seq_file" bash "$helpers_dir/shutdown.sh"; assert_ne "shutdown: exits non-zero when adb devices fails during wait" "0" "$st"
-run_path_adb FAKE_ADB_DEVICES='* daemon started successfully\r\nList of devices attached\r\nemulator-5554\tdevice\r\n' \
+for wait_bad in 'FAIL' 'List of devices attached\nerror: protocol fault\n'; do
+  printf '%s\n%s\n' 'List of devices attached\nemulator-5554\tdevice\n' "$wait_bad" >"$seq_file"
+  run_path_adb FAKE_ADB_DEVICES_SEQ_FILE="$seq_file" bash "$helpers_dir/shutdown.sh"; assert_ne "shutdown: exits non-zero when adb devices breaks during wait ($wait_bad)" "0" "$st"
+done
+run_path_adb FAKE_ADB_DEVICES='* daemon not running; starting now at tcp:5037\r\n* daemon started successfully\r\nList of devices attached\r\nemulator-5554\tdevice\r\n' \
   CDPATH="$work" GIT_DIR="$work/no-git" GIT_WORK_TREE="$work/no-tree" bash "$emu_serial"
 assert_eq "emulator-serial: accepts daemon preamble, CRLF and odd env" "0" "$st"; assert_eq "emulator-serial: prints clean serial" "emulator-5554" "$out"
-run_cap bash "$emu_serial" --extra; assert_ne "emulator-serial: refuses extra arguments" "0" "$st"
-run_cap env PATH="$empty_path_bin" ANDROID_HOME="$no_adb_sdk" bash "$emu_serial"; assert_ne "emulator-serial: refuses missing adb" "0" "$st"
+run_path_adb FAKE_ADB_DEVICES='List of devices attached\n' bash "$emu_serial"; assert_eq "emulator-serial: header only exits 1" "1" "$st"
+for bad_line in "3 fields|List of devices attached\nemulator-5554\tdevice\textra\n" "unknown state|List of devices attached\nemulator-5554\thost\n" \
+  "empty|" "space in serial|List of devices attached\nemu 5554\tdevice\n"; do
+  run_path_adb FAKE_ADB_DEVICES="${bad_line#*|}" bash "$emu_serial"; assert_eq "emulator-serial: ${bad_line%%|*} exits 3" "3" "$st"
+done
+run_cap bash "$emu_serial" --extra; assert_eq "emulator-serial: refuses extra arguments" "3" "$st"
+run_cap env PATH="$empty_path_bin" ANDROID_HOME="$no_adb_sdk" bash "$emu_serial"; assert_eq "emulator-serial: refuses missing adb" "3" "$st"
 
 # --- 4. SKILL.md & static grep across skill folder ---
 skill_txt="$(cat "$skill_dir/SKILL.md")"

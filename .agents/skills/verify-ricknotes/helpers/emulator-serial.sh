@@ -2,6 +2,12 @@
 # Print the serial (emulator-<port>) of the single ready Android emulator, refusing otherwise.
 # Also provides reusable adb devices parsing functions when sourced by sibling helpers.
 # Usage: bash helpers/emulator-serial.sh
+#
+# Exit codes:
+#   0  One ready emulator serial (emulator-<port>) printed to stdout.
+#   1  No emulator running (adb output understood; no emulator-<port> in any state).
+#   2  More than one emulator, or an emulator not in state "device".
+#   3  Unknown or failed adb output (or adb missing / invalid arguments).
 set -euo pipefail
 
 ADB_ALL_DEVICES=()
@@ -59,14 +65,21 @@ read_adb_devices() {
   adb_out="$("$adb_bin" devices 2>&1)" || adb_st=$?
   if ((adb_st != 0)); then
     ADB_DEVICES_ERROR="adb devices failed (exit $adb_st)${adb_out:+: $adb_out}"
-    return 1
+    return 3
+  fi
+  if [[ -z $adb_out ]]; then
+    ADB_DEVICES_ERROR="adb devices produced empty output"
+    return 3
   fi
 
+  local tab=$'\t'
+  local device_re="^([^[:space:]]+)${tab}(device|offline|unauthorized|authorizing|connecting|recovery|sideload|bootloader)$"
   local seen_header=0 line="" serial="" state=""
   while IFS= read -r line || [[ -n $line ]]; do
     line="${line%$'\r'}"
     if ((seen_header == 0)); then
-      if [[ -z $line || $line == '* daemon '* ]]; then
+      if [[ $line == "* daemon not running; starting now at tcp:5037" \
+         || $line == "* daemon started successfully" ]]; then
         continue
       fi
       if [[ $line == "List of devices attached" ]]; then
@@ -74,26 +87,17 @@ read_adb_devices() {
         continue
       fi
       ADB_DEVICES_ERROR="unexpected adb devices output before header: $line"
-      return 1
+      return 3
     fi
     if [[ -z $line ]]; then
       continue
     fi
-    if [[ $line == "List of devices attached" ]]; then
-      ADB_DEVICES_ERROR="duplicate 'List of devices attached' header in adb devices output"
-      return 1
-    fi
-    if [[ $line =~ ^([^[:space:]]+)[[:space:]]+(.+)$ ]]; then
+    if [[ $line =~ $device_re ]]; then
       serial="${BASH_REMATCH[1]}"
       state="${BASH_REMATCH[2]}"
-      state="${state%"${state##*[![:space:]]}"}"
     else
-      ADB_DEVICES_ERROR="malformed line in adb devices output: $line"
-      return 1
-    fi
-    if [[ -z $state ]]; then
-      ADB_DEVICES_ERROR="missing state in adb devices output: $line"
-      return 1
+      ADB_DEVICES_ERROR="unexpected line in adb devices output: $line"
+      return 3
     fi
     ADB_ALL_DEVICES+=("$serial ($state)")
     if [[ $serial =~ ^emulator-[0-9]+$ ]]; then
@@ -106,7 +110,7 @@ read_adb_devices() {
 
   if ((seen_header == 0)); then
     ADB_DEVICES_ERROR="adb devices output missing 'List of devices attached' header"
-    return 1
+    return 3
   fi
   return 0
 }
@@ -120,30 +124,41 @@ select_single_emulator() {
     printf '%s\n' "${ADB_READY_EMULATORS[0]}"
     return 0
   fi
+  if ((${#ADB_ANY_EMULATORS[@]} == 0)); then
+    printf 'error: no running emulator matching ^emulator-[0-9]+$ (adb devices saw: %s)\n' \
+      "$seen" >&2
+    return 1
+  fi
   if ((${#ADB_ANY_EMULATORS[@]} > 1)); then
     printf 'error: expected 1 running emulator, found %d (adb devices saw: %s)\n' \
       "${#ADB_ANY_EMULATORS[@]}" "$seen" >&2
-    return 1
+    return 2
   fi
-  printf 'error: no ready emulator matching ^emulator-[0-9]+$ in state device (adb devices saw: %s)\n' \
+  printf 'error: emulator not ready in state device (adb devices saw: %s)\n' \
     "$seen" >&2
-  return 1
+  return 2
 }
 
 require_single_emulator() {
   local adb_bin="$1"
-  if ! read_adb_devices "$adb_bin"; then
+  local rc=0
+  read_adb_devices "$adb_bin" || rc=$?
+  if ((rc != 0)); then
     printf 'error: %s\n' "$ADB_DEVICES_ERROR" >&2
-    return 1
+    return 3
   fi
-  select_single_emulator
+  rc=0
+  select_single_emulator || rc=$?
+  return "$rc"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   if (($# > 0)); then
     printf 'usage: bash helpers/emulator-serial.sh\n' >&2
-    exit 1
+    exit 3
   fi
-  adb_bin="$(resolve_adb_bin)"
-  require_single_emulator "$adb_bin"
+  adb_bin="$(resolve_adb_bin)" || exit 3
+  rc=0
+  require_single_emulator "$adb_bin" || rc=$?
+  exit "$rc"
 fi

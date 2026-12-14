@@ -92,16 +92,22 @@ else
 fi
 
 if [[ -n $adb_bin && -x $adb_bin ]]; then
-  if read_adb_devices "$adb_bin"; then
-    if ((${#ADB_ANY_EMULATORS[@]} > 0)); then
-      running="$(adb_join_list ", " "${ADB_ANY_EMULATORS[@]}")"
-      check_warn "emulator already running ($running) — shut it down before running a Gradle build"
-    else
+  emu_st=0
+  emu_out="$(require_single_emulator "$adb_bin" 2>&1)" || emu_st=$?
+  case "$emu_st" in
+    1)
       check_ok "no emulator currently running"
-    fi
-  else
-    check_fail "cannot check running emulators: $ADB_DEVICES_ERROR"
-  fi
+      ;;
+    0)
+      check_warn "emulator already running ($emu_out) — shut it down before running a Gradle build"
+      ;;
+    2)
+      check_warn "emulator running in non-ready or multi-instance state ($emu_out) — shut it down before running a Gradle build"
+      ;;
+    *)
+      check_fail "cannot check running emulators (exit $emu_st): $emu_out"
+      ;;
+  esac
 fi
 
 if [[ -r /proc/meminfo ]]; then

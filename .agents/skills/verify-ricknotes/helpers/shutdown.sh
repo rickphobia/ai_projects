@@ -32,26 +32,55 @@ source "$script_dir/emulator-serial.sh"
 
 adb_bin="$(resolve_adb_bin)"
 
-if ! read_adb_devices "$adb_bin"; then
-  printf 'error: cannot tell whether an emulator is running: %s\n' "$ADB_DEVICES_ERROR" >&2
-  exit 1
-fi
-if ((${#ADB_ANY_EMULATORS[@]} == 0)); then
-  printf 'No running emulator found.\n'
-  exit 0
-fi
+emu_st=0
+emu_out="$(require_single_emulator "$adb_bin" 2>&1)" || emu_st=$?
+case "$emu_st" in
+  0)
+    serial="$emu_out"
+    ;;
+  1)
+    printf 'No running emulator found.\n'
+    exit 0
+    ;;
+  2)
+    printf '%s\n' "$emu_out" >&2
+    exit 1
+    ;;
+  *)
+    printf 'error: cannot tell whether an emulator is running (exit %d): %s\n' "$emu_st" "$emu_out" >&2
+    exit 1
+    ;;
+esac
 
-serial="$(select_single_emulator)"
 printf 'Shutting down emulator (%s)...\n' "$serial"
 "$adb_bin" -s "$serial" emu kill
 
+check_stopped() {
+  local st=0 out=""
+  out="$(require_single_emulator "$adb_bin" 2>&1)" || st=$?
+  case "$st" in
+    1)
+      return 0
+      ;;
+    0)
+      if [[ $out != "$serial" ]]; then
+        return 0
+      fi
+      return 1
+      ;;
+    2)
+      return 1
+      ;;
+    *)
+      printf 'error: cannot tell whether emulator %s shut down (exit %d): %s\n' "$serial" "$st" "$out" >&2
+      exit 1
+      ;;
+  esac
+}
+
 elapsed=0
 while ((elapsed < timeout)); do
-  if ! read_adb_devices "$adb_bin"; then
-    printf 'error: cannot tell whether emulator %s shut down: %s\n' "$serial" "$ADB_DEVICES_ERROR" >&2
-    exit 1
-  fi
-  if ((${#ADB_ANY_EMULATORS[@]} == 0)) || ! adb_array_contains "$serial" "${ADB_ANY_EMULATORS[@]}"; then
+  if check_stopped; then
     printf 'Emulator %s shut down.\n' "$serial"
     exit 0
   fi
@@ -59,11 +88,7 @@ while ((elapsed < timeout)); do
   elapsed=$((elapsed + 1))
 done
 
-if ! read_adb_devices "$adb_bin"; then
-  printf 'error: cannot tell whether emulator %s shut down: %s\n' "$serial" "$ADB_DEVICES_ERROR" >&2
-  exit 1
-fi
-if ((${#ADB_ANY_EMULATORS[@]} == 0)) || ! adb_array_contains "$serial" "${ADB_ANY_EMULATORS[@]}"; then
+if check_stopped; then
   printf 'Emulator %s shut down.\n' "$serial"
   exit 0
 fi

@@ -42,15 +42,20 @@ script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 source "$script_dir/emulator-serial.sh"
 
 adb_bin="$(resolve_adb_bin)"
-if ! read_adb_devices "$adb_bin"; then
-  printf 'error: cannot verify no emulator is running before Gradle build: %s\n' "$ADB_DEVICES_ERROR" >&2
-  exit 1
-fi
-if ((${#ADB_ANY_EMULATORS[@]} > 0)); then
-  running="$(adb_join_list ", " "${ADB_ANY_EMULATORS[@]}")"
-  printf 'error: an emulator is already running (%s); never run a Gradle build beside the emulator — shut it down with helpers/shutdown.sh first\n' "$running" >&2
-  exit 1
-fi
+emu_st=0
+emu_out="$(require_single_emulator "$adb_bin" 2>&1)" || emu_st=$?
+case "$emu_st" in
+  1)
+    ;;
+  0|2)
+    printf 'error: an emulator is already running (%s); never run a Gradle build beside the emulator — shut it down with helpers/shutdown.sh first\n' "$emu_out" >&2
+    exit 1
+    ;;
+  *)
+    printf 'error: cannot verify no emulator is running before Gradle build (exit %d): %s\n' "$emu_st" "$emu_out" >&2
+    exit 1
+    ;;
+esac
 
 repo_root="$(CDPATH='' cd -- "$script_dir/../../../.." && pwd -P)"
 project_dir="$repo_root/projects/ricknotes"
