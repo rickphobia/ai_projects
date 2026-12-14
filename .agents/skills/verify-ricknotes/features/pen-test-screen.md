@@ -12,7 +12,7 @@ Needs the tablet: not checkable on the emulator. Observing real stylus tool type
 
 ## Evidence
 
-On the tablet, open Settings, long-press `Settings`, draw/hover/press pen buttons in the grey area, and check the listed rows or `adb logcat RickNotes:D '*:S'`.
+On the tablet, open Settings, long-press `Settings`, draw/hover/press pen buttons in the grey area, and check the listed rows or `adb -s "$serial" logcat RickNotes:D '*:S'` (using the tablet's serial from `adb devices`).
 
 ## Cleanup
 

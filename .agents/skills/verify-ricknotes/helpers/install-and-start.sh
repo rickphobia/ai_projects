@@ -31,7 +31,21 @@ while (($# > 0)); do
   esac
 done
 
-script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source_path="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L $source_path ]]; do
+  hops=$((hops + 1))
+  if ((hops > 40)); then
+    printf 'error: too many symlink levels resolving script path: %s\n' "${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  link_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+  source_path="$(readlink -- "$source_path")"
+  [[ $source_path == /* ]] || source_path="$link_dir/$source_path"
+done
+script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-serial.sh"
 repo_root="$(CDPATH='' cd -- "$script_dir/../../../.." && pwd -P)"
 apk_path="${apk_arg:-$repo_root/projects/ricknotes/app/build/outputs/apk/debug/app-debug.apk}"
 package="com.rickphobia.ricknotes"
@@ -45,21 +59,14 @@ if [[ $apk_path != *.apk ]]; then
   exit 1
 fi
 
-sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
-adb_bin="$sdk/platform-tools/adb"
-if [[ ! -x $adb_bin ]]; then
-  adb_bin="$(command -v adb || true)"
-fi
-if [[ -z $adb_bin || ! -x $adb_bin ]]; then
-  printf 'error: adb not found at %s/platform-tools/adb or on PATH\n' "$sdk" >&2
-  exit 1
-fi
+adb_bin="$(resolve_adb_bin)"
+serial="$(require_single_emulator "$adb_bin")"
 
 if ((fresh == 1)); then
-  printf 'Uninstalling any existing %s...\n' "$package"
+  printf 'Uninstalling any existing %s on %s...\n' "$package" "$serial"
   uninstall_out=""
   uninstall_status=0
-  uninstall_out="$("$adb_bin" -e uninstall "$package" 2>&1)" || uninstall_status=$?
+  uninstall_out="$("$adb_bin" -s "$serial" uninstall "$package" 2>&1)" || uninstall_status=$?
   if ((uninstall_status != 0)); then
     if printf '%s\n' "$uninstall_out" | grep -qiE 'DELETE_FAILED_INTERNAL_ERROR|not installed|unknown package'; then
       printf '%s was not installed; continuing.\n' "$package"
@@ -74,13 +81,13 @@ if ((fresh == 1)); then
     printf '%s\n' "$uninstall_out"
   fi
 
-  printf 'Installing %s...\n' "$apk_path"
-  "$adb_bin" -e install "$apk_path"
+  printf 'Installing %s on %s...\n' "$apk_path" "$serial"
+  "$adb_bin" -s "$serial" install "$apk_path"
 else
-  printf 'Installing %s...\n' "$apk_path"
+  printf 'Installing %s on %s...\n' "$apk_path" "$serial"
   install_out=""
   install_status=0
-  install_out="$("$adb_bin" -e install -r "$apk_path" 2>&1)" || install_status=$?
+  install_out="$("$adb_bin" -s "$serial" install -r "$apk_path" 2>&1)" || install_status=$?
   if ((install_status != 0)) || printf '%s\n' "$install_out" | grep -q 'INSTALL_FAILED_VERSION_DOWNGRADE'; then
     if [[ -n $install_out ]]; then
       printf '%s\n' "$install_out" >&2
@@ -97,11 +104,11 @@ else
 fi
 
 printf 'Granting MANAGE_EXTERNAL_STORAGE to %s...\n' "$package"
-"$adb_bin" -e shell appops set "$package" MANAGE_EXTERNAL_STORAGE allow
+"$adb_bin" -s "$serial" shell appops set "$package" MANAGE_EXTERNAL_STORAGE allow
 
-"$adb_bin" -e logcat -c
+"$adb_bin" -s "$serial" logcat -c
 
 printf 'Launching %s...\n' "$package"
-"$adb_bin" -e shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
+"$adb_bin" -s "$serial" shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
 
-printf 'Installed and started %s from %s.\n' "$package" "$apk_path"
+printf 'Installed and started %s from %s on %s.\n' "$package" "$apk_path" "$serial"

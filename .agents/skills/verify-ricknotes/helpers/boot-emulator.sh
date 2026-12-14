@@ -32,14 +32,23 @@ if ((poll_interval < 1)); then
   exit 1
 fi
 
-adb_bin="$sdk/platform-tools/adb"
-if [[ ! -x $adb_bin ]]; then
-  adb_bin="$(command -v adb || true)"
-fi
-if [[ -z $adb_bin || ! -x $adb_bin ]]; then
-  printf 'error: adb not found at %s/platform-tools/adb or on PATH\n' "$sdk" >&2
-  exit 1
-fi
+source_path="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L $source_path ]]; do
+  hops=$((hops + 1))
+  if ((hops > 40)); then
+    printf 'error: too many symlink levels resolving script path: %s\n' "${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  link_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+  source_path="$(readlink -- "$source_path")"
+  [[ $source_path == /* ]] || source_path="$link_dir/$source_path"
+done
+script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-serial.sh"
+
+adb_bin="$(resolve_adb_bin)"
 
 emulator_bin="$sdk/emulator/emulator"
 if [[ ! -x $emulator_bin ]]; then
@@ -59,8 +68,12 @@ if ! printf '%s\n' "$avds" | grep -Fx -- "$avd" >/dev/null; then
   exit 1
 fi
 
-existing="$("$adb_bin" devices 2>/dev/null | awk '/^emulator-[0-9]+[[:space:]]/ {print $1}' || true)"
-if [[ -n $existing ]]; then
+if ! read_adb_devices "$adb_bin"; then
+  printf 'error: cannot check running emulators before boot: %s\n' "$ADB_DEVICES_ERROR" >&2
+  exit 1
+fi
+if ((${#ADB_ANY_EMULATORS[@]} > 0)); then
+  existing="$(adb_join_list ", " "${ADB_ANY_EMULATORS[@]}")"
   printf 'error: an emulator is already running (%s); shut it down with helpers/shutdown.sh first\n' "$existing" >&2
   exit 1
 fi
@@ -71,28 +84,40 @@ printf 'Starting emulator %s (log: %s)...\n' "$avd" "$emu_log"
 emu_pid=$!
 
 elapsed=0
-online=0
+serial=""
 while ((elapsed <= boot_timeout)); do
   if ! kill -0 "$emu_pid" 2>/dev/null; then
     printf 'error: emulator process exited before coming online (see %s)\n' "$emu_log" >&2
     tail -n 20 "$emu_log" >&2 || true
     exit 1
   fi
-  if "$adb_bin" devices 2>/dev/null | awk '/^emulator-[0-9]+[[:space:]]+device$/ {found=1} END {exit !found}'; then
-    online=1
+  if ! read_adb_devices "$adb_bin"; then
+    printf 'error: adb devices failed while waiting for emulator: %s\n' "$ADB_DEVICES_ERROR" >&2
+    kill "$emu_pid" 2>/dev/null || true
+    exit 1
+  fi
+  if ((${#ADB_ANY_EMULATORS[@]} > 1)); then
+    seen="$(adb_join_list ", " "${ADB_ALL_DEVICES[@]}")"
+    printf 'error: expected 1 running emulator during boot, found %d (adb devices saw: %s)\n' \
+      "${#ADB_ANY_EMULATORS[@]}" "$seen" >&2
+    kill "$emu_pid" 2>/dev/null || true
+    exit 1
+  fi
+  if ((${#ADB_READY_EMULATORS[@]} == 1 && ${#ADB_ANY_EMULATORS[@]} == 1)); then
+    serial="${ADB_READY_EMULATORS[0]}"
     break
   fi
   sleep "$poll_interval"
   elapsed=$((elapsed + poll_interval))
 done
 
-if ((online == 0)); then
+if [[ -z $serial ]]; then
   printf 'error: emulator did not come online within %ds (see %s)\n' "$boot_timeout" "$emu_log" >&2
-  "$adb_bin" -e emu kill >/dev/null 2>&1 || true
+  kill "$emu_pid" 2>/dev/null || true
   exit 1
 fi
 
-"$adb_bin" -e wait-for-device
+"$adb_bin" -s "$serial" wait-for-device
 
 booted=0
 while ((elapsed <= boot_timeout)); do
@@ -101,7 +126,7 @@ while ((elapsed <= boot_timeout)); do
     tail -n 20 "$emu_log" >&2 || true
     exit 1
   fi
-  prop="$("$adb_bin" -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)"
+  prop="$("$adb_bin" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)"
   if [[ $prop == "1" ]]; then
     booted=1
     break
@@ -112,7 +137,7 @@ done
 
 if ((booted == 0)); then
   printf 'error: sys.boot_completed did not reach 1 within %ds\n' "$boot_timeout" >&2
-  "$adb_bin" -e emu kill >/dev/null 2>&1 || true
+  "$adb_bin" -s "$serial" emu kill >/dev/null 2>&1 || true
   exit 1
 fi
 
@@ -121,9 +146,9 @@ if ((post_boot_wait > 0)); then
   sleep "$post_boot_wait"
 fi
 
-"$adb_bin" -e shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
-"$adb_bin" -e shell settings put global window_animation_scale 0
-"$adb_bin" -e shell settings put global transition_animation_scale 0
-"$adb_bin" -e shell settings put global animator_duration_scale 0
+"$adb_bin" -s "$serial" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+"$adb_bin" -s "$serial" shell settings put global window_animation_scale 0
+"$adb_bin" -s "$serial" shell settings put global transition_animation_scale 0
+"$adb_bin" -s "$serial" shell settings put global animator_duration_scale 0
 
-printf 'Emulator %s is ready (dialogs dismissed, animations off).\n' "$avd"
+printf 'Emulator %s (%s) is ready (dialogs dismissed, animations off).\n' "$avd" "$serial"

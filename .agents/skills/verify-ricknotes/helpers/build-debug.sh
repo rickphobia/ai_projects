@@ -25,26 +25,6 @@ fi
 sdk="$(CDPATH='' cd -- "$sdk" && pwd -P)"
 export ANDROID_HOME="$sdk"
 
-adb_bin="$sdk/platform-tools/adb"
-if [[ ! -x $adb_bin ]]; then
-  adb_bin="$(command -v adb || true)"
-fi
-if [[ -z $adb_bin || ! -x $adb_bin ]]; then
-  printf 'error: adb not found at %s/platform-tools/adb or on PATH\n' "$sdk" >&2
-  exit 1
-fi
-
-adb_out=""
-if ! adb_out="$("$adb_bin" devices 2>&1)"; then
-  printf 'error: adb devices failed: %s\n' "$adb_out" >&2
-  exit 1
-fi
-running="$(printf '%s\n' "$adb_out" | awk '/^emulator-[0-9]+[[:space:]]/ { out = out (out ? ", " : "") $1 } END { print out }')"
-if [[ -n $running ]]; then
-  printf 'error: an emulator is already running (%s); never run a Gradle build beside the emulator — shut it down with helpers/shutdown.sh first\n' "$running" >&2
-  exit 1
-fi
-
 source_path="${BASH_SOURCE[0]}"
 hops=0
 while [[ -L $source_path ]]; do
@@ -58,6 +38,20 @@ while [[ -L $source_path ]]; do
   [[ $source_path == /* ]] || source_path="$link_dir/$source_path"
 done
 script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-serial.sh"
+
+adb_bin="$(resolve_adb_bin)"
+if ! read_adb_devices "$adb_bin"; then
+  printf 'error: cannot verify no emulator is running before Gradle build: %s\n' "$ADB_DEVICES_ERROR" >&2
+  exit 1
+fi
+if ((${#ADB_ANY_EMULATORS[@]} > 0)); then
+  running="$(adb_join_list ", " "${ADB_ANY_EMULATORS[@]}")"
+  printf 'error: an emulator is already running (%s); never run a Gradle build beside the emulator — shut it down with helpers/shutdown.sh first\n' "$running" >&2
+  exit 1
+fi
+
 repo_root="$(CDPATH='' cd -- "$script_dir/../../../.." && pwd -P)"
 project_dir="$repo_root/projects/ricknotes"
 gradlew="$project_dir/gradlew"

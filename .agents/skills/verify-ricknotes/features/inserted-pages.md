@@ -8,7 +8,7 @@ The page menu (`Page menu`) on any page of a Document inserts an A4 portrait Bla
 
 ## Drive
 
-1. Open `sample.pdf` (1 page) as in `open-a-pdf.md` and record its byte size (`adb -e shell ls -l /sdcard/RickNotesTest/sample.pdf`).
+1. Open `sample.pdf` (1 page) as in `open-a-pdf.md` and record its byte size (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell ls -l /sdcard/RickNotesTest/sample.pdf`).
 2. Tap `Page menu` (`bash .agents/skills/verify-ricknotes/helpers/tap-text.sh "Page menu"`), dump the UI to confirm `Insert page after page 1`, and tap `Grid`.
 3. Wait 1 s, dump the UI, confirm the page indicator now reads `2 / 2`, and capture a screenshot of the inserted grid page.
 4. Tap `Page menu`, dump the UI to confirm `Remove page 2`, tap `Remove page 2`, and confirm the page indicator returns to `1 / 1`.
@@ -22,4 +22,4 @@ The page menu (`Page menu`) on any page of a Document inserts an A4 portrait Bla
 
 ## Cleanup
 
-Remove `/sdcard/RickNotesTest` on the emulator (`adb -e shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.
+Remove `/sdcard/RickNotesTest` on the emulator (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.

@@ -14,41 +14,59 @@ if [[ ! $timeout =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
-sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
-adb_bin="$sdk/platform-tools/adb"
-if [[ ! -x $adb_bin ]]; then
-  adb_bin="$(command -v adb || true)"
-fi
-if [[ -z $adb_bin || ! -x $adb_bin ]]; then
-  printf 'error: adb not found at %s/platform-tools/adb or on PATH\n' "$sdk" >&2
+source_path="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L $source_path ]]; do
+  hops=$((hops + 1))
+  if ((hops > 40)); then
+    printf 'error: too many symlink levels resolving script path: %s\n' "${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  link_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+  source_path="$(readlink -- "$source_path")"
+  [[ $source_path == /* ]] || source_path="$link_dir/$source_path"
+done
+script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-serial.sh"
+
+adb_bin="$(resolve_adb_bin)"
+
+if ! read_adb_devices "$adb_bin"; then
+  printf 'error: cannot tell whether an emulator is running: %s\n' "$ADB_DEVICES_ERROR" >&2
   exit 1
 fi
-
-running="$("$adb_bin" devices 2>/dev/null | awk '/^emulator-[0-9]+[[:space:]]/ {print $1}' || true)"
-if [[ -z $running ]]; then
+if ((${#ADB_ANY_EMULATORS[@]} == 0)); then
   printf 'No running emulator found.\n'
   exit 0
 fi
 
-printf 'Shutting down emulator (%s)...\n' "$running"
-"$adb_bin" -e emu kill
+serial="$(select_single_emulator)"
+printf 'Shutting down emulator (%s)...\n' "$serial"
+"$adb_bin" -s "$serial" emu kill
 
 elapsed=0
 while ((elapsed < timeout)); do
-  still="$("$adb_bin" devices 2>/dev/null | awk '/^emulator-[0-9]+[[:space:]]/ {print $1}' || true)"
-  if [[ -z $still ]]; then
-    printf 'Emulator shut down.\n'
+  if ! read_adb_devices "$adb_bin"; then
+    printf 'error: cannot tell whether emulator %s shut down: %s\n' "$serial" "$ADB_DEVICES_ERROR" >&2
+    exit 1
+  fi
+  if ((${#ADB_ANY_EMULATORS[@]} == 0)) || ! adb_array_contains "$serial" "${ADB_ANY_EMULATORS[@]}"; then
+    printf 'Emulator %s shut down.\n' "$serial"
     exit 0
   fi
   sleep 1
   elapsed=$((elapsed + 1))
 done
 
-still="$("$adb_bin" devices 2>/dev/null | awk '/^emulator-[0-9]+[[:space:]]/ {print $1}' || true)"
-if [[ -z $still ]]; then
-  printf 'Emulator shut down.\n'
+if ! read_adb_devices "$adb_bin"; then
+  printf 'error: cannot tell whether emulator %s shut down: %s\n' "$serial" "$ADB_DEVICES_ERROR" >&2
+  exit 1
+fi
+if ((${#ADB_ANY_EMULATORS[@]} == 0)) || ! adb_array_contains "$serial" "${ADB_ANY_EMULATORS[@]}"; then
+  printf 'Emulator %s shut down.\n' "$serial"
   exit 0
 fi
 
-printf 'error: emulator still listed after %ds (%s)\n' "$timeout" "$still" >&2
+printf 'error: emulator still listed after %ds (%s)\n' "$timeout" "$serial" >&2
 exit 1

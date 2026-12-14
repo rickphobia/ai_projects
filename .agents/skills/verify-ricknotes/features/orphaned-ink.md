@@ -10,13 +10,14 @@ An Ink file whose matching PDF is missing (for example after renaming a PDF on D
 
 1. Push `sample.pdf` into `/sdcard/RickNotesTest/sample.pdf`, and create a stray valid Ink file beside it:
    ```bash
-   "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" -e shell \
-     'printf "%s\n" "{\"formatVersion\":3,\"pdfPageCount\":1,\"pages\":[{\"id\":\"pdf-1\"}],\"strokes\":[]}" > /sdcard/RickNotesTest/old.pdf.ink.json'
+   serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && \
+     "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" -s "$serial" shell \
+       'printf "%s\n" "{\"formatVersion\":3,\"pdfPageCount\":1,\"pages\":[{\"id\":\"pdf-1\"}],\"strokes\":[]}" > /sdcard/RickNotesTest/old.pdf.ink.json'
    ```
 2. Pick `/sdcard/RickNotesTest` as in `open-a-pdf.md`.
 3. Dump the UI on the home screen and confirm `old.pdf` and `Orphaned ink` are shown. Capture a screenshot.
 4. Tap `old.pdf` (`tap-text.sh "old.pdf"`), dump the UI, tap `Link to PDF…`, dump the UI in the link dialog, and tap `sample.pdf`.
-5. Dump the UI again and confirm `Orphaned ink` is gone; check `adb -e shell ls /sdcard/RickNotesTest` confirms `sample.pdf.ink.json` exists and `old.pdf.ink.json` does not. Capture screenshot and logcat.
+5. Dump the UI again and confirm `Orphaned ink` is gone; check `adb -s "$serial" shell ls /sdcard/RickNotesTest` confirms `sample.pdf.ink.json` exists and `old.pdf.ink.json` does not. Capture screenshot and logcat.
 
 ## Evidence
 
@@ -26,4 +27,4 @@ An Ink file whose matching PDF is missing (for example after renaming a PDF on D
 
 ## Cleanup
 
-Remove `/sdcard/RickNotesTest` on the emulator (`adb -e shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.
+Remove `/sdcard/RickNotesTest` on the emulator (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.

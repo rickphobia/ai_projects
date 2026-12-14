@@ -8,7 +8,7 @@ The stylus draws low-latency pressure-sensitive strokes with Jetpack Ink in blac
 
 ## Drive
 
-Needs the tablet: not checkable on the emulator. `TouchInterpreter` accepts only `TOOL_TYPE_STYLUS` for drawing, pen erasing, and Lasso selection; `adb shell input` sends finger events, and low-latency front-buffer ink feel and stylus pressure require the real pen on the tablet.
+Needs the tablet: not checkable on the emulator. `TouchInterpreter` accepts only `TOOL_TYPE_STYLUS` for drawing, pen erasing, and Lasso selection; `adb -s "$serial" shell input` sends finger events, and low-latency front-buffer ink feel and stylus pressure require the real pen on the tablet.
 
 ## Evidence
 

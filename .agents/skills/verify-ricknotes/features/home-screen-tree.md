@@ -10,7 +10,7 @@ The home screen shows a Recent Documents row (once a Document has been opened) a
 
 1. Set up `/sdcard/RickNotesTest` with a subfolder (`CourseA`) containing `sample.pdf` plus a hidden companion `sample.pdf.ink.json`, then pick `/sdcard/RickNotesTest` as in `open-a-pdf.md`.
 2. Run `dump-ui.sh` on the home screen: confirm `CourseA` appears and `sample.pdf.ink.json` does not. Tap `CourseA` to expand it, tap `sample.pdf` to open it, then tap `Back` (`content-desc="Back"`) and confirm `Recent` appears on the home screen.
-3. Dump the UI to find `CourseA`'s bounds, long-press its centre (`adb -e shell input swipe X Y X Y 800`), dump the UI, and tap `Mark as course`.
+3. Dump the UI to find `CourseA`'s bounds, long-press its centre (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell input swipe X Y X Y 800`), dump the UI, and tap `Mark as course`.
 4. Expand `CourseA` if closed and run `dump-ui.sh`: confirm `Course` and `Revision log` appear. Capture screenshots and logcat.
 
 ## Evidence
@@ -20,4 +20,4 @@ The home screen shows a Recent Documents row (once a Document has been opened) a
 
 ## Cleanup
 
-Remove `/sdcard/RickNotesTest` on the emulator (`adb -e shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.
+Remove `/sdcard/RickNotesTest` on the emulator (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.

@@ -58,6 +58,7 @@ On first launch (with All files access granted), RickNotes asks you to pick a St
 Remove the test folder from the emulator and shut down:
 
 ```bash
-"${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" -e shell rm -rf /sdcard/RickNotesTest
+serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && \
+  "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" -s "$serial" shell rm -rf /sdcard/RickNotesTest
 bash .agents/skills/verify-ricknotes/helpers/shutdown.sh
 ```

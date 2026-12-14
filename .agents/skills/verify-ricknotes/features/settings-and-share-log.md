@@ -21,4 +21,4 @@ The `Settings` screen shows the active `Study folder` with `Change folder`, the 
 
 ## Cleanup
 
-Remove `/sdcard/RickNotesTest` on the emulator (`adb -e shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.
+Remove `/sdcard/RickNotesTest` on the emulator (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell rm -rf /sdcard/RickNotesTest`) and run `bash .agents/skills/verify-ricknotes/helpers/shutdown.sh`.

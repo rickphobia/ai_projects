@@ -22,20 +22,29 @@ if [[ -d $out_path ]]; then
   exit 1
 fi
 
-sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
-adb_bin="$sdk/platform-tools/adb"
-if [[ ! -x $adb_bin ]]; then
-  adb_bin="$(command -v adb || true)"
-fi
-if [[ -z $adb_bin || ! -x $adb_bin ]]; then
-  printf 'error: adb not found at %s/platform-tools/adb or on PATH\n' "$sdk" >&2
-  exit 1
-fi
+source_path="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L $source_path ]]; do
+  hops=$((hops + 1))
+  if ((hops > 40)); then
+    printf 'error: too many symlink levels resolving script path: %s\n' "${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  link_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+  source_path="$(readlink -- "$source_path")"
+  [[ $source_path == /* ]] || source_path="$link_dir/$source_path"
+done
+script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-serial.sh"
+
+adb_bin="$(resolve_adb_bin)"
+serial="$(require_single_emulator "$adb_bin")"
 
 tmp_log="$(mktemp "${TMPDIR:-/tmp}/ricknotes-logcat-XXXXXX.txt")"
 trap 'rm -f -- "$tmp_log"' EXIT
 
-if ! "$adb_bin" -e logcat -d 'RickNotes:D' '*:S' >"$tmp_log"; then
+if ! "$adb_bin" -s "$serial" logcat -d 'RickNotes:D' '*:S' >"$tmp_log"; then
   printf 'error: adb logcat failed\n' >&2
   exit 1
 fi

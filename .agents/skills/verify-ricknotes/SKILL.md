@@ -27,7 +27,7 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/install-and-start.sh --fresh
    ```
-   `--fresh` uninstalls any existing `com.rickphobia.ricknotes` first (wiping its app data on the emulator so a local debug build can replace a newer or release build), then installs the debug APK. Omit `--fresh` to keep app settings across a restart via `adb install -r` (which refuses version downgrades and tells you to rerun with `--fresh`).
+   `--fresh` uninstalls any existing `com.rickphobia.ricknotes` first (wiping its app data on the emulator so a local debug build can replace a newer or release build), then installs the debug APK. Omit `--fresh` to keep app settings across a restart via `adb -s "$serial" install -r` (which refuses version downgrades and tells you to rerun with `--fresh`).
 
 ## Doctor
 
@@ -80,11 +80,12 @@ Always clean up, even when a Drive step fails:
 
 ## Helpers
 
-Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` from any folder. All helpers target only the emulator (`adb -e`), print what they did, and exit non-zero on failure.
+Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` from any folder. All helpers resolve the single running emulator via `emulator-serial.sh` and target only it (`adb -s "$serial"` — never `-e`, `-d`, or bare `adb`), print what they did, and exit non-zero on failure.
 
 | Helper | Purpose |
 |---|---|
 | `doctor.sh` | Check SDK, `adb`, `emulator`, `ricknotes-tablet` AVD, `java`, `python3`, RAM |
+| `emulator-serial.sh` | Print the serial (`emulator-<port>`) of the single ready emulator, refusing otherwise |
 | `build-debug.sh` | Set `ANDROID_HOME`, refuse if emulator running, run `./gradlew assembleDebug` and `--stop` |
 | `boot-emulator.sh` | Boot `ricknotes-tablet` headless, wait for boot + 30 s, dismiss dialogs, disable animations |
 | `install-and-start.sh` | Optionally uninstall first (`--fresh`, wiping app data), install debug APK, grant All files access, start app |
@@ -93,7 +94,7 @@ Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` 
 | `tap-text.sh` | Find the single UI node matching exact `text` or `content-desc` and tap its centre |
 | `screenshot.sh` | Capture a verified PNG screenshot into the given path |
 | `logcat.sh` | Save `RickNotes:D` logcat lines (`*:S`) into the given file |
-| `shutdown.sh` | Send `adb -e emu kill` and wait for the emulator to leave `adb devices` |
+| `shutdown.sh` | Send `adb -s "$serial" emu kill` and wait for the emulator to leave `adb devices` |
 
 ## Features
 

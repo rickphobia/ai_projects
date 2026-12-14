@@ -8,6 +8,22 @@ if (($# > 0)); then
   exit 1
 fi
 
+source_path="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L $source_path ]]; do
+  hops=$((hops + 1))
+  if ((hops > 40)); then
+    printf 'error: too many symlink levels resolving script path: %s\n' "${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  link_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+  source_path="$(readlink -- "$source_path")"
+  [[ $source_path == /* ]] || source_path="$link_dir/$source_path"
+done
+script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-serial.sh"
+
 sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
 avd="${RICKNOTES_AVD:-ricknotes-tablet}"
 if [[ -z ${avd//[[:space:]]/} ]]; then
@@ -76,11 +92,15 @@ else
 fi
 
 if [[ -n $adb_bin && -x $adb_bin ]]; then
-  running="$("$adb_bin" devices 2>/dev/null | awk '/^emulator-[0-9]+[[:space:]]/ {print $1}' || true)"
-  if [[ -n $running ]]; then
-    check_warn "emulator already running ($running) — shut it down before running a Gradle build"
+  if read_adb_devices "$adb_bin"; then
+    if ((${#ADB_ANY_EMULATORS[@]} > 0)); then
+      running="$(adb_join_list ", " "${ADB_ANY_EMULATORS[@]}")"
+      check_warn "emulator already running ($running) — shut it down before running a Gradle build"
+    else
+      check_ok "no emulator currently running"
+    fi
   else
-    check_ok "no emulator currently running"
+    check_fail "cannot check running emulators: $ADB_DEVICES_ERROR"
   fi
 fi
 

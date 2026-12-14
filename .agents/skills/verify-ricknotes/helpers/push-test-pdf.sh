@@ -8,7 +8,21 @@ if (($# > 2)); then
   exit 1
 fi
 
-script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source_path="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L $source_path ]]; do
+  hops=$((hops + 1))
+  if ((hops > 40)); then
+    printf 'error: too many symlink levels resolving script path: %s\n' "${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  link_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+  source_path="$(readlink -- "$source_path")"
+  [[ $source_path == /* ]] || source_path="$link_dir/$source_path"
+done
+script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-serial.sh"
 default_pdf="$(CDPATH='' cd -- "$script_dir/.." && pwd -P)/fixtures/sample.pdf"
 
 if (($# >= 1)); then
@@ -53,16 +67,9 @@ if [[ $pdf_name == *$'\n'* || -z ${pdf_name//[[:space:]]/} ]]; then
   exit 1
 fi
 
-sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
-adb_bin="$sdk/platform-tools/adb"
-if [[ ! -x $adb_bin ]]; then
-  adb_bin="$(command -v adb || true)"
-fi
-if [[ -z $adb_bin || ! -x $adb_bin ]]; then
-  printf 'error: adb not found at %s/platform-tools/adb or on PATH\n' "$sdk" >&2
-  exit 1
-fi
+adb_bin="$(resolve_adb_bin)"
+serial="$(require_single_emulator "$adb_bin")"
 
-"$adb_bin" -e shell mkdir -p "$device_folder"
-"$adb_bin" -e push "$local_pdf" "$device_folder/$pdf_name"
-printf 'Pushed %s to %s/%s.\n' "$local_pdf" "$device_folder" "$pdf_name"
+"$adb_bin" -s "$serial" shell mkdir -p "$device_folder"
+"$adb_bin" -s "$serial" push "$local_pdf" "$device_folder/$pdf_name"
+printf 'Pushed %s to %s/%s on %s.\n' "$local_pdf" "$device_folder" "$pdf_name" "$serial"
