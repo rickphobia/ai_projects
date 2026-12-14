@@ -11,7 +11,8 @@ projects/<name>/
 ├── README.md          # from templates/project/README.md
 ├── .env.example       # every env var the project reads, with dummy values
 ├── .claude/
-│   └── settings.json  # copy of the root .claude/settings.json (see below)
+│   ├── settings.json  # link to the root .claude/settings.json (see below)
+│   └── hooks          # link to the root .claude/hooks (see below)
 ├── src/ (or the language's standard source folder)
 │   ├── config         # loads and validates settings in one place
 │   ├── <domain>/      # business logic, grouped by feature, not by file type
@@ -29,7 +30,7 @@ projects/<name>/
 
 Web projects are hosted by the owner's own nginx on a home server, each under `/ai-projects/<name>/` on the public site. GitHub can't reach the server, so the server pulls: `deploy/update-site.sh` builds `main` and swaps it in, so a fix reaches the site by merging the PR, then running that script on the server.
 
-Web projects that go on the home server also get `deploy/update-site.sh` and `deploy/rollback.sh`; copy the pattern from `projects/pawn-swarm/deploy/` and its README "Deploy" section, including an unchanged copy of `deploy/server-env.sh`. Their scripts take the server's paths from `AI_PROJECTS_SERVER_ROOT`, read and checked by that file, never a path written into the repo, which is public (see "Server settings and personal notes" in the root README). Also add the project to `web_projects` and `build_web` in `scripts/try-pr.sh`, or its PRs get no preview on the home server (see "Previews on the home server" in `docs/workflow.md`).
+Web projects that go on the home server also get `deploy/update-site.sh` and `deploy/rollback.sh`; copy the pattern from `projects/pawn-swarm/deploy/` and its README "Deploy" section, including an unchanged copy of `deploy/server-env.sh`. Their scripts take the server's paths from `AI_PROJECTS_SERVER_ROOT`, read and checked by that file, never a path written into the repo, which is public (see "Server settings and personal notes" in the root README). The home server builds no PR preview (see "Previews" in `docs/workflow.md`): a PR's preview is an Artifact link from its session.
 
 ## Steps
 
@@ -37,7 +38,7 @@ This is ticket 01, the walking skeleton, done before any feature.
 
 1. Create `projects/<name>/` (lowercase, hyphens) with the layout above.
 2. Copy `templates/project/README.md` into it and fill it in.
-3. Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. Claude Code reads that file only from the folder a session starts in. Sessions normally start at the repo root; the copy guards a session someone starts inside the project folder. You may add project rules; CI (`.github/workflows/repo.yml`) fails if a root rule is missing.
+3. Link the root settings and hooks into the project: `mkdir -p projects/<name>/.claude && ln -s ../../../.claude/settings.json projects/<name>/.claude/settings.json && ln -s ../../../.claude/hooks projects/<name>/.claude/hooks`. Claude Code reads `settings.json` only from the folder a session starts in, and its hook command runs `"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.sh`. Sessions normally start at the repo root; the two links give a session started inside the project folder the same rules and guard hook. A change to the rules goes in the root file. `scripts/tests/guard.test.sh` (run by CI) fails if a project's `.claude/` doesn't have both links pointing at those targets.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
 6. Add `.github/workflows/<name>.yml` with `name: <name>`, scoped to `projects/<name>/**` with `paths:`, running lint, type checks and tests on every push. Copy an existing one. The file name must match the project folder: `ci-gate` uses it to know which workflow a PR must pass.

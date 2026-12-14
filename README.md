@@ -13,9 +13,9 @@ ai_projects/
 ├── CLAUDE.md            # @AGENTS.md plus the Claude Code-only lines
 ├── .claude/skills/      # shared workflow skills: /grill-with-docs, /to-spec, /to-tickets, /implement ...
 ├── .claude/agents/      # fact-finder: cheap read-only lookups on Haiku, used by /grilling
-├── .claude/settings.json  # guardrails (permission rules); each project keeps a copy
+├── .claude/settings.json  # guardrails (permission rules, guard hook); each project links to it
 ├── .github/             # one CI workflow per project, plus ci-gate (the check main requires)
-├── scripts/             # next-tickets.sh: start ticket sessions; try-pr.sh / previews.sh: play PRs before merging
+├── scripts/             # next-tickets.sh: start ticket sessions; after-merge.sh: the ticket loop's timer
 ├── docs/                # how we work (workflow.md), new projects (new-project.md), tools (tooling.md)
 ├── projects/
 │   └── <project-name>/  # one folder per project, fully self-contained
@@ -42,7 +42,7 @@ Start Claude Code at the repo root, locally or in the cloud (claude.ai/code, whi
 
 The rules are shared; the code is not. Like a company handbook that every team follows, while each team keeps its own codebase.
 
-A session started inside a project folder would also load that project's own `CLAUDE.md` and `.mcp.json`; no project has either yet (checked 1 Nov 2026). It reads `.claude/settings.json` (the guardrails: no reading `.env`, ask before force-pushes and `rm -rf`) only from the folder it starts in, so each project keeps a copy of the root one. The root one also runs `.claude/hooks/guard.sh`, which only a session started at the root gets (see "Guardrails" in `docs/workflow.md`).
+A session started inside a project folder would also load that project's own `CLAUDE.md` and `.mcp.json`; no project has either yet (checked 1 Nov 2026). It reads `.claude/settings.json` (the guardrails: no reading `.env`, ask before force-pushes and `rm -rf`, and the hook `.claude/hooks/guard.sh`) only from the folder it starts in, so each project links both `.claude/settings.json` and `.claude/hooks` to the root ones (see "Guardrails" in `docs/workflow.md`).
 
 **Two local sessions at once** (on the home server) must not share a checkout, or they switch branches under each other. Start the second one from the repo root in its own worktree:
 
@@ -67,7 +67,7 @@ This repo is public, so the server's own names and paths stay out of it.
   AI_PROJECTS_DOCKER_NETWORK=<network>
   ```
 
-  The preview and after-merge timers (`scripts/previews.sh`, `scripts/after-merge.sh`) need nothing: they work from the checkout they are run from, and `install` writes that path into their units.
+  The after-merge timer (`scripts/after-merge.sh`) needs nothing: it works from the checkout it is run from, and `install` writes that path into its unit.
 - **Personal setup notes** (which account a device signs in as, a phone's address, your own folder layout) go in a `*.local.md` file beside the doc they belong to, such as `projects/ricknotes/docs/sync-setup.local.md`. Git ignores `*.local.md`, so they stay on your machine; the public doc says what kind of value goes there, not the value.
 
 ## Further reading
@@ -78,7 +78,7 @@ This repo is public, so the server's own names and paths stay out of it.
 
 ## Starting a new project
 
-Follow [`docs/new-project.md`](docs/new-project.md). It is ticket 01 of the project (the walking skeleton): folder, README from the template, a copy of `.claude/settings.json`, checks, CI workflow, and a row in the index below.
+Follow [`docs/new-project.md`](docs/new-project.md). It is ticket 01 of the project (the walking skeleton): folder, README from the template, a link to `.claude/settings.json`, checks, CI workflow, and a row in the index below.
 
 ## Project index
 

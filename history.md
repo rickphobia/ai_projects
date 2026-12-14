@@ -49,11 +49,17 @@ These entries describe the file before the split above; the sections they name n
 
 ### Working on a project
 
+- **2026-12-13: each project's settings file is a link, and the guard hook runs in project sessions.** Was "each project keeps a copy of the root one. The root one also runs `.claude/hooks/guard.sh`, which only a session started at the root gets." Why: the copies lacked the root's hook block, so a session started in a project folder had no guard; a plain link didn't fix it, because the hook path was taken from the session's folder. Each project now links both `.claude/settings.json` and `.claude/hooks` to the root ones, and `guard.sh` finds the repo root physically from its own location (plan task AI-15).
+
 - **2026-11-01: sessions start at the repo root.** Was "Start Claude Code **inside the project folder**" (`cd ai_projects/projects/my-project && claude`), saying it loads the project's own `CLAUDE.md` and `.mcp.json`. Why: the owner starts local sessions at the root, as `CLAUDE.md`, `docs/workflow.md` step 1 and `scripts/next-tickets.sh` already did; no project has its own `CLAUDE.md` or `.mcp.json` (checked 1 Nov 2026).
 
 ### Project index
 
 - **2026-11-01: statuses updated.** Was `in progress` for every project except pawn-swarm. Now `working` for my-piggy, court-booker, rss-news, ascii-sky, against-all-tod and gloss (all their tickets done); ricknotes, duit-log (tickets 06–20 ready) and happy-cotton (tickets 38–41 ready) stay `in progress`. Owner's answer (doc-audit).
+
+### Layout and Server settings
+
+- **2026-12-13: drops the PR previews.** Was "`scripts/` # next-tickets.sh: start ticket sessions; try-pr.sh / previews.sh: play PRs before merging" and "The preview and after-merge timers (`scripts/previews.sh`, `scripts/after-merge.sh`) need nothing". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 ## docs/workflow.md
 
@@ -63,13 +69,19 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
+
 - **2026-11-01: split into lists; dated incident moved here.** Was "RickNotes sets 1, because each Android build takes 2–4 GB and most of the CPU; on 2026-10-23 two at once, beside two web tickets, filled the swap." Why: the main file keeps the guard ("two at once beside web tickets fill the swap"); the 2026-10-23 incident is the evidence behind it.
 
-### Previews on the home server
+### Previews (was "Previews on the home server")
+
+- **2026-12-13: the home server builds no PR.** Was a timer (`scripts/previews.sh`) that built each green PR of the web projects in `scripts/try-pr.sh` and served it over Tailscale HTTPS, with `list`, `stop` and `try-pr.sh <N>` commands, and wrote its link into the PR body. Step 8 of the loop said to try a PR "on the home server `pr-list`". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the home server serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the home-server link should win (doc-audit).
 
 ### What protects `main` › Guardrails
+
+- **2026-12-13: projects link to the root settings; the hook runs in project sessions.** Was "`.claude/settings.json` (copied into each project, …)", "The root one also runs the hook", and "an edit under the root `scripts/` or `.github/`" taken from the session's start folder. Why: the copies had no hook block, so project sessions ran unguarded, and the hook blocked a project's own `scripts/` when run from a project folder (plan task AI-15).
 
 - **2026-12-12: adds the guard hook and `.env`-free worktrees.** Was "`.claude/settings.json` … blocks reading `.env` files and asks before force-pushes, …", and `.worktreeinclude` copied `**/.env` into every agent worktree. Why: sessions run in auto mode, and the only guard was a deny rule on the Read tool, which does not stop `cat .env` through Bash. The hook adds that tripwire and keeps sessions off the repo's own tooling unless their task is the tooling (plan task AI-02).
 
@@ -110,6 +122,10 @@ These entries describe the file before the split above; the sections they name n
 
 ## .claude/skills/implement/SKILL.md
 
+### Step 5, the preview
+
+- **2026-12-13: the "No Artifact preview" line no longer points at `scripts/try-pr.sh`.** Was "write `▶ No Artifact preview (<file> is <size>): try it with scripts/try-pr.sh <PR number>` instead; for projects that `scripts/try-pr.sh` builds, the home server's preview timer replaces that line". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
+
 ### Finish
 
 - **2026-12-13: `/verify-done` is Finish step 1, before ticking in step 2 (renumbering steps 3–9), and failed proof leaves the ticket `ready`.** Was step 1: "Tick the acceptance criteria in the ticket file and set its status to `done`." Why: tickets were marked done with boxes ticked that were not true (gloss, happy-cotton, duit-log); now each box is ticked only on proof produced in the session, and a criterion that fails its proof stays unticked with the ticket left `ready` and the reason in the PR body (plan task AI-38).
@@ -144,6 +160,8 @@ These entries describe the file before the split above; the sections they name n
 
 ### Steps, step 3
 
+- **2026-12-13: a link, not a copy.** Was "Copy `.claude/settings.json` into `projects/<name>/.claude/settings.json`. … the copy guards a session someone starts inside the project folder. You may add project rules; CI (`.github/workflows/repo.yml`) fails if a root rule is missing." Why: the 11 copies were identical to each other but had drifted from the root (no hook block), and no project had added a rule. One file can't drift; each project links both `.claude/settings.json` and `.claude/hooks`, and the CI compare step was dropped (plan task AI-15).
+
 - **2026-11-01: says why the settings copy still matters.** Was "Claude Code reads that file only from the folder a session starts in, so without the copy a session started in the project has none of the guardrails." Why: sessions now start at the repo root (see `README.md` › Working on a project), so the copy only guards a session started inside the project folder. Owner's call: keep the copies and the CI check (doc-audit).
 
 ### Steps, step 6
@@ -156,6 +174,8 @@ These entries describe the file before the split above; the sections they name n
 - **2026-12-12: says the standards apply to all code in every project.** Was only "The full form of the short list in `AGENTS.md`", in a file read before creating a project, so it could read as applying to new projects only. Why: in the old `CLAUDE.md` they applied to all work; see `AGENTS.md and CLAUDE.md` › The split.
 
 ### Layout
+
+- **2026-12-13: drops "add the project to `scripts/try-pr.sh`".** Was "Also add the project to `web_projects` and `build_web` in `scripts/try-pr.sh`, or its PRs get no preview on the home server". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-12-12: says how web projects are hosted.** Was only in `CLAUDE.md` › Hosting, with the server's paths. Why: see `AGENTS.md and CLAUDE.md` › The split.
 
