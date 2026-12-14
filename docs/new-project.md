@@ -84,4 +84,4 @@ The full form of the short list in `AGENTS.md` › Projects and code. They apply
 ### Documentation
 
 - The project README must let a new person install, configure, run and test the project without asking anyone.
-- Write a decision record in `docs/decisions/NNNN-short-title.md` for choices that are hard to reverse, would surprise a future reader, and came from a real trade-off (picking a framework, a model, a storage approach). Format: `.claude/skills/domain-modeling/DECISION-FORMAT.md`.
+- Write a decision record in `docs/decisions/NNNN-short-title.md` for choices that are hard to reverse, would surprise a future reader, and came from a real trade-off (picking a framework, a model, a storage approach). Format: `.agents/skills/domain-modeling/DECISION-FORMAT.md`.

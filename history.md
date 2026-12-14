@@ -1,8 +1,8 @@
 # History: ai_projects (repo root)
 
-Why things in the root docs (`AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`) and the shared skills (`.claude/skills/`) changed, and what they said before. Read it when you need the reason behind a rule or fact. Main files say what's true now.
+Why things in the root docs (`AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`) and the shared skills (`.agents/skills/`) changed, and what they said before. Read it when you need the reason behind a rule or fact. Main files say what's true now.
 
-Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
+Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.agents/skills/`
 
 ## AGENTS.md and CLAUDE.md
 
@@ -118,13 +118,13 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-13: `ci-gate` is the last job of one workflow, `ci.yml`, and CI's shellcheck version is named.** Was "It waits for every other workflow run on the PR's head commit and fails if any fails, or if a changed project's workflow never ran. It reports once: if you re-run a failed workflow by hand, re-run `ci-gate` after it." Why: the old gate was a 114-line script that polled the API for up to 25 minutes and guessed from each workflow's text whether to wait for it; one workflow with `needs:` gives the same answer from GitHub itself, and a docs-only PR no longer waits on polling (plan task AI-09). The shellcheck line is new: CI used the runner's shellcheck while sessions ran 0.9.0.6, so the two could disagree.
 
-## .claude/skills/grilling/SKILL.md
+## .agents/skills/grilling/SKILL.md
 
 ### Rounds paragraph
 
 - **2026-11-23: rounds use the `AskUserQuestion` tool.** Was "Ask the whole frontier in one round: number each question and give your recommended answer", with a text template: `❓ **Q1** - **<question title>**: <question body…>` then `➡️ <your recommended answer>`, rounds separated by `---`. Why: the owner didn't want to type answers to numbered text questions. They tried a mock round in the picker and asked for the rule (owner's call). The picker's limits (4 questions per call, 2–4 options each, and only the dialog visible while it's open) are why the rule splits big rounds and makes each question stand alone.
 
-## .claude/skills/to-tickets/SKILL.md
+## .agents/skills/to-tickets/SKILL.md
 
 ### 1. Gather context, and 3. Draft vertical slices
 
@@ -138,13 +138,13 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-11-01: upstream CAPS made plain.** Was "a narrow but COMPLETE path … vertical, NOT a horizontal slice". Why: current models don't need the emphasis. Owner's call (doc-audit), accepting a slightly wider diff from upstream.
 
-## .claude/skills/to-spec/SKILL.md
+## .agents/skills/to-spec/SKILL.md
 
 ### Intro and Implementation Decisions
 
 - **2026-11-01: CAPS made plain; seam check allowed.** Was "Do NOT interview the user; just synthesize what you already know." and "Do NOT include specific file paths or code snippets. They may end up being outdated very quickly." Why: step 2 asks the user to confirm the seams, which `tdd` relies on, so "no interview" contradicted it. The CAPS change was the owner's call (doc-audit).
 
-## .claude/skills/implement/SKILL.md
+## .agents/skills/implement/SKILL.md
 
 ### Step 5, the preview
 
@@ -159,19 +159,19 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-11-01: says the 400-line review threshold is deliberate.** Was the same rule without "That covers most full-size tickets (they aim for ~500 lines), on purpose." Why: the 400 threshold (2 Oct) predates the ~500-line ticket aim (3 Oct), so it looked like an oversight. The owner confirmed it stays (doc-audit).
 
-## .claude/skills/domain-modeling/DECISION-FORMAT.md
+## .agents/skills/domain-modeling/DECISION-FORMAT.md
 
 ### Optional sections
 
 - **2026-12-13: "superseded by" status dropped; changed decisions get a new record.** Was "**Status** frontmatter (`proposed | accepted | deprecated | superseded by NNNN`): useful when decisions are revisited". Why: a superseded record left beside its replacement keeps a wrong "why" in the docs; git keeps the old one. Taken from upstream `de544d8` (plan task AI-35).
 
-## .claude/skills/tdd/SKILL.md
+## .agents/skills/tdd/SKILL.md
 
 ### Intro
 
 - **2026-11-01: cut a "be thorough" line.** Was "Every section applies on every cycle: consult them before and during the loop, not after." Why: scaffolding for older models; the sections apply anyway.
 
-## .claude/skills/pr/SKILL.md
+## .agents/skills/pr/SKILL.md
 
 ### Review line
 
@@ -209,13 +209,13 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-12: says how web projects are hosted.** Was only in `CLAUDE.md` › Hosting, with the server's paths. Why: see `AGENTS.md and CLAUDE.md` › The split.
 
-## .claude/skills/codebase-design/DEEPENING.md
+## .agents/skills/codebase-design/DEEPENING.md
 
 ### Testing strategy: replace, don't layer
 
 - **2026-11-01: deleting old tests waits for coverage.** Was "Old unit tests on shallow modules become waste once tests at the deepened module's interface exist; delete them." Why: read against `CLAUDE.md`'s "Never delete, skip or weaken a test", nothing said the new tests must cover the same behaviour first. Owner's call (doc-audit).
 
-## .claude/skills/review-diff/SKILL.md
+## .agents/skills/review-diff/SKILL.md
 
 ### `--spec-only` mode and Spec reviewer proof rule
 
@@ -238,3 +238,8 @@ These entries describe the file before the split above; the sections they name n
   > | [mattpocock/skills](https://github.com/mattpocock/skills) — **already in `.claude/skills/`**, adapted to this repo | Grill → spec → tickets → TDD → review workflow | Nothing to install. Don't also add Superpowers: two workflow packs fight each other |
   >
   > Optional: [Playwright MCP](https://github.com/microsoft/playwright-mcp) for web UIs, [GitHub MCP](https://github.com/github/github-mcp-server) with `--toolsets` limited.
+
+## .agents/skills/
+
+- **2026-12-14: moved shared skills from `.claude/skills/` to `.agents/skills/`, with `.claude/skills` as a symlink to `../.agents/skills`.** Why: Codex and Antigravity read `.agents/skills/` and Claude Code follows the symlink, giving all three tools one folder (plan task AI-37).
+  - Old `## .claude/skills/...` headings in this file were renamed to `## .agents/skills/...`; past entries stay as records.
