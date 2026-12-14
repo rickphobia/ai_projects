@@ -1,6 +1,6 @@
 # RickNotes
 
-An Android tablet app for studying lecture and tutorial PDFs with a pen, with a red-pen error log that fills itself.
+An Android tablet app for studying lecture and tutorial PDFs with a pen, with a Revision log for red-ink Mistakes and Key points.
 
 ## Files
 
