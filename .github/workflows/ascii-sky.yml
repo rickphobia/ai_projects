@@ -1,8 +1,8 @@
 name: ascii-sky
 
 on:
-  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, restore the push
-  # and pull_request triggers from git history.
+  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, move its
+  # jobs into ci.yml (see the comment at its top), so `ci-gate` waits for them.
   workflow_dispatch:
 
 permissions:

@@ -41,7 +41,7 @@ This is ticket 01, the walking skeleton, done before any feature.
 3. Link the root settings and hooks into the project: `mkdir -p projects/<name>/.claude && ln -s ../../../.claude/settings.json projects/<name>/.claude/settings.json && ln -s ../../../.claude/hooks projects/<name>/.claude/hooks`. Claude Code reads `settings.json` only from the folder a session starts in, and its hook command runs `"$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.sh`. Sessions normally start at the repo root; the two links give a session started inside the project folder the same rules and guard hook. A change to the rules goes in the root file. `scripts/tests/guard.test.sh` (run by CI) fails if a project's `.claude/` doesn't have both links pointing at those targets.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
-6. Add `.github/workflows/<name>.yml` with `name: <name>`, scoped to `projects/<name>/**` with `paths:`, running lint, type checks and tests on every push. Copy an existing one. The file name must match the project folder: `ci-gate` uses it to know which workflow a PR must pass.
+6. Add the project to `.github/workflows/ci.yml`: a filter for `projects/<name>/**` in the `changes` job, a job named `<name>` running lint, type checks and tests with `if:` on that filter, and the new job in `ci-gate`'s `needs:` (`scripts/tests/ci-workflow.test.sh` fails without it). Copy the `ricknotes` job's shape.
 7. Add a row to the project index in the root `README.md`.
 
 ## Code standards

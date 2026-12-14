@@ -42,7 +42,7 @@ There are two apps from one codebase, and they install side by side, each with i
 | `preview` | RickNotes Preview | `com.rickphobia.ricknotes.preview` | pull requests |
 | `debug` | RickNotes | `com.rickphobia.ricknotes` | (CI only checks it builds) |
 
-`versionCode` and `versionName` are `RICKNOTES_BUILD_NUMBER` (CI's run number; 1 when unset), so the home screen shows the same number as the release, and the Preview app's version ends in `-preview`.
+`versionCode` and `versionName` are `RICKNOTES_BUILD_NUMBER` (CI's run number plus 1000; 1 when unset), so the home screen shows the same number as the release, and the Preview app's version ends in `-preview`.
 
 ## Test
 
@@ -57,10 +57,10 @@ scripts/tests/pr-try-link.test.sh   # the script CI uses to put the Preview link
 scripts/tests/retry-on-download-error.test.sh   # CI's one retry of the build on a download error
 ```
 
-CI (`.github/workflows/ricknotes.yml`) runs shellcheck, the script tests and `./gradlew lintAll test assembleDebug` on every push that changes this folder. Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
+CI (the `ricknotes` jobs in `.github/workflows/ci.yml`) runs shellcheck, the script tests and `./gradlew lintAll test assembleDebug` on every pull request and `main` push that changes this folder. Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
 
-- **On `main`:** a signed RickNotes APK as the GitHub Release `ricknotes-v<N>` (`N` is the run number), marked latest.
-- **On a pull request:** a signed Preview APK as the prerelease `ricknotes-pr-<PR>`, replaced on every green run, and a "▶ Try this version" link to the APK on the PR body's second line. Closing or merging the PR deletes the prerelease and its tag. PRs from forks get no secrets, so they get no Preview.
+- **On `main`:** a signed RickNotes APK as the GitHub Release `ricknotes-v<N>` (`N` is the run number plus 1000, so it keeps rising past the old `ricknotes` workflow's numbers), marked latest.
+- **On a pull request:** a signed Preview APK as the prerelease `ricknotes-pr-<PR>`, replaced on every green run, and a "▶ Try this version" link to the APK on the PR body's second line (`scripts/set-pr-try-link.sh`, which leaves the body alone if anything fails). Closing or merging the PR deletes the prerelease and its tag. PRs from forks get no secrets, so they get no Preview.
 
 ## Install on the tablet
 

@@ -1,9 +1,8 @@
 name: gloss
 
 on:
-  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, restore the push
-  # and pull_request triggers from git history. .github/scripts/ci-gate.sh skips this workflow only
-  # while this block keeps exactly this shape.
+  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, move its
+  # jobs into ci.yml (see the comment at its top), so `ci-gate` waits for them.
   workflow_dispatch:
   # Kept so closing a PR still deletes its Preview prerelease (remove-preview); the build jobs
   # skip "closed".

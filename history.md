@@ -18,6 +18,10 @@ Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.claude/skills/`
   - Project structure, Code standards, Configuration and secrets, Errors and logging, Testing, Dependencies, Documentation: a short form kept in `AGENTS.md` › Projects and code (secrets also under Safety, "don't commit red" and "update docs in the same commit" under Git); the full text moved word for word to `docs/new-project.md` › Code standards.
 - **2026-12-12: conditions the first cut dropped are back in `AGENTS.md`.** A check against the old `CLAUDE.md` found rules whose meaning had changed in the move. Was: "If it isn't named, ask before changing anything" (now only for a session started at the repo root, as before); "`.github/workflows/<project>.yml`; `main` requires `ci-gate`" (now "running lint, type checks and tests on every push" again, also in `docs/new-project.md` step 6); "split a file past ~300 lines" (now also "or whose name needs "and""); "Merging is the owner's" (now "The owner reviews and merges"); "guessing an API" (now "APIs or library behavior"); the loop started at "spec" (now at "grill with docs"); `history.md` covered "the root docs" (now also the shared skills). Restored lines that had been dropped: "Never pile up a large untested change", "no PR event subscriptions for small changes", "a second local session at the same time needs its own worktree". The pointer to `docs/new-project.md` now says its code standards apply to all code, not only when creating a project. Why: the task was to move and shorten the rules without changing what any of them means (plan task AI-36, review round 2).
 
+### Projects and code
+
+- **2026-12-13: each project is a job in `ci.yml`.** Was "Each project has `.github/workflows/<project>.yml` running lint, type checks and tests on every push; `main` requires `ci-gate`, which waits for it." Why: see `docs/workflow.md` › What protects `main` › `ci-gate`.
+
 ## CLAUDE.md
 
 These entries describe the file before the split above; the sections they name now live where "The split" says.
@@ -61,6 +65,8 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-13: drops the PR previews.** Was "`scripts/` # next-tickets.sh: start ticket sessions; try-pr.sh / previews.sh: play PRs before merging" and "The preview and after-merge timers (`scripts/previews.sh`, `scripts/after-merge.sh`) need nothing". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
+- **2026-12-13: `.github/` holds one CI workflow.** Was "one CI workflow per project, plus ci-gate (the check main requires)". Why: see `docs/workflow.md` › What protects `main` › `ci-gate`.
+
 ## docs/workflow.md
 
 ### The loop
@@ -93,6 +99,10 @@ These entries describe the file before the split above; the sections they name n
 ### Habits that prevent slop
 
 - **2026-12-12: "Keep CLAUDE.md short" now names `AGENTS.md` and its size test.** Was "Keep CLAUDE.md short. It loads into every session… would Claude make a mistake without this?" Why: see `AGENTS.md and CLAUDE.md` › The split.
+
+### What protects `main` › `ci-gate`
+
+- **2026-12-13: `ci-gate` is the last job of one workflow, `ci.yml`, and CI's shellcheck version is named.** Was "It waits for every other workflow run on the PR's head commit and fails if any fails, or if a changed project's workflow never ran. It reports once: if you re-run a failed workflow by hand, re-run `ci-gate` after it." Why: the old gate was a 114-line script that polled the API for up to 25 minutes and guessed from each workflow's text whether to wait for it; one workflow with `needs:` gives the same answer from GitHub itself, and a docs-only PR no longer waits on polling (plan task AI-09). The shellcheck line is new: CI used the runner's shellcheck while sessions ran 0.9.0.6, so the two could disagree.
 
 ## .claude/skills/grilling/SKILL.md
 
@@ -165,6 +175,7 @@ These entries describe the file before the split above; the sections they name n
 ### Steps, step 6
 
 - **2026-12-12: says the workflow runs lint, type checks and tests on every push.** Was only the `name:` and `paths:` setup. Why: the old `CLAUDE.md` › How to work here said so, and the first cut of `AGENTS.md` dropped it; see `AGENTS.md and CLAUDE.md` › The split.
+- **2026-12-13: a new project is a job in `ci.yml`, not its own workflow file.** Was "Add `.github/workflows/<name>.yml` with `name: <name>`, scoped to `projects/<name>/**` with `paths:` … The file name must match the project folder: `ci-gate` uses it to know which workflow a PR must pass." Step 3 named `.github/workflows/repo.yml`, now the `repo` job. Why: see `docs/workflow.md` › What protects `main` › `ci-gate`.
 
 ### Code standards
 

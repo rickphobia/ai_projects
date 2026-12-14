@@ -1,0 +1,286 @@
+name: ci
+
+# The one workflow that checks pull requests and main. `changes` finds which parts a push touches,
+# each part's jobs run only when it changed, and the last job, `ci-gate`, is the one check `main`
+# requires: it fails unless every job before it passed or was skipped.
+#
+# Adding a project: a filter in `changes`, its jobs with `if:` on that filter, and every new job
+# in `ci-gate`'s `needs:` (scripts/tests/ci-workflow.test.sh fails otherwise). Parked projects
+# have no job here; their own workflow files run only by hand.
+on:
+  pull_request:
+    # "closed" deletes the PR's RickNotes Preview prerelease; every check job skips it.
+    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A PR's new push cancels its older run. Pushes to main each get their own group, so one merge
+  # never cancels another merge's release. A merged PR's "closed" run keeps the PR's group.
+  group: ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # paths-filter lists a pull request's files through the API.
+      pull-requests: read
+    outputs:
+      repo: ${{ steps.filter.outputs.repo }}
+      ricknotes: ${{ steps.filter.outputs.ricknotes }}
+    steps:
+      # On a push to main, paths-filter diffs against the commit before the push, so it needs git.
+      - if: github.event_name == 'push'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            repo:
+              - ".github/**"
+              - "scripts/**"
+              - ".claude/settings.json"
+              - ".claude/hooks/**"
+              - "AGENTS.md"
+              - "CLAUDE.md"
+              # A PR that adds a project folder must bring its settings link (guard.test.sh checks it).
+              - "projects/**"
+            ricknotes:
+              - "projects/ricknotes/**"
+              - ".github/workflows/ci.yml"
+
+  # The repo-level tooling: the scripts, the Claude Code settings files and the root rule files.
+  repo:
+    needs: changes
+    if: needs.changes.outputs.repo == 'true' && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The shellcheck sessions run (`uvx --from shellcheck-py==0.9.0.6 shellcheck`), not the
+      # runner's, so a script that passes locally passes here. pipx comes preinstalled.
+      - name: shellcheck 0.9.0.6
+        run: pipx run --spec shellcheck-py==0.9.0.6 shellcheck .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh
+      - name: actionlint 1.7.12
+        env:
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          tarball="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$tarball" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          sha256sum -c <<<"$ACTIONLINT_SHA256  $tarball"
+          tar -xzf "$tarball" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+      # Every test in scripts/tests, so a new one runs without editing this file.
+      - name: scripts/tests
+        run: |
+          failed=()
+          for test in scripts/tests/*.test.sh; do
+            echo "::group::$test"
+            "$test" || failed+=("$test")
+            echo "::endgroup::"
+          done
+          if ((${#failed[@]} > 0)); then
+            printf '::error::%s failed\n' "${failed[@]}"
+            exit 1
+          fi
+
+  ricknotes:
+    needs: changes
+    if: needs.changes.outputs.ricknotes == 'true' && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: projects/ricknotes
+    outputs:
+      # Not the APK's name: GitHub drops an output that contains a secret's value, and the key
+      # alias ("ricknotes") is a secret. The publish jobs find the APK in the artifact instead.
+      signed: ${{ steps.signed.outcome }}
+      build-number: ${{ steps.build-number.outputs.number }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # versionCode, versionName and the release number (see app/build.gradle.kts). They must keep
+      # rising: the old ricknotes workflow reached run 380, and this workflow's runs start at 1.
+      - id: build-number
+        run: |
+          number=$((GITHUB_RUN_NUMBER + 1000))
+          echo "RICKNOTES_BUILD_NUMBER=$number" >> "$GITHUB_ENV"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      # Runs the Gradle launcher; the build's own JDK comes from gradle/gradle-daemon-jvm.properties.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Caches Gradle's downloads and checks the committed wrapper jar is genuine.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      # The shellcheck sessions run, as in `repo`.
+      - run: pipx run --spec shellcheck-py==0.9.0.6 shellcheck scripts/*.sh scripts/tests/*.sh
+      - run: |
+          for test in scripts/tests/*.test.sh; do "$test"; done
+      # Install the pinned SDK with the same script a developer uses, instead of the runner's own SDK.
+      - run: echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+      - run: scripts/setup-android-sdk.sh
+      # Gradle downloads plugins live: retry once on a download blip, never on a real failure.
+      - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug
+      # main builds RickNotes, a pull request builds RickNotes Preview. Pull requests from forks,
+      # which get no secrets, stop here.
+      - id: signed
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          RICKNOTES_KEYSTORE_BASE64: ${{ secrets.RICKNOTES_KEYSTORE_BASE64 }}
+          RICKNOTES_KEYSTORE_PASSWORD: ${{ secrets.RICKNOTES_KEYSTORE_PASSWORD }}
+          RICKNOTES_KEY_ALIAS: ${{ secrets.RICKNOTES_KEY_ALIAS }}
+          RICKNOTES_KEY_PASSWORD: ${{ secrets.RICKNOTES_KEY_PASSWORD }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            build_type=release apk=ricknotes-$RICKNOTES_BUILD_NUMBER.apk
+          else
+            build_type=preview apk=ricknotes-preview-$RICKNOTES_BUILD_NUMBER.apk
+          fi
+          if [[ -z $RICKNOTES_KEYSTORE_BASE64 ]]; then
+            echo "::error::The RICKNOTES_KEYSTORE_BASE64 secret is not set; see the README's \"Signing key\" section."
+            exit 1
+          fi
+          export RICKNOTES_KEYSTORE_FILE="$RUNNER_TEMP/ricknotes.jks"
+          trap 'rm -f "$RICKNOTES_KEYSTORE_FILE"' EXIT
+          base64 --decode <<<"$RICKNOTES_KEYSTORE_BASE64" >"$RICKNOTES_KEYSTORE_FILE"
+          ./gradlew "assemble${build_type^}"
+          mkdir "$RUNNER_TEMP/apk"
+          cp "app/build/outputs/apk/$build_type/app-$build_type.apk" "$RUNNER_TEMP/apk/$apk"
+      - if: steps.signed.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ricknotes-apk
+          path: ${{ runner.temp }}/apk/
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ricknotes-reports
+          path: projects/ricknotes/*/build/reports/
+
+  # The tablet's Obtainium follows these releases (ricknotes-v<N>) and installs them as RickNotes.
+  ricknotes-release:
+    needs: ricknotes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      # Serialize releases per branch without cancelling an in-flight publish; combined with the
+      # build-number check in ricknotes-release.sh, an older push finishing late never takes Latest.
+      group: ricknotes-release-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ricknotes-apk
+          path: ${{ runner.temp }}/apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RICKNOTES_BUILD_NUMBER: ${{ needs.ricknotes.outputs.build-number }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          shopt -s nullglob
+          apk=("$RUNNER_TEMP"/apk/*.apk)
+          if ((${#apk[@]} != 1)); then
+            echo "::error::Expected 1 APK in $RUNNER_TEMP/apk, found ${#apk[@]}" >&2
+            exit 1
+          fi
+          bash .github/scripts/ricknotes-release.sh \
+            "$RICKNOTES_BUILD_NUMBER" "${apk[0]}" "$GITHUB_SHA" "$COMMIT_MESSAGE"
+
+  # One prerelease per pull request, replaced on every green run, installed as RickNotes Preview.
+  ricknotes-preview:
+    needs: ricknotes
+    if: github.event_name == 'pull_request' && needs.ricknotes.outputs.signed == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          sparse-checkout: projects/ricknotes/scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ricknotes-apk
+          path: ${{ runner.temp }}/apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RICKNOTES_BUILD_NUMBER: ${{ needs.ricknotes.outputs.build-number }}
+        run: |
+          tag="ricknotes-pr-$PR_NUMBER"
+          apk=("$RUNNER_TEMP"/apk/*.apk)
+          # Deleting and recreating moves the tag to this commit; --cleanup-tag removes the old tag.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --cleanup-tag --yes
+          fi
+          gh release create "$tag" "${apk[0]}" --prerelease --title "$tag" --target "$HEAD_SHA" \
+            --notes "RickNotes Preview build $RICKNOTES_BUILD_NUMBER for #$PR_NUMBER, from $HEAD_SHA. Not for Obtainium: open the APK on the tablet to install it beside RickNotes."
+          url="https://github.com/$GH_REPO/releases/download/$tag/$(basename "${apk[0]}")"
+          projects/ricknotes/scripts/set-pr-try-link.sh "$PR_NUMBER" \
+            "RickNotes Preview build $RICKNOTES_BUILD_NUMBER (APK)" "$url"
+
+  ricknotes-remove-preview:
+    needs: changes
+    if: github.event.action == 'closed' && needs.changes.outputs.ricknotes == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          tag="ricknotes-pr-$PR_NUMBER"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --cleanup-tag --yes
+          else
+            echo "No $tag release to delete."
+          fi
+
+  # The one check `main` requires. `if: always()` makes it report even when a job it needs failed
+  # or was cancelled, and it fails unless each one passed or was skipped (its `if:` was false).
+  ci-gate:
+    needs: [changes, repo, ricknotes, ricknotes-release, ricknotes-preview, ricknotes-remove-preview]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          bad="$(jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped")
+                         | "\(.key) (\(.value.result))"] | join(", ")' <<<"$NEEDS")"
+          if [[ -n $bad ]]; then
+            echo "::error::Not passed: $bad"
+            exit 1
+          fi
+          echo "All jobs passed or were skipped."

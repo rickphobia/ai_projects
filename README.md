@@ -14,7 +14,7 @@ ai_projects/
 ├── .claude/skills/      # shared workflow skills: /grill-with-docs, /to-spec, /to-tickets, /implement ...
 ├── .claude/agents/      # fact-finder: cheap read-only lookups on Haiku, used by /grilling
 ├── .claude/settings.json  # guardrails (permission rules, guard hook); each project links to it
-├── .github/             # one CI workflow per project, plus ci-gate (the check main requires)
+├── .github/             # ci.yml: one CI workflow; its last job, ci-gate, is the check main requires
 ├── scripts/             # next-tickets.sh: start ticket sessions; after-merge.sh: the ticket loop's timer
 ├── docs/                # how we work (workflow.md), new projects (new-project.md), tools (tooling.md)
 ├── projects/
