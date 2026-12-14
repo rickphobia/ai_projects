@@ -131,7 +131,7 @@ It asks for a password; with PKCS12 the key password is the same as the store pa
 ## Reference
 
 - [`docs/how-it-works.md`](docs/how-it-works.md) — architecture, FolderSync setup, Conflict copies, Pictures, Panes/Tabs, Send to, Red ink, Log PDF, Export with ink, folder layout and pen buttons
-- [`docs/configuration.md`](docs/configuration.md) — app settings, build environment variables and pinned versions
+- [`docs/configuration.md`](docs/configuration.md) — app settings, build environment variables, pinned versions and dependency locks
 - [`docs/debugging.md`](docs/debugging.md) — [Getting old ink back](docs/debugging.md#getting-old-ink-back) and troubleshooting
 - [`docs/history.md`](docs/history.md) — earlier README prose and doc changes
 

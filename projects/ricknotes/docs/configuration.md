@@ -52,3 +52,38 @@ Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gra
 | SDK command-line tools | 23.0 | dl.google.com/android/repository/repository2-3.xml |
 
 The app requires API 36 (Android 16, the tablet's version) and targets API 37. Android lint's "newer version available" checks are off on purpose: a version bump is a reviewed change to these files, not a build that turns red overnight.
+
+### Dependencies
+
+Direct versions in `gradle/libs.versions.toml` and `settings.gradle.kts` are exact, but transitive dependency versions and downloaded artifact bytes are not pinned by version declarations alone.
+Because the build holds the release signing key, every Gradle configuration (settings, build scripts, root, `core`, and `app`) has dependency locking enabled
+(`settings-gradle.lockfile`, `buildscript-gradle.lockfile`, `gradle.lockfile`, and each module's `buildscript-gradle.lockfile` and `gradle.lockfile`), and `gradle/verification-metadata.xml` pins the SHA-256 checksum of every resolved artifact and metadata file.
+
+CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, and then either `assembleRelease` (on `main`) or `assemblePreview` (on pull requests).
+The regeneration must run every one of those tasks, so all configurations are in the lock files and all artifacts have checksums.
+They can run in one command or, on a machine short of memory, in several commands one after another: a later run adds its entries and keeps the ones already written.
+
+After changing a version in `gradle/libs.versions.toml` (or the settings plugin in `settings.gradle.kts`), refresh both the lock files and `gradle/verification-metadata.xml` from `projects/ricknotes/` on Linux x86-64 (so native artifacts such as `aapt2` match CI):
+
+```bash
+export GRADLE_USER_HOME="$(mktemp -d)"
+rm -f gradle/verification-metadata.xml
+./gradlew --write-locks --write-verification-metadata sha256 \
+  --no-configuration-cache --rerun-tasks \
+  lintAll test assembleDebug assembleRelease assemblePreview
+```
+
+The empty `GRADLE_USER_HOME` makes Gradle download and read every file, as CI's fresh runner does.
+With a warm cache it skips parent POMs and BOM modules it has already read, leaves their checksums out, and CI then fails verification.
+`rm -f gradle/verification-metadata.xml` clears old-version entries before regenerating;
+`--no-configuration-cache --rerun-tasks` prevents cached tasks from skipping resolution.
+Without the four `RICKNOTES_KEY*` signing variables exported, `assembleRelease` and `assemblePreview` stop at `checkReleaseSigning`; add `-x checkReleaseSigning` to refresh lock files and checksums without loading the release key.
+
+Then verify the build passes offline with the new files, and online from a second empty Gradle home, as CI runs it:
+
+```bash
+./gradlew lintAll test assembleDebug --offline
+GRADLE_USER_HOME="$(mktemp -d)" ./gradlew lintAll test assembleDebug
+```
+
+Review the diff in the `*.lockfile` files and `gradle/verification-metadata.xml` and commit them with the version change.
