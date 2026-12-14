@@ -15,9 +15,9 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
 
 1. Build the debug APK first, then stop the Gradle daemon to free RAM:
    ```bash
-   (cd projects/ricknotes && ./gradlew assembleDebug && ./gradlew --stop)
+   bash .agents/skills/verify-ricknotes/helpers/build-debug.sh
    ```
-   Output APK: `projects/ricknotes/app/build/outputs/apk/debug/app-debug.apk` (application id `com.rickphobia.ricknotes`).
+   Exports `ANDROID_HOME` (defaulting to `$HOME/Android/Sdk`), refuses if an emulator is running, builds `projects/ricknotes/app/build/outputs/apk/debug/app-debug.apk` (application id `com.rickphobia.ricknotes`), and stops the Gradle daemon.
 2. Boot the emulator (`ricknotes-tablet`, 2560x1600, API 36):
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/boot-emulator.sh
@@ -27,7 +27,7 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/install-and-start.sh --fresh
    ```
-   Omit `--fresh` if the feature check needs to preserve app settings across a restart.
+   `--fresh` uninstalls any existing `com.rickphobia.ricknotes` first (wiping its app data on the emulator so a local debug build can replace a newer or release build), then installs the debug APK. Omit `--fresh` to keep app settings across a restart via `adb install -r` (which refuses version downgrades and tells you to rerun with `--fresh`).
 
 ## Doctor
 
@@ -85,8 +85,9 @@ Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` 
 | Helper | Purpose |
 |---|---|
 | `doctor.sh` | Check SDK, `adb`, `emulator`, `ricknotes-tablet` AVD, `java`, `python3`, RAM |
+| `build-debug.sh` | Set `ANDROID_HOME`, refuse if emulator running, run `./gradlew assembleDebug` and `--stop` |
 | `boot-emulator.sh` | Boot `ricknotes-tablet` headless, wait for boot + 30 s, dismiss dialogs, disable animations |
-| `install-and-start.sh` | Install debug APK, optionally `pm clear` (`--fresh`), grant All files access, start app |
+| `install-and-start.sh` | Optionally uninstall first (`--fresh`, wiping app data), install debug APK, grant All files access, start app |
 | `push-test-pdf.sh` | Push a PDF (default `fixtures/sample.pdf`) into `/sdcard/RickNotesTest` |
 | `dump-ui.sh` | Dump `/sdcard/ui.xml`, print every node with `text` or `content-desc`, optionally save XML |
 | `tap-text.sh` | Find the single UI node matching exact `text` or `content-desc` and tap its centre |

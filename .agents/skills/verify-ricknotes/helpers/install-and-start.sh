@@ -55,12 +55,45 @@ if [[ -z $adb_bin || ! -x $adb_bin ]]; then
   exit 1
 fi
 
-printf 'Installing %s...\n' "$apk_path"
-"$adb_bin" -e install -r "$apk_path"
-
 if ((fresh == 1)); then
-  printf 'Clearing app data for %s...\n' "$package"
-  "$adb_bin" -e shell pm clear "$package" >/dev/null
+  printf 'Uninstalling any existing %s...\n' "$package"
+  uninstall_out=""
+  uninstall_status=0
+  uninstall_out="$("$adb_bin" -e uninstall "$package" 2>&1)" || uninstall_status=$?
+  if ((uninstall_status != 0)); then
+    if printf '%s\n' "$uninstall_out" | grep -qiE 'DELETE_FAILED_INTERNAL_ERROR|not installed|unknown package'; then
+      printf '%s was not installed; continuing.\n' "$package"
+    else
+      if [[ -n $uninstall_out ]]; then
+        printf '%s\n' "$uninstall_out" >&2
+      fi
+      printf 'error: adb uninstall failed for %s (exit %d)\n' "$package" "$uninstall_status" >&2
+      exit "$uninstall_status"
+    fi
+  elif [[ -n $uninstall_out ]]; then
+    printf '%s\n' "$uninstall_out"
+  fi
+
+  printf 'Installing %s...\n' "$apk_path"
+  "$adb_bin" -e install "$apk_path"
+else
+  printf 'Installing %s...\n' "$apk_path"
+  install_out=""
+  install_status=0
+  install_out="$("$adb_bin" -e install -r "$apk_path" 2>&1)" || install_status=$?
+  if ((install_status != 0)) || printf '%s\n' "$install_out" | grep -q 'INSTALL_FAILED_VERSION_DOWNGRADE'; then
+    if [[ -n $install_out ]]; then
+      printf '%s\n' "$install_out" >&2
+    fi
+    if printf '%s\n' "$install_out" | grep -qiE 'INSTALL_FAILED_VERSION_DOWNGRADE|downgrade'; then
+      printf 'error: emulator holds a newer %s (downgrade refused); rerun with --fresh to uninstall it first (this wipes app data on the emulator)\n' "$package" >&2
+      exit 1
+    fi
+    printf 'error: adb install failed (exit %d)\n' "$install_status" >&2
+    exit "$install_status"
+  elif [[ -n $install_out ]]; then
+    printf '%s\n' "$install_out"
+  fi
 fi
 
 printf 'Granting MANAGE_EXTERNAL_STORAGE to %s...\n' "$package"
