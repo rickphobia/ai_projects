@@ -1,8 +1,18 @@
+buildscript {
+    configurations.named("classpath") {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
+}
+
+dependencyLocking {
+    lockAllConfigurations()
 }
 
 // The catalog holds the platform as "<major>.<minor>" because that is the SDK package's name.

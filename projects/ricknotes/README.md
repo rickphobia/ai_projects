@@ -157,6 +157,31 @@ Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gra
 
 The app requires API 36 (Android 16, the tablet's version) and targets API 37. Android lint's "newer version available" checks are off on purpose: a version bump is a reviewed change to these files, not a build that turns red overnight.
 
+### Dependencies
+
+Direct versions in `gradle/libs.versions.toml` and `settings.gradle.kts` are exact, but transitive dependency versions and downloaded artifact bytes are not pinned by version declarations alone. Because the build holds the release signing key, every Gradle configuration (settings, build scripts, root, `core`, and `app`) has dependency locking enabled (`settings-gradle.lockfile`, `buildscript-gradle.lockfile`, `gradle.lockfile`, and each module's `buildscript-gradle.lockfile` and `gradle.lockfile`), and `gradle/verification-metadata.xml` pins the SHA-256 checksum of every resolved artifact and metadata file.
+
+CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, and then either `assembleRelease` (on `main`) or `assemblePreview` (on pull requests). Every one of those tasks must be included in a single regeneration pass so all configurations stay in the lock files and all artifacts have checksums.
+
+After changing a version in `gradle/libs.versions.toml` (or the settings plugin in `settings.gradle.kts`), refresh both the lock files and `gradle/verification-metadata.xml` from `projects/ricknotes/` on Linux x86-64 (so native artifacts such as `aapt2` match CI):
+
+```bash
+rm -f gradle/verification-metadata.xml
+./gradlew --write-locks --write-verification-metadata sha256 \
+  --no-configuration-cache --rerun-tasks \
+  lintAll test assembleDebug assembleRelease assemblePreview
+```
+
+`rm -f gradle/verification-metadata.xml` clears old-version entries before regenerating; `--no-configuration-cache --rerun-tasks` prevents cached tasks from skipping resolution. Without the four `RICKNOTES_KEY*` signing variables exported, `assembleRelease` and `assemblePreview` stop at `checkReleaseSigning`; add `-x checkReleaseSigning` to refresh lock files and checksums without loading the release key.
+
+Then verify the build passes offline with the new files:
+
+```bash
+./gradlew lintAll test assembleDebug --offline
+```
+
+Review the diff in the `*.lockfile` files and `gradle/verification-metadata.xml` and commit them with the version change.
+
 ## How it works
 
 Two Gradle modules:
@@ -289,7 +314,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
 app/src/test/kotlin/   JUnit tests for app code that runs on the JVM
 app/src/preview/res/   the Preview app's label
 config/detekt.yml      detekt rules on top of the defaults
-gradle/                version catalog, wrapper, pinned daemon JDK
+gradle/                version catalog, wrapper, pinned daemon JDK, dependency verification metadata
 scripts/               setup-android-sdk.sh; pr-try-link.sh (CI's PR-body link); retry-on-download-error.sh (CI's build retry), with tests in scripts/tests/
 docs/                  spec, tickets, decisions
 ```
