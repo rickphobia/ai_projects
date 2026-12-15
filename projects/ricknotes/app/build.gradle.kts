@@ -50,6 +50,7 @@ android {
 
     defaultConfig {
         applicationId = "com.rickphobia.ricknotes"
+        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
         minSdk =
             libs.versions.minSdk
                 .get()
@@ -130,6 +131,13 @@ dependencies {
     implementation(libs.pdfbox.android) { exclude(group = "org.bouncycastle") }
 
     testImplementation(libs.junit)
+
+    // Android's built-in instrumentation runner supplies AndroidTestCase on the device.
+    val testApi =
+        androidComponents.sdkComponents.sdkDirectory.map {
+            it.file("platforms/android-${libs.versions.compileSdk.get()}/optional/android.test.base.jar")
+        }
+    androidTestCompileOnly(files(testApi))
 }
 
 // Without this, a release build with no key would quietly produce an unsigned APK.

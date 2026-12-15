@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.sendto
 
 import android.content.Context
+import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
@@ -31,13 +32,17 @@ import com.rickphobia.ricknotes.core.session.DocumentSnapshot
 import com.rickphobia.ricknotes.export.ExportDocument
 import com.rickphobia.ricknotes.export.ExportFailed
 import com.rickphobia.ricknotes.export.ExportPurpose
+import com.rickphobia.ricknotes.export.ExportStep
 import com.rickphobia.ricknotes.export.PictureMissing
 import com.rickphobia.ricknotes.export.exportWithInk
+import com.rickphobia.ricknotes.export.saveCopy
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.share.sharePdf
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -68,7 +73,7 @@ internal class SendDocument(
 
 /**
  * Exports with ink from the Send to menu, behind one progress dialog with Cancel: Export with ink
- * on its own (then the Share sheet), or a Preset send whose Documents go with their ink (then the
+ * on its own (then the Share sheet or save dialog), or a Preset send whose Documents go with their ink (then the
  * target app). It outlives the menu, which closes as the Export starts; leaving the Document
  * screen cancels it. A cancel or failure shares nothing.
  */
@@ -79,17 +84,19 @@ internal class InkExportRun(
     private var state by mutableStateOf<ExportState?>(null)
     private var job: Job? = null
 
-    /** Export with ink: shares the PDF as it is when there is no ink, or says why it can't. */
+    /** Export with ink: hands off the PDF as it is when there is no ink, or says why it can't. */
     fun start(
         pdf: File,
         assetsFolder: File,
         snapshot: DocumentSnapshot,
+        chooseCopy: ((File) -> Unit)? = null,
     ) {
         if (job?.isActive == true) return
+        val deliver = chooseCopy ?: { file: File -> sharePdf(context, file) }
         when (val plan = ExportPlan.of(snapshot, inkWanted = true)) {
             ExportPlan.Bare -> {
-                AppLog.i("Export with ink: no ink, sharing the PDF as it is")
-                sharePdf(context, pdf)
+                AppLog.i("Export with ink: no ink, using the PDF as it is")
+                deliver(pdf)
             }
 
             ExportPlan.InkUnreadable -> {
@@ -101,11 +108,33 @@ internal class InkExportRun(
             }
 
             is ExportPlan.WithInk -> {
-                export(listOf(ExportDocument(pdf, assetsFolder, plan)), forSendTo = false) {
-                    sharePdf(context, it.single())
+                val purpose = if (chooseCopy == null) ExportPurpose.ShareSheet else ExportPurpose.SaveCopy
+                export(listOf(ExportDocument(pdf, assetsFolder, plan)), { purpose }) {
+                    deliver(it.single())
                 }
             }
         }
+    }
+
+    fun save(
+        pdf: File,
+        uri: Uri,
+    ) {
+        job =
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        saveCopy(pdf) { context.contentResolver.openOutputStream(uri, "wt") }
+                    }
+                } catch (e: ExportFailed) {
+                    saveFailed(e.cause)
+                }
+            }
+    }
+
+    fun saveFailed(cause: Throwable?) {
+        AppLog.e("Export with ink failed while ${ExportStep.SAVE.label}: ${cause?.javaClass?.name}")
+        state = ExportState.Stopped(R.string.export_save_failed)
     }
 
     /**
@@ -154,7 +183,7 @@ internal class InkExportRun(
             sendTo(context, pdfs, target, preset, inkWent = false)
             return
         }
-        export(exports, forSendTo = true) { made ->
+        export(exports, ExportPurpose::SendTo) { made ->
             val exported = exports.map { it.pdf }.zip(made).toMap()
             sendTo(context, pdfs.map { exported[it] ?: it }, target, preset, inkWent = true)
         }
@@ -172,7 +201,7 @@ internal class InkExportRun(
     // Makes every Export in order, each in its own cache subfolder, then hands them to [share].
     private fun export(
         exports: List<ExportDocument>,
-        forSendTo: Boolean,
+        purpose: (Int) -> ExportPurpose,
         share: (List<File>) -> Unit,
     ) {
         val pages = exports.sumOf { it.plan.pages.size }
@@ -183,8 +212,7 @@ internal class InkExportRun(
                     var before = 0
                     val made =
                         exports.mapIndexed { slot, export ->
-                            val purpose = if (forSendTo) ExportPurpose.SendTo(slot) else ExportPurpose.ShareSheet
-                            exportWithInk(context, export, purpose) { done ->
+                            exportWithInk(context, export, purpose(slot)) { done ->
                                 state = ExportState.Running(before + done, pages)
                             }.also { before += export.plan.pages.size }
                         }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import kotlin.coroutines.cancellation.CancellationException
 
 /** The step of an Export that failed, for the log. */
@@ -23,6 +24,7 @@ enum class ExportStep(
     PICTURES("reading a Picture"),
     DRAW("drawing the ink"),
     WRITE("writing the Export"),
+    SAVE("saving a copy"),
 }
 
 /**
@@ -35,6 +37,8 @@ sealed class ExportPurpose(
     val slot: Int,
 ) {
     data object ShareSheet : ExportPurpose("the Share sheet", 0)
+
+    data object SaveCopy : ExportPurpose("Save a copy", 0)
 
     class SendTo(
         slot: Int,
@@ -111,6 +115,21 @@ internal suspend fun exportWithInk(
         )
         out
     }
+
+internal fun copyName(pdf: File): String = "${pdf.nameWithoutExtension} (with ink).pdf"
+
+/** Copy the finished Share PDF (or the original for Bare), including any provider close error. */
+internal fun saveCopy(
+    pdf: File,
+    open: () -> OutputStream?,
+) {
+    inStep(ExportStep.SAVE) {
+        pdf.inputStream().use { input ->
+            val stream = open() ?: throw IOException("No output stream")
+            stream.use { input.copyTo(it) }
+        }
+    }
+}
 
 // Only the error's type, not its message: PDFBox and file errors put the path, with the Document's
 // name, in their messages.
