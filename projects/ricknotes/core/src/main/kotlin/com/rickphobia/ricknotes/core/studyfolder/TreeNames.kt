@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.core.studyfolder
 
 import com.rickphobia.ricknotes.core.presets.PresetsFile
+import com.rickphobia.ricknotes.core.scratch.ScratchStore
 import com.rickphobia.ricknotes.core.session.PictureAssets
 
 private const val PDF_EXTENSION = ".pdf"
@@ -33,7 +34,7 @@ private fun checkName(name: String): String {
 internal fun checkFolderName(name: String): String {
     val checked = checkName(name)
     val ownFolder = checked == REVISION_LOG_FOLDER || checked == PresetsFile.FOLDER
-    refuseIf(ownFolder || checked.endsWith(PictureAssets.ASSETS_SUFFIX)) {
+    refuseIf(ownFolder || ScratchStore.isPadName(checked) || checked.endsWith(PictureAssets.ASSETS_SUFFIX)) {
         "$checked is a name RickNotes uses for its own files"
     }
     return checked
