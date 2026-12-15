@@ -69,6 +69,8 @@
   <string name="send_this_document">This Document</string>
   <string name="send_both_panes">Both Panes (%1$s + %2$s)</string>
   <string name="export_with_ink">Export with ink</string>
+  <string name="export_save_copy">Save a copy…</string>
+  <string name="export_save_failed">Could not save the PDF. Check the destination and try again.</string>
   <string name="export_progress">Page %1$d of %2$d</string>
   <string name="export_cancel">Cancel</string>
   <string name="export_cancelled">Export cancelled. Nothing was shared.</string>

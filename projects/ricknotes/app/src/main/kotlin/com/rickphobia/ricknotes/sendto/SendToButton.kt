@@ -1,5 +1,8 @@
 package com.rickphobia.ricknotes.sendto
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +33,7 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.presets.LoadedPresets
 import com.rickphobia.ricknotes.core.presets.Preset
 import com.rickphobia.ricknotes.core.presets.PresetsFile
+import com.rickphobia.ricknotes.export.copyName
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.toolbar.ToolIcon
@@ -49,8 +54,8 @@ private class SendToMenu(
  * Send to: a menu of the Presets under each target app. The Presets file in [studyFolder] is read
  * each time the menu opens, so edits synced from the laptop show at once; a broken file's problem
  * shows at the top of the menu. When [otherPane] gives the other Pane's PDF as the menu opens, a
- * This Document / Both Panes choice comes first, on This Document each time. Export with ink is the
- * last row; [export] reads the Document's ink and Pictures for it, and is null until the ink has loaded.
+ * This Document / Both Panes choice comes first, on This Document each time. The last two rows export
+ * with ink; [export] reads the Document's ink and Pictures for it, and is null until the ink has loaded.
  */
 @Composable
 fun SendToButton(
@@ -61,6 +66,7 @@ fun SendToButton(
 ) {
     val scope = rememberCoroutineScope()
     val exportRun = rememberInkExportRun()
+    val chooseCopy = rememberCopyPicker(exportRun)
     var menu by remember { mutableStateOf<SendToMenu?>(null) }
     var bothPanes by remember { mutableStateOf(false) }
     Box {
@@ -102,17 +108,52 @@ fun SendToButton(
                 }
                 HorizontalDivider()
                 // With Both Panes chosen too, it exports the Document Send to was opened from.
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.export_with_ink)) },
-                    enabled = export != null,
-                    onClick = {
-                        menu = null
-                        export?.let { exportRun.start(pdf, it.assetsFolder, it.snapshot()) }
-                    },
-                )
+                ExportChoices(enabled = export != null) { save ->
+                    menu = null
+                    val picker = if (save) chooseCopy else null
+                    export?.let { exportRun.start(pdf, it.assetsFolder, it.snapshot(), picker) }
+                }
             }
         }
         exportRun.Dialog()
+    }
+}
+
+@Composable
+private fun ExportChoices(
+    enabled: Boolean,
+    choose: (save: Boolean) -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.export_with_ink)) },
+        enabled = enabled,
+        onClick = { choose(false) },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.export_save_copy)) },
+        enabled = enabled,
+        onClick = { choose(true) },
+    )
+}
+
+// Keep the exact file that was exported, even if the Activity is recreated while picking.
+@Composable
+private fun rememberCopyPicker(run: InkExportRun): (File) -> Unit {
+    var pending by rememberSaveable { mutableStateOf<File?>(null) }
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+            val pdf = pending
+            pending = null
+            if (uri != null && pdf != null) run.save(pdf, uri)
+        }
+    return { pdf ->
+        pending = pdf
+        try {
+            picker.launch(copyName(pdf))
+        } catch (e: ActivityNotFoundException) {
+            pending = null
+            run.saveFailed(e)
+        }
     }
 }
 

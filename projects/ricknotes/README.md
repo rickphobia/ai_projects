@@ -4,7 +4,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
 
 ## Status
 
-`in progress` — all 51 tickets (`01`–`51`) are `done`. Every merge to `main` publishes a signed APK for Obtainium, and every green pull request publishes a signed Preview app. Earlier full status prose is archived in [`docs/history.md`](docs/history.md).
+`in progress` — tickets `01`–`51` are `done`, with the tablet check for [52](docs/tickets/52-save-a-copy-with-ink.md) pending. Every merge to `main` publishes a signed APK for Obtainium, and every green pull request publishes a signed Preview app. Earlier full status prose is archived in [`docs/history.md`](docs/history.md).
 
 - **Milestones done:**
   - **Milestone 1** (tickets 01–06): Study folder picker, continuous PDF scroll, pinch-zoom, page jump, resume position, hidden pen test screen, Obtainium release and PR Preview pipeline.
@@ -14,6 +14,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Milestone 3 — Folder tree editing, Notebooks, inserted pages, Send to and sync** (tickets 34–39, plus 46 and 47): create/rename/move folders and Documents, Orphaned ink linking, Inserted pages, Notebooks, Send to Gemini/Claude with Presets (one Document or Both Panes), Conflict copies and FolderSync setup for the Study folder mirror.
   - **Milestone 5 — Red ink and log PDF** (tickets 40–45): Red ink badge and list, Not a mistake, Add mistake from a Red mark, opening zoomed to the Red mark, duplicate suppression, and Revision log Export PDF.
   - **Milestone 6 — Export with ink** (tickets 48–51): Versions taken only when ink changed, Getting old ink back, Export with ink (PDF pages with strokes, Inserted pages and Pictures), and ink-on Presets sending Exports.
+  - **Export with ink** (ticket 52) — Choose **Send to → Save a copy…** to save the same PDF as Export with ink under `<document name> (with ink).pdf` in a folder you pick.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.
