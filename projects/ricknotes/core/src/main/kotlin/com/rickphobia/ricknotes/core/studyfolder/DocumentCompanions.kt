@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.studyfolder
 
+import com.rickphobia.ricknotes.core.scratch.ScratchStore
 import com.rickphobia.ricknotes.core.session.ConflictCopyNames
 import com.rickphobia.ricknotes.core.session.InkFileStore
 import com.rickphobia.ricknotes.core.session.PictureAssets
@@ -10,7 +11,7 @@ import java.nio.file.Path
 
 /**
  * The moves that carry the companions of the Document [pdf] to go with it to [target]: its Ink
- * file, its `.assets` folder and its Versions, whichever it has. Another Document's files, and
+ * file, its assets, scratch pad and Versions, whichever it has. Another Document's files, and
  * anything in `.versions` not named like one of this Document's Versions, stay where they are.
  */
 internal fun companionMoves(
@@ -21,7 +22,10 @@ internal fun companionMoves(
     val ink = store.inkFile
     val targetInk = InkFileStore(target).inkFile
     val assets = PictureAssets(pdf).folder
+    val pad = ScratchStore(pdf).folder
+    refuseIf(exists(pad) && !Files.isDirectory(pad, LinkOption.NOFOLLOW_LINKS)) { "Invalid scratch folder" }
     return listOfNotNull(
+        FileMove(pad, ScratchStore(target).folder).takeIf { exists(pad) },
         FileMove(ink, targetInk).takeIf { exists(ink) },
         FileMove(assets, PictureAssets(target).folder).takeIf { exists(assets) },
     ) + conflictCopyMoves(store, InkFileStore(target)) + versionMoves(ink, targetInk)

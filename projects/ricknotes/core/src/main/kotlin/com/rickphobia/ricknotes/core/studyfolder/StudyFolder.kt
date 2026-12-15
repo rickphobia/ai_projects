@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.core.studyfolder
 
 import com.rickphobia.ricknotes.core.presets.PresetsFile
+import com.rickphobia.ricknotes.core.scratch.ScratchStore
 import com.rickphobia.ricknotes.core.session.InkFileStore
 import java.io.IOException
 import java.nio.file.Files
@@ -21,7 +22,7 @@ typealias UnreadableFolderListener = (folder: String, error: StudyFolderListingE
 
 /**
  * The Study folder as the home screen sees it: folders and PDFs only. The app's own files
- * (Ink files, `.assets`, `.versions`, `_revision_log`, `_ricknotes`, hidden temporary files) are left out,
+ * (Ink files, scratch pads, `.assets`, `.versions`, `_revision_log`, `_ricknotes`, temporary files) are left out,
  * except that an Ink file whose PDF is missing is listed as [TreeNode.OrphanedInk].
  * Listing only; [TreeEdits] creates, renames, moves and links.
  */
@@ -119,6 +120,7 @@ class StudyFolder(
             Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS) -> {
                 name != REVISION_LOG_FOLDER &&
                     name != PresetsFile.FOLDER &&
+                    !ScratchStore.isPadName(name) &&
                     !name.endsWith(ASSETS_SUFFIX)
             }
 
