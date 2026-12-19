@@ -3,8 +3,8 @@ package com.rickphobia.ricknotes.core.scratch
 import com.rickphobia.ricknotes.core.session.VersionStore
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
 import com.rickphobia.ricknotes.core.session.writeSafely
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -54,6 +54,7 @@ class ScratchStore(
     fun send(
         question: Question,
         nowMs: Long,
+        choice: ScratchSend = ScratchSend.SKIP,
     ) {
         save(question, nowMs)
         val sent = folder.resolve("sent")
@@ -61,14 +62,24 @@ class ScratchStore(
         Files.createDirectories(sent)
         val marker = sent.resolve("${question.id}-$nowMs.json")
         if (!Files.notExists(marker, NOFOLLOW_LINKS)) throw FileAlreadyExistsException(marker.fileName.toString())
-        val record =
-            buildJsonObject {
-                put("questionId", question.id)
-                put("heightPt", question.heightPt)
-                put("timestamp", nowMs)
-            }
+        val record = SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence)
         refuseLink(temporaryFileFor(marker))
-        writeSafely(marker, record.toString().encodeToByteArray())
+        writeSafely(marker, markerJson.encodeToString(record).encodeToByteArray())
+    }
+
+    /** Part 1 markers have neither kind nor Confidence, equivalent to Done then Skip. */
+    fun sentChoice(
+        questionId: Int,
+        timestamp: Long,
+    ): ScratchSend {
+        checkDocument()
+        val sent = folder.resolve("sent")
+        refuseLink(sent)
+        val file = sent.resolve("$questionId-$timestamp.json")
+        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a Send marker")
+        val record = markerJson.decodeFromString<SendMarker>(Files.readAllBytes(file).decodeToString())
+        require(record.questionId == questionId && record.timestamp == timestamp) { "Mismatched Send marker" }
+        return ScratchSend.entries.single { it.kind == record.kind && it.confidence == record.confidence }
     }
 
     private fun read(
@@ -96,3 +107,18 @@ class ScratchStore(
         fun isPadName(name: String): Boolean = name.endsWith(".pdf$SUFFIX", ignoreCase = true)
     }
 }
+
+@Serializable
+private data class SendMarker(
+    val questionId: Int,
+    val heightPt: Float,
+    val timestamp: Long,
+    val kind: String = "done",
+    val confidence: Int? = null,
+)
+
+private val markerJson =
+    Json {
+        encodeDefaults = true
+        explicitNulls = false
+    }

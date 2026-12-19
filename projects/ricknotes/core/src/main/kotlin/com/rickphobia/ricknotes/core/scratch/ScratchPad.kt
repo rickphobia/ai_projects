@@ -21,6 +21,7 @@ import kotlin.math.ceil
  * One open pad per Document. Only the UI edits histories. The save thread gets immutable
  * Questions so a slow write never blocks the pen or includes half of the next change.
  */
+@Suppress("TooManyFunctions") // Like DocumentSession, keep the open pad's operations together.
 class ScratchPad private constructor(
     store: ScratchStore,
     private val saves: ScratchSaves,
@@ -48,6 +49,13 @@ class ScratchPad private constructor(
 
     /** Release the Document now if clean, otherwise on the save thread after a successful write. */
     fun whenSaved(close: () -> Unit) = saves.whenSaved(close)
+
+    /** Capture the Question at the tap. Completion runs on the save thread. */
+    fun send(
+        id: Int,
+        choice: ScratchSend,
+        complete: (Result<Unit>) -> Unit,
+    ) = saves.send(question(id), choice, complete)
 
     fun newQuestion(): Int {
         val id = (open.keys.lastOrNull() ?: 0) + 1
@@ -141,6 +149,18 @@ private class ScratchSaves(
             if (status != SaveStatus.FAILED) status = SaveStatus.PENDING
             schedule(ScratchPad.SAVE_DELAY_MS)
         }
+
+    fun send(
+        question: Question,
+        choice: ScratchSend,
+        complete: (Result<Unit>) -> Unit,
+    ) {
+        val timestamp = clock.nowMs()
+        // Queue once alongside automatic saves. Only edits, never sends, are retried.
+        clock.schedule(0) {
+            complete(runCatching { synchronized(this) { store.send(question, timestamp, choice) } })
+        }
+    }
 
     private fun schedule(delay: Long) {
         pending?.cancel()
