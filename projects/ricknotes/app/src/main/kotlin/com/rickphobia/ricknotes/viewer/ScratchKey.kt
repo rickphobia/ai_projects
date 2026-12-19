@@ -34,14 +34,13 @@ internal fun scratchKey(
     }
 }
 
-// The ink views don't take keyboard focus. Give it to the visible Document when its
-// panel opens or the student returns to it in split view. Child editors get keys first.
+// Give the whole Document keyboard focus on selection or touch, even if its pad is folded,
+// so tapping its toolbar cannot leave another Pane handling the number keys.
 @Composable
 internal fun Modifier.scratchKeys(
     panelOpen: Boolean,
     send: (ScratchSend) -> Unit,
 ): Modifier {
-    if (!panelOpen) return this
     val focus = remember { FocusRequester() }
     val keyboard = LocalContext.current.getSystemService(InputMethodManager::class.java)
     LaunchedEffect(focus) { focus.requestFocus() }

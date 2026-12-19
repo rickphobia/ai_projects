@@ -126,7 +126,7 @@ internal fun DocumentScreen(
     scratch.KeepOpen(pdf.path)
     if (!shown) return
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = with(scratch) { Modifier.fillMaxSize().documentKeys() }) {
         DocumentTopBar(navigation) {
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
             if (opening is Opening.Ready) scratch.Button()

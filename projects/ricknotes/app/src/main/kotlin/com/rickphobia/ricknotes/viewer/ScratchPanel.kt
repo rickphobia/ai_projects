@@ -104,14 +104,18 @@ internal class ScratchPanel(
     }
 
     @Composable
-    fun Beside(document: OpenDocument) {
+    fun Modifier.documentKeys(): Modifier {
         val current = held
         val context = LocalContext.current.applicationContext
-        val keys =
-            Modifier.scratchKeys(expanded && current != null) { choice ->
-                current?.let { sendQuestion(context, it.pad, selected, choice) }
-            }
-        Row(Modifier.fillMaxSize().then(keys), verticalAlignment = Alignment.CenterVertically) {
+        return scratchKeys(expanded && current != null) { choice ->
+            current?.let { sendQuestion(context, it.pad, selected, choice) }
+        }
+    }
+
+    @Composable
+    fun Beside(document: OpenDocument) {
+        val current = held
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { PageList(document) }
             if (expanded) {
                 Column(Modifier.weight(1f)) {
