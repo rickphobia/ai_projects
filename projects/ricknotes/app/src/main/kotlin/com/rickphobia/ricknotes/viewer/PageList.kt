@@ -88,9 +88,7 @@ internal data class OpenDocument(
 }
 
 /**
- * The pages of a Document in one zoomable column, with the ink layer over them: the pen writes, one
- * finger scrolls, two fingers pinch-zoom and pan. It reopens where the student left it and
- * remembers where they leave it.
+ * A zoomable column of pages with ink on top. Saves and restores the reading position.
  */
 @Composable
 internal fun PageList(document: OpenDocument) {
@@ -117,6 +115,8 @@ internal fun PageList(document: OpenDocument) {
             }
         }
         LaunchedEffect(listState, screen, gapPx) {
+            // Opening the Scratch pad can halve the viewport while the pan is still in old pixels.
+            view.value = view.value.panBy(0f, screen.width.toFloat())
             snapshotFlow { listState.layoutInfo to view.value }.collectLatest { (info, stillView) ->
                 delay(SETTLE_MS)
                 settled = settle(info, stillView, screen, gapPx)

@@ -25,6 +25,7 @@ import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.session.strokesTouched
 import com.rickphobia.ricknotes.core.touch.FingerGestures
+import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
@@ -125,6 +126,8 @@ private class QuestionView(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         for (pointer in event.toTouchEvents()) {
+            // A resting finger may shift while writing and lift after the pen lockout expires.
+            if (pointer.kind == PointerKind.PEN) origin = null
             when (val action = touch.handle(pointer)) {
                 is TouchAction.StartStroke -> {
                     begin(event, pointer.pointerId)

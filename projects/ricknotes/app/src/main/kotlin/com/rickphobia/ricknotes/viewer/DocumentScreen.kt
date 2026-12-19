@@ -71,9 +71,10 @@ private sealed interface Opening {
  * The Document a Tab shows, where the Tab keeps its reading position, and [otherPane]: the PDF the
  * other Pane shows when Send to can send Both Panes, or null.
  */
-class DocumentTab(
+internal class DocumentTab(
     val pdf: PdfEntry,
     val positions: ReadingPositions,
+    val scratch: ScratchPanel = ScratchPanel(scratchPads, SaveThread),
     val otherPane: () -> File?,
 )
 
@@ -98,7 +99,7 @@ class DocumentNavigation(
  * placed in the middle of the screen, selected with the Lasso so the pen can move it.
  */
 @Composable
-fun DocumentScreen(
+internal fun DocumentScreen(
     tab: DocumentTab,
     settings: DocumentSettings,
     sharedImage: SharedImage?,
@@ -106,6 +107,7 @@ fun DocumentScreen(
     shown: Boolean,
 ) {
     val pdf = tab.pdf
+    val scratch = tab.scratch
     BackHandler(enabled = shown, onBack = navigation.onBack)
     val favouritePens = settings.favouritePens
     // Each Document opens with the first Favourite pen.
@@ -116,7 +118,6 @@ fun DocumentScreen(
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
     DisposableEffect(pages) { onDispose { pages.close() } }
     val opening by rememberOpening(pdf, pages)
-    val scratch = remember(pdf.path) { ScratchPanel(scratchPads, SaveThread) }
     (opening as? Opening.Ready)?.let { InkUpkeep(it.ink, scratch) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
