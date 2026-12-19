@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.withMatrix
 import androidx.ink.authoring.InProgressStrokeId
@@ -51,7 +52,7 @@ internal fun QuestionPage(
     switch: (Int) -> Unit,
 ) {
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clipToBounds(),
         factory = { QuestionView(it, current, number, offsets) },
         update = { view ->
             view.mode = penMode
