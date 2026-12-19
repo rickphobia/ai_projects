@@ -1,6 +1,7 @@
 # 54: Scratch panel on the Document screen
 
-**What to build:** A scratch button in the Document toolbar opens a side panel holding the Document's Scratch pad (ticket 53 Part 1's saved Questions). It lists the numbered Questions, starts a new one, and switches by tap or swipe. The Question's page is written on with the toolbar's pens, highlighter and eraser, and its own Undo and Redo (the Lasso comes in ticket 60) and grows downward as the pen nears its bottom. Each change is saved through `ScratchStore`. The panel folds to an edge tab without losing work. Spec: `docs/specs/tutor-and-chapters.md`, stories 1–4.
+**What to build:** A scratch button in the Document toolbar opens a side panel holding the Document's Scratch pad (ticket 53 Part 1's saved Questions). It lists the numbered Questions, starts a new one, and switches by tap or swipe.
+The Question's page is written on with the toolbar's pens, highlighter and eraser, and its own Undo and Redo (the Lasso comes in ticket 60) and grows downward as the pen nears its bottom. Each change is saved through `ScratchStore`. The panel folds to an edge tab without losing work. Spec: `docs/specs/tutor-and-chapters.md`, stories 1–4.
 
 **Blocked by:** 53 (A scratch pad per Document)
 

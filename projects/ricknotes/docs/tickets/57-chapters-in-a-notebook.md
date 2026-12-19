@@ -1,6 +1,7 @@
 # 57: Chapters in a Notebook
 
-**What to build:** A Notebook can be split into Chapters. **+ Chapter** adds an Inserted page after the Notebook's last page with its background and starts a Chapter there named "Chapter N". The Document screen shows one Chapter at a time, its pages scrolling down, with ‹ › and the Chapter's name at the top; ‹ › returns to the page left in each Chapter. Add page and Insert page after stay inside the current Chapter. The page indicator counts within the Chapter. The Ink file gains an optional `chapters` list (`name`, `firstPage`); the page list itself is unchanged, so Export with ink comes out continuous. A Notebook without the field looks as today. Spec: `docs/specs/tutor-and-chapters.md`, stories 12–15, 17, 19–21.
+**What to build:** A Notebook can be split into Chapters. **+ Chapter** adds an Inserted page after the Notebook's last page with its background and starts a Chapter there named "Chapter N". The Document screen shows one Chapter at a time, its pages scrolling down, with ‹ › and the Chapter's name at the top; ‹ › returns to the page left in each Chapter.
+Add page and Insert page after stay inside the current Chapter. The page indicator counts within the Chapter. The Ink file gains an optional `chapters` list (`name`, `firstPage`); the page list itself is unchanged, so Export with ink comes out continuous. A Notebook without the field looks as today. Spec: `docs/specs/tutor-and-chapters.md`, stories 12–15, 17, 19–21.
 
 **Blocked by:** 54
 
