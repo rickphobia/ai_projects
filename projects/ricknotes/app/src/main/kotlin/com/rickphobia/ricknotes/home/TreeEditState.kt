@@ -31,7 +31,7 @@ import java.time.LocalDate
  */
 class TreeEditState(
     private val edits: TreeEdits,
-    private val studyFolder: StudyFolder,
+    val studyFolder: StudyFolder,
     private val hooks: TreeEditHooks,
     private val scope: CoroutineScope,
     private val notebooks: NotebookMaking,
@@ -66,6 +66,18 @@ class TreeEditState(
     }
 
     val notebookActions = NotebookActions(create = ::createNotebook, name = ::nameNotebook)
+
+    fun newNotebook(
+        focusedDocument: String? = null,
+        recent: List<TreeNode.Document> = emptyList(),
+    ) {
+        val course = Notebooks.suggestedFolder(notebooks.courses(), focusedDocument, recent)
+        if (course == null) {
+            dialog = TreeEditDialog.PickNotebookFolder
+        } else {
+            menu.newNotebook(course)
+        }
+    }
 
     private fun createNotebook(
         folder: String,

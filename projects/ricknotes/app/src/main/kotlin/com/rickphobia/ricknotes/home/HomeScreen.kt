@@ -99,9 +99,7 @@ fun HomeScreen(
             Text(text = stringResource(R.string.version, versionName), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = navigation.openSettings) { Text(stringResource(R.string.settings)) }
         }
-        // The top of the Study folder has no row to long-press, so it gets its own New folder button.
-        val newFolder = { editing.menu.newFolder("") }
-        HomeActions(dueCount, navigation.openReview, newFolder.takeIf { listing is Listing.Ready })
+        HomeActions(dueCount, navigation.openReview, editing, listing as? Listing.Ready)
         when (val current = listing) {
             Listing.Loading -> {
                 Text(stringResource(R.string.listing_pdfs), modifier = Modifier.padding(top = 24.dp))
@@ -117,25 +115,19 @@ fun HomeScreen(
 
             is Listing.Ready -> {
                 HomeTree(current, library.courses, opens)
-                editing.dialog?.let {
-                    TreeEditDialogs(
-                        it,
-                        current.tree,
-                        editing.notebookActions,
-                        onEdit = editing::run,
-                    ) { editing.dialog = null }
-                }
+                TreeEditDialogs(editing, current.tree)
             }
         }
     }
 }
 
-/** Review, with how many Entries are due once counted, and New folder at the top of the tree when offered. */
+/** Review and, once the Study folder is listed, the two creation shortcuts. */
 @Composable
 private fun HomeActions(
     dueCount: Int?,
     openReview: () -> Unit,
-    newFolder: (() -> Unit)?,
+    editing: TreeEditState,
+    listing: Listing.Ready?,
 ) {
     Row(modifier = Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(onClick = openReview) {
@@ -143,8 +135,9 @@ private fun HomeActions(
                 dueCount?.let { pluralStringResource(R.plurals.review_due, it, it) } ?: stringResource(R.string.review),
             )
         }
-        if (newFolder != null) {
-            TextButton(onClick = newFolder, modifier = Modifier.padding(start = 8.dp)) {
+        if (listing != null) {
+            NotebookButton { editing.newNotebook(recent = listing.recent) }
+            TextButton(onClick = { editing.menu.newFolder("") }, modifier = Modifier.padding(start = 8.dp)) {
                 Text(stringResource(R.string.new_folder))
             }
         }

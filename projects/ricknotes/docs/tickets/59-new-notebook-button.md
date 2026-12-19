@@ -5,12 +5,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-home, core-studyfolder, app-viewer (the toolbar button only)
 
 **Effort:** low
 
-- [ ] Picking the folder (Focused Pane's Course folder, newest Recent Document's, or ask) is tested in the Study folder
-- [ ] The button shows on home and in the Document toolbar and opens the new Notebook
-- [ ] On the emulator: + Notebook from an open lecture makes `Notes <date>.pdf` in that course's `pnotes`
+- [x] Picking the folder (Focused Pane's Course folder, newest Recent Document's, or ask) is tested in the Study folder
+- [x] The button shows on home and in the Document toolbar and opens the new Notebook
+- [x] On the emulator: + Notebook from an open lecture makes `Notes <date>.pdf` in that course's `pnotes`

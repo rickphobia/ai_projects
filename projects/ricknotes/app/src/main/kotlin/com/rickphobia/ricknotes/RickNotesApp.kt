@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,7 +22,10 @@ import com.rickphobia.ricknotes.home.CourseFolderActions
 import com.rickphobia.ricknotes.home.HomeLibrary
 import com.rickphobia.ricknotes.home.HomeNavigation
 import com.rickphobia.ricknotes.home.HomeScreen
+import com.rickphobia.ricknotes.home.LocalNewNotebook
+import com.rickphobia.ricknotes.home.TreeEditDialogs
 import com.rickphobia.ricknotes.home.TreeEditHooks
+import com.rickphobia.ricknotes.home.rememberTreeEditState
 import com.rickphobia.ricknotes.imports.IncomingShare
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.logging.AppLog
@@ -95,6 +99,27 @@ private fun treeEditHooks(
         courseFolders.renamed(from, to)
     },
 )
+
+/** Share the Notebook dialogs across Panes. Read focus on tap, after the Pane has taken the touch. */
+@Composable
+private fun DocumentNotebooks(
+    folder: String,
+    storage: AppStorage<*>,
+    courses: CourseFoldersSetting<*>,
+    content: @Composable () -> Unit,
+) {
+    val hooks = treeEditHooks(folder, storage, courses)
+    val editing =
+        rememberTreeEditState(folder, hooks, { courses.folders }) {
+            storage.open(pdfAt(folder, it.path))
+        }
+    val newNotebook = {
+        val selected = storage.layout.layout.selectedTab
+        editing.newNotebook(focusedDocument = selected?.path)
+    }
+    CompositionLocalProvider(LocalNewNotebook provides newNotebook, content = content)
+    TreeEditDialogs(editing)
+}
 
 /** Where the home screen [route] leads, going there with [go]; a Document opens with [open]. */
 private fun homeNavigation(
@@ -258,14 +283,14 @@ fun <S> RickNotesApp(
                 }
 
                 is Screen.Document -> {
-                    val pens = favouritePens.pens
                     val gestures = fingerGestures.gestures
-                    val courses = courseFolders.folders
                     val settings = { pdf: PdfEntry ->
-                        documentSettings(pdf, current.studyFolder, pens, gestures, courses)
+                        documentSettings(pdf, current.studyFolder, favouritePens.pens, gestures, courseFolders.folders)
                     }
                     val tree = TreeSource(recentDocuments::paths, courseFolders)
-                    DocumentRoute(current, storage, system.shortcuts, PaneSources(settings, tree)) { screen = it }
+                    DocumentNotebooks(current.studyFolder, storage, courseFolders) {
+                        DocumentRoute(current, storage, system.shortcuts, PaneSources(settings, tree)) { screen = it }
+                    }
                 }
             }
         }
