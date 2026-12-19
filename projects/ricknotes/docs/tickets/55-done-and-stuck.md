@@ -5,16 +5,16 @@ A marker without `kind` (Part 1's) reads as Done with no Confidence. A short "Se
 
 **Blocked by:** 54
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-scratch, app-viewer
 
 **Effort:** low
 
-- [ ] `ScratchStore` writes `kind` and `confidence` (25, 50, 75, 100) for Done, `kind` only for Stuck and for a skipped Confidence (tested)
-- [ ] A marker written by Part 1's code still reads as Done with no Confidence (tested)
-- [ ] A failed save writes no marker and shows a message (tested at the core seam)
-- [ ] The two buttons and the Confidence choice work in the panel; the confirmation note shows what was sent
-- [ ] On the emulator: Done at 75% and Stuck each leave one marker with the right fields (read back with `adb`)
+- [x] `ScratchStore` writes `kind` and `confidence` (25, 50, 75, 100) for Done, `kind` only for Stuck and for a skipped Confidence (tested)
+- [x] A marker written by Part 1's code still reads as Done with no Confidence (tested)
+- [x] A failed save writes no marker and shows a message (tested at the core seam)
+- [x] The two buttons and the Confidence choice work in the panel; the confirmation note shows what was sent
+- [x] On the emulator: Done at 75% and Stuck each leave one marker with the right fields (read back with `adb`)
 
 **Owner steps:** the on-tablet check (in the PR body): send one Question Done at 75% and one Stuck; in a Claude chat, check that both markers reached Drive.

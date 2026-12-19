@@ -148,6 +148,7 @@ internal class ScratchPanel(
                 pad.redo(id)
                 current.revision++
             })
+            ScratchSendButtons(pad, id)
             ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), { expanded = false })
         }
         if (current.status.current.value == SaveStatus.FAILED) {
