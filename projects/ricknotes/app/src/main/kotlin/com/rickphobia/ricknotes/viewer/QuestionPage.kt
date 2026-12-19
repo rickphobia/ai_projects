@@ -26,6 +26,7 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.session.strokesTouched
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.TouchAction
+import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
 import com.rickphobia.ricknotes.ink.PenMode
@@ -80,8 +81,7 @@ private class QuestionView(
     private var strokes = emptyList<Stroke>()
     private val scale get() = width.toFloat() / Paper.WIDTH_PT
     private val offsetPt get() = offsets[number] ?: 0f
-    private var dx = 0f
-    private var dy = 0f
+    private var origin: TouchEvent? = null
     private var active: PenMode = PenMode.Lasso
     private val points = mutableListOf<StrokePoint>()
     private val erased = mutableSetOf<StrokeId>()
@@ -146,7 +146,7 @@ private class QuestionView(
                 }
 
                 else -> {
-                    navigate(action)
+                    navigate(action, pointer)
                 }
             }
         }
@@ -168,16 +168,17 @@ private class QuestionView(
         wet.startStroke(event, pointer, inkBrush(tool.tool, tool.colourArgb, tool.widthPt), transform)
     }
 
-    private fun navigate(action: TouchAction) {
+    private fun navigate(
+        action: TouchAction,
+        pointer: TouchEvent,
+    ) {
+        if (action == TouchAction.ScrollStart) origin = pointer
+        val start = origin ?: return
+        // Count travel right through lift, including a fast swipe's last unbatched sample.
+        val dx = pointer.x - start.x
+        val dy = pointer.y - start.y
         when (action) {
-            TouchAction.ScrollStart -> {
-                dx = 0f
-                dy = 0f
-            }
-
             is TouchAction.Scroll -> {
-                dx += action.dx
-                dy += action.dy
                 if (abs(dy) > abs(dx)) {
                     val limit = (pad.question(number).heightPt - height / scale).coerceAtLeast(0f)
                     offsets[number] = (offsetPt - action.dy / scale).coerceIn(0f, limit)
@@ -186,7 +187,12 @@ private class QuestionView(
             }
 
             TouchAction.ScrollEnd -> {
+                origin = null
                 if (abs(dx) > maxOf(abs(dy), pixelsPerMm * SWIPE_MM)) switch(if (dx < 0) 1 else -1)
+            }
+
+            is TouchAction.Pinch, is TouchAction.Reject -> {
+                origin = null
             }
 
             else -> {}

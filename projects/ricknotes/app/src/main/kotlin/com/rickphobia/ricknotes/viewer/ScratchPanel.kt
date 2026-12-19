@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,38 +21,44 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SaveStatusState
-import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.toolbar.ToolIcon
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.io.File
 import java.nio.file.Path
 
-private val pads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
-
 internal class OpenPad(
     path: Path,
+    clock: Clock,
 ) {
     val status = SaveStatusState("${path.fileName}.scratch")
-    val pad = ScratchPad.open(path, SaveThread, status)
+    val pad = ScratchPad.open(path, clock, status)
     var revision by mutableIntStateOf(0)
 }
 
 /** Selection and scroll positions belong to this Tab. The Questions and undo histories are shared. */
-internal class ScratchPanel {
+internal class ScratchPanel(
+    private val pads: SharedSessions<OpenPad>,
+    private val clock: Clock,
+) {
     private var expanded by mutableStateOf(false)
     private var held by mutableStateOf<OpenPad?>(null)
     private var failed by mutableStateOf(false)
@@ -67,7 +75,18 @@ internal class ScratchPanel {
         if (!expanded && held == null) return
         LaunchedEffect(path) { load(File(path).toPath()) }
         val pad = held?.pad ?: return
-        if (expanded) LifecycleStartEffect(pad) { onStopOrDispose { SaveThread.run(pad::saveNow) } }
+        if (expanded) LifecycleStartEffect(pad) { onStopOrDispose { clock.schedule(0, pad::saveNow) } }
+    }
+
+    // Tree edits consult the Document session. Keep its hold through a failed scratch save,
+    // even after the last Tab goes away, so a retry never writes to a renamed Document's old path.
+    fun closeWhenSaved(close: () -> Unit) {
+        val status = held?.status?.current
+        if (status == null || status.value == SaveStatus.SAVED) return close()
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            snapshotFlow { status.value }.first { it == SaveStatus.SAVED }
+            close()
+        }
     }
 
     @Suppress("TooGenericExceptionCaught") // A damaged Question or storage failure must leave the Document usable.
@@ -76,7 +95,7 @@ internal class ScratchPanel {
 
         fun close() = pads.close(path) { AppLog.i("closed scratch pad for ${path.fileName}, saved=$it") }
         try {
-            openOrClose(Dispatchers.IO, { pads.open(path) { OpenPad(path) } }, { held = it }, { close() })
+            openOrClose(Dispatchers.IO, { pads.open(path) { OpenPad(path, clock) } }, { held = it }, { close() })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -131,6 +150,8 @@ internal class ScratchPanel {
                 selected = pad.newQuestion()
                 current.revision++
             }) { Text("+") }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
             UndoRedoButtons(pad.canUndo(id), pad.canRedo(id), {
                 pad.undo(id)
                 current.revision++
