@@ -31,6 +31,8 @@ import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.files.PdfEntry
+import com.rickphobia.ricknotes.home.LocalNewNotebook
+import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SaveThread
@@ -214,7 +216,10 @@ private fun DocumentTopBar(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
-        ) { tools() }
+        ) {
+            NotebookButton(LocalNewNotebook.current)
+            tools()
+        }
     }
 }
 

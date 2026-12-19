@@ -60,6 +60,8 @@ sealed interface TreeEditDialog {
         val folder: String,
     ) : TreeEditDialog
 
+    data object PickNotebookFolder : TreeEditDialog
+
     /** The new Notebook [notebook] is made: offers a new name, then opens it either way. */
     data class NameNotebook(
         val notebook: TreeNode.Document,
@@ -81,18 +83,21 @@ class NotebookActions(
     val name: (notebook: TreeNode.Document, name: String) -> Unit,
 )
 
-/** Shows [dialog]; [onEdit] gets the edit it asks for, and [onDismiss] closes it. */
+/** Home already has a [tree]. The Document toolbar only needs one if we must ask for a folder. */
 @Composable
 fun TreeEditDialogs(
-    dialog: TreeEditDialog,
-    tree: TreeNode.Folder,
-    notebooks: NotebookActions,
-    onEdit: (TreeEdit) -> Unit,
-    onDismiss: () -> Unit,
+    editing: TreeEditState,
+    tree: TreeNode.Folder? = null,
 ) {
-    when (dialog) {
+    val dismiss = { editing.dialog = null }
+    val notebooks = editing.notebookActions
+    when (val dialog = editing.dialog ?: return) {
+        TreeEditDialog.PickNotebookFolder -> {
+            NotebookFolderPicker(editing, tree, dismiss)
+        }
+
         is TreeEditDialog.NewNotebook -> {
-            BackgroundDialog(dialog.folder, onPick = { notebooks.create(dialog.folder, it) }, onDismiss = onDismiss)
+            BackgroundDialog(dialog.folder, onPick = { notebooks.create(dialog.folder, it) }, onDismiss = dismiss)
         }
 
         is TreeEditDialog.NameNotebook -> {
@@ -107,8 +112,8 @@ fun TreeEditDialogs(
                         stringResource(R.string.create),
                     ),
                 initial = "",
-                onName = { onEdit(TreeEdit.NewFolder(dialog.parent, it)) },
-                onDismiss = onDismiss,
+                onName = { editing.run(TreeEdit.NewFolder(dialog.parent, it)) },
+                onDismiss = dismiss,
             )
         }
 
@@ -120,26 +125,26 @@ fun TreeEditDialogs(
                         stringResource(R.string.rename),
                     ),
                 initial = dialog.node.name,
-                onName = { onEdit(TreeEdit.Rename(dialog.node, it)) },
-                onDismiss = onDismiss,
+                onName = { editing.run(TreeEdit.Rename(dialog.node, it)) },
+                onDismiss = dismiss,
             )
         }
 
         is TreeEditDialog.MoveTo -> {
-            MoveToDialog(dialog.node, tree, onMove = { onEdit(TreeEdit.Move(dialog.node, it)) }, onDismiss = onDismiss)
+            FolderPickerDialog(checkNotNull(tree), dialog.node, dismiss) { editing.run(TreeEdit.Move(dialog.node, it)) }
         }
 
         is TreeEditDialog.LinkToPdf -> {
-            LinkToPdfDialog(dialog, onLink = { onEdit(TreeEdit.LinkInk(dialog.orphan, it)) }, onDismiss = onDismiss)
+            LinkToPdfDialog(dialog, onLink = { editing.run(TreeEdit.LinkInk(dialog.orphan, it)) }, onDismiss = dismiss)
         }
 
         is TreeEditDialog.NotDone -> {
             val title = if (dialog.outcome.partly) R.string.tree_edit_partly_undone else R.string.tree_edit_not_done
             AlertDialog(
-                onDismissRequest = onDismiss,
+                onDismissRequest = dismiss,
                 title = { Text(stringResource(title)) },
                 text = { Text(dialog.outcome.message.replaceFirstChar { it.uppercase() }) },
-                confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+                confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.ok)) } },
             )
         }
     }
@@ -241,30 +246,26 @@ private fun BackgroundDialog(
     )
 }
 
-/**
- * The Move to… folder picker over [tree], opening on [node]'s own folder: tap a folder to go into
- * it, Up to go back, Move here to move. A folder being moved isn't offered as a place to go.
- */
+/** New Notebook starts at the top. Move starts in the current folder and excludes [moving] itself. */
 @Composable
-private fun MoveToDialog(
-    node: TreeNode,
+internal fun FolderPickerDialog(
     tree: TreeNode.Folder,
-    onMove: (String) -> Unit,
+    moving: TreeNode?,
     onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
 ) {
-    val from = node.path.substringBeforeLast('/', missingDelimiterValue = "")
-    var path by remember { mutableStateOf(from) }
+    val from = moving?.path?.substringBeforeLast('/', missingDelimiterValue = "")
+    var path by remember { mutableStateOf(from.orEmpty()) }
     val folder = tree.find(path) ?: tree
-    val places = folder.children.filterIsInstance<TreeNode.Folder>().filter { it.path != node.path }
+    val places = folder.children.filterIsInstance<TreeNode.Folder>().filter { it.path != moving?.path }
+    val title = moving?.let { stringResource(R.string.move_title, it.name) } ?: stringResource(R.string.new_notebook)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.move_title, node.name)) },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    folder.path.ifEmpty {
-                        stringResource(R.string.tree_study_folder_top)
-                    },
+                    folder.path.ifEmpty { stringResource(R.string.tree_study_folder_top) },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 if (folder.path.isNotEmpty()) {
@@ -286,10 +287,9 @@ private fun MoveToDialog(
                 }
             }
         },
-        // Moving to where it already is would only be refused.
         confirmButton = {
-            TextButton(onClick = { onMove(folder.path) }, enabled = folder.path != from) {
-                Text(stringResource(R.string.move_here))
+            TextButton(onClick = { onPick(folder.path) }, enabled = folder.path != from) {
+                Text(stringResource(if (moving == null) R.string.pick_folder_button else R.string.move_here))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

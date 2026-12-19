@@ -5,6 +5,7 @@ import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,6 +32,38 @@ class NotebooksTest {
     }
 
     private fun folder(path: String) = File(study, path).apply { mkdirs() }
+
+    @Test
+    fun `the Notebook button uses the Focused Pane's course even when another course was opened more recently`() {
+        val recent = listOf(TreeNode.Document("other.pdf", "Y1/Sem1/Math/other.pdf"))
+
+        val folder = Notebooks.suggestedFolder(CourseFolders(), "Y1/Sem1/EE2001/lectures/week1.pdf", recent)
+
+        assertEquals("Y1/Sem1/EE2001", folder)
+    }
+
+    @Test
+    fun `on home the Notebook button uses the newest Recent Document's course including manual marks`() {
+        val courses = CourseFolders().mark("Calc")
+        val recent =
+            listOf(
+                TreeNode.Document("week1.pdf", "Calc/lectures/week1.pdf"),
+                TreeNode.Document("other.pdf", "Y1/Sem1/Math/other.pdf"),
+            )
+
+        assertEquals("Calc", Notebooks.suggestedFolder(courses, null, recent))
+    }
+
+    @Test
+    fun `ask for a folder when the current Document is outside a course even if an older one has a course`() {
+        val courses = CourseFolders().unmark("Y1/Sem1/Other")
+        val lecture = TreeNode.Document("week1.pdf", "Y1/Sem1/Math/week1.pdf")
+        val other = TreeNode.Document("plan.pdf", "Y1/Sem1/Other/plan.pdf")
+
+        assertNull(Notebooks.suggestedFolder(courses, other.path, listOf(lecture)))
+        assertNull(Notebooks.suggestedFolder(courses, recent = listOf(other, lecture)))
+        assertNull(Notebooks.suggestedFolder(courses, recent = emptyList()))
+    }
 
     @Test
     fun `a Notebook goes in the long-pressed folder, named for the day`() {
