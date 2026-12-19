@@ -34,6 +34,24 @@ class ScratchPadTest {
     ) = Stroke(StrokeId(id), PageId.ofPdfPage(0), Tool.PEN, colour, 2f, 1L, listOf(StrokePoint(10f, y, 0.5f, 0)))
 
     @Test
+    fun `a queued fold save and a send preserve ink written after the tap`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.add(id, stroke("working", 20f))
+        clock.schedule(0, pad::saveNow)
+        val atTap = pad.question(id)
+        val sent = mutableListOf<Question>()
+        pad.send(id, ScratchSend.FAIRLY_SURE) { result ->
+            result.getOrThrow()
+            sent.add(ScratchStore(pdf).questions().single())
+        }
+        pad.add(id, stroke("next", 50f))
+        clock.advance(ScratchPad.SAVE_DELAY_MS)
+        assertEquals(listOf(atTap), sent)
+        assertEquals(pad.question(id), open().question(id))
+    }
+
+    @Test
     fun `failed send reports the write failure and an automatic save retry never sends`() {
         val pad = open()
         val id = pad.newQuestion()

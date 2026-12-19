@@ -131,6 +131,7 @@ private class ScratchSaves(
     private val listener: SaveListener,
 ) : SavingSession {
     private val unsaved = mutableMapOf<Int, Question>()
+    private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
     private var pending: Scheduled? = null
 
@@ -156,11 +157,19 @@ private class ScratchSaves(
         complete: (Result<Unit>) -> Unit,
     ) {
         val timestamp = clock.nowMs()
-        // Queue once alongside automatic saves. Only edits, never sends, are retried.
-        clock.schedule(0) {
-            complete(runCatching { synchronized(this) { store.send(question, timestamp, choice) } })
+        synchronized(unsaved) {
+            sends.add { complete(runCatching { store.send(question, timestamp, choice) }) }
         }
+        clock.schedule(0, ::sendNow)
     }
+
+    @Synchronized
+    private fun sendNow() {
+        val outgoing = synchronized(unsaved) { takeSends() }
+        outgoing.forEach { it() }
+    }
+
+    private fun takeSends() = sends.toList().also { sends.clear() }
 
     private fun schedule(delay: Long) {
         pending?.cancel()
@@ -181,7 +190,14 @@ private class ScratchSaves(
     @Synchronized
     @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
     override fun saveNow() {
-        val batch = synchronized(unsaved) { unsaved.values.toList().also { pending?.cancel() } }
+        // Even a previously queued fold save must publish tap-time snapshots before newer ink.
+        // Take both lists together and retry only edits, never sends.
+        val (outgoing, batch) =
+            synchronized(unsaved) {
+                pending?.cancel()
+                takeSends() to unsaved.values.toList()
+            }
+        outgoing.forEach { it() }
         for (question in batch) {
             try {
                 store.save(question, clock.nowMs())

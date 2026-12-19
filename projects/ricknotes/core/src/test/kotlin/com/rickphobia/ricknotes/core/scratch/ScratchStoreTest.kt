@@ -36,6 +36,18 @@ class ScratchStoreTest {
     ) = Stroke(StrokeId(id), PageId.ofPdfPage(0), Tool.PEN, -1, 2f, 1L, listOf(StrokePoint(10f, y, 0.5f, 0)))
 
     @Test
+    fun `a damaged Send marker identifies its file`() {
+        assertTrue(sent.mkdirs())
+        val marker = sent.resolve("1-5.json")
+        val fields = """"questionId":1,"heightPt":800.0,"timestamp":5"""
+        for (text in listOf("{", """{$fields,"kind":"other"}""", """{$fields,"kind":"stuck","confidence":75}""")) {
+            marker.writeText(text)
+            val failure = assertThrows(InkFileDamaged::class.java) { pad.sentChoice(1, 5) }
+            assertEquals(marker.name, failure.fileName)
+        }
+    }
+
+    @Test
     fun `Part 1 marker reads as Done without Confidence`() {
         assertTrue(sent.mkdirs())
         sent.resolve("2-123.json").writeText("""{"questionId":2,"heightPt":2400.0,"timestamp":123}""")

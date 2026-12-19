@@ -16,7 +16,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Milestone 6 — Export with ink** (tickets 48–51): Versions taken only when ink changed, Getting old ink back, Export with ink (PDF pages with strokes, Inserted pages and Pictures), and ink-on Presets sending Exports.
   - **Export with ink** (ticket 52) — Choose **Send to → Save a copy…** to save the same PDF as Export with ink under `<document name> (with ink).pdf` in a folder you pick.
   - **Scratch pad** (tickets 53 Part 1, 54 and 55) — Open **Scratch pad** in the Document toolbar. Write with the pen, scroll with one finger and use **+** for a new Question. Tap a number or swipe sideways to switch. Fold the panel with **×** and tap its edge tab to return. Questions save beside the Document and stay out of Export with ink and the Red ink list.
-  - **Send a Question** — Tap **Done**, then choose a Confidence or **Skip**. **Stuck** sends immediately. RickNotes saves the Question before writing its Send marker in `<name>.pdf.scratch/sent/`. FolderSync carries the files to Drive. The confirmation means the marker was saved locally.
+  - **Send a Question** — Tap **Done**, then choose a Confidence or **Skip**. **Stuck** sends immediately. RickNotes saves the Question before writing its Send marker in `<name>.pdf.scratch/sent/`. In a paired Course folder, FolderSync carries both files to Drive. The confirmation means the marker was saved locally.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.

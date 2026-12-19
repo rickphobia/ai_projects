@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.scratch
 
+import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
 import com.rickphobia.ricknotes.core.session.VersionStore
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
 import com.rickphobia.ricknotes.core.session.writeSafely
@@ -57,10 +58,8 @@ class ScratchStore(
         choice: ScratchSend = ScratchSend.SKIP,
     ) {
         save(question, nowMs)
-        val sent = folder.resolve("sent")
-        refuseLink(sent)
-        Files.createDirectories(sent)
-        val marker = sent.resolve("${question.id}-$nowMs.json")
+        val marker = markerFile(question.id, nowMs)
+        Files.createDirectories(marker.parent)
         if (!Files.notExists(marker, NOFOLLOW_LINKS)) throw FileAlreadyExistsException(marker.fileName.toString())
         val record = SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence)
         refuseLink(temporaryFileFor(marker))
@@ -73,13 +72,26 @@ class ScratchStore(
         timestamp: Long,
     ): ScratchSend {
         checkDocument()
+        val file = markerFile(questionId, timestamp)
+        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a Send marker")
+        val text = Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
+        try {
+            val data = markerJson.decodeFromString<SendMarker>(text)
+            require(data.questionId == questionId && data.timestamp == timestamp) { "Mismatched Send marker" }
+            val choice = ScratchSend.entries.singleOrNull { it.kind == data.kind && it.confidence == data.confidence }
+            return requireNotNull(choice) { "Invalid kind or Confidence" }
+        } catch (e: IllegalArgumentException) {
+            throw InkFileDamaged(file.fileName.toString(), "invalid Send marker", e)
+        }
+    }
+
+    private fun markerFile(
+        questionId: Int,
+        timestamp: Long,
+    ): Path {
         val sent = folder.resolve("sent")
         refuseLink(sent)
-        val file = sent.resolve("$questionId-$timestamp.json")
-        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a Send marker")
-        val record = markerJson.decodeFromString<SendMarker>(Files.readAllBytes(file).decodeToString())
-        require(record.questionId == questionId && record.timestamp == timestamp) { "Mismatched Send marker" }
-        return ScratchSend.entries.single { it.kind == record.kind && it.confidence == record.confidence }
+        return sent.resolve("$questionId-$timestamp.json")
     }
 
     private fun read(
