@@ -88,6 +88,16 @@ class Notebooks(
         const val PERSONAL_NOTES_FOLDER = "pnotes"
 
         /**
+         * Use the Focused Pane's Document, or on home the first Document in the Recent row.
+         * A null result asks the user to pick a folder. Only [create] applies the pnotes rule.
+         */
+        fun suggestedFolder(
+            courses: CourseFolders,
+            focusedDocument: String? = null,
+            recent: List<TreeNode.Document> = emptyList(),
+        ): String? = (focusedDocument ?: recent.firstOrNull()?.path)?.let(courses::courseFolderOfDocument)
+
+        /**
          * Where a Notebook made from the folder [folder] goes: its `pnotes` folder when it is a
          * Course folder that has one ([isFolder] says), else [folder] itself.
          */
