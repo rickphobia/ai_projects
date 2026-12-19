@@ -44,7 +44,7 @@ internal fun PageBackground.label(): Int =
 
 /**
  * The page menu and the page indicator, for the page on screen, [current]. A new Inserted page is
- * scrolled to once it is laid out; a read-only Document has no page menu. On a Notebook's last
+ * scrolled to once it is laid out; a read-only Document has no page menu. On a Chapter's last
  * page, Add page adds one with the Notebook's background.
  */
 @Composable
@@ -66,10 +66,10 @@ internal fun PageControls(
     }
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ink.notebook != null && !ink.readOnly && current == pages.lastIndex) {
-            AddPageButton(onClick = { ink.addNotebookPage()?.let { scrollTo = it.id } })
+            AddPageButton(onClick = { scrollTo = ink.addNotebookPage(pages.first().id).id })
         }
         pages.getOrNull(current)?.takeIf { !ink.readOnly }?.let { page ->
-            PageMenu(page, number = current + 1, ink, onInserted = { scrollTo = it })
+            PageMenu(page, current + 1, ink, ink.notebook != null && pages.size == 1, onInserted = { scrollTo = it })
         }
         PageNavigator(
             pageIndex = current,
@@ -89,12 +89,12 @@ private fun PageMenu(
     page: DocumentPage,
     number: Int,
     ink: DocumentInk,
+    onlyPage: Boolean,
     onInserted: (PageId) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<PageId?>(null) }
-    Box(modifier = modifier) {
+    Box {
         PageMenuButton(onClick = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(
@@ -117,11 +117,20 @@ private fun PageMenu(
                     text = { Text(stringResource(R.string.remove_page, number)) },
                     onClick = {
                         open = false
-                        if (ink.hasInk(page.id)) confirming = page.id else ink.removePage(page.id)
+                        if (onlyPage || ink.hasInk(page.id)) confirming = page.id else ink.removePage(page.id)
                     },
                 )
             }
         }
+    }
+    if (onlyPage && confirming != null) {
+        val dismiss = { confirming = null }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            text = { Text(stringResource(R.string.chapter_needs_page)) },
+            confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.ok)) } },
+        )
+        return
     }
     confirming?.let { id ->
         ConfirmRemovePage(

@@ -76,6 +76,7 @@ private sealed interface Opening {
 internal class DocumentTab(
     val pdf: PdfEntry,
     val positions: ReadingPositions,
+    val chapters: ChapterNavigation = ChapterNavigation(),
     val scratch: ScratchPanel = ScratchPanel(scratchPads, SaveThread),
     val otherPane: () -> File?,
 )
@@ -128,6 +129,7 @@ internal fun DocumentScreen(
 
     Column(modifier = with(scratch) { Modifier.fillMaxSize().documentKeys() }) {
         DocumentTopBar(navigation) {
+            (opening as? Opening.Ready)?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
             if (opening is Opening.Ready) scratch.Button()
             PenToolbar(tool, kind, favouritePens)
@@ -157,6 +159,7 @@ internal fun DocumentScreen(
                         current.pageSizes,
                         pdf.path,
                         tab.positions,
+                        tab.chapters,
                         current.ink,
                         settings.fingerGestures,
                         checkNotNull(redInk).adder,

@@ -116,7 +116,7 @@ internal class ScratchPanel(
     fun Beside(document: OpenDocument) {
         val current = held
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { PageList(document) }
+            Box(Modifier.weight(1f)) { document.chapters.Pages(document) }
             if (expanded) {
                 Column(Modifier.weight(1f)) {
                     when {

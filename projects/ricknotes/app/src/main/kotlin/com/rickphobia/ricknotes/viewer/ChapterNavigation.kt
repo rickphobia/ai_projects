@@ -1,0 +1,111 @@
+package com.rickphobia.ricknotes.viewer
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.logging.AppLog
+import java.io.File
+
+internal class ChapterPosition(
+    page: Int,
+    zoom: Float,
+) {
+    val list = LazyListState(page)
+    val view = mutableStateOf(ZoomView(zoom, panX = 0f))
+}
+
+/** One per Tab. Chapter numbers stay stable even when their first page is removed. */
+internal class ChapterNavigation {
+    private var selected by mutableStateOf<Int?>(null)
+    private val places = mutableMapOf<Int, ChapterPosition>()
+
+    @Composable
+    fun AddButton(ink: DocumentInk) {
+        if (ink.notebook == null || ink.readOnly) return
+        TextButton(onClick = {
+            ink.addChapter()
+            val added = ink.chapters.lastIndex
+            places.remove(added)
+            select(ink, added)
+        }) { Text(stringResource(R.string.add_chapter)) }
+    }
+
+    private fun select(
+        ink: DocumentInk,
+        index: Int,
+    ) {
+        ink.lasso.clear()
+        selected = index
+    }
+
+    @Composable
+    fun Pages(document: OpenDocument) {
+        val ink = document.ink
+        val pages by remember(ink) { derivedStateOf { documentPages(ink.pages, document.pageSizes) } }
+        val chapters = ink.chapters
+        val restored = remember(ink) { restoredPosition(document, pages.size) }
+        // The Layout keeps a continuous page number, as do Export and other Document readers.
+        val starts =
+            remember(pages, chapters) {
+                if (chapters.size < 2) return@remember listOf(0)
+                val indices = pages.mapIndexed { index, page -> page.id to index }.toMap()
+                // A replaced PDF can lose pages. Keep the full list visible if a boundary disappeared.
+                chapters.map { indices[it.firstPage] ?: return@remember listOf(0) }
+            }
+        val initial = starts.indexOfLast { it <= restored.pageIndex }
+        val index = (selected ?: initial).coerceIn(starts.indices)
+        SideEffect { selected = index }
+        val start = starts[index]
+        val end = starts.getOrNull(index + 1) ?: pages.size
+        val position =
+            places.getOrPut(index) {
+                ChapterPosition(if (index == initial) restored.pageIndex - start else 0, restored.zoom)
+            }
+        Column {
+            if (starts.size > 1) {
+                val style = MaterialTheme.typography.headlineMedium
+                Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+                    TextButton({ select(ink, index - 1) }, enabled = index > 0) { Text("‹", style = style) }
+                    Text(
+                        chapters[index].name,
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TextButton({ select(ink, index + 1) }, enabled = index < chapters.lastIndex) {
+                        Text("›", style = style)
+                    }
+                }
+            }
+            key(index) { PageColumn(document, pages.subList(start, end), start, position) }
+        }
+    }
+}
+
+private fun restoredPosition(
+    document: OpenDocument,
+    pageCount: Int,
+): ReadingPosition {
+    val position = document.positions.load(document.path)?.fitTo(pageCount) ?: ReadingPosition(0, ZoomLimits.MIN)
+    AppLog.i("reopening ${File(document.path).name} at page ${position.pageIndex + 1}, zoom ${position.zoom}")
+    return position
+}

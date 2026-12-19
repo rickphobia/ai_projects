@@ -200,6 +200,8 @@
   <string name="background_grid">Grid</string>
   <string name="background_dotted">Dotted</string>
   <string name="add_page">Add page</string>
+  <string name="add_chapter">+ Chapter</string>
+  <string name="chapter_needs_page">A Chapter needs at least one page.</string>
   <string name="remove_page">Remove page %1$d</string>
   <string name="remove_page_title">Remove this page?</string>
   <string name="remove_page_text">Its ink goes with it. Undo brings the page and its ink back.</string>

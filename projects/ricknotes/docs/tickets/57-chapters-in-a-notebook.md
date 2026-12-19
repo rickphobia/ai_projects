@@ -5,16 +5,16 @@ Add page and Insert page after stay inside the current Chapter. The page indicat
 
 **Blocked by:** 54
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-ink, app-viewer
 
 **Effort:** medium
 
-- [ ] Ink file round trip with and without `chapters`; an older file opens as one Chapter (tested)
-- [ ] Document session: + Chapter, Add page inside a Chapter, removing a Chapter's first page (next page becomes first) and refusing its only page, each an undo step (tested)
-- [ ] Export plan gives the same pages in the same order with and without Chapters (tested)
-- [ ] ‹ › and the Chapter name show only on a Notebook with two or more Chapters; each Chapter keeps its scroll place; the open Chapter comes back with the Layout
-- [ ] On the emulator: make a Notebook, add three Chapters, write a mark in each, switch with ‹ ›, export, and check page order in the exported PDF
+- [x] Ink file round trip with and without `chapters`; an older file opens as one Chapter (tested)
+- [x] Document session: + Chapter, Add page inside a Chapter, removing a Chapter's first page (next page becomes first) and refusing its only page, each an undo step (tested)
+- [x] Export plan gives the same pages in the same order with and without Chapters (tested)
+- [x] ‹ › and the Chapter name show only on a Notebook with two or more Chapters; each Chapter keeps its scroll place; the open Chapter comes back with the Layout
+- [x] On the emulator: make a Notebook, add three Chapters, write a mark in each, switch with ‹ ›, export, and check page order in the exported PDF
 
 **Owner steps:** the on-tablet check (in the PR body): a Notebook with three Chapters, ‹ › between them, Export opened in another reader.
