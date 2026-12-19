@@ -49,7 +49,7 @@ notify() {
   local url
   url="$(ntfy_url)"
   if [[ -z $url ]]; then
-    echo "pr-alerts: no ntfy topic (scripts/pr-alerts.sh setup), not sent: $1"
+    echo "pr-alerts: no ntfy topic (scripts/pr-alerts.sh setup), not sent: $1 — $2"
     return 0
   fi
   local body

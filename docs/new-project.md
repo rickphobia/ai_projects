@@ -43,6 +43,7 @@ This is ticket 01, the walking skeleton, done before any feature.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
 6. Add the project to `.github/workflows/ci.yml`: a filter for `projects/<name>/**` in the `changes` job, a job named `<name>` running lint, type checks and tests with `if:` on that filter, and the new job in `ci-gate`'s `needs:` (`scripts/tests/ci-workflow.test.sh` fails without it). Copy the `ricknotes` job's shape.
+   Once the job lands on `origin/main`, the timer starts unblocked tickets and merges eligible ticket PRs by default. The owner merges the PR adding CI and all spec, docs and repo PRs. See "Doing it without being told" in `docs/workflow.md` for the two opt-outs.
 7. Add a row to the project index in the root `README.md`.
 
 ## Code standards
@@ -76,6 +77,7 @@ The full form of the short list in `AGENTS.md` › Projects and code. They apply
 - Every project has automated tests and one command to run them, written in its README.
 - Unit-test the business logic with the outside services faked. Do not call real AI APIs in unit tests.
 - When fixing a bug, first write a test that reproduces it.
+- Open ticket PRs as drafts. Record each check in the running app in the PR body before marking ready. Use `/verify-ricknotes` on the Android emulator or Playwright on the built web page. For a step you cannot drive, follow `/implement` to apply `needs-owner` and name the step and reason before marking ready.
 
 ### Dependencies
 

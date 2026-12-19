@@ -83,8 +83,13 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
-- **2026-12-20: ticket PRs start in draft and require evidence from the running app (AI-57).** The owner asked whether "emulator test on google vm then auto merge if pass" was the default, then said "make it for all ai projects and for future too,, make them auto start new tickets too".
+- **2026-12-20: projects with CI start tickets and merge them by default after app checks (AI-57).** The owner asked whether "emulator test on google vm then auto merge if pass" was the default, then said "make it for all ai projects and for future too,, make them auto start new tickets too".
   His builder choice was "Codex, then Claude". The 30 Nov rule stands. The timer merges so a stopped session cannot stall the chain.
+  - `AGENTS.md` Safety said "The owner reviews and merges. Never merge for them, except the ticket PRs of a project they switched to auto-merge (see `docs/workflow.md`)."
+  - `docs/workflow.md` said "You still review and merge." Step 8 said "Try the PR: its `▶ Try this version` link (see "Previews"), skim the diff, check its `Review:` line, then merge." A small cloud session would open the PR and stop ("for a small one it opens the PR and stops").
+  - Starts were "for each project switched on with `scripts/after-merge.sh on <project>` (`off` switches one off, `status` shows the list)". Merging was "`scripts/after-merge.sh automerge on <project>` (`off` undoes it, `status` lists them) makes each pass first run `scripts/auto-merge.sh` for those projects."
+  - `docs/new-project.md` step 6 required "a job named `<name>` running lint, type checks and tests with `if:` on that filter" with no timer effect. The timer now reads job names from `origin/main`. "Nothing is taken from `main`" still applies to the installed scripts. The two switches now have separate opt-outs.
+  - The fallback was "tickets still start and stop, and nothing is taken from `main`." Older scripts cannot protect `needs-owner`, so the timer pauses CI defaults and automatic merges if the tagged or cached merge script lacks that support.
   - `/implement` said "Push and open a PR using /pr. Show the user the test output and the PR link." and "Never merge it yourself: the user merges." The local session stopped "Once green and mergeable" and a small cloud session would "Tell the user the PR is open and stop".
   - `docs/workflow.md` said "once it isn't a draft, `ci-gate` is green and it has no merge conflict" and "when it's ready (`ci-gate` green, no merge conflict, with its `▶ Try this version` link as a button)".
   A conflict fix could "run the project's lint, type checks, tests and build, commit and push." Now every push needs fresh app checks. A step the session cannot drive goes to the owner with `needs-owner`.

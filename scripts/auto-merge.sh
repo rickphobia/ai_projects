@@ -20,6 +20,8 @@
 #   ALLOWED_PR_AUTHORS  the GitHub logins whose PRs it may merge, separated by spaces or commas
 #                       (only when unset: the account gh is signed in as. Set but naming no login,
 #                       or unset while gh can't say, nothing merges)
+# Capability checked by the installed timer before it can pass us projects.
+# after-merge: needs-owner
 set -euo pipefail
 
 alerts="${AUTO_MERGE_ALERTS:-$(cd "$(dirname "$0")" && pwd)/pr-alerts.sh}"

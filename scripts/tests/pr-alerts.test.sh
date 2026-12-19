@@ -96,6 +96,7 @@ rm -rf "$work/state"
 : >"$work/curl.log"
 out="$("$script")"
 check "without a topic it says what it didn't send" "no ntfy topic" "$out"
+check "a log-only owner alert also names the step" "Pair the pen — requires Bluetooth hardware." "$out"
 check "without a topic nothing is sent" "0" "$(grep -c . "$work/curl.log" || true)"
 
 out="$("$script" setup)"
