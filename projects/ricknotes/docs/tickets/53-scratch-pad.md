@@ -10,7 +10,11 @@ Each PDF or Notebook has its own numbered Questions. A Question is one fixed-wid
 - [x] Hide the pad in the tree. Rename and move it with the Document and roll back failed edits.
 - [x] Check that Export produces the same pages with and without the pad.
 
-## Part 2. Document screen and tablet check (to do)
+**Status:** done
+
+Part 1 is built. Part 2 moved to tickets 54–56 (`docs/specs/tutor-and-chapters.md`): the planned watcher is dropped, and Send becomes Done and Stuck.
+
+## Part 2. Document screen and tablet check (moved to tickets 54–56)
 
 - [ ] Open the right panel from the toolbar and fold it to an edge tab without losing work.
 - [ ] List numbered Questions, start a new one and switch by swipe or tap.

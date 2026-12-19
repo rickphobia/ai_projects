@@ -44,6 +44,8 @@ One **Milestone** at a time. A milestone is several tickets (one PR each) and is
 
 **Before milestone 3:** the Revision log, Pictures and UI polish feature (`docs/specs/revision-log-and-polish.md`). It replaces the Error log below with one Revision log per Course folder, and brings Pictures forward from milestone 7. Milestone 5 now only adds Red ink to the Revision log and a PDF of the log.
 
+**Before milestone 7's remaining parts:** the scratch pad for the tutor and chapters in a Notebook (`docs/specs/tutor-and-chapters.md`, grilled 2026-12-19): the scratch panel with Done and Stuck sends and a Confidence, number keys and the mouse wheel, Chapters in a Notebook, and a + Notebook button. It finishes ticket 53.
+
 **Milestone 7, Simple UI:** added on 2026-11-23, to be grilled before it is ticketed. It covers look and feel (closer to Nebo and GoodNotes) and fewer taps for everyday work, starting from how the course-files daily job puts course files on the tablet. Snips are milestone 8; specs and tickets written before 2026-11-23 call them milestone 7.
 
 **No Office converter:** the course-files daily job makes a PDF beside every Office file in the paired courses (`docs/specs/one-study-folder.md`), so the app has no converter and stories 97–99 are dropped. An Office file from anywhere else is converted on the laptop.

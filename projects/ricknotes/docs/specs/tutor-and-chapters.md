@@ -1,0 +1,103 @@
+# RickNotes — Scratch pad for the tutor, and chapters in a Notebook
+
+Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that took in three ideas from the video *Agent Harness for Learning Things* (LearnHarness), plus the owner's own chapter layout. Words in **bold** on first use are defined in `GLOSSARY.md`. It finishes ticket 53 (the scratch pad, whose Part 1 is merged) and adds chapters. It is built before milestone 7's remaining parts.
+
+## Problem Statement
+
+- **The tutor only sees my working when I'm wrong.** When I practise in RickNotes, the Claude chat that tutors me (`~/ee`'s revise skill) reads my ink through `ink_view.py`, but only from Documents. A lucky right answer or a wrong way of thinking that happened to land on the right number goes unseen. I want my working for each question kept next to it, and sent with one tap, whether I'm done or stuck.
+- **The tutor can't tell a guess from a sure answer.** The revise quiz asks how sure I am (a miss at 70% or more is a misconception, a right answer at 50% or less is a guess), but working done on the tablet never carries it.
+- **I want the keyboard and mouse to work** on the tablet: the wheel to scroll pages, and number keys to send.
+- **My own notes get messy in one long Notebook.** One Notebook per course becomes a single pile of pages. I want each chapter's pages going down in its own column, a ‹ › button to move between chapters, and the export to come out continuous: c1 p1, c1 p2, c2 p1, c2 p2.
+- **New Notebook is hidden** behind a long-press on a folder.
+
+## Solution
+
+- **Finish the scratch pad (ticket 53).** A side panel on the Document screen holds the Document's numbered **Questions**: one page each that grows downward as I write. Ticket 53 Part 1 already saves them beside the Document.
+- **Two send buttons on a Question: Done and Stuck.** **Done** asks how sure I am (Guess 25% · Unsure 50% · Fairly sure 75% · Sure 100% · skip). **Stuck** asks nothing. Each leaves a **Send marker** recording which button, and the **Confidence** for Done. Then I type "look" (or "Q3") in the chat, and Claude reads the newest sent Question with `ink_view.py`: Done is graded, including my reasoning on a right answer, and Stuck gets one hint. No watcher wakes the chat.
+- **Keyboard and mouse.** With the scratch panel open and no text box focused, keys 1–4 send Done at 100, 75, 50 and 25%, and key 5 sends Stuck. The mouse wheel scrolls the Document's pages and the scratch page.
+- **Chapters in a Notebook.** A Notebook can be split into **Chapters**: named runs of its pages. The Document screen shows one Chapter at a time, scrolling down through its pages, with ‹ › and the Chapter's name at the top. **+ Chapter** adds one at the end. Export with ink and everything else still see one continuous list of pages, in order.
+- **A + Notebook button** on the home screen and in the Document toolbar makes a Notebook in the current course.
+- **The concept graph view waits.** A read-only chapter dependency map belongs in RickNotes only once `~/ee` has built the graph (EEE105 first, `~/ee/usm/study/concept-graph-plan.md`), used it in a revise session, and writes a copy the tablet can read, the way `matches.json` works. Nothing is ticketed for it.
+
+## User Stories
+
+### Scratch pad
+
+1. As a student, I want a scratch panel I open from the Document toolbar and fold to an edge tab, so that my working sits beside the question without covering it.
+2. As a student, I want the panel to list the Document's numbered Questions, start a new one, and switch by tap or swipe, so that each question's working is kept apart.
+3. As a student, I want a Question's page to grow as my pen nears its bottom, with the same pens, eraser, Lasso and Undo as a Document, so that long working never runs out of room.
+4. As a student, I want scratch ink kept out of Export with ink, the Revision log and the Red ink list, so that rough working never clutters what I share or revise.
+5. As a student, I want a Done button that asks Guess 25% / Unsure 50% / Fairly sure 75% / Sure 100%, or skip, and then sends, so that the tutor grades my working knowing how sure I was.
+6. As a student, I want a Stuck button that sends straight away, so that asking for a hint is one tap.
+7. As a student, I want each send to save the Question first and record Done or Stuck and the Confidence, so that the tutor always reads the working I sent, and a failed save sends nothing.
+8. As a student, I want to type "look" or "Q3" in my Claude chat and have it read the newest sent Question, so that I don't paste anything.
+9. As a student, I want keys 1, 2, 3 and 4 to send Done at 100, 75, 50 and 25%, and 5 to send Stuck, while the scratch panel is open, so that I send without reaching for the screen.
+10. As a student, I want number keys to do nothing while a text box (a name, a "why" line) has focus, so that typing never sends a Question by accident.
+11. As a student, I want the mouse wheel to scroll a Document's pages and the scratch page, so that a mouse works like on a laptop.
+
+### Chapters in a Notebook
+
+12. As a student, I want + Chapter on a Notebook to add a new Chapter at the end, starting with one blank page in the Notebook's background and named "Chapter N", so that each chapter gets its own column of pages.
+13. As a student, I want the Document screen to show one Chapter at a time, scrolling down through its pages, with ‹ › and the Chapter's name at the top, so that chapters don't mix.
+14. As a student, I want ‹ › to come back to the page I left each Chapter on, so that switching chapters loses my place nowhere.
+15. As a student, I want Add page and Insert page after to add the page inside the Chapter I'm in, so that a chapter grows where it belongs.
+16. As a student, I want to long-press a Chapter's name to rename it ("Ch 3 Thevenin"), so that I find chapters by topic.
+17. As a student, I want Export with ink to give one PDF with every Chapter's pages in order (c1 p1, c1 p2, c2 p1 …), so that the export reads as one continuous Notebook.
+18. As a student, I want a page jump, a Red ink row, or an Entry's "Open in Document" to open the Chapter holding that page, so that every link still lands on the right page.
+19. As a student, I want removing a Chapter's only page refused with a message, so that a Chapter never ends up empty.
+20. As a student, I want a Notebook without Chapters to look and work exactly as today, so that existing Notebooks and lecture PDFs are unchanged.
+21. As a student, I want adding, renaming and page changes in Chapters to be undo steps, so that a slip is easy to take back.
+
+### New Notebook
+
+22. As a student, I want a + Notebook button on the home screen and in the Document toolbar that asks for a background and makes a Notebook in the course I'm in (its `pnotes` folder when it has one), so that a new Notebook is one tap away.
+23. As a student, I want + Notebook with no course to work out from (on home with nothing open) to ask for the folder, so that the Notebook never lands somewhere random.
+
+## Implementation Decisions
+
+### Scratch pad (finishes ticket 53)
+
+- Ticket 53 Part 1 stays as merged: one Question per file in `<name>.pdf.scratch/`, Versions inside the pad, carried on rename and move, hidden in the tree, never exported.
+- **The Send marker gains two fields**: `kind` (`"done"` or `"stuck"`) and, for Done with a pick, `confidence` (25, 50, 75 or 100). Skip leaves `confidence` out. A Stuck marker never has one. The rest is unchanged (`questionId`, `heightPt`, `timestamp`). Readers treat a marker without `kind` (written by Part 1's code) as Done with no Confidence.
+- The marker is still written only after the Question saves, and is never replaced.
+- **No watcher.** The marker reaches Drive with FolderSync like any file. The owner tells the chat to look. Ticket 53's planned watcher is dropped (owner, 19 Dec 2026).
+- **The `~/ee` side** (not this repo): `ink_view.py` gets a way to render the newest sent Question of a paired course with its kind and Confidence. It is asked for in `~/ee`, and the revise quiz rule there already grades with Confidence.
+
+### Keys and mouse
+
+- Number keys live in the same place as the Ctrl shortcuts (`KeyShortcuts`): a key with no modifier is a scratch key only while the scratch panel shows and no text field has focus. One press sends once, so holding a key repeats nothing.
+- The mouse wheel (`ACTION_SCROLL`, vertical axis) scrolls the view under the pointer: a Document's pages or the scratch page. Pinch and pen are unchanged. Ctrl + wheel zooming is out of scope.
+
+### Chapters
+
+- **Only Notebooks have Chapters.** A lecture PDF is already one chapter.
+- **A Chapter is a named run of the page list.** The Notebook's Ink file gains an optional `chapters` list, each item `{"name": "...", "firstPage": <page ID>}`, in page order. A Chapter runs from its first page up to the next Chapter's first page. The first Chapter always starts at the Notebook's first page. Without the field, the Notebook is one Chapter, and no ‹ › shows.
+- **The page list itself doesn't change.** Export with ink, the Red ink list, Revision log Entries, Send to and `ink_view.py` keep reading one ordered list, so the export comes out continuous with no export change. Older app builds ignore the field.
+- **+ Chapter** inserts an Inserted page after the Notebook's last page, with the Notebook's background, and adds a Chapter starting there named "Chapter N" (the lowest N not taken).
+- **Add page and Insert page after** insert inside the current Chapter: Add page goes after the Chapter's last page, not the Notebook's.
+- **Removing a Chapter's first page** makes the next page its first. Removing its only page is refused. A Notebook's own first PDF page can't be removed, as today.
+- Chapter changes are Document session operations and undo steps, like insert and remove page.
+- **The viewer shows one Chapter:** the page list filtered to it. The page indicator counts within the Chapter ("3 / 5"). Each Chapter's scroll position is kept while the Tab is open, and the open Chapter is saved with the Layout. Opening a page by ID (page jump, Red ink row, Entry) switches to its Chapter first.
+
+### + Notebook
+
+- Reuses New Notebook (ticket 37): same background choice, same naming, same `pnotes` rule. "The course I'm in" is the Course folder of the Document in the Focused Pane. On home it is the Course folder of the newest Recent Document. With neither, it asks for the folder.
+
+## Testing Decisions
+
+- Test behaviour at the existing seams, with no new seam: **`ScratchStore`** (prior art: `ScratchStoreTest`) for the marker's `kind` and `confidence` and the old-marker case; **the Ink file codec and Document session** (prior art: `DocumentSessionTest`, the Inserted page tests) for Chapters: round trip, a file without the field, + Chapter, Add page inside a Chapter, removing a first page and an only page, undo and redo, and Export producing the same pages in order with and without Chapters; **the Study folder** (prior art: the Notebook naming tests) for + Notebook's folder choice.
+- The key map is a plain function from key and state to an action, unit-tested like `KeyShortcuts`.
+- The panel, the wheel and the ‹ › view are checked on the emulator with `verify-ricknotes`, and by the owner on the tablet (each ticket's PR lists its check).
+
+## Out of Scope
+
+- A watcher that wakes the Claude chat when a Question is sent.
+- Confidence on anything but a Done send (Mistakes, Review cards).
+- Chapters in a lecture PDF or any Document that isn't a Notebook; moving pages between Chapters; reordering or deleting Chapters; PDF bookmarks per Chapter in the export.
+- The concept graph view (waits on `~/ee`, above).
+- Ctrl + wheel zoom and other mouse gestures.
+
+## Further Notes
+
+- The tutor side of these ideas is already in `~/ee`: the revise quiz grades with Confidence and reads RickNotes working on right answers too (`~/ee/.claude/skills/revise/references/quiz.md`, 19 Dec 2026). Only `ink_view.py`'s scratch reading is missing there.
+- Done when: on the tablet, a Question written in the pad and sent with key 2 shows as "Done, 75%" when the chat runs `ink_view.py`; a Notebook with three Chapters switches with ‹ ›, keeps each Chapter's place, and its Export opens in another reader with every page in order; + Notebook from a lecture makes a Notebook in that course's `pnotes`.

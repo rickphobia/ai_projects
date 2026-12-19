@@ -47,3 +47,17 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 ### Superseded deletions-off wording
 
 - **2026-12-14: marked the deletions-off parts and duplicate-on-rename trade-off clearly as superseded.** Was a one-line note "**Deletions are now on:** decision [0010](0010-sync-deletions-on.md) replaces the deletions part of this record." while the title, body and Trade-offs still stated Sync deletions were off and renames left duplicates. Replaced the short note with a top callout and marked the superseded trade-off sentence inline.
+
+## docs/specs/tutor-and-chapters.md
+
+### Why each idea was kept, changed or left waiting (grilling, 2026-12-19)
+
+Three ideas came from the video *Agent Harness for Learning Things* (LearnHarness, `nfTDljFG2g0`), absorbed in `~/ee` on 19 Dec 2026 (`~/.claude/absorb-log.md`). The owner added two more during the grilling.
+
+- **Scratch pad (continuous raw thinking): kept, as ticket 53 finished.** A scratch pad already existed as ticket 53 (Part 1 merged in PR #389). The owner chose "finish 53, and the tutor reads it", over dropping the pad for Inserted pages (working would mix into the notes and exports).
+- **Ticket 53's watcher: dropped.** Ticket 53 Part 2 said FolderSync would carry the Send marker to Drive "for the watcher to wake the open chat once"; no watcher existed. The owner chose to type "look" in the chat instead, and asked for two buttons rather than one: Done ("I'm done") and Stuck ("I need a guide").
+- **Confidence %: kept, on Done only.** Four taps after Done (25/50/75/100, or skip), saved in the Send marker. It was picked over typing it in chat (easy to forget, never stored with the working).
+- **Keyboard and mouse: the owner's addition.** Keys 1–4 send Done at 100/75/50/25%, 5 sends Stuck, and the mouse wheel scrolls pages. Number keys act only while the scratch panel shows and no text box has focus, so typing never sends.
+- **Concept & prerequisite graph view: waits, no tickets.** The graph file doesn't exist yet (`~/ee/usm/study/concept-graph-plan.md`, EEE105 first, format still open), and the ticks and mistakes it overlays live on the Beelink. The owner chose to write it down and build it only once the map exists and has been used in a revise session.
+- **Chapters inside one Notebook: the owner's addition.** He wanted "chapter 1, page 1, 2, 3", a ‹ › button to the next chapter's pages, and an export that runs c1 p1, c1 p2, c2 p1 … He asked how Squid does it; a web search found Squid described only as vertical scrolling per note (Gemini had no quota that day). Offered "one file per chapter in a folder" (no new format) or "chapters inside one Notebook", he chose inside one Notebook. A Chapter is a named run of the existing page list, so Export, the Red ink list and `ink_view.py` don't change. Notebooks only, his pick; lecture PDFs stay one list.
+- **+ Notebook button: the owner's addition.** New Notebook already existed (ticket 37) but only by long-pressing a folder; he chose a visible button too.
