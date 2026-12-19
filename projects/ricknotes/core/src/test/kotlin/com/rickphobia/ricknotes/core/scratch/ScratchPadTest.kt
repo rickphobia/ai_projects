@@ -90,6 +90,15 @@ class ScratchPadTest {
     }
 
     @Test
+    fun `a stroke ending past the last pen move still fits the saved page`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.add(id, stroke("tail", 850f))
+        pad.saveNow()
+        assertEquals(1263f, ScratchStore(pdf).questions().single().heightPt)
+    }
+
+    @Test
     fun `changes save after the delay and a Question three screens tall reopens whole`() {
         val pad = open()
         val id = pad.newQuestion()
@@ -114,11 +123,14 @@ class ScratchPadTest {
         pad.add(id, stroke("a", 10f))
         pad.saveNow()
         assertEquals(SaveStatus.FAILED, pad.status)
-        assertTrue(ScratchStore(pdf).questions().single().strokes.isEmpty())
+        val store = ScratchStore(pdf)
+
+        fun savedStrokes() = store.questions().single().strokes
+        assertTrue(savedStrokes().isEmpty())
         assertTrue(folder.resolve(".$id.json.tmp").delete())
         clock.advance(ScratchPad.RETRY_DELAY_MS)
         assertEquals(SaveStatus.SAVED, pad.status)
-        assertEquals(1, ScratchStore(pdf).questions().single().strokes.size)
+        assertEquals(1, savedStrokes().size)
     }
 
     @Test
