@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
@@ -99,6 +100,15 @@ internal class ScratchPanel(
             awaitCancellation()
         } finally {
             close()
+        }
+    }
+
+    @Composable
+    fun Modifier.documentKeys(): Modifier {
+        val current = held
+        val context = LocalContext.current.applicationContext
+        return scratchKeys(expanded && current != null) { choice ->
+            current?.let { sendQuestion(context, it.pad, selected, choice) }
         }
     }
 
