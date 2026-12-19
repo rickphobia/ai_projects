@@ -1,0 +1,138 @@
+package com.rickphobia.ricknotes.core.scratch
+
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PenColour
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.ink.StrokePoint
+import com.rickphobia.ricknotes.core.ink.Tool
+import com.rickphobia.ricknotes.core.redink.RedMarks
+import com.rickphobia.ricknotes.core.session.DocumentSession
+import com.rickphobia.ricknotes.core.session.FakeClock
+import com.rickphobia.ricknotes.core.session.SaveStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.nio.file.Files
+
+class ScratchPadTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val pdf by lazy { temp.newFile("Tutorial 3.pdf").toPath() }
+    private val clock = FakeClock()
+    private val folder get() = temp.root.resolve("Tutorial 3.pdf.scratch")
+
+    private fun open() = ScratchPad.open(pdf, clock)
+
+    private fun stroke(
+        id: String,
+        y: Float,
+        colour: Int = PenColour.BLACK.argb,
+    ) = Stroke(StrokeId(id), PageId.ofPdfPage(0), Tool.PEN, colour, 2f, 1L, listOf(StrokePoint(10f, y, 0.5f, 0)))
+
+    @Test
+    fun `new Questions are numbered on from the highest and start one A4 page tall`() {
+        ScratchStore(pdf).save(Question(4, 900f, emptyList()), 1)
+        val pad = open()
+        assertEquals(listOf(4), pad.ids)
+        assertEquals(5, pad.newQuestion())
+        assertEquals(listOf(4, 5), pad.ids)
+        assertEquals(Question(5, ScratchPad.START_HEIGHT_PT, emptyList()), pad.question(5))
+        // Not saved yet, so a pad opened now numbers on from the saved Questions too.
+        assertEquals(5, open().newQuestion())
+    }
+
+    @Test
+    fun `each Question keeps its own undo and redo`() {
+        val pad = open()
+        val one = pad.newQuestion()
+        val two = pad.newQuestion()
+        pad.add(one, stroke("a", 10f))
+        pad.add(two, stroke("b", 10f))
+        pad.add(one, stroke("c", 20f))
+        assertTrue(pad.undo(one))
+        assertEquals(listOf("a"), pad.question(one).strokes.map { it.id.value })
+        assertEquals(listOf("b"), pad.question(two).strokes.map { it.id.value })
+        assertTrue(pad.canRedo(one))
+        assertFalse(pad.canRedo(two))
+        assertTrue(pad.redo(one))
+        assertEquals(listOf("a", "c"), pad.question(one).strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `erase is one undo step and erasing nothing is none`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.add(id, stroke("a", 10f))
+        pad.add(id, stroke("b", 20f))
+        assertFalse(pad.erase(id, setOf(StrokeId("missing"))))
+        assertTrue(pad.erase(id, setOf(StrokeId("a"), StrokeId("b"))))
+        assertTrue(pad.question(id).strokes.isEmpty())
+        pad.undo(id)
+        assertEquals(2, pad.question(id).strokes.size)
+    }
+
+    @Test
+    fun `the page grows as the pen nears its bottom and stays grown after undo`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        assertFalse(pad.reach(id, 600f))
+        assertTrue(pad.reach(id, 700f))
+        assertEquals(ScratchPad.START_HEIGHT_PT + ScratchPad.GROW_BY_PT, pad.question(id).heightPt)
+        pad.add(id, stroke("low", 700f))
+        pad.undo(id)
+        assertEquals(ScratchPad.START_HEIGHT_PT + ScratchPad.GROW_BY_PT, pad.question(id).heightPt)
+        assertEquals(842f + 3 * 421f, ScratchPad.grownHeight(842f, 1800f))
+        assertThrows(IllegalArgumentException::class.java) { ScratchPad.grownHeight(842f, Float.NaN) }
+    }
+
+    @Test
+    fun `changes save after the delay and a Question three screens tall reopens whole`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.reach(id, 3 * 842f)
+        pad.add(id, stroke("deep", 3 * 842f))
+        assertEquals(SaveStatus.PENDING, pad.status)
+        assertFalse(Files.exists(folder.toPath().resolve("$id.json")))
+        clock.advance(ScratchPad.SAVE_DELAY_MS)
+        assertEquals(SaveStatus.SAVED, pad.status)
+        assertEquals(listOf(pad.question(id)), ScratchStore(pdf).questions())
+        assertTrue(ScratchStore(pdf).questions().single().heightPt > 3 * 842f)
+    }
+
+    @Test
+    fun `saveNow writes at once and a failed save is kept and retried`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.saveNow()
+        assertEquals(SaveStatus.SAVED, pad.status)
+        // A folder where the temporary file goes makes the write fail.
+        assertTrue(folder.resolve(".$id.json.tmp").mkdir())
+        pad.add(id, stroke("a", 10f))
+        pad.saveNow()
+        assertEquals(SaveStatus.FAILED, pad.status)
+        assertTrue(ScratchStore(pdf).questions().single().strokes.isEmpty())
+        assertTrue(folder.resolve(".$id.json.tmp").delete())
+        clock.advance(ScratchPad.RETRY_DELAY_MS)
+        assertEquals(SaveStatus.SAVED, pad.status)
+        assertEquals(1, ScratchStore(pdf).questions().single().strokes.size)
+    }
+
+    @Test
+    fun `red scratch ink never reaches the Document or its Red ink list`() {
+        DocumentSession.open(pdf, 2, FakeClock()).apply {
+            addStroke(stroke("document", 50f))
+            saveNow()
+        }
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.add(id, stroke("red working", 40f, PenColour.RED.argb))
+        pad.saveNow()
+        val session = DocumentSession.open(pdf, 2, FakeClock())
+        assertEquals(listOf("document"), session.strokes.map { it.id.value })
+        assertTrue(RedMarks.redInk(session.strokes).isEmpty())
+    }
+}
