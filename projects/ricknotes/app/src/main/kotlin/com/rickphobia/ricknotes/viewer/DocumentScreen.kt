@@ -1,12 +1,14 @@
 package com.rickphobia.ricknotes.viewer
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,11 +115,14 @@ fun DocumentScreen(
     (opening as? Opening.Ready)?.let { InkUpkeep(it.ink) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
+    val scratch = remember(pdf.path) { ScratchPanel() }
+    scratch.KeepOpen(pdf.path)
     if (!shown) return
 
     Column(modifier = Modifier.fillMaxSize()) {
         DocumentTopBar(navigation) {
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
+            if (opening is Opening.Ready) scratch.Button()
             PenToolbar(tool, kind, favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk) }
         }
@@ -139,7 +144,7 @@ fun DocumentScreen(
                 LaunchedEffect(current.ink, kind.value) { if (kind.value != PenKind.LASSO) current.ink.lasso.clear() }
                 InkWarnings(current.ink)
                 shared?.Bar(current.ink)
-                PageList(
+                scratch.Beside(
                     OpenDocument(
                         pages,
                         current.pageSizes,
@@ -151,18 +156,19 @@ fun DocumentScreen(
                         openDropped = { copy -> navigation.openPdf(PdfEntry(copy.path, pdf.folder, copy.name)) },
                         sharedImage = shared?.placement,
                         redInk = checkNotNull(redInk),
-                    ) {
-                        when (kind.value) {
-                            PenKind.INK -> PenMode.Draw(tool.value)
-                            PenKind.ERASER -> PenMode.Erase
-                            PenKind.LASSO -> PenMode.Lasso
-                        }
-                    },
+                    ) { kind.value.mode(tool.value) },
                 )
             }
         }
     }
 }
+
+private fun PenKind.mode(tool: InkTool): PenMode =
+    when (this) {
+        PenKind.INK -> PenMode.Draw(tool)
+        PenKind.ERASER -> PenMode.Erase
+        PenKind.LASSO -> PenMode.Lasso
+    }
 
 /**
  * Opens [pages] and the ink of [pdf], off the main thread. A Tab closed while the ink is still
@@ -199,8 +205,11 @@ private fun DocumentTopBar(
         BackButton(navigation.onBack)
         TreeButton(navigation.toggleTree)
         SplitButton(navigation.split)
-        Spacer(modifier = Modifier.weight(1f))
-        tools()
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) { tools() }
     }
 }
 

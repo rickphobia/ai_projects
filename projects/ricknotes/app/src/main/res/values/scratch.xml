@@ -1,0 +1,5 @@
+<resources>
+  <string name="scratch">Scratch pad</string>
+  <string name="fold_scratch">Fold scratch pad</string>
+  <string name="scratch_failed">Couldn’t open the scratch pad. Close it and try again.</string>
+</resources>
