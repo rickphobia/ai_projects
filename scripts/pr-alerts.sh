@@ -61,36 +61,45 @@ notify() {
   echo "pr-alerts: sent: $1"
 }
 
-# Prints "<number>\t<head sha>\t<kind>\t<title>\t<url>\t<try url>" for each open ticket PR that
-# needs the owner: kind is ready, failed or conflict. A PR still running CI, or whose merge state
+# Prints "<number>\t<head sha>\t<kind>\t<message>\t<url>\t<try url>" for each open ticket PR that
+# needs the owner: kind is ready, owner, failed or conflict. A PR still running CI, or whose merge state
 # GitHub hasn't worked out yet, prints nothing until a later pass.
 needing_owner() {
   gh pr list --state open --limit 200 \
-    --json number,title,url,headRefName,headRefOid,mergeable,statusCheckRollup,body |
+    --json number,title,url,headRefName,headRefOid,isDraft,labels,mergeable,statusCheckRollup,body |
     jq -r '
       .[]
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
       | ([.statusCheckRollup[]? | select(.name == "ci-gate")] | last) as $gate
       | (if .mergeable == "CONFLICTING" then "conflict"
          elif $gate == null or $gate.status != "COMPLETED" then empty
-         elif $gate.conclusion == "SUCCESS" and .mergeable == "MERGEABLE" then "ready"
+         elif $gate.conclusion == "SUCCESS" and .mergeable == "MERGEABLE" then
+           if .isDraft != false then empty
+           elif any(.labels[]?; .name | ascii_downcase == "needs-owner") then "owner"
+           else "ready" end
          elif ($gate.conclusion | IN("SUCCESS", "SKIPPED", "NEUTRAL")) then empty
          else "failed" end) as $kind
       | ((.body // "") | capture("▶ Try this version: \\[[^]]*\\]\\((?<u>[^)]+)\\)").u // "") as $try
-      | [.number, .headRefOid, $kind, .title, .url, $try] | @tsv'
+      | (if $kind == "owner" then
+           ([(.body // "") | split("\n")[] | rtrimstr("\r") | select(startswith("Needs owner: "))
+             | ltrimstr("Needs owner: ") | select(length > 0)] | join(" / ")
+             | if . == "" then "See the PR for the missing check." else . end)
+         else .title end) as $message
+      | [.number, .headRefOid, $kind, $message, .url, $try] | @tsv'
 }
 
 cmd_pass() {
   mkdir -p "$state"
   touch "$sent_file"
-  local number sha kind title url try key
-  while IFS=$'\t' read -r number sha kind title url try; do
+  local number sha kind message url try key
+  while IFS=$'\t' read -r number sha kind message url try; do
     key="$number $sha $kind"
     grep -qxF "$key" "$sent_file" && continue
     case $kind in
-      ready) notify "PR #$number ready to try and merge" "$title" "$url" "$try" ;;
-      failed) notify "PR #$number: CI failed" "$title" "$url" ;;
-      conflict) notify "PR #$number has a merge conflict" "$title. Its session stops once CI is green, so ask one to merge main in." "$url" ;;
+      ready) notify "PR #$number ready to try and merge" "$message" "$url" "$try" ;;
+      owner) notify "PR #$number needs the owner's check" "$message" "$url" "$try" ;;
+      failed) notify "PR #$number: CI failed" "$message" "$url" ;;
+      conflict) notify "PR #$number has a merge conflict" "$message. Its session stops once CI is green, so ask one to merge main in." "$url" ;;
     esac
     echo "$key" >>"$sent_file"
   done < <(needing_owner)

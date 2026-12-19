@@ -3,7 +3,7 @@
 # conflict, so an auto-merge project's chain doesn't stall: a ticket session stops once its PR is
 # green, and a later merge to main can leave the PR conflicting with nobody to fix it.
 # after-merge.sh runs it every 5 minutes for the projects switched to auto-merge; once the session
-# pushes and ci-gate is green, auto-merge.sh merges the PR.
+# rechecks the app, the usual merge rules apply.
 #
 # The fix session takes the ticket's own session name (<project>-NN), so next-tickets.sh counts it
 # against the session limits and stop-merged.sh stops it after the merge. A ticket session still
@@ -62,7 +62,8 @@ prompt_for() { # prompt_for <number> <branch> <project> <NN>
   printf '%s' "PR #$1 (branch $2${ticket:+, ticket $ticket}) has a merge conflict with main, so it can't merge. \
 Work in a new git worktree on branch $2; never switch the repo root's branch. Merge origin/main into it (never rebase \
 or force-push), resolve each conflict keeping what both sides do, then run the project's lint, type checks, tests and \
-build, commit and push. Don't open a PR and don't merge it: the after-merge timer merges it once ci-gate is green. \
+build and commit. Before pushing, return the PR to draft with gh pr ready $1 --undo or stop if that fails. \
+Push and repeat the app checks and readiness rules in step 7 of /implement. Don't open a PR and don't merge it. \
 If a conflict needs a decision the code and the ticket don't settle, stop and say what it is."
 }
 

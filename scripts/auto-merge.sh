@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Merges the ticket PRs of the projects the owner switched to auto-merge, once each is ready:
-# ci-gate green, no merge conflict, not a draft. A ticket PR is one whose branch is
+# Merges the ticket PRs of projects selected by the timer, once each is ready:
+# ci-gate green, mergeable, out of draft and free of the needs-owner label. A ticket PR is one whose branch is
 # <project>/<NN>-..., as next-tickets.sh names them; spec, docs and repo PRs are never merged here.
 # The repo is public, so it only merges a PR opened from a branch of this repo (not a fork) by an
 # allowed author, whose every changed file (and every file it renames from) is inside
@@ -76,12 +76,14 @@ ready_prs() { # ready_prs <allowed logins, one per line> <project>...
   local authors=$1
   shift
   gh pr list --state open --limit 200 \
-    --json number,title,url,headRefName,headRefOid,isDraft,mergeable,statusCheckRollup,isCrossRepository,author,files,changedFiles |
+    --json number,title,url,headRefName,headRefOid,isDraft,labels,mergeable,statusCheckRollup,isCrossRepository,author,files,changedFiles |
     jq -r --arg authors "$authors" --args "$inside_project"'
       ($ARGS.positional) as $projects
       | ($authors | split("\n") | map(select(. != ""))) as $allowed
       | .[]
-      | select(.isDraft | not)
+      | select(.isDraft == false)
+      | select(.labels | type == "array" and length < 100
+          and all(.[]; type == "object" and (.name | type == "string" and ascii_downcase != "needs-owner")))
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
       | (.headRefName | split("/")[0]) as $project
       | select($projects | index($project))

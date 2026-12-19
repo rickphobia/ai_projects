@@ -32,7 +32,7 @@ refute() { # refute <description> <unexpected substring> <actual text>
 pr() {
   jq -n --argjson n "$1" --arg b "$2" --arg s "$3" --arg c "$4" --arg m "$5" --argjson d "$6" '{
     number: $n, title: "PR \($n)", url: "https://example/pr/\($n)", headRefName: $b,
-    headRefOid: "sha\($n)", isDraft: $d, mergeable: $m,
+    headRefOid: "sha\($n)", isDraft: $d, labels: [], mergeable: $m,
     isCrossRepository: false, author: {login: "owner-login", is_bot: false},
     files: [{path: "projects/\($b | split("/")[0])/notes.md"}], changedFiles: 1,
     statusCheckRollup: [{name: "alpha", status: "COMPLETED", conclusion: "SUCCESS"},
@@ -74,8 +74,14 @@ mkdir -p "$work/bin" "$work/files"
   ready 26 alpha/26-empty-file-entry | jq '.files = [[]]'
   ready 27 alpha/27-fewer-rows | jq '.files += [{path: "projects/alpha/more.md"}] | .changedFiles = 2'
   ready 28 alpha/28-non-object-row
+  ready 29 alpha/29-check-on-device | jq '.labels = [{name:"bug"}, {name:"needs-owner"}]'
+  ready 30 alpha/30-no-label-data | jq 'del(.labels)'
+  ready 31 alpha/31-no-draft-data | jq 'del(.isDraft)'
 } | jq -s . >"$work/prs.json"
 rest_files 1 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
+for n in 4 29 30 31; do
+  rest_files "$n" '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
+done
 rest_files 9 '[{"filename": "projects/gamma/notes.md", "status": "modified"}]'
 rest_files 22 '[{"filename": "projects/alpha/notes.md", "status": "renamed"}]'
 rest_files 23 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
@@ -123,6 +129,10 @@ check "the merge is reported" "merged #1" "$out"
 check "PRs are listed past gh's default of 30" "--limit 200" "$log"
 refute "a PR still running CI is left" "merge 2 " "$log"
 refute "a PR with a merge conflict is left" "merge 3 " "$log"
+check "gh is asked for labels" "labels" "$log"
+refute "a green needs-owner PR waits for the owner" "merge 29 " "$log"
+refute "unreadable labels cannot authorize a merge" "merge 30 " "$log"
+refute "unknown draft state cannot authorize a merge" "merge 31 " "$log"
 refute "a draft PR is left" "merge 4 " "$log"
 refute "a project not switched on is left" "merge 5 " "$log"
 refute "a branch that isn't a ticket's is left" "merge 6 " "$log"

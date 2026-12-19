@@ -83,6 +83,12 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-20: ticket PRs start in draft and require evidence from the running app (AI-57).** The owner asked whether "emulator test on google vm then auto merge if pass" was the default, then said "make it for all ai projects and for future too,, make them auto start new tickets too".
+  His builder choice was "Codex, then Claude". The 30 Nov rule stands. The timer merges so a stopped session cannot stall the chain.
+  - `/implement` said "Push and open a PR using /pr. Show the user the test output and the PR link." and "Never merge it yourself: the user merges." The local session stopped "Once green and mergeable" and a small cloud session would "Tell the user the PR is open and stop".
+  - `docs/workflow.md` said "once it isn't a draft, `ci-gate` is green and it has no merge conflict" and "when it's ready (`ci-gate` green, no merge conflict, with its `▶ Try this version` link as a button)".
+  A conflict fix could "run the project's lint, type checks, tests and build, commit and push." Now every push needs fresh app checks. A step the session cannot drive goes to the owner with `needs-owner`.
+
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
 
 - **2026-11-01: split into lists; dated incident moved here.** Was "RickNotes sets 1, because each Android build takes 2–4 GB and most of the CPU; on 2026-10-23 two at once, beside two web tickets, filled the swap." Why: the main file keeps the guard ("two at once beside web tickets fill the swap"); the 2026-10-23 incident is the evidence behind it.
