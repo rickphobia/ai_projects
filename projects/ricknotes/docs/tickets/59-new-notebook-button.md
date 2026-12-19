@@ -6,7 +6,7 @@
 
 **Status:** ready
 
-**Touches:** app-home, core-studyfolder
+**Touches:** app-home, core-studyfolder, app-viewer (the toolbar button only)
 
 **Effort:** low
 
