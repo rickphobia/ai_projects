@@ -4,7 +4,8 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 
 ## Problem Statement
 
-- **The tutor only sees my working when I'm wrong.** When I practise in RickNotes, the Claude chat that tutors me (`~/ee`'s revise skill) reads my ink through `ink_view.py`, but only from Documents. A lucky right answer or a wrong way of thinking that happened to land on the right number goes unseen. I want my working for each question kept next to it, and sent with one tap, whether I'm done or stuck.
+- **The tutor only sees my working when I'm wrong.** When I practise in RickNotes, the Claude chat that tutors me (`~/ee`'s revise skill) reads my ink through `ink_view.py`, but only from Documents. A lucky right answer or a wrong way of thinking that happened to land on the right number goes unseen.
+  I want my working for each question kept next to it, and sent with one tap, whether I'm done or stuck.
 - **The tutor can't tell a guess from a sure answer.** The revise quiz asks how sure I am (a miss at 70% or more is a misconception, a right answer at 50% or less is a guess), but working done on the tablet never carries it.
 - **I want the keyboard and mouse to work** on the tablet: the wheel to scroll pages, and number keys to send.
 - **My own notes get messy in one long Notebook.** One Notebook per course becomes a single pile of pages. I want each chapter's pages going down in its own column, a ‹ › button to move between chapters, and the export to come out continuous: c1 p1, c1 p2, c2 p1, c2 p2.
@@ -13,7 +14,8 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 ## Solution
 
 - **Finish the scratch pad (ticket 53).** A side panel on the Document screen holds the Document's numbered **Questions**: one page each that grows downward as I write. Ticket 53 Part 1 already saves them beside the Document.
-- **Two send buttons on a Question: Done and Stuck.** **Done** asks how sure I am (Guess 25% · Unsure 50% · Fairly sure 75% · Sure 100% · skip). **Stuck** asks nothing. Each leaves a **Send marker** recording which button, and the **Confidence** for Done. Then I type "look" (or "Q3") in the chat, and Claude reads the newest sent Question with `ink_view.py`: Done is graded, including my reasoning on a right answer, and Stuck gets one hint. No watcher wakes the chat.
+- **Two send buttons on a Question: Done and Stuck.** **Done** asks how sure I am (Guess 25% · Unsure 50% · Fairly sure 75% · Sure 100% · skip). **Stuck** asks nothing. Each leaves a **Send marker** recording which button, and the **Confidence** for Done. Then I type "look" (or "Q3") in the chat, and Claude reads the newest sent Question with `ink_view.py`:
+  Done is graded, including my reasoning on a right answer, and Stuck gets one hint. No watcher wakes the chat.
 - **Keyboard and mouse.** With the scratch panel open and no text box focused, keys 1–4 send Done at 100, 75, 50 and 25%, and key 5 sends Stuck. The mouse wheel scrolls the Document's pages and the scratch page.
 - **Chapters in a Notebook.** A Notebook can be split into **Chapters**: named runs of its pages. The Document screen shows one Chapter at a time, scrolling down through its pages, with ‹ › and the Chapter's name at the top. **+ Chapter** adds one at the end. Export with ink and everything else still see one continuous list of pages, in order.
 - **A + Notebook button** on the home screen and in the Document toolbar makes a Notebook in the current course.
@@ -86,7 +88,8 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 
 ## Testing Decisions
 
-- Test behaviour at the existing seams, with no new seam: **`ScratchStore`** (prior art: `ScratchStoreTest`) for the marker's `kind` and `confidence` and the old-marker case; **the Ink file codec and Document session** (prior art: `DocumentSessionTest`, the Inserted page tests) for Chapters: round trip, a file without the field, + Chapter, Add page inside a Chapter, removing a first page and an only page, undo and redo, and Export producing the same pages in order with and without Chapters; **the Study folder** (prior art: the Notebook naming tests) for + Notebook's folder choice.
+- Test behaviour at the existing seams, with no new seam: **`ScratchStore`** (prior art: `ScratchStoreTest`) for the marker's `kind` and `confidence` and the old-marker case; **the Ink file codec and Document session** (prior art:
+  `DocumentSessionTest`, the Inserted page tests) for Chapters: round trip, a file without the field, + Chapter, Add page inside a Chapter, removing a first page and an only page, undo and redo, and Export producing the same pages in order with and without Chapters; **the Study folder** (prior art: the Notebook naming tests) for + Notebook's folder choice.
 - The key map is a plain function from key and state to an action, unit-tested like `KeyShortcuts`.
 - The panel, the wheel and the ‹ › view are checked on the emulator with `verify-ricknotes`, and by the owner on the tablet (each ticket's PR lists its check).
 

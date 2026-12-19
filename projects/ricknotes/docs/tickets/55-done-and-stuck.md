@@ -1,6 +1,7 @@
 # 55: Done and Stuck, with Confidence
 
-**What to build:** A Question has two send buttons. **Done** shows Guess 25% / Unsure 50% / Fairly sure 75% / Sure 100% / Skip, then sends; **Stuck** sends at once. A send saves the Question first, then writes its Send marker with `kind` (`done` or `stuck`) and, for Done with a pick, `confidence`. A failed save writes no marker and says so. A marker without `kind` (Part 1's) reads as Done with no Confidence. A short "Sent · Q3 Done 75%" note confirms it. Spec: `docs/specs/tutor-and-chapters.md`, stories 5–8.
+**What to build:** A Question has two send buttons. **Done** shows Guess 25% / Unsure 50% / Fairly sure 75% / Sure 100% / Skip, then sends; **Stuck** sends at once. A send saves the Question first, then writes its Send marker with `kind` (`done` or `stuck`) and, for Done with a pick, `confidence`. A failed save writes no marker and says so.
+A marker without `kind` (Part 1's) reads as Done with no Confidence. A short "Sent · Q3 Done 75%" note confirms it. Spec: `docs/specs/tutor-and-chapters.md`, stories 5–8.
 
 **Blocked by:** 54
 
