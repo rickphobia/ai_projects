@@ -24,7 +24,7 @@ import kotlin.math.ceil
 class ScratchPad private constructor(
     store: ScratchStore,
     private val saves: ScratchSaves,
-) : SavingSession by saves {
+) : ScratchSavingSession by saves {
     private inner class OpenQuestion(
         var question: Question,
     ) {
@@ -46,8 +46,12 @@ class ScratchPad private constructor(
 
     fun question(id: Int): Question = open.getValue(id).question
 
-    /** Release the Document now if clean, otherwise on the save thread after a successful write. */
-    fun whenSaved(close: () -> Unit) = saves.whenSaved(close)
+    /** Capture the Question at the tap. Completion runs on the save thread. */
+    fun send(
+        id: Int,
+        choice: ScratchSend,
+        complete: (Result<Unit>) -> Unit,
+    ) = saves.send(question(id), choice, complete)
 
     fun newQuestion(): Int {
         val id = (open.keys.lastOrNull() ?: 0) + 1
@@ -117,12 +121,18 @@ class ScratchPad private constructor(
     }
 }
 
+interface ScratchSavingSession : SavingSession {
+    /** Release the Document now if clean, otherwise on the save thread after a successful write. */
+    fun whenSaved(close: () -> Unit)
+}
+
 private class ScratchSaves(
     private val store: ScratchStore,
     private val clock: Clock,
     private val listener: SaveListener,
-) : SavingSession {
+) : ScratchSavingSession {
     private val unsaved = mutableMapOf<Int, Question>()
+    private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
     private var pending: Scheduled? = null
 
@@ -142,12 +152,32 @@ private class ScratchSaves(
             schedule(ScratchPad.SAVE_DELAY_MS)
         }
 
+    fun send(
+        question: Question,
+        choice: ScratchSend,
+        complete: (Result<Unit>) -> Unit,
+    ) {
+        val timestamp = clock.nowMs()
+        synchronized(unsaved) {
+            sends.add { complete(runCatching { store.send(question, timestamp, choice) }) }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
+    @Synchronized
+    private fun sendNow() {
+        val outgoing = synchronized(unsaved) { takeSends() }
+        outgoing.forEach { it() }
+    }
+
+    private fun takeSends() = sends.toList().also { sends.clear() }
+
     private fun schedule(delay: Long) {
         pending?.cancel()
         pending = clock.schedule(delay, ::saveNow)
     }
 
-    fun whenSaved(close: () -> Unit) {
+    override fun whenSaved(close: () -> Unit) {
         synchronized(unsaved) {
             if (unsaved.isNotEmpty()) {
                 waiting.add(close)
@@ -161,7 +191,14 @@ private class ScratchSaves(
     @Synchronized
     @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
     override fun saveNow() {
-        val batch = synchronized(unsaved) { unsaved.values.toList().also { pending?.cancel() } }
+        // Even a previously queued fold save must publish tap-time snapshots before newer ink.
+        // Take both lists together and retry only edits, never sends.
+        val (outgoing, batch) =
+            synchronized(unsaved) {
+                pending?.cancel()
+                takeSends() to unsaved.values.toList()
+            }
+        outgoing.forEach { it() }
         for (question in batch) {
             try {
                 store.save(question, clock.nowMs())

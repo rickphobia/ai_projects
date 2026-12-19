@@ -36,6 +36,48 @@ class ScratchStoreTest {
     ) = Stroke(StrokeId(id), PageId.ofPdfPage(0), Tool.PEN, -1, 2f, 1L, listOf(StrokePoint(10f, y, 0.5f, 0)))
 
     @Test
+    fun `a damaged Send marker identifies its file`() {
+        assertTrue(sent.mkdirs())
+        val marker = sent.resolve("1-5.json")
+        val fields = """"questionId":1,"heightPt":800.0,"timestamp":5"""
+        for (text in listOf("{", """{$fields,"kind":"other"}""", """{$fields,"kind":"stuck","confidence":75}""")) {
+            marker.writeText(text)
+            val failure = assertThrows(InkFileDamaged::class.java) { pad.sentChoice(1, 5) }
+            assertEquals(marker.name, failure.fileName)
+        }
+        marker.writeBytes(byteArrayOf(-1))
+        val invalidUtf8 = assertThrows(InkFileDamaged::class.java) { pad.sentChoice(1, 5) }
+        assertEquals(marker.name, invalidUtf8.fileName)
+    }
+
+    @Test
+    fun `Part 1 marker reads as Done without Confidence`() {
+        assertTrue(sent.mkdirs())
+        sent.resolve("2-123.json").writeText("""{"questionId":2,"heightPt":2400.0,"timestamp":123}""")
+        assertEquals(ScratchSend.SKIP, pad.sentChoice(2, 123))
+    }
+
+    @Test
+    fun `Done records the chosen Confidence and Stuck omits it`() {
+        val choices = listOf(ScratchSend.GUESS, ScratchSend.UNSURE, ScratchSend.FAIRLY_SURE, ScratchSend.SURE)
+        for ((choice, percent) in choices.zip(listOf(25, 50, 75, 100))) {
+            val timestamp = 1000L + percent
+            pad.send(first, timestamp, choice)
+            val expected =
+                """{"questionId":1,"heightPt":800.0,"timestamp":$timestamp,"kind":"done","confidence":$percent}"""
+            val actual = sent.resolve("1-$timestamp.json").readText()
+            assertEquals(choice, pad.sentChoice(1, timestamp))
+            assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(actual))
+        }
+        pad.send(first, 101, ScratchSend.STUCK)
+        assertEquals(ScratchSend.STUCK, pad.sentChoice(1, 101))
+        assertEquals(
+            Json.parseToJsonElement("""{"questionId":1,"heightPt":800.0,"timestamp":101,"kind":"stuck"}"""),
+            Json.parseToJsonElement(sent.resolve("1-101.json").readText()),
+        )
+    }
+
+    @Test
     fun `two Questions reopen in order with the last stroke three screens down`() {
         assertTrue(pad.questions().isEmpty())
         assertFalse(folder.exists())
@@ -59,7 +101,7 @@ class ScratchStoreTest {
         val marker = sent.listFiles()!!.single()
         assertEquals("2-123.json", marker.name)
         assertEquals(
-            Json.parseToJsonElement("""{"questionId":2,"heightPt":2400.0,"timestamp":123}"""),
+            Json.parseToJsonElement("""{"questionId":2,"heightPt":2400.0,"timestamp":123,"kind":"done"}"""),
             Json.parseToJsonElement(marker.readText()),
         )
         assertThrows(IOException::class.java) { pad.send(second, 123) }

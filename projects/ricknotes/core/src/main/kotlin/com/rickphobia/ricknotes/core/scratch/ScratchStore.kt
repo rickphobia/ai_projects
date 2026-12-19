@@ -1,11 +1,13 @@
 package com.rickphobia.ricknotes.core.scratch
 
+import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
 import com.rickphobia.ricknotes.core.session.VersionStore
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
 import com.rickphobia.ricknotes.core.session.writeSafely
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -54,30 +56,53 @@ class ScratchStore(
     fun send(
         question: Question,
         nowMs: Long,
+        choice: ScratchSend = ScratchSend.SKIP,
     ) {
         save(question, nowMs)
+        val marker = markerFile(question.id, nowMs)
+        Files.createDirectories(marker.parent)
+        if (!Files.notExists(marker, NOFOLLOW_LINKS)) throw FileAlreadyExistsException(marker.fileName.toString())
+        val record = SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence)
+        refuseLink(temporaryFileFor(marker))
+        writeSafely(marker, markerJson.encodeToString(record).encodeToByteArray())
+    }
+
+    /** Part 1 markers have neither kind nor Confidence, equivalent to Done then Skip. */
+    fun sentChoice(
+        questionId: Int,
+        timestamp: Long,
+    ): ScratchSend {
+        checkDocument()
+        val file = markerFile(questionId, timestamp)
+        try {
+            val data = markerJson.decodeFromString<SendMarker>(readText(file))
+            require(data.questionId == questionId && data.timestamp == timestamp) { "Mismatched Send marker" }
+            val choice = ScratchSend.entries.singleOrNull { it.kind == data.kind && it.confidence == data.confidence }
+            return requireNotNull(choice) { "Invalid kind or Confidence" }
+        } catch (e: CharacterCodingException) {
+            throw InkFileDamaged(file.fileName.toString(), "invalid UTF-8 in Send marker", e)
+        } catch (e: IllegalArgumentException) {
+            throw InkFileDamaged(file.fileName.toString(), "invalid Send marker", e)
+        }
+    }
+
+    private fun markerFile(
+        questionId: Int,
+        timestamp: Long,
+    ): Path {
         val sent = folder.resolve("sent")
         refuseLink(sent)
-        Files.createDirectories(sent)
-        val marker = sent.resolve("${question.id}-$nowMs.json")
-        if (!Files.notExists(marker, NOFOLLOW_LINKS)) throw FileAlreadyExistsException(marker.fileName.toString())
-        val record =
-            buildJsonObject {
-                put("questionId", question.id)
-                put("heightPt", question.heightPt)
-                put("timestamp", nowMs)
-            }
-        refuseLink(temporaryFileFor(marker))
-        writeSafely(marker, record.toString().encodeToByteArray())
+        return sent.resolve("$questionId-$timestamp.json")
     }
 
     private fun read(
         id: Int,
         file: Path,
-    ): Question {
-        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a Question file")
-        val text = Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
-        return decodeQuestion(id, text, file.fileName.toString())
+    ): Question = decodeQuestion(id, readText(file), file.fileName.toString())
+
+    private fun readText(file: Path): String {
+        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a regular file: ${file.fileName}")
+        return Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
     }
 
     private fun checkDocument() {
@@ -96,3 +121,18 @@ class ScratchStore(
         fun isPadName(name: String): Boolean = name.endsWith(".pdf$SUFFIX", ignoreCase = true)
     }
 }
+
+@Serializable
+private data class SendMarker(
+    val questionId: Int,
+    val heightPt: Float,
+    val timestamp: Long,
+    val kind: String = "done",
+    val confidence: Int? = null,
+)
+
+private val markerJson =
+    Json {
+        encodeDefaults = true
+        explicitNulls = false
+    }

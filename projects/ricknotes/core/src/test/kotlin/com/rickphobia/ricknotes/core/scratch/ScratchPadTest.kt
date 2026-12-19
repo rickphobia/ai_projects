@@ -34,6 +34,43 @@ class ScratchPadTest {
     ) = Stroke(StrokeId(id), PageId.ofPdfPage(0), Tool.PEN, colour, 2f, 1L, listOf(StrokePoint(10f, y, 0.5f, 0)))
 
     @Test
+    fun `a queued fold save and a send preserve ink written after the tap`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.add(id, stroke("working", 20f))
+        clock.schedule(0, pad::saveNow)
+        val atTap = pad.question(id)
+        val sent = mutableListOf<Question>()
+        pad.send(id, ScratchSend.FAIRLY_SURE) { result ->
+            result.getOrThrow()
+            sent.add(ScratchStore(pdf).questions().single())
+        }
+        pad.add(id, stroke("next", 50f))
+        clock.advance(ScratchPad.SAVE_DELAY_MS)
+        assertEquals(listOf(atTap), sent)
+        assertEquals(pad.question(id), open().question(id))
+    }
+
+    @Test
+    fun `failed send reports the write failure and an automatic save retry never sends`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.saveNow()
+        val blocked = folder.resolve(".$id.json.tmp")
+        assertTrue(blocked.mkdir())
+        pad.add(id, stroke("working", 20f))
+        val results = mutableListOf<Result<Unit>>()
+        pad.send(id, ScratchSend.STUCK) { results.add(it) }
+        clock.advance(0)
+        assertTrue(results.single().exceptionOrNull() is java.io.IOException)
+        assertFalse(folder.resolve("sent").exists())
+        assertTrue(blocked.delete())
+        clock.advance(ScratchPad.SAVE_DELAY_MS)
+        assertEquals(listOf(pad.question(id)), ScratchStore(pdf).questions())
+        assertFalse(folder.resolve("sent").exists())
+    }
+
+    @Test
     fun `new Questions are numbered on from the highest and start one A4 page tall`() {
         ScratchStore(pdf).save(Question(4, 900f, emptyList()), 1)
         val pad = open()
