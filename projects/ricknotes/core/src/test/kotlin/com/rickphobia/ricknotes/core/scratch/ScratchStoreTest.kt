@@ -45,6 +45,9 @@ class ScratchStoreTest {
             val failure = assertThrows(InkFileDamaged::class.java) { pad.sentChoice(1, 5) }
             assertEquals(marker.name, failure.fileName)
         }
+        marker.writeBytes(byteArrayOf(-1))
+        val invalidUtf8 = assertThrows(InkFileDamaged::class.java) { pad.sentChoice(1, 5) }
+        assertEquals(marker.name, invalidUtf8.fileName)
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.rickphobia.ricknotes.core.session.writeSafely
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -73,13 +74,13 @@ class ScratchStore(
     ): ScratchSend {
         checkDocument()
         val file = markerFile(questionId, timestamp)
-        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a Send marker")
-        val text = Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
         try {
-            val data = markerJson.decodeFromString<SendMarker>(text)
+            val data = markerJson.decodeFromString<SendMarker>(readText(file))
             require(data.questionId == questionId && data.timestamp == timestamp) { "Mismatched Send marker" }
             val choice = ScratchSend.entries.singleOrNull { it.kind == data.kind && it.confidence == data.confidence }
             return requireNotNull(choice) { "Invalid kind or Confidence" }
+        } catch (e: CharacterCodingException) {
+            throw InkFileDamaged(file.fileName.toString(), "invalid UTF-8 in Send marker", e)
         } catch (e: IllegalArgumentException) {
             throw InkFileDamaged(file.fileName.toString(), "invalid Send marker", e)
         }
@@ -97,10 +98,11 @@ class ScratchStore(
     private fun read(
         id: Int,
         file: Path,
-    ): Question {
-        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a Question file")
-        val text = Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
-        return decodeQuestion(id, text, file.fileName.toString())
+    ): Question = decodeQuestion(id, readText(file), file.fileName.toString())
+
+    private fun readText(file: Path): String {
+        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a regular file: ${file.fileName}")
+        return Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
     }
 
     private fun checkDocument() {
