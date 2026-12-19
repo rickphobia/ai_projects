@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -82,7 +83,13 @@ private class QuestionView(
     private val meshes = mutableMapOf<StrokeId, InkStroke?>()
     private var strokes = emptyList<Stroke>()
     private val scale get() = width.toFloat() / Paper.WIDTH_PT
-    private val offsetPt get() = offsets[number] ?: 0f
+    private var offsetPt: Float
+        get() = offsets[number] ?: 0f
+        set(value) {
+            val limit = (pad.question(number).heightPt - height / scale).coerceAtLeast(0f)
+            offsets[number] = value.coerceIn(0f, limit)
+            invalidate()
+        }
     private var origin: TouchEvent? = null
     private var active: PenMode = PenMode.Lasso
     private val points = mutableListOf<StrokePoint>()
@@ -91,6 +98,12 @@ private class QuestionView(
 
     init {
         setBackgroundColor(Color.WHITE)
+        val wheelFactor = ViewConfiguration.get(context).scaledVerticalScrollFactor
+        setOnGenericMotionListener { _, event ->
+            if (event.action != MotionEvent.ACTION_SCROLL) return@setOnGenericMotionListener false
+            offsetPt -= event.getAxisValue(MotionEvent.AXIS_VSCROLL) * wheelFactor / scale
+            true
+        }
         addView(wet)
         wet.eagerInit()
         wet.addFinishedStrokesListener(
@@ -185,11 +198,7 @@ private class QuestionView(
         val dy = pointer.y - start.y
         when (action) {
             is TouchAction.Scroll -> {
-                if (abs(dy) > abs(dx)) {
-                    val limit = (pad.question(number).heightPt - height / scale).coerceAtLeast(0f)
-                    offsets[number] = (offsetPt - action.dy / scale).coerceIn(0f, limit)
-                    invalidate()
-                }
+                if (abs(dy) > abs(dx)) offsetPt -= action.dy / scale
             }
 
             TouchAction.ScrollEnd -> {

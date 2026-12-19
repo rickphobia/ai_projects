@@ -4,14 +4,14 @@
 
 **Blocked by:** 55
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-viewer
 
 **Effort:** low
 
-- [ ] The key map (key, panel open, text focus → action) is unit-tested like `KeyShortcuts`: 1–4 Done 100/75/50/25, 5 Stuck, nothing with the panel closed or a text box focused, one send per press
-- [ ] The mouse wheel scrolls the Document and the scratch page
-- [ ] On the emulator: key 2 leaves a Done 75% marker; typing a digit in a rename box sends nothing; `adb` scroll events move the pages
+- [x] The key map (key, panel open, text focus → action) is unit-tested like `KeyShortcuts`: 1–4 Done 100/75/50/25, 5 Stuck, nothing with the panel closed or a text box focused, one send per press
+- [x] The mouse wheel scrolls the Document and the scratch page
+- [x] On the emulator: key 2 leaves a Done 75% marker; typing a digit in a rename box sends nothing; `adb` scroll events move the pages
 
 **Owner steps:** the on-tablet check with the keyboard and mouse (in the PR body).

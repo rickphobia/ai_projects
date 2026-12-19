@@ -100,9 +100,9 @@ internal fun PageList(document: OpenDocument) {
     var settled by remember { mutableStateOf<SettledView?>(null) }
     val strokeRenderer = remember { CanvasStrokeRenderer.create() }
 
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds(),
-    ) {
+    val background = MaterialTheme.colorScheme.surfaceVariant
+    val viewport = Modifier.fillMaxSize().background(background).clipToBounds()
+    BoxWithConstraints(modifier = viewport.mouseWheel(listState::dispatchRawDelta)) {
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val pageWidthPx = zoomedListWidth(screen, view.value) - gapPx * 2

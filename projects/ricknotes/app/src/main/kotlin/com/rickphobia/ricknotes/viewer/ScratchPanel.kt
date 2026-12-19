@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
@@ -105,7 +106,12 @@ internal class ScratchPanel(
     @Composable
     fun Beside(document: OpenDocument) {
         val current = held
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        val context = LocalContext.current.applicationContext
+        val keys =
+            Modifier.scratchKeys(expanded && current != null) { choice ->
+                current?.let { sendQuestion(context, it.pad, selected, choice) }
+            }
+        Row(Modifier.fillMaxSize().then(keys), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { PageList(document) }
             if (expanded) {
                 Column(Modifier.weight(1f)) {
