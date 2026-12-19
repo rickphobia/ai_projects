@@ -27,6 +27,7 @@
   <string name="new_folder_in">New folder in %1$s</string>
   <string name="create">Create</string>
   <string name="new_notebook">New Notebook</string>
+  <string name="add_notebook">+ Notebook</string>
   <string name="new_notebook_in">New Notebook in %1$s</string>
   <string name="notebook_made">Notebook made: name it</string>
   <string name="open">Open</string>

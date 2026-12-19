@@ -28,6 +28,8 @@ import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.files.PdfEntry
+import com.rickphobia.ricknotes.home.LocalNewNotebook
+import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.logging.AppLog
@@ -199,6 +201,7 @@ private fun DocumentTopBar(
         BackButton(navigation.onBack)
         TreeButton(navigation.toggleTree)
         SplitButton(navigation.split)
+        NotebookButton(LocalNewNotebook.current)
         Spacer(modifier = Modifier.weight(1f))
         tools()
     }
