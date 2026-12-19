@@ -121,8 +121,11 @@ class ScratchPadTest {
         // A folder where the temporary file goes makes the write fail.
         assertTrue(folder.resolve(".$id.json.tmp").mkdir())
         pad.add(id, stroke("a", 10f))
+        var closed = 0
+        pad.whenSaved { closed++ }
         pad.saveNow()
         assertEquals(SaveStatus.FAILED, pad.status)
+        assertEquals(0, closed)
         val store = ScratchStore(pdf)
 
         fun savedStrokes() = store.questions().single().strokes
@@ -131,6 +134,9 @@ class ScratchPadTest {
         clock.advance(ScratchPad.RETRY_DELAY_MS)
         assertEquals(SaveStatus.SAVED, pad.status)
         assertEquals(1, savedStrokes().size)
+        assertEquals(1, closed)
+        pad.saveNow()
+        assertEquals(1, closed)
     }
 
     @Test

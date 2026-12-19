@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,17 +36,14 @@ import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.toolbar.ToolIcon
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import java.io.File
 import java.nio.file.Path
 
 internal class OpenPad(
     path: Path,
-    clock: Clock,
+    val clock: Clock,
 ) {
     val status = SaveStatusState("${path.fileName}.scratch")
     val pad = ScratchPad.open(path, clock, status)
@@ -80,14 +76,7 @@ internal class ScratchPanel(
 
     // Tree edits consult the Document session. Keep its hold through a failed scratch save,
     // even after the last Tab goes away, so a retry never writes to a renamed Document's old path.
-    fun closeWhenSaved(close: () -> Unit) {
-        val status = held?.status?.current
-        if (status == null || status.value == SaveStatus.SAVED) return close()
-        CoroutineScope(Dispatchers.Main.immediate).launch {
-            snapshotFlow { status.value }.first { it == SaveStatus.SAVED }
-            close()
-        }
-    }
+    fun closeWhenSaved(close: () -> Unit) = held?.pad?.whenSaved(close) ?: close()
 
     @Suppress("TooGenericExceptionCaught") // A damaged Question or storage failure must leave the Document usable.
     private suspend fun load(path: Path) {

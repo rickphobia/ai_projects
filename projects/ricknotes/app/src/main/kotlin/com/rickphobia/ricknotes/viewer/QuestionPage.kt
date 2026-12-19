@@ -174,6 +174,8 @@ private class QuestionView(
     ) {
         if (action == TouchAction.ScrollStart) origin = pointer
         val start = origin ?: return
+        // A second finger or a rejected palm cannot finish or cancel the first finger's swipe.
+        if (pointer.pointerId != start.pointerId) return
         // Count travel right through lift, including a fast swipe's last unbatched sample.
         val dx = pointer.x - start.x
         val dy = pointer.y - start.y
@@ -235,7 +237,7 @@ private class QuestionView(
         if (tool != null) {
             wet.finishStroke(event, pointer)
             val id = StrokeId(UUID.randomUUID().toString())
-            val now = System.currentTimeMillis()
+            val now = current.clock.nowMs()
             val stroke = Stroke(id, PAGE, tool.tool, tool.colourArgb, tool.widthPt, now, points.toList())
             pad.add(number, stroke)
         } else if (erased.isNotEmpty()) {

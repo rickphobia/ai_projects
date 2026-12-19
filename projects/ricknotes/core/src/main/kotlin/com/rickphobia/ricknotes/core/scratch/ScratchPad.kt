@@ -25,16 +25,29 @@ class ScratchPad private constructor(
     store: ScratchStore,
     private val saves: ScratchSaves,
 ) : SavingSession by saves {
-    private class OpenQuestion(
+    private inner class OpenQuestion(
         var question: Question,
     ) {
         val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
+
+        fun edit(
+            height: Float = question.heightPt,
+            change: (InkHistory) -> Boolean,
+        ): Boolean {
+            if (!change(history)) return false
+            question = Question(question.id, height, history.strokes)
+            saves.changed(question)
+            return true
+        }
     }
 
     private val open = store.questions().associateTo(sortedMapOf()) { it.id to OpenQuestion(it) }
     val ids: List<Int> get() = open.keys.toList()
 
     fun question(id: Int): Question = open.getValue(id).question
+
+    /** Release the Document now if clean, otherwise on the save thread after a successful write. */
+    fun whenSaved(close: () -> Unit) = saves.whenSaved(close)
 
     fun newQuestion(): Int {
         val id = (open.keys.lastOrNull() ?: 0) + 1
@@ -50,17 +63,17 @@ class ScratchPad private constructor(
     ) {
         require(stroke.pageId == PageId.ofPdfPage(0))
         val height = grownHeight(question(id).heightPt, stroke.points.maxOf { it.y })
-        edit(id, height) { it.add(stroke) }
+        open.getValue(id).edit(height) { it.add(stroke) }
     }
 
     fun erase(
         id: Int,
         strokeIds: Set<StrokeId>,
-    ) = edit(id) { it.erase(strokeIds) }
+    ) = open.getValue(id).edit { it.erase(strokeIds) }
 
-    fun undo(id: Int) = edit(id) { it.undo() }
+    fun undo(id: Int) = open.getValue(id).edit { it.undo() }
 
-    fun redo(id: Int) = edit(id) { it.redo() }
+    fun redo(id: Int) = open.getValue(id).edit { it.redo() }
 
     fun canUndo(id: Int) = open.getValue(id).history.canUndo
 
@@ -73,19 +86,7 @@ class ScratchPad private constructor(
     ): Boolean {
         val current = question(id).heightPt
         val height = grownHeight(current, yPt)
-        return height > current && edit(id, height) { true }
-    }
-
-    private fun edit(
-        id: Int,
-        height: Float = question(id).heightPt,
-        change: (InkHistory) -> Boolean,
-    ): Boolean {
-        val entry = open.getValue(id)
-        if (!change(entry.history)) return false
-        entry.question = Question(id, height, entry.history.strokes)
-        saves.changed(entry.question)
-        return true
+        return height > current && open.getValue(id).edit(height) { true }
     }
 
     companion object {
@@ -122,6 +123,7 @@ private class ScratchSaves(
     private val listener: SaveListener,
 ) : SavingSession {
     private val unsaved = mutableMapOf<Int, Question>()
+    private val waiting = mutableListOf<() -> Unit>()
     private var pending: Scheduled? = null
 
     @Volatile
@@ -145,6 +147,16 @@ private class ScratchSaves(
         pending = clock.schedule(delay, ::saveNow)
     }
 
+    fun whenSaved(close: () -> Unit) {
+        synchronized(unsaved) {
+            if (unsaved.isNotEmpty()) {
+                waiting.add(close)
+                return
+            }
+        }
+        close()
+    }
+
     // Serialize writers. Remove only the exact snapshot saved, preserving edits made during IO.
     @Synchronized
     @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
@@ -160,22 +172,17 @@ private class ScratchSaves(
                 listener.saveFailed(InkSaveFailed("${store.folder.fileName}/${question.id}.json", e))
             }
         }
-        synchronized(unsaved) {
-            status =
-                when {
-                    unsaved.isEmpty() -> {
-                        SaveStatus.SAVED
-                    }
-
-                    batch.any { unsaved[it.id] === it } -> {
-                        schedule(ScratchPad.RETRY_DELAY_MS)
-                        SaveStatus.FAILED
-                    }
-
-                    else -> {
-                        SaveStatus.PENDING
-                    }
+        val ready =
+            synchronized(unsaved) {
+                if (unsaved.isNotEmpty()) {
+                    val failed = batch.any { unsaved[it.id] === it }
+                    if (failed) schedule(ScratchPad.RETRY_DELAY_MS)
+                    status = if (failed) SaveStatus.FAILED else SaveStatus.PENDING
+                    return
                 }
-        }
+                status = SaveStatus.SAVED
+                waiting.toList().also { waiting.clear() }
+            }
+        ready.forEach { it() }
     }
 }
