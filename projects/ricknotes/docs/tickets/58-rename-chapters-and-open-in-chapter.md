@@ -4,13 +4,13 @@
 
 **Blocked by:** 57
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-ink, app-viewer
 
 **Effort:** low
 
-- [ ] Rename is saved in the Ink file and undoable (tested)
-- [ ] Finding the Chapter for a page ID is tested, including Inserted pages and a removed first page
-- [ ] Page jump, Red ink rows and Entries open the right Chapter
-- [ ] On the emulator: rename a Chapter; a Red mark in Chapter 3 opened from the Red ink list lands in Chapter 3
+- [x] Rename is saved in the Ink file and undoable (tested)
+- [x] Finding the Chapter for a page ID is tested, including Inserted pages and a removed first page
+- [x] Page jump, Red ink rows and Entries open the right Chapter
+- [x] On the emulator: rename a Chapter; a Red mark in Chapter 3 opened from the Red ink list lands in Chapter 3

@@ -158,7 +158,7 @@ internal fun PageColumn(
         TouchLayer(document, listView)
         LassoMenu(ink, listView::placements, lassoActions(ink, document.revisionLog))
         RevisionLogNoteBar(document.revisionLog, Modifier.align(Alignment.BottomCenter).padding(16.dp))
-        PageControls(ink, pages, current, listState, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        PageControls(document, pages, current, listState, Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 }
 

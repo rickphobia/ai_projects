@@ -123,10 +123,7 @@ internal class DocumentInk private constructor(
         changed()
     }
 
-    /**
-     * Hides these red strokes as not a mistake, for good; not an undo step. Every Tab of the
-     * Document counts its Red marks again.
-     */
+    /** Permanently hides red strokes and recounts Red marks in every Tab. */
     fun hideNotMistakes(ids: Set<StrokeId>) {
         session.hideNotMistakes(ids)
         AppLog.i("Not a mistake: ${ids.size} strokes hidden")
@@ -159,10 +156,7 @@ internal class DocumentInk private constructor(
         if (session.deletePicture(id)) followSession() else AppLog.w("delete of Picture ${id.value}, which isn't here")
     }
 
-    /**
-     * Copies [image] into the Document's `.assets` folder and places it on [pageId] at [frame], as
-     * one undo step. The copy runs off the main thread.
-     *
+    /** Copies [image] off the main thread and places it in one undo step.
      * @throws com.rickphobia.ricknotes.core.session.PictureNotPlaced if the image can't be copied.
      */
     suspend fun place(
@@ -190,6 +184,13 @@ internal class DocumentInk private constructor(
         session.addChapter()
         AppLog.i("added Chapter ${session.chapters.size} to ${pdf.name}")
         followSession()
+    }
+
+    fun renameChapter(
+        firstPage: PageId,
+        name: String,
+    ) {
+        if (session.renameChapter(firstPage, name)) followSession()
     }
 
     fun addNotebookPage(firstPage: PageId): InkPage = session.addNotebookPage(firstPage).also { followSession() }
@@ -282,8 +283,7 @@ internal class DocumentInk private constructor(
         changes.intValue++
     }
 
-    // Matches the drawn strokes and Pictures to the session's, keeping the meshes already built of
-    // strokes that haven't moved.
+    // Keep meshes for strokes that haven't moved when following the session.
     private fun redraw() {
         val built = strokes.associateBy { it.stroke.id }
         val now =

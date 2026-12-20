@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.core.layout.renamed
@@ -49,6 +50,7 @@ import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
 import com.rickphobia.ricknotes.viewer.ReadingPositions
+import kotlinx.coroutines.launch
 import java.io.File
 
 /** Where the app keeps what it remembers: its settings, and where each Document was left. */
@@ -169,13 +171,16 @@ private fun RevisionLogRoute(
     storage: AppStorage<*>,
     go: (Screen) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     RevisionLogScreen(
         courseFolder = File(route.studyFolder, route.courseFolder),
         onOpenDocument = { entry ->
             val pdf = entryDocument(entry, route.studyFolder)
             if (pdf != null) {
-                openAtPage(storage, pdf, entry.source.pageNumber)
-                go(Screen.Document(route.studyFolder, backTo = route))
+                scope.launch {
+                    openAtPage(storage, pdf, entry.source)
+                    go(Screen.Document(route.studyFolder, backTo = route))
+                }
             }
             pdf != null
         },
@@ -188,13 +193,10 @@ private fun entryDocument(
     entry: Entry,
     studyFolder: String,
 ): PdfEntry? {
-    val path = entry.source.documentPath
-    val file = File(studyFolder, path)
-    if (!file.isFile) {
-        AppLog.w("Open in Document: ${file.name} not found")
-        return null
-    }
-    return PdfEntry(file.path, path.substringBeforeLast('/', ""), file.name)
+    val pdf = pdfAt(studyFolder, entry.source.documentPath)
+    if (File(pdf.path).isFile) return pdf
+    AppLog.w("Open in Document: ${pdf.name} not found")
+    return null
 }
 
 /** The Settings screen of [route], editing [favouritePens] and [fingerGestures] in place. */

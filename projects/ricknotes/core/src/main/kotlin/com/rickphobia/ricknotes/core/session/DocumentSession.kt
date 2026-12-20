@@ -74,16 +74,10 @@ class DocumentSession private constructor(
         ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }
     private val lock = saving.lock
 
-    /**
-     * The file name of the sync app's Conflict copy of the Ink file, which must be resolved with
-     * [keepMine] or [keepTheOther] before anything is written, or null if there is none.
-     */
+    /** Pending Conflict copy to resolve with [keepMine] or [keepTheOther] before writing, if any. */
     val conflictCopy: String? get() = synchronized(lock) { pendingConflicts.firstOrNull()?.fileName?.toString() }
 
-    /**
-     * True when nothing may be drawn: the Ink file couldn't be read (it is then never saved), or it
-     * has a [conflictCopy] still to resolve.
-     */
+    /** Nothing may be drawn while the Ink file is unreadable or a Conflict copy is pending. */
     val readOnly: Boolean get() = unreadable || conflictCopy != null
 
     /** The background printed into this Document's pages if the app made it as a Notebook, else null. */
@@ -133,10 +127,7 @@ class DocumentSession private constructor(
         edit { history.erase(ids) }
     }
 
-    /**
-     * Moves the strokes with these IDs by [offset], as one undo step: a Lasso drag. IDs of strokes
-     * that aren't here are ignored; returns false, with no undo step, if nothing moved.
-     */
+    /** One Lasso drag, ignoring absent IDs. Returns false without an undo step if nothing moved. */
     fun moveStrokes(
         ids: Set<StrokeId>,
         offset: PageOffset,
@@ -169,10 +160,8 @@ class DocumentSession private constructor(
         return picture
     }
 
-    /**
-     * Moves or resizes the Picture [id] to [frame], as one undo step. The caller keeps it on its page
-     * and its shape (see `resizedPicture`). Returns false, with no undo step, if it isn't here or is
-     * there already.
+    /** Moves or resizes [id] as one step. The caller keeps its page and shape (see `resizedPicture`).
+     * Returns false without an undo step if the Picture is absent or already at [frame].
      */
     fun reframePicture(
         id: PictureId,
@@ -182,10 +171,7 @@ class DocumentSession private constructor(
         return edit { history.reframe(id, frame) }
     }
 
-    /**
-     * Takes the Picture [id] off its page, as one undo step; false if it isn't here. Its image stays
-     * in `.assets`, so undo works and Versions still point at a real file.
-     */
+    /** Removes [id] if present, keeping its image in `.assets` for undo and Versions. */
     fun deletePicture(id: PictureId): Boolean {
         checkWritable()
         return edit { history.delete(id) }
@@ -193,6 +179,15 @@ class DocumentSession private constructor(
 
     /** The Notebook runs in page order, including the implicit first Chapter. Empty for a lecture PDF. */
     val chapters: List<Chapter> get() = synchronized(lock) { history.chapters.toList() }
+
+    /** Names the Chapter starting at [firstPage]. Unchanged names do not add an undo step. */
+    fun renameChapter(
+        firstPage: PageId,
+        name: String,
+    ): Boolean {
+        checkWritable()
+        return edit { history.renameChapter(firstPage, name.trim()) }
+    }
 
     private fun notebookPaper() = checkNotNull(notebook) { "${store.pdf.fileName} is not a Notebook" }
 
@@ -202,10 +197,7 @@ class DocumentSession private constructor(
     /** Appends a Chapter and its first page to the Notebook in one undo step. */
     fun addChapter(): InkPage = insert(notebookPaper()) { history.addChapter(it) }
 
-    /**
-     * Adds an Inserted page with [background] right after the page [after], as one undo step. It
-     * lives only in the Ink file; the PDF is never changed.
-     */
+    /** Inserts a page after [after] in one undo step. Only the Ink file changes. */
     fun insertPageAfter(
         after: PageId,
         background: PageBackground,
@@ -300,8 +292,7 @@ class DocumentSession private constructor(
     /** Saves any changes now, for when the app goes to the background or the Document closes. */
     override fun saveNow() = saving.saveNow()
 
-    // What a session starts from: its ink, and the Ink file as read, or null when it couldn't be
-    // read and so is never written.
+    // Unreadable ink has no seen file and is never overwritten.
     private class Opened(
         val ink: InkFile,
         val seen: SeenFile?,
@@ -311,6 +302,15 @@ class DocumentSession private constructor(
         const val SAVE_DELAY_MS = AutoSave.SAVE_DELAY_MS
         const val RETRY_DELAY_MS = AutoSave.RETRY_DELAY_MS
         const val VERSION_INTERVAL_MS = AutoSave.VERSION_INTERVAL_MS
+
+        /** Resolve an Entry before opening its Tab, without starting a session or taking a Version. */
+        fun savedPageIndex(
+            pdf: Path,
+            page: PageId,
+        ): Int? {
+            val ink = load(InkFileStore(pdf)).second ?: return null
+            return ink.pages.indexOfFirst { it.id == page }.takeIf { it >= 0 }
+        }
 
         // An Inserted page's ID is this and a random UUID, so it never clashes with `pdf-<number>`.
         private const val INSERTED_PAGE_PREFIX = "inserted-"

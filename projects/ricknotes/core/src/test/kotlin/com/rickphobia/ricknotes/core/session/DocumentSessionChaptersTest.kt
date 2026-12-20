@@ -29,6 +29,47 @@ class DocumentSessionChaptersTest {
     }
 
     @Test
+    fun `an Entry still locates its saved page after earlier Chapters grow`() {
+        val session = notebook()
+        val second = session.addChapter()
+        val marked = session.addChapter()
+        session.addNotebookPage(second.id)
+        session.saveNow()
+        assertEquals(3, DocumentSession.savedPageIndex(pdf, marked.id))
+    }
+
+    @Test
+    fun `page IDs find their Chapter even after its first page is removed`() {
+        val session = notebook()
+        val start = session.addChapter()
+        val inserted = session.addNotebookPage(start.id)
+        val third = session.addChapter()
+
+        fun locate() = ChapterIndex(session.pages.map { it.id }, session.chapters)
+
+        assertEquals(1, locate().chapterFor(inserted.id))
+        assertTrue(session.removePage(start.id))
+        val changed = locate()
+        assertEquals(null, changed.chapterFor(start.id))
+        assertEquals(0, changed.chapterFor(first.id))
+        assertEquals(1, changed.chapterFor(inserted.id))
+        assertEquals(2, changed.chapterFor(third.id))
+    }
+
+    @Test
+    fun `renaming a Chapter saves its name and takes one undo step`() {
+        val session = notebook()
+        val second = session.addChapter()
+        assertTrue(session.renameChapter(second.id, "Circuits"))
+        assertFalse(session.renameChapter(second.id, "Circuits"))
+        assertTrue(session.undo())
+        assertEquals("Chapter 2", session.chapters.last().name)
+        assertTrue(session.redo())
+        session.saveNow()
+        assertEquals(Chapter("Circuits", second.id), open().chapters.last())
+    }
+
+    @Test
     fun `an older Notebook gains its second Chapter and matching paper as one saved undo step`() {
         val session = notebook()
         val one = Chapter("Chapter 1", first.id)

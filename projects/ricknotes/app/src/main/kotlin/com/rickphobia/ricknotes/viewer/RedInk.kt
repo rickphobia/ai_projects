@@ -3,7 +3,6 @@ package com.rickphobia.ricknotes.viewer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,9 +50,8 @@ internal class RedInk(
     var jumpedTo by mutableStateOf<RedMark?>(null)
         private set
 
-    /** Counts jumps, so picking the same Red mark again scrolls to it again. */
-    var jumps by mutableIntStateOf(0)
-        private set
+    // Consume the scroll once, but keep the outline when returning with the Chapter arrows.
+    var pendingJump by mutableStateOf<RedMark?>(null)
 
     // True when the Course folder's Revision log is open read-only, so nothing can be logged.
     private var logReadOnly by mutableStateOf(false)
@@ -69,7 +67,7 @@ internal class RedInk(
 
     fun jumpTo(mark: RedMark) {
         jumpedTo = mark
-        jumps++
+        pendingJump = mark
     }
 
     /** Not a mistake: hides [mark] for good, and drops it from the list at once. */
@@ -94,6 +92,7 @@ internal class RedInk(
 
     /** Lets go of the outline, when the ink changes under it. */
     fun forgetJump() {
+        pendingJump = null
         jumpedTo = null
     }
 
