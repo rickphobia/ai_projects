@@ -58,11 +58,19 @@ Each one runs as `claude --bg` with Opus 5.5 in auto permission mode, at the tic
 
 **Stopping them after merge.** A finished session stays idle until it exits, holding 200–400 MB of RAM. `scripts/stop-merged.sh [<name>] [--dry-run]` stops every background ticket session whose PR is merged (it leaves a session that is still working, or whose ticket has another open PR). Its conversation is kept: `claude attach <id>` reopens it. When you tell a local session a PR is merged, it runs this for you, before anything else. If `scripts/stop-merged.sh` is missing, the repo root is behind `origin/main` (it doesn't pull by itself): fast-forward it with `git fetch origin main && git merge --ff-only origin/main`, then run the script. A stale root also means new sessions read an old `AGENTS.md`. Anything you miss is caught by `claude-reaper` after 2 h idle.
 
-**Doing it without being told.** On the home server, check that `python3 -I -c 'import yaml'` works (PyYAML), then run `scripts/after-merge.sh install` once. Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name enables both ticket starts and auto-merge by default, including for future projects.
+**Doing it without being told.** On the home server, check that `python3 -I -c 'import yaml'` works (PyYAML). Keep RickNotes off until the owner enables it after AI-59, AI-58 and RickNotes tickets 55–60. **Before install**, run both opt-outs from the updated checkout. Move the reviewed tag as described below before installing.
+
+```bash
+scripts/after-merge.sh off ricknotes
+scripts/after-merge.sh automerge off ricknotes
+scripts/after-merge.sh install
+```
+
+Installation prints which projects will start tickets and which will merge before enabling the timer and starting its first pass. Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name enables both ticket starts and auto-merge by default, including for future projects.
 
 Each pass runs `auto-merge.sh` and `fix-conflicts.sh` for projects with merging enabled, stops merged sessions for every project, then runs `next-tickets.sh <project> --yes` where starts are enabled. Newly unblocked tickets can start in that same pass, within the session limits above. A branch without a running session stays paused. Each session costs tokens.
 
-The two switches are independent. Run `scripts/after-merge.sh status` to see both settings and their reasons for every project. Overrides persist in the timer's state folder across installs. Uninstalling removes that folder.
+The two switches are independent. Run `scripts/after-merge.sh status` to see both settings and their reasons for every project. Overrides persist in the timer's state folder across installs. `uninstall` removes the timer, installed scripts and explicit opt-ins. Both opt-outs survive a reinstall. Use `uninstall --purge` to remove them too.
 
 | Command after `scripts/after-merge.sh` | Effect |
 |---|---|

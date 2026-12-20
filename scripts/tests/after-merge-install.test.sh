@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Run the installed copy with the environment from its unit, a local origin and fake systemd.
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export HOME="$work/home" AFTER_MERGE_STATE="$work/custom-state" PATH="$work/bin:$PATH"
+unset AFTER_MERGE_REPO
+mkdir -p "$work/bin" "$work/repo"/{.github/workflows,projects/{ricknotes,active},scripts}
+cp scripts/{after-merge,auto-merge}.sh "$work/repo/scripts/"
+cd "$work/repo"
+touch projects/{ricknotes,active}/README.md
+echo 'jobs: {ricknotes: {}, active: {}}' >.github/workflows/ci.yml
+git init -q -b main
+git add .
+git -c user.name=t -c user.email=t@t commit -qm seed
+git remote add origin "$work/repo"
+for stub in auto-merge fix-conflicts stop-merged next-tickets pr-alerts; do
+  # shellcheck disable=SC2016
+  printf '#!/usr/bin/env bash\necho "%s $*"\n' "$stub" >"$work/bin/$stub.sh"
+done
+grep '^# after-merge:' scripts/auto-merge.sh >>"$work/bin/auto-merge.sh"
+cat >"$work/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+echo "systemctl $*"
+if [[ $2 == start ]]; then
+  unit="$HOME/.config/systemd/user/$4"
+  unset AFTER_MERGE_STATE
+  while read -r line; do
+    case $line in
+      Environment=*) export "${line#Environment=}" ;;
+      ExecStart=*) command_line=${line#ExecStart=}
+        "${command_line% run}" run ;;
+    esac
+  done <"$unit"
+fi
+STUB
+chmod +x "$work/bin/"*
+export AFTER_MERGE_SCRIPTS="$work/bin"
+failures=0
+check() {
+  if [[ $2 == *"$3"* ]]; then echo "ok   $1"
+  else echo "FAIL $1"; ((++failures)); fi
+}
+
+scripts/after-merge.sh off ricknotes
+scripts/after-merge.sh automerge off ricknotes
+out=$(scripts/after-merge.sh install)
+echo "$out"
+before=${out%%systemctl --user enable*}
+check "install lists starts before enabling the timer" "$before" "Starts tickets for: active"
+check "install lists merges before enabling the timer" "$before" "Merges ticket PRs by itself for: active"
+check "the installed service starts the active CI project" "$out" "next-tickets active --yes"
+check "the installed service merges the active CI project" "$out" "auto-merge active"
+check "neither list nor first pass enables RickNotes" "$(grep -c ricknotes <<<"$out" || true)" 0
+
+scripts/after-merge.sh uninstall
+out=$(scripts/after-merge.sh install)
+check "uninstall keeps both RickNotes opt-outs on reinstall" "$(grep -c ricknotes <<<"$out" || true)" 0
+check "reinstall runs a pass" "$out" "next-tickets active --yes"
+scripts/after-merge.sh uninstall --purge
+out=$(scripts/after-merge.sh install)
+check "purge restores default starts" "$out" "next-tickets ricknotes --yes"
+check "purge restores default merges" "$out" "auto-merge active ricknotes"
+
+((failures == 0))

@@ -1,28 +1,17 @@
 #!/usr/bin/env bash
-# Every five minutes, merge eligible tickets, resolve conflicts, stop merged sessions, start
-# unblocked tickets and alert the owner. A project job in ci.yml enables both switches by
-# default. Only ticket sessions cost tokens. Requires Python 3 with PyYAML to read ci.yml.
-#
+# Every five minutes handle ticket PRs and sessions. CI defaults require Python 3 with PyYAML.
 # Usage: scripts/after-merge.sh <command>
 #   install       copy the scripts to ~/.local/state/ai-projects-after-merge, run every 5 minutes
-#   uninstall     stop the timer and remove it
+#   uninstall [--purge]  remove the timer and opt-ins, keeping opt-outs unless purged
 #   on <project>  start this project's tickets after merges (stopping happens for every project)
 #   off <project> stop starting this project's tickets
 #   automerge on|off <project>  merge this project's ticket PRs by themselves once ci-gate is green
 #   status        show why each switch is on or off and how to see the log
 #   run           one pass now (what the timer runs)
 #
-# Settings (environment variables, all optional):
-#   AFTER_MERGE_REPO     the ai_projects checkout to work from (default: the main checkout this script
-#                        is in; `install` writes it into the timer's unit, so the installed copy has it)
-#   AFTER_MERGE_STATE    where opt-ins, opt-outs and script copies live (default above)
-#   AFTER_MERGE_TAG      the tag the five scripts are installed from (default server-scripts)
-#   AFTER_MERGE_SCRIPTS  run auto-merge.sh, fix-conflicts.sh, stop-merged.sh, next-tickets.sh and pr-alerts.sh from this folder instead of
-#                        the tag's versions (for tests)
-#
-# The five scripts come from the tag, which the owner moves by hand to a commit of main they have
-# read, never from main itself: a merge must not change what this server runs by itself. Move it:
-#   git tag -f server-scripts origin/main && git push -f origin server-scripts
+# AFTER_MERGE_REPO defaults to the main checkout, AFTER_MERGE_STATE to the install folder above.
+# AFTER_MERGE_TAG defaults to server-scripts. AFTER_MERGE_SCRIPTS overrides the tag for tests.
+# Only the owner moves the tag after review. See docs/workflow.md.
 set -euo pipefail
 
 # The main checkout of the repo this script is in (a worktree's too), unless AFTER_MERGE_REPO says.
@@ -225,17 +214,22 @@ cmd_status() {
     echo "Timer: off (scripts/after-merge.sh install)"
   fi
   load_projects status
+  print_projects
+  echo "Log: journalctl --user -u $timer --since today"
+}
+
+print_projects() {
   local on="${starting[*]}"
   echo "Starts tickets for: ${on:-no project (scripts/after-merge.sh on <project>)}"
   on="${merging[*]}"
   echo "Merges ticket PRs by itself for: ${on:-no project (scripts/after-merge.sh automerge on <project>)}"
-  echo "Log: journalctl --user -u $timer --since today"
 }
 
 cmd_install() {
-  local source_dir
-  git -C "$repo" fetch -q --no-tags origin main
-  read_jobs
+  local source_dir dir
+  dir=$(scripts_dir)
+  load_projects "$dir"
+  print_projects
   source_dir=$(cd "$(dirname "$0")" && pwd)
   mkdir -p "$state" "$units"
   [[ $source_dir == "$state" ]] || install -m 755 "$source_dir/after-merge.sh" "$state/"
@@ -248,6 +242,8 @@ Description=Stop merged ticket sessions, start the next ai_projects tickets, ale
 Type=oneshot
 Environment=PATH=$PATH
 Environment=AFTER_MERGE_REPO=$repo
+Environment=AFTER_MERGE_STATE=$state
+Environment=AFTER_MERGE_TAG=$tag
 ExecStart=$state/after-merge.sh run
 EOF
   cat >"$units/$timer.timer" <<EOF
@@ -263,8 +259,7 @@ WantedBy=timers.target
 EOF
   ctl daemon-reload
   ctl enable --now "$timer.timer"
-  # OnUnitActiveSec counts from the service's last run, and OnBootSec has long passed on a server
-  # that's been up for days, so without a first run the timer would never fire.
+  # Start once to anchor OnUnitActiveSec on servers already up past OnBootSec.
   ctl start --no-block "$timer.service"
   echo "Installed. CI projects default to on. Check both switches with scripts/after-merge.sh status."
   echo "Each pass installs its scripts from tag $tag. Move it to a commit you have read:"
@@ -272,10 +267,13 @@ EOF
 }
 
 cmd_uninstall() {
+  [[ $# == 0 || ( $# == 1 && $1 == --purge ) ]] || usage 1
   ctl disable --now "$timer.timer" 2>/dev/null || true
   rm -f "$units/$timer.service" "$units/$timer.timer"
   ctl daemon-reload
-  rm -rf "$state"
+  rm -rf "$state/scripts"
+  rm -f "$state/"{after-merge.sh,scripts-commit,lock} "$projects_file" "$automerge_file"
+  if [[ ${1:-} == --purge ]]; then rm -f "$projects_file.off" "$automerge_file.off"; fi
   echo "Uninstalled: the timer is off. Run stop-merged.sh and next-tickets.sh by hand again."
 }
 
@@ -286,7 +284,7 @@ main() {
   fi
   case ${1:-} in
     install) cmd_install ;;
-    uninstall) cmd_uninstall ;;
+    uninstall) shift; cmd_uninstall "$@" ;;
     on|off) switch_project "$projects_file" "$1" "${2:-}" ;;
     automerge) switch_project "$automerge_file" "${2:-}" "${3:-}" ;;
     status) cmd_status ;;
