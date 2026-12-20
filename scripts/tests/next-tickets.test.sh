@@ -440,7 +440,7 @@ check "'..' after a symlink writes consistently" "1" "$(cat "$work/odd/real/afte
 
 # Relative path from a subdirectory stays anchored to caller's cwd, not repo root.
 mkdir -p "$work/repo/projects/fixture/sub"
-(cd "$work/repo/projects/fixture/sub" && GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true)
+(cd "$work/repo/projects/fixture/sub"; GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true)
 check "relative NEXT_TICKETS_FAILURE_FILE writes relative to caller cwd" "1" \
   "$(cat "$work/repo/projects/fixture/sub/rel-state/failures" 2>/dev/null || true)"
 if [[ -e "$work/repo/rel-state/failures" ]]; then
@@ -449,7 +449,7 @@ if [[ -e "$work/repo/rel-state/failures" ]]; then
 else
   echo "ok   relative path does not leak to repo root"
 fi
-(cd "$work/repo/projects/fixture/sub" && NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null)
+(cd "$work/repo/projects/fixture/sub"; NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null)
 check "relative NEXT_TICKETS_FAILURE_FILE resets relative to caller cwd" "0" \
   "$(cat "$work/repo/projects/fixture/sub/rel-state/failures" 2>/dev/null || true)"
 
