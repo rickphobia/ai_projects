@@ -3,6 +3,7 @@
 set -euo pipefail
 script=$(cd "$(dirname "$0")/.." && pwd)/after-merge.sh
 work=$(mktemp -d)
+export HOME="$work/home"
 trap 'rm -rf "$work"' EXIT
 export AFTER_MERGE_STATE="$work/state" AFTER_MERGE_REPO="$work" AFTER_MERGE_SCRIPTS="$work/stubs"
 cd "$work"
