@@ -9,6 +9,7 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.redink.RedMarks
 import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.core.session.FakeClock
+import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,32 @@ class ScratchPadTest {
         y: Float,
         colour: Int = PenColour.BLACK.argb,
     ) = Stroke(StrokeId(id), PageId.ofPdfPage(0), Tool.PEN, colour, 2f, 1L, listOf(StrokePoint(10f, y, 0.5f, 0)))
+
+    @Test
+    fun `moving and deleting a Lasso selection each take one undo and save the result`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        val outside = stroke("outside", 90f)
+        pad.add(id, stroke("a", 10f))
+        pad.add(id, outside)
+        pad.add(id, stroke("b", 20f))
+        val original = pad.question(id)
+        assertTrue(pad.historyState(id).canUndo)
+        val selected = setOf(StrokeId("a"), StrokeId("b"))
+        assertTrue(pad.move(id, selected, PageOffset(5f, 30f)))
+        val moved = pad.question(id)
+        val positions = moved.strokes.map { it.points.single().run { x to y } }
+        assertEquals(listOf(15f to 40f, 10f to 90f, 15f to 50f), positions)
+        assertTrue(pad.erase(id, selected))
+        assertEquals(listOf(outside), pad.question(id).strokes)
+        pad.undo(id)
+        assertEquals(moved, pad.question(id))
+        pad.undo(id)
+        assertEquals(original, pad.question(id))
+        pad.redo(id)
+        pad.saveNow()
+        assertEquals(moved, open().question(id))
+    }
 
     @Test
     fun `a queued fold save and a send preserve ink written after the tap`() {
@@ -93,8 +120,8 @@ class ScratchPadTest {
         assertTrue(pad.undo(one))
         assertEquals(listOf("a"), pad.question(one).strokes.map { it.id.value })
         assertEquals(listOf("b"), pad.question(two).strokes.map { it.id.value })
-        assertTrue(pad.canRedo(one))
-        assertFalse(pad.canRedo(two))
+        assertTrue(pad.historyState(one).canRedo)
+        assertFalse(pad.historyState(two).canRedo)
         assertTrue(pad.redo(one))
         assertEquals(listOf("a", "c"), pad.question(one).strokes.map { it.id.value })
     }
