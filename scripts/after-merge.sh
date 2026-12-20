@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every five minutes handle ticket PRs and sessions. CI defaults require Python 3 with PyYAML.
+# Handle ticket PRs and sessions every five minutes. Only sessions cost tokens. CI defaults need PyYAML.
 # Usage: scripts/after-merge.sh <command>
 #   install       copy the scripts to ~/.local/state/ai-projects-after-merge, run every 5 minutes
 #   uninstall [--purge]  remove the timer and opt-ins, keeping opt-outs unless purged
@@ -47,14 +47,15 @@ ctl() { systemctl --user "$@"; }
 # Match only job IDs to project directories. Release jobs, filters and steps are not projects.
 # Read data only. The executable scripts still come from the reviewed tag.
 read_jobs() {
-  local workflow=.github/workflows/ci.yml
-  jobs=""
-  if git -C "$repo" cat-file -e "origin/main:$workflow" 2>/dev/null; then
-    jobs=$(git -C "$repo" show "origin/main:$workflow" | python3 -I -c '
+  if ! jobs=$(git -C "$repo" show origin/main:.github/workflows/ci.yml 2>/dev/null | python3 -I -c '
 import sys, yaml
 jobs = yaml.load(sys.stdin, Loader=yaml.BaseLoader)["jobs"]
-print("\n".join(jobs.keys()))
-') || die "could not read CI jobs from origin/main (requires Python 3 and PyYAML)"
+if not isinstance(jobs, dict) or not jobs or not all(isinstance(job, dict) for job in jobs.values()):
+    sys.exit(1)
+print("\n".join(jobs))
+' 2>/dev/null); then
+    jobs=""
+    echo "after-merge: warning: cannot read jobs from origin/main ci.yml (check workflow and PyYAML). Using explicit switches only." >&2
   fi
 }
 

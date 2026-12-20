@@ -68,6 +68,8 @@ scripts/after-merge.sh install
 
 Installation prints which projects will start tickets and which will merge before enabling the timer and starting its first pass. Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name enables both ticket starts and auto-merge by default, including for future projects.
 
+If the workflow is missing, malformed or has no jobs, the timer logs one warning and uses only explicit opt-ins for that pass. Session cleanup and PR alerts still run.
+
 Each pass runs `auto-merge.sh` and `fix-conflicts.sh` for projects with merging enabled, stops merged sessions for every project, then runs `next-tickets.sh <project> --yes` where starts are enabled. Newly unblocked tickets can start in that same pass, within the session limits above. A branch without a running session stays paused. Each session costs tokens.
 
 The two switches are independent. Run `scripts/after-merge.sh status` to see both settings and their reasons for every project. Overrides persist in the timer's state folder across installs. `uninstall` removes the timer, installed scripts and explicit opt-ins. Both opt-outs survive a reinstall. Use `uninstall --purge` to remove them too.
