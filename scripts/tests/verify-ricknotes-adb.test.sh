@@ -8,6 +8,7 @@ set -euo pipefail
 repo="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 helpers_dir="$repo/.agents/skills/verify-ricknotes/helpers"
 work="$(mktemp -d)"
+export HOME="$work/home"
 trap 'rm -rf -- "$work"' EXIT
 failures=0
 
@@ -21,7 +22,8 @@ run_cap() { st=0; out="$("$@" 2>&1)" || st=$?; }
 fake_repo="$work/fake repo"
 fake_helpers="$fake_repo/.agents/skills/verify-ricknotes/helpers"
 fake_project="$fake_repo/projects/ricknotes"
-mkdir -p "$fake_helpers" "$fake_project"
+mkdir -p "$fake_helpers" "$fake_project" "$fake_repo/scripts"
+cp "$repo/scripts/emulator-vm.sh" "$fake_repo/scripts/"
 cp "$helpers_dir/build-debug.sh" "$helpers_dir/emulator-serial.sh" "$fake_helpers/"
 chmod +x "$fake_helpers"/*.sh
 

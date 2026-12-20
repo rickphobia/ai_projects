@@ -30,6 +30,14 @@ script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 # shellcheck source=/dev/null
 source "$script_dir/emulator-serial.sh"
 
+# shellcheck source=/dev/null
+source "$script_dir/../../../../scripts/emulator-vm.sh"
+if vm_configured; then
+  close_emulator_tunnel
+  echo "Disconnected. The timer stops the VM when idle."
+  exit 0
+fi
+
 adb_bin="$(resolve_adb_bin)"
 
 emu_st=0

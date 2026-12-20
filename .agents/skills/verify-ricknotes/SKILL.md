@@ -1,28 +1,30 @@
 ---
 name: verify-ricknotes
-description: "Check a RickNotes feature end to end on the local Android emulator, capturing screenshots and logcat evidence. Use when verifying a RickNotes change or checking a named feature from the feature map."
+description: "Check a RickNotes feature end to end on a local or Cloud VM Android emulator, capturing screenshots and logcat evidence. Use when verifying a RickNotes change or checking a named feature from the feature map."
 ---
 
 # Verify RickNotes
 
-Check one user-facing RickNotes feature at a time on the local `ricknotes-tablet` Android emulator — never on the owner's tablet. Follow `verify-done`: only claim a feature passed when the screenshots and logcat captured in this session show it.
+Check one user-facing RickNotes feature at a time on the `ricknotes-tablet` Android emulator — never on the owner's tablet. Follow `verify-done`: only claim a feature passed when the screenshots and logcat captured in this session show it.
 
 All helper paths below are relative to `.agents/skills/verify-ricknotes/` and called with `bash` so file execute bits do not matter.
 
 ## Launch
 
-**Never run the emulator and a RickNotes Gradle build at the same time.** The headless emulator uses 4.0–4.8 GB of RAM.
+**Never run a local emulator and a RickNotes Gradle build at the same time.** The local emulator uses 4.0–4.8 GB of RAM. Gradle can run while the emulator runs on a [Cloud VM](emulator-vm.md). The helpers use the VM when `~/.config/ai-projects/emulator-vm.env` exists. Leave that file absent for a local boot.
 
 1. Build the debug APK first, then stop the Gradle daemon to free RAM:
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/build-debug.sh
    ```
-   Exports `ANDROID_HOME` (defaulting to `$HOME/Android/Sdk`), refuses if an emulator is running, builds `projects/ricknotes/app/build/outputs/apk/debug/app-debug.apk` (application id `com.rickphobia.ricknotes`), and stops the Gradle daemon.
+   Exports `ANDROID_HOME` (defaulting to `$HOME/Android/Sdk`), refuses if a local emulator is running, builds `projects/ricknotes/app/build/outputs/apk/debug/app-debug.apk` (application id `com.rickphobia.ricknotes`), and stops the Gradle daemon.
 2. Boot the emulator (`ricknotes-tablet`, 2560x1600, API 36):
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/boot-emulator.sh
    ```
-   This starts the AVD headless (`-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4`), waits for `sys.boot_completed=1` (~75 s), waits 30 s for System UI to settle, dismisses any "System UI isn't responding" dialog, and disables animations.
+   With the config, this starts the VM, runs `bash ~/boot-emu.sh` there, forwards ports 5554 and 5555 through a detached SSH tunnel and waits for `emulator-5554`. Run it again to reconnect.
+
+   Locally this starts the AVD headless (`-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4`), waits for `sys.boot_completed=1` (~75 s), waits 30 s for System UI to settle, dismisses any "System UI isn't responding" dialog, and disables animations.
 3. Install the debug APK, grant All files access (`MANAGE_EXTERNAL_STORAGE`), clear logcat, and launch RickNotes:
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/install-and-start.sh --fresh
@@ -38,14 +40,14 @@ bash .agents/skills/verify-ricknotes/helpers/doctor.sh
 ```
 
 What it checks:
-- Android SDK at `${ANDROID_HOME:-$HOME/Android/Sdk}` (`adb` and `emulator` present)
-- AVD `ricknotes-tablet` exists (`emulator -list-avds`). If missing, create it with:
+- Android SDK at `${ANDROID_HOME:-$HOME/Android/Sdk}` with `adb`. VM mode checks the config and client tools. Local mode checks `emulator` and the AVD below.
+- Local AVD `ricknotes-tablet` exists (`emulator -list-avds`). If missing, create it with:
   ```bash
   avdmanager create avd -n ricknotes-tablet \
     -k "system-images;android-36;google_apis_tablet;x86_64" -d pixel_tablet
   ```
 - `java` (17+ for Gradle) and `python3` (for UI XML parsing) on `PATH`
-- Whether an emulator is already running (shut it down before running Gradle)
+- Whether a local emulator is already running (shut it down before running Gradle)
 - Available RAM (warns under 4,500 MB)
 
 ## Drive
@@ -73,7 +75,7 @@ Save every artefact into `$EVIDENCE` (under `${TMPDIR:-/tmp}`):
 Always clean up, even when a Drive step fails:
 
 1. Run the feature file's `## Cleanup` step (for example removing `/sdcard/RickNotesTest` on the emulator, because `/sdcard` persists across `-no-snapshot` boots).
-2. Shut down the emulator so it does not keep 4–5 GB of RAM allocated:
+2. Shut down the local emulator to free RAM. In VM mode this only closes the tunnel. The after-merge pass stops the idle VM. Without the timer, stop it yourself as described in [VM setup](emulator-vm.md).
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/shutdown.sh
    ```
@@ -86,15 +88,15 @@ Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` 
 |---|---|
 | `doctor.sh` | Check SDK, `adb`, `emulator`, `ricknotes-tablet` AVD, `java`, `python3`, RAM |
 | `emulator-serial.sh` | Print the serial (`emulator-<port>`) of the single ready emulator, refusing otherwise |
-| `build-debug.sh` | Set `ANDROID_HOME`, refuse if emulator running, run `./gradlew assembleDebug` and `--stop` |
-| `boot-emulator.sh` | Boot `ricknotes-tablet` headless, wait for boot + 30 s, dismiss dialogs, disable animations |
+| `build-debug.sh` | Set `ANDROID_HOME`, refuse if local emulator running, run `./gradlew assembleDebug` and `--stop` |
+| `boot-emulator.sh` | Boot locally or on the VM and wait for a ready emulator |
 | `install-and-start.sh` | Optionally uninstall first (`--fresh`, wiping app data), install debug APK, grant All files access, start app |
 | `push-test-pdf.sh` | Push a PDF (default `fixtures/sample.pdf`) into `/sdcard/RickNotesTest` |
 | `dump-ui.sh` | Dump `/sdcard/ui.xml`, print every node with `text` or `content-desc`, optionally save XML |
 | `tap-text.sh` | Find the single UI node matching exact `text` or `content-desc` and tap its centre |
 | `screenshot.sh` | Capture a verified PNG screenshot into the given path |
 | `logcat.sh` | Save `RickNotes:D` logcat lines (`*:S`) into the given file |
-| `shutdown.sh` | Send `adb -s "$serial" emu kill` and wait for the emulator to leave `adb devices` |
+| `shutdown.sh` | Close the VM tunnel or send `adb -s "$serial" emu kill` locally and wait for shutdown |
 
 ## Features
 

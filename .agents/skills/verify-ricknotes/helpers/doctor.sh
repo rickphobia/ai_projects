@@ -23,6 +23,8 @@ done
 script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 # shellcheck source=/dev/null
 source "$script_dir/emulator-serial.sh"
+# shellcheck source=/dev/null
+source "$script_dir/../../../../scripts/emulator-vm.sh"
 
 sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
 avd="${RICKNOTES_AVD:-ricknotes-tablet}"
@@ -56,26 +58,33 @@ else
   check_fail "adb not found at $sdk/platform-tools/adb or on PATH"
 fi
 
-emulator_bin="$sdk/emulator/emulator"
-if [[ ! -x $emulator_bin ]]; then
-  emulator_bin="$(command -v emulator || true)"
-fi
-if [[ -n $emulator_bin && -x $emulator_bin ]]; then
-  check_ok "emulator found: $emulator_bin"
+if vm_configured; then
+  load_emulator_vm
+  for tool in gcloud tmux ss timeout flock; do
+    command -v "$tool" >/dev/null || check_fail "$tool missing for the VM emulator"
+  done
 else
-  check_fail "emulator not found at $sdk/emulator/emulator or on PATH"
-fi
-
-if [[ -n $emulator_bin && -x $emulator_bin ]]; then
-  avds=""
-  if avds="$("$emulator_bin" -list-avds 2>&1)"; then
-    if printf '%s\n' "$avds" | grep -Fx -- "$avd" >/dev/null; then
-      check_ok "AVD exists: $avd"
-    else
-      check_fail "AVD '$avd' not found. Create it with: avdmanager create avd -n $avd -k \"system-images;android-36;google_apis_tablet;x86_64\" -d pixel_tablet"
-    fi
+  emulator_bin="$sdk/emulator/emulator"
+  if [[ ! -x $emulator_bin ]]; then
+    emulator_bin="$(command -v emulator || true)"
+  fi
+  if [[ -n $emulator_bin && -x $emulator_bin ]]; then
+    check_ok "emulator found: $emulator_bin"
   else
-    check_fail "emulator -list-avds failed: $avds"
+    check_fail "emulator not found at $sdk/emulator/emulator or on PATH"
+  fi
+
+  if [[ -n $emulator_bin && -x $emulator_bin ]]; then
+    avds=""
+    if avds="$("$emulator_bin" -list-avds 2>&1)"; then
+      if printf '%s\n' "$avds" | grep -Fx -- "$avd" >/dev/null; then
+        check_ok "AVD exists: $avd"
+      else
+        check_fail "AVD '$avd' not found. Create it with: avdmanager create avd -n $avd -k \"system-images;android-36;google_apis_tablet;x86_64\" -d pixel_tablet"
+      fi
+    else
+      check_fail "emulator -list-avds failed: $avds"
+    fi
   fi
 fi
 
@@ -99,7 +108,11 @@ if [[ -n $adb_bin && -x $adb_bin ]]; then
       check_ok "no emulator currently running"
       ;;
     0)
-      check_warn "emulator already running ($emu_out) — shut it down before running a Gradle build"
+      if vm_device "$emu_out"; then
+        check_ok "VM emulator $emu_out can run during a Gradle build"
+      else
+        check_warn "emulator already running ($emu_out) — shut it down before running a Gradle build"
+      fi
       ;;
     2)
       check_warn "emulator running in non-ready or multi-instance state ($emu_out) — shut it down before running a Gradle build"
