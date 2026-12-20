@@ -10,9 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -25,14 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
-import com.rickphobia.ricknotes.core.revisionlog.EntrySource
 import com.rickphobia.ricknotes.core.session.ChapterIndex
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.logging.AppLog
 import java.io.File
-
-/** A one-time destination. Returning to the Tab later must restore the latest reading position. */
-internal val LocalEntryPage = compositionLocalOf<MutableState<EntrySource?>?> { null }
 
 internal class ChapterPosition(
     page: Int,
@@ -102,7 +96,7 @@ internal class ChapterNavigation {
         val ink = document.ink
         val pages by remember(ink) { derivedStateOf { documentPages(ink.pages, document.pageSizes) } }
         val chapters = ink.chapters
-        val restored = rememberOpeningPosition(document, pages)
+        val restored = remember(ink) { restoredPosition(document, pages.size) }
         // The Layout keeps a continuous page number, as do Export and other Document readers.
         val lookup = remember(pages, chapters) { ChapterIndex(pages.map { it.id }, chapters) }
         val starts = lookup.starts
@@ -150,19 +144,11 @@ internal class ChapterNavigation {
     }
 }
 
-@Composable
-private fun rememberOpeningPosition(
+private fun restoredPosition(
     document: OpenDocument,
-    pages: List<DocumentPage>,
+    pageCount: Int,
 ): ReadingPosition {
-    val pending = LocalEntryPage.current
-    val entry = pending?.value?.takeIf { it.documentPath == document.revisionLog.documentPath }
-    if (pending != null && entry != null) SideEffect { pending.value = null }
-    return remember(document.ink) {
-        val saved = document.positions.load(document.path)?.fitTo(pages.size) ?: ReadingPosition(0, ZoomLimits.MIN)
-        val index = entry?.let { source -> pages.indexOfFirst { it.id == source.pageId } } ?: -1
-        val position = if (index >= 0) saved.copy(pageIndex = index) else saved
-        AppLog.i("reopening ${File(document.path).name} at page ${position.pageIndex + 1}, zoom ${position.zoom}")
-        position
-    }
+    val position = document.positions.load(document.path)?.fitTo(pageCount) ?: ReadingPosition(0, ZoomLimits.MIN)
+    AppLog.i("reopening ${File(document.path).name} at page ${position.pageIndex + 1}, zoom ${position.zoom}")
+    return position
 }

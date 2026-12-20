@@ -29,6 +29,16 @@ class DocumentSessionChaptersTest {
     }
 
     @Test
+    fun `an Entry still locates its saved page after earlier Chapters grow`() {
+        val session = notebook()
+        val second = session.addChapter()
+        val marked = session.addChapter()
+        session.addNotebookPage(second.id)
+        session.saveNow()
+        assertEquals(3, DocumentSession.savedPageIndex(pdf, marked.id))
+    }
+
+    @Test
     fun `page IDs find their Chapter even after its first page is removed`() {
         val session = notebook()
         val start = session.addChapter()
