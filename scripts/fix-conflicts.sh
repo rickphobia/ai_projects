@@ -3,7 +3,7 @@
 # conflict, so an auto-merge project's chain doesn't stall: a ticket session stops once its PR is
 # green, and a later merge to main can leave the PR conflicting with nobody to fix it.
 # after-merge.sh runs it every 5 minutes for the projects switched to auto-merge; once the session
-# pushes and ci-gate is green, auto-merge.sh merges the PR.
+# rechecks the app, the usual merge rules apply.
 #
 # The fix session takes the ticket's own session name (<project>-NN), so next-tickets.sh counts it
 # against the session limits and stop-merged.sh stops it after the merge. A ticket session still
@@ -20,6 +20,8 @@
 #   NEXT_TICKETS_MAX_SESSIONS  ticket sessions running at once, all projects (default 3)
 #   NEXT_TICKETS_OWN_SCOPE     1 to start each session in its own systemd scope (default 1)
 set -euo pipefail
+# shellcheck source=scripts/ticket-checks.sh
+source "$(dirname "$0")/ticket-checks.sh"
 
 state="${FIX_CONFLICTS_STATE:-$HOME/.local/state/ai-projects-fix-conflicts}"
 tried_file="$state/tried"
@@ -37,11 +39,13 @@ usage() {
 # Prints "<number>\t<head sha>\t<branch>\t<project>\t<NN>" for each open ticket PR of the given
 # projects that GitHub says conflicts with main.
 conflicting_prs() {
-  gh pr list --state open --limit 200 --json number,headRefName,headRefOid,isDraft,mergeable |
-    jq -r --args '
+  local authors=$1
+  shift
+  gh pr list --state open --limit 200 --json number,headRefName,headRefOid,mergeable,isCrossRepository,author |
+    jq -r --arg authors "$authors" --args "$(ticket_filters)"'
       ($ARGS.positional) as $projects
       | .[]
-      | select((.isDraft | not) and .mergeable == "CONFLICTING")
+      | select(.mergeable == "CONFLICTING" and trusted($authors))
       | (.headRefName | capture("^(?<p>[a-z0-9-]+)/(?<n>[0-9]+)-")) as $t
       | select($projects | index($t.p))
       | [.number, .headRefOid, .headRefName, $t.p, $t.n] | @tsv' "$@"
@@ -62,7 +66,9 @@ prompt_for() { # prompt_for <number> <branch> <project> <NN>
   printf '%s' "PR #$1 (branch $2${ticket:+, ticket $ticket}) has a merge conflict with main, so it can't merge. \
 Work in a new git worktree on branch $2; never switch the repo root's branch. Merge origin/main into it (never rebase \
 or force-push), resolve each conflict keeping what both sides do, then run the project's lint, type checks, tests and \
-build, commit and push. Don't open a PR and don't merge it: the after-merge timer merges it once ci-gate is green. \
+build and commit. Before pushing, check the draft state. Skip conversion if already a draft, \
+otherwise run gh pr ready $1 --undo or stop if that fails. \
+Also remove any app-tested label before pushing. Push and repeat the app checks and readiness rules in step 7 of /implement. Don't open a PR and don't merge it. \
 If a conflict needs a decision the code and the ticket don't settle, stop and say what it is."
 }
 
@@ -70,6 +76,11 @@ main() {
   case ${1:-} in
     "" | -h | --help) usage "$([[ -z ${1:-} ]] && echo 1 || echo 0)" ;;
   esac
+  local authors
+  if ! authors=$(allowed_authors); then
+    echo "fix-conflicts: no sessions started: $authors" >&2
+    return 1
+  fi
   mkdir -p "$state"
   touch "$tried_file"
   local -a scope=()
@@ -106,7 +117,7 @@ main() {
       { echo "fix-conflicts: couldn't start a session for #$number"; failed=1; continue; }
     echo "$key" >>"$tried_file"
     echo "fix-conflicts: started $name to merge main into #$number ($branch)"
-  done < <(conflicting_prs "$@")
+  done < <(conflicting_prs "$authors" "$@")
   tail -n "$tried_keep" "$tried_file" >"$tried_file.new"
   mv "$tried_file.new" "$tried_file"
   return "$failed"

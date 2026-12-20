@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Merges the ticket PRs of the projects the owner switched to auto-merge, once each is ready:
-# ci-gate green, no merge conflict, not a draft. A ticket PR is one whose branch is
+# Merges the ticket PRs of projects selected by the timer, once each is ready:
+# green ci-gate, fresh app-tested, mergeable, out of draft and no needs-owner. A ticket PR is one whose branch is
 # <project>/<NN>-..., as next-tickets.sh names them; spec, docs and repo PRs are never merged here.
 # The repo is public, so it only merges a PR opened from a branch of this repo (not a fork) by an
 # allowed author, whose every changed file (and every file it renames from) is inside
@@ -20,45 +20,17 @@
 #   ALLOWED_PR_AUTHORS  the GitHub logins whose PRs it may merge, separated by spaces or commas
 #                       (only when unset: the account gh is signed in as. Set but naming no login,
 #                       or unset while gh can't say, nothing merges)
+# Capability checked by the installed timer before it can pass us projects.
+# after-merge: needs-owner app-tested check-suites
 set -euo pipefail
+# shellcheck source=scripts/ticket-checks.sh
+source "$(dirname "$0")/ticket-checks.sh"
 
 alerts="${AUTO_MERGE_ALERTS:-$(cd "$(dirname "$0")" && pwd)/pr-alerts.sh}"
 
 usage() {
   sed -n '16p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
-}
-
-# Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS
-# when it is set, or else the account gh is signed in as. When that gives no login (set but empty,
-# or gh can't say) it prints why and fails, so the caller merges nothing rather than guess.
-allowed_authors() {
-  local -a given=() logins=()
-  local login
-  if [[ -n ${ALLOWED_PR_AUTHORS+set} ]]; then
-    IFS=$', \t\n' read -r -d '' -a given <<<"$ALLOWED_PR_AUTHORS" || true
-    for login in "${given[@]}"; do
-      [[ -z $login ]] || logins+=("$login")
-    done
-    if ((${#logins[@]} == 0)); then
-      echo "ALLOWED_PR_AUTHORS is set but names no login"
-      return 1
-    fi
-  else
-    login=$(gh api user --jq .login 2>/dev/null) || login=""
-    if [[ -z $login ]]; then
-      echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
-      return 1
-    fi
-    logins=("$login")
-  fi
-  for login in "${logins[@]}"; do
-    if [[ ! $login =~ ^[A-Za-z0-9-]+$ ]]; then
-      echo "not a GitHub login: '$login' (ALLOWED_PR_AUTHORS takes logins separated by spaces or commas)"
-      return 1
-    fi
-    printf '%s\n' "${login,,}"
-  done
 }
 
 # jq: whether a path is inside projects/<p>/, with no "", "." or ".." part that could lead out.
@@ -76,17 +48,16 @@ ready_prs() { # ready_prs <allowed logins, one per line> <project>...
   local authors=$1
   shift
   gh pr list --state open --limit 200 \
-    --json number,title,url,headRefName,headRefOid,isDraft,mergeable,statusCheckRollup,isCrossRepository,author,files,changedFiles |
-    jq -r --arg authors "$authors" --args "$inside_project"'
+    --json number,title,url,headRefName,headRefOid,isDraft,labels,mergeable,statusCheckRollup,isCrossRepository,author,files,changedFiles |
+    jq -r --arg authors "$authors" --args "$inside_project $(ticket_filters)"'
       ($ARGS.positional) as $projects
-      | ($authors | split("\n") | map(select(. != ""))) as $allowed
       | .[]
-      | select(.isDraft | not)
+      | select(.isDraft == false)
+      | select(complete_labels and (labeled("needs-owner") | not) and labeled("app-tested"))
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
       | (.headRefName | split("/")[0]) as $project
       | select($projects | index($project))
-      | select(.isCrossRepository == false)
-      | select(.author.login? | type == "string" and (ascii_downcase as $a | $allowed | any(. == $a)))
+      | select(trusted($authors))
       | select(.files | type == "array" and length > 0 and length < 100)
       | select((.files | length) == .changedFiles)
       | select(all(.files[]; type == "object" and (.path | inside($project))))
@@ -126,6 +97,10 @@ main() {
   fi
   local number sha project changed title url failed=0
   while IFS=$'\t' read -r number sha project changed title url; do
+    if ! app_tested "$number" "$sha"; then
+      echo "auto-merge: left #$number. Cannot verify app-tested after $sha."
+      continue
+    fi
     if ! renames_inside "$number" "$project" "$changed"; then
       echo "auto-merge: left #$number ($title): it moves a file in from outside projects/$project/, or its full file list couldn't be read"
       continue

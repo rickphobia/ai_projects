@@ -32,7 +32,7 @@ refute() { # refute <description> <unexpected substring> <actual text>
 pr() {
   jq -n --argjson n "$1" --arg b "$2" --arg s "$3" --arg c "$4" --arg m "$5" --argjson d "$6" '{
     number: $n, title: "PR \($n)", url: "https://example/pr/\($n)", headRefName: $b,
-    headRefOid: "sha\($n)", isDraft: $d, mergeable: $m,
+    headRefOid: "sha\($n)", isDraft: $d, labels: [{name:"app-tested"}], mergeable: $m,
     isCrossRepository: false, author: {login: "owner-login", is_bot: false},
     files: [{path: "projects/\($b | split("/")[0])/notes.md"}], changedFiles: 1,
     statusCheckRollup: [{name: "alpha", status: "COMPLETED", conclusion: "SUCCESS"},
@@ -74,8 +74,28 @@ mkdir -p "$work/bin" "$work/files"
   ready 26 alpha/26-empty-file-entry | jq '.files = [[]]'
   ready 27 alpha/27-fewer-rows | jq '.files += [{path: "projects/alpha/more.md"}] | .changedFiles = 2'
   ready 28 alpha/28-non-object-row
+  ready 29 alpha/29-check-on-device | jq '.labels += [{name:"bug"}, {name:"needs-owner"}]'
+  ready 30 alpha/30-no-label-data | jq 'del(.labels)'
+  ready 31 alpha/31-no-draft-data | jq 'del(.isDraft)'
+  ready 32 alpha/32-pushed-after-testing
+  ready 33 alpha/33-never-tested | jq '.labels = []'
+  ready 34 alpha/34-same-second
+  ready 35 alpha/35-missing-events
+  ready 36 alpha/36-missing-date
+  ready 37 alpha/37-retested
+  ready 38 alpha/38-old-commit-late-push
+  ready 39 alpha/39-label-after-suite
+  ready 40 alpha/40-no-suites
+  ready 41 alpha/41-ci-rerun
+  ready 42 alpha/42-suite-api-error
+  ready 43 alpha/43-bad-suite-time
+  ready 44 alpha/44-impossible-label-date
+  ready 45 alpha/45-malformed-suite-list
 } | jq -s . >"$work/prs.json"
 rest_files 1 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
+for n in 4 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45; do
+  rest_files "$n" '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
+done
 rest_files 9 '[{"filename": "projects/gamma/notes.md", "status": "modified"}]'
 rest_files 22 '[{"filename": "projects/alpha/notes.md", "status": "renamed"}]'
 rest_files 23 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
@@ -88,16 +108,52 @@ rest_files 19 '[{"filename": "projects/alpha/notes.md", "status": "renamed", "pr
 
 # The stubs' own $* and variables must stay unexpanded here. `gh api user` answers with $GH_LOGIN,
 # or fails when it is empty, as when gh is signed out or GitHub can't be reached.
-# shellcheck disable=SC2016
-printf '%s\n' '#!/usr/bin/env bash' \
-  'echo "gh $*" >>"$LOG"' \
-  'case "$1 $2" in' \
-  '  "pr list") cat "$PRS" ;;' \
-  '  "api user") [[ -n $GH_LOGIN ]] && echo "$GH_LOGIN" ;;' \
-  '  "api --paginate") n=${3#*/pulls/}; cat "$FILES/${n%%/*}.json" 2>/dev/null ;;' \
-  '  "pr merge") [[ $3 != 9 ]] ;;' \
-  '  *) exit 1 ;;' \
-  'esac' >"$work/bin/gh"
+cat >"$work/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "gh $*" >>"$LOG"
+case "$1 $2" in
+  "pr list") cat "$PRS" ;;
+  "api user") [[ -n $GH_LOGIN ]] && echo "$GH_LOGIN" ;;
+  "api repos/{owner}/{repo}/commits/sha"*)
+    # Labels are on Jan 3. An old commit can be pushed on Jan 4, and a
+    # future-dated commit can already be on GitHub on Jan 2.
+    case $2 in
+      */sha36) exit 1 ;;
+      */sha39|*/sha41) echo '{"commit":{"committer":{"date":"2026-01-05T00:00:00Z"}}}'; exit ;;
+    esac
+    echo '{"commit":{"committer":{"date":"2026-01-02T00:00:00Z"}}}' ;;
+  "api --paginate")
+    case $3 in
+      */commits/sha*/check-suites*)
+        case $3 in
+          */sha36/*) echo '{"check_suites":[{"created_at":null}]}'; exit ;;
+          */sha38/*) echo '{"check_suites":[{"created_at":"2026-01-04T00:00:00Z"}]}'; exit ;;
+          */sha40/*) echo '{"check_suites":[]}'; exit ;;
+          */sha41/*) echo '{"check_suites":[{"created_at":"2026-01-04T00:00:00Z"}]}' ;;
+          */sha42/*) exit 1 ;;
+          */sha45/*) echo '{"check_suites":{"unexpected":{"created_at":"2026-01-02T00:00:00Z"}}}'; exit ;;
+          */sha43/*) echo '{"check_suites":[{"created_at":"bad-time"}]}'; exit ;;
+        esac
+        echo '{"check_suites":[{"created_at":"2026-01-02T00:00:00Z"}]}' ;;
+      */issues/*/events*)
+        case $3 in
+          */35/*) exit 1 ;;
+          */44/*) echo '[{"event":"labeled","label":{"name":"app-tested"},"created_at":"2026-02-31T00:00:00Z"}]'; exit ;;
+          */32/*) day=01 ;;
+          */34/*) day=02 ;;
+          *) day=03 ;;
+        esac
+        echo '[{"event":"labeled","label":{"name":"app-tested"},"created_at":"2026-01-01T00:00:00Z"}]'
+        jq -cn --arg day "$day" '[
+          {event:"labeled",label:{name:"app-tested"},created_at:("2026-01-" + $day + "T00:00:00Z")},
+          {event:"labeled",label:{name:"bug"},created_at:"2026-01-04T00:00:00Z"}]' ;;
+      */pulls/*/files*) n=${3#*/pulls/}; cat "$FILES/${n%%/*}.json" 2>/dev/null ;;
+      *) exit 1 ;;
+    esac ;;
+  "pr merge") [[ $3 != 9 ]] ;;
+  *) exit 1 ;;
+esac
+STUB
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' 'echo "alert $*" >>"$LOG"' >"$work/alerts.sh"
 chmod +x "$work/bin/gh" "$work/alerts.sh"
@@ -118,11 +174,34 @@ run() {
 # With no allow list set, the account gh is signed in as is the one allowed author.
 run - owner-login alpha gamma
 check "a ready ticket PR is merged at the commit its checks ran on" "gh pr merge 1 --merge --match-head-commit sha1" "$log"
+refute "a label before the head commit cannot authorize a merge" "merge 32 " "$log"
+refute "a missing label cannot authorize a merge" "merge 33 " "$log"
+refute "the label must be strictly later" "merge 34 " "$log"
+refute "unreadable events block merging" "merge 35 " "$log"
+refute "an unreadable suite creation date blocks merging" "merge 36 " "$log"
+check "the label applied after the new commit allows that head" "merge 37 --merge --match-head-commit sha37" "$log"
+refute "old commit pushed after the label cannot merge" "merge 38 " "$log"
+check "label after the suite permits a future-dated head" "merge 39 --merge --match-head-commit sha39" "$log"
+refute "no suite yet blocks merging" "merge 40 " "$log"
+check "no suite is diagnosed" "sha40: no check suites" "$out"
+check "a later CI rerun keeps the earliest suite across pages" "merge 41 --merge --match-head-commit sha41" "$log"
+refute "a suite API error blocks merging" "merge 42 " "$log"
+check "a suite API error is diagnosed" "sha42: check suites API failed" "$out"
+refute "an invalid suite time blocks merging" "merge 43 " "$log"
+refute "a nonexistent calendar date cannot prove testing" "merge 44 " "$log"
+refute "an object in place of a suite list fails closed" "merge 45 " "$log"
+check "invalid time is diagnosed" "sha43: invalid check suite time" "$out"
+check "the head push time comes from the exact SHA" "commits/sha37/check-suites" "$log"
+check "the timer requests all label events" "--paginate repos/{owner}/{repo}/issues/37/events" "$log"
 check "the merge is sent to the phone" "alert send PR #1 merged by itself PR 1 https://example/pr/1" "$log"
 check "the merge is reported" "merged #1" "$out"
 check "PRs are listed past gh's default of 30" "--limit 200" "$log"
 refute "a PR still running CI is left" "merge 2 " "$log"
 refute "a PR with a merge conflict is left" "merge 3 " "$log"
+check "gh is asked for labels" "labels" "$log"
+refute "a green needs-owner PR waits for the owner" "merge 29 " "$log"
+refute "unreadable labels cannot authorize a merge" "merge 30 " "$log"
+refute "unknown draft state cannot authorize a merge" "merge 31 " "$log"
 refute "a draft PR is left" "merge 4 " "$log"
 refute "a project not switched on is left" "merge 5 " "$log"
 refute "a branch that isn't a ticket's is left" "merge 6 " "$log"

@@ -15,7 +15,7 @@ Experienced engineers all land on the same loop: **spec → plan → build in sm
 | 5 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
 | 6 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
 | 7 | Build in parallel | `scripts/next-tickets.sh <name>`: one background session per ticket that can start now | One PR per ticket |
-| 8 | Review and merge | Try the PR: its `▶ Try this version` link (see "Previews"), skim the diff, check its `Review:` line, then merge. GitHub only allows it once `ci-gate` is green | Tickets marked `done` on `main` |
+| 8 | Review and merge | The timer merges eligible ticket PRs. For the others, try the PR using its `▶ Try this version` link (see "Previews"), skim the diff, check its `Review:` line, then merge. GitHub only allows it once `ci-gate` is green | Tickets marked `done` on `main` |
 | 9 | Deploy | On the home server: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
 | 10 | Repeat 7–9 | Tell your main session "merged": it **first** runs `scripts/stop-merged.sh <name>` (stops the finished sessions), then `scripts/next-tickets.sh <name>` again | — |
 
@@ -28,7 +28,7 @@ Bug: `/diagnosing-bugs`. It builds a failing check first, then fixes.
 - Only run tickets in parallel when all their blockers are `done` **and** their **Touches** don't overlap. Two sessions editing the same area is like two painters on the same wall.
 - Each parallel ticket gets its own fresh session, branch and PR. Two small tickets of the same kind can share one session to save its start-up cost.
 - **On the home server, each parallel session needs its own worktree.** Cloud sessions each get their own clone; local sessions share one checkout and would switch branches under each other. Start the extra ones from the repo root with `claude -w <project>-<NN>`: a worktree under `.claude/worktrees/`, on its own branch from `origin/main`, removed when you exit if it has nothing unsaved.
-- Each ticket's session watches its own PR until it is green and mergeable: it fixes merge conflicts (by merging `main` in) and failing CI by itself, so a PR only waits on you once it is green. A local session runs `gh pr checks --watch` (one command, not an event stream), tells you it is ready, and stops (reopen it with `claude --resume` to answer comments). A cloud session keeps watching until merge and answers review comments only for a big change; for a small one it opens the PR and stops, and you resume it if CI fails. You still review and merge.
+- Each ticket's session watches its own PR until it is green and mergeable: it fixes merge conflicts (by merging `main` in) and failing CI by itself, so a PR only waits on you once it is green. A local session runs `gh pr checks --watch` (one command, not an event stream), tells you it is ready, and stops (reopen it with `claude --resume` to answer comments). A cloud session keeps watching until merge and answers review comments only for a big change; for a small one it completes the app checks and stops, and you resume it if CI fails. You review and merge PRs the timer leaves for you.
 - Merge one PR at a time; merging one can make the next conflict, and its session then fixes that.
 
 ## Starting tickets with `scripts/next-tickets.sh`
@@ -58,19 +58,69 @@ Each one runs as `claude --bg` with Opus 5.5 in auto permission mode, at the tic
 
 **Stopping them after merge.** A finished session stays idle until it exits, holding 200–400 MB of RAM. `scripts/stop-merged.sh [<name>] [--dry-run]` stops every background ticket session whose PR is merged (it leaves a session that is still working, or whose ticket has another open PR). Its conversation is kept: `claude attach <id>` reopens it. When you tell a local session a PR is merged, it runs this for you, before anything else. If `scripts/stop-merged.sh` is missing, the repo root is behind `origin/main` (it doesn't pull by itself): fast-forward it with `git fetch origin main && git merge --ff-only origin/main`, then run the script. A stale root also means new sessions read an old `AGENTS.md`. Anything you miss is caught by `claude-reaper` after 2 h idle.
 
-**Doing it without being told.** `scripts/after-merge.sh install` (once) starts a systemd user timer that, every 5 minutes, runs `auto-merge.sh` and `fix-conflicts.sh` for projects switched to auto-merge, `stop-merged.sh` for every project and then `next-tickets.sh <project> --yes` for each project switched on with `scripts/after-merge.sh on <project>` (`off` switches one off, `status` shows the list). So a merge stops its session and starts the next unblocked tickets within 5 minutes, inside the session limits above. `on` checks that the project is on `origin/main`, so a new project can be switched on as soon as its spec PR merges, whatever branch the root checkout is on.
+**Doing it without being told.** On the home server, check that `python3 -I -c 'import yaml'` works (PyYAML). Keep RickNotes off until the owner enables it after AI-59, AI-58 and RickNotes tickets 55–60. **Before install**, run both opt-outs from the updated checkout. Move the reviewed tag as described below before installing.
 
-**Merging without you.** `scripts/after-merge.sh automerge on <project>` (`off` undoes it, `status` lists them) makes each pass first run `scripts/auto-merge.sh` for those projects. It merges a ticket PR (branch `<project>/<NN>-…`) once it isn't a draft, `ci-gate` is green and it has no merge conflict, at the exact commit whose checks passed, and pushes "PR #N merged by itself" to your phone. Spec, docs and repo PRs are never auto-merged. The repo is public, so it also requires the PR to come from a branch of this repo (not a fork), opened by an allowed author, with every changed file (and every file it renames from) inside `projects/<project>/`; a PR it can't read all of that for, such as one with 100 or more files (gh lists at most 100), is left for you. The allowed authors are the account `gh` is signed in as, unless `ALLOWED_PR_AUTHORS` (logins separated by spaces or commas) says otherwise; if neither gives a login, nothing merges and the log says why. If such a ticket PR gets a merge conflict (another ticket merged first and its session has stopped), the same pass runs `scripts/fix-conflicts.sh`: it starts a session under the ticket's name that merges `main` in, runs the checks and pushes, once per PR head commit; an idle or blocked ticket session holding that name is stopped first. If that session can't resolve it, the `pr-alerts.sh` conflict alert is your cue. The same pass then stops the merged session and starts the tickets it unblocked. You don't review those PRs before they merge; the site still changes only when you run the project's `deploy/update-site.sh`. It runs the copies of both scripts installed from the `server-scripts` tag (see "Which scripts the timer runs" below), never the root checkout's, and uses no Claude itself; each ticket it starts is a normal session that costs tokens. A paused ticket (a branch but no running session) is never restarted by it. Log: `journalctl --user -u ai-projects-after-merge --since today`.
+```bash
+scripts/after-merge.sh off ricknotes
+scripts/after-merge.sh automerge off ricknotes
+scripts/after-merge.sh install
+```
 
-**Hearing when a PR needs you.** Each pass also runs `scripts/pr-alerts.sh`, which pushes one notification to your phone per ticket PR head commit: when it's ready (`ci-gate` green, no merge conflict, with its `▶ Try this version` link as a button), when `ci-gate` fails, and when it gets a merge conflict (its session has stopped by then, so ask a session to merge `main` in). A background ticket session can't do this itself: only a Remote Control session can reach the phone. It sends to an [ntfy](https://ntfy.sh) topic, a free push app. Set it up once: run `scripts/pr-alerts.sh setup` on the home server, which makes a long random topic in `~/.config/ai-projects/ntfy-url` (not in the repo, which is public; anyone who knows the topic can read it), then install the ntfy app on the phone, subscribe to that topic, and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log. After a change to `after-merge.sh` itself, run `scripts/after-merge.sh install` again: the timer runs an installed copy of it.
+Before enabling the timer and starting the first pass, installation lists which projects will start tickets and which will merge. For every CI project, it warns once per switch still using its default and prints the command to turn that switch off. Installation continues immediately.
 
-**Which scripts the timer runs.** Each pass installs the other five scripts (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself. Once you have read what changed in `scripts/` on `main`, move the tag from your checkout:
+Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name enables both ticket starts and auto-merge by default, including for future projects.
+
+If the workflow is missing, malformed or has no jobs, the timer logs one warning and uses only explicit opt-ins for that pass. Session cleanup and PR alerts still run.
+
+Each pass runs `auto-merge.sh` and `fix-conflicts.sh` for projects with merging enabled, stops merged sessions for every project, then runs `next-tickets.sh <project> --yes` where starts are enabled. Newly unblocked tickets can start in that same pass, within the session limits above. A branch without a running session stays paused. Each session costs tokens.
+
+The two switches are independent. Run `scripts/after-merge.sh status` to see both settings and their reasons for every project. Overrides persist in the timer's state folder across installs. `uninstall` removes the timer, installed scripts and explicit opt-ins. Both opt-outs survive a reinstall. Use `uninstall --purge` to remove them too.
+
+| Command after `scripts/after-merge.sh` | Effect |
+|---|---|
+| `off <project>` | Stop automatic starts, including after new merges. |
+| `automerge off <project>` | Leave merges to the owner and disable automatic conflict fixes. |
+| `on <project>` | Clear the start opt-out. Without a CI job, explicitly enable starts. |
+| `automerge on <project>` | Clear the merge opt-out. Without a CI job, explicitly enable merging. |
+
+Both `on` commands check that the project exists on `origin/main`. Projects without a matching job stay off unless explicitly enabled, including by an existing opt-in. To pause a project completely, use both `off` commands. To see the log, run `journalctl --user -u ai-projects-after-merge --since today`.
+
+**Merging without you.** Only the timer merges eligible tickets. The timer requires a branch named `<project>/<NN>-…`, a PR out of draft with no `needs-owner` label, a green `ci-gate`, no merge conflict and a fresh `app-tested` label. It merges the exact commit whose checks passed and sends "PR #N merged by itself" to your phone. Spec, docs and repo PRs always wait for you.
+
+The timer uses the creation time of GitHub’s earliest check suite for the head SHA as its push time. The current `app-tested` label needs a `labeled` event strictly after that time. Rerunning CI leaves the first timestamp unchanged. Missing or unreadable evidence blocks merging. The timer cannot see the app run itself.
+
+Known limit: the gate reads the earliest check suite GitHub made for the head SHA, so a SHA already pushed before (on another branch or in a closed PR) keeps that older push time.
+
+The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for you to review, including PRs with 100 or more files (`gh` lists at most 100).
+
+By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
+
+Conflict sessions run only for projects with auto-merge on and use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. Deployments still wait for you to run `deploy/update-site.sh`.
+
+**App checks before ready.** `/implement` opens ticket PRs as drafts. The session runs every ticket check in the app on that commit and posts the evidence in the PR body. Android uses `/verify-ricknotes` on the emulator. Web uses Playwright against the built page. Only after every check passes and the evidence is posted does the session apply `app-tested` and mark the PR ready.
+
+Before pushing again, including a conflict fix, return to draft and remove the old label. Test the new head and apply the label again. Failed or pending checks keep the PR in draft. For a step the session cannot drive, it records `Needs owner: <step> — <why>`, completes the other checks and adds `needs-owner`. The owner handles the missing check and merge.
+
+**Hearing when a PR needs you.** Each pass runs `scripts/pr-alerts.sh`. Expect one notification of each kind per ticket PR head commit.
+
+- A green, mergeable PR with `needs-owner` names the missing step and reason, even in draft.
+- A green draft left for over two hours since its head commit alerts “stuck as a draft”.
+- A ready, green PR without a valid `app-tested` label alerts “needs your check”. A tested one is ready to try and merge. The alert includes the preview button when available.
+- A failed `ci-gate` or a merge conflict also sends an alert. If automatic conflict repair fails, ask a session to merge `main` in.
+
+For phone alerts, run `scripts/pr-alerts.sh setup` on the home server to create a random [ntfy](https://ntfy.sh) topic. Keep it private. Anyone who knows the topic can read it. Subscribe in the ntfy app and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log.
+
+**Which scripts the timer runs.** Each pass installs the five commands (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) and their shared `ticket-checks.sh` from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself. Once you have read what changed in `scripts/` on `main`, move the tag from your checkout:
 
 ```bash
 git fetch origin main && git tag -f server-scripts origin/main && git push -f origin server-scripts
 ```
 
-The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks one of the five, the pass logs one warning and runs the copies installed earlier: tickets still start and stop, and nothing is taken from `main`. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
+The installed timer and its workflow reader `ci-jobs.py` come from your checkout. When either changes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag. It starts a pass immediately.
+
+The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks a required file, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
+
+If the tagged or cached merge script lacks support for `needs-owner` or the check suite time comparison for `app-tested`, the timer logs a pause and withholds all automatic merges and CI defaults. Explicit ticket starts, session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports configured switches. Check the log for a paused pass.
 
 **Cost.** A background session costs the same as opening a new session by hand: same model, same prompt caching, same start-up read of `AGENTS.md` and the ticket. Running three at once spends the same tokens sooner; it doesn't add any. Two things do add cost: a session left waiting for more than an hour loses its cache, so answer within the hour; and auto mode's safety check on risky actions uses a little extra.
 
