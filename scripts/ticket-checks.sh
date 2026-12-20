@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared by auto-merge and pr-alerts. Both callers enable pipefail so partial API reads fail.
+# Ticket scripts enable pipefail so partial API reads fail.
 head_time() {
   gh api "repos/{owner}/{repo}/commits/$1" | jq -er '.commit.committer.date | fromdateiso8601'
 }
@@ -13,4 +13,48 @@ app_tested() { # <PR number> <head SHA>
     jq -es --argjson committed "$committed" '
       [ .[][] | select(.event == "labeled" and (.label.name | ascii_downcase) == "app-tested")
         | .created_at | fromdateiso8601 ] | max > $committed' >/dev/null
+}
+
+# Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS
+# when it is set, or else the account gh is signed in as. When that gives no login (set but empty,
+# or gh can't say) it prints why and fails, so the caller merges nothing rather than guess.
+allowed_authors() {
+  local -a given=() logins=()
+  local login
+  if [[ -n ${ALLOWED_PR_AUTHORS+set} ]]; then
+    IFS=$', \t\n' read -r -d '' -a given <<<"$ALLOWED_PR_AUTHORS" || true
+    for login in "${given[@]}"; do
+      [[ -z $login ]] || logins+=("$login")
+    done
+    if ((${#logins[@]} == 0)); then
+      echo "ALLOWED_PR_AUTHORS is set but names no login"
+      return 1
+    fi
+  else
+    login=$(gh api user --jq .login 2>/dev/null) || login=""
+    if [[ -z $login ]]; then
+      echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
+      return 1
+    fi
+    logins=("$login")
+  fi
+  for login in "${logins[@]}"; do
+    if [[ ! $login =~ ^[A-Za-z0-9-]+$ ]]; then
+      echo "not a GitHub login: '$login' (ALLOWED_PR_AUTHORS takes logins separated by spaces or commas)"
+      return 1
+    fi
+    printf '%s\n' "${login,,}"
+  done
+}
+
+# Common jq predicates for the PR snapshots. An incomplete list could hide needs-owner.
+ticket_filters() {
+  cat <<'JQ'
+def trusted($authors):
+  .isCrossRepository == false
+  and (.author.login? | type == "string" and (ascii_downcase as $a | $authors | split("\n") | any(. == $a)));
+def labeled($name): any(.labels[]?; .name? | strings | ascii_downcase == $name);
+def complete_labels: .labels | type == "array" and length < 100
+  and all(.[]; type == "object" and (.name | type == "string"));
+JQ
 }

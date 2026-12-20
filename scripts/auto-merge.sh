@@ -33,38 +33,6 @@ usage() {
   exit "${1:-0}"
 }
 
-# Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS
-# when it is set, or else the account gh is signed in as. When that gives no login (set but empty,
-# or gh can't say) it prints why and fails, so the caller merges nothing rather than guess.
-allowed_authors() {
-  local -a given=() logins=()
-  local login
-  if [[ -n ${ALLOWED_PR_AUTHORS+set} ]]; then
-    IFS=$', \t\n' read -r -d '' -a given <<<"$ALLOWED_PR_AUTHORS" || true
-    for login in "${given[@]}"; do
-      [[ -z $login ]] || logins+=("$login")
-    done
-    if ((${#logins[@]} == 0)); then
-      echo "ALLOWED_PR_AUTHORS is set but names no login"
-      return 1
-    fi
-  else
-    login=$(gh api user --jq .login 2>/dev/null) || login=""
-    if [[ -z $login ]]; then
-      echo "ALLOWED_PR_AUTHORS is not set and gh could not say which account it is signed in as"
-      return 1
-    fi
-    logins=("$login")
-  fi
-  for login in "${logins[@]}"; do
-    if [[ ! $login =~ ^[A-Za-z0-9-]+$ ]]; then
-      echo "not a GitHub login: '$login' (ALLOWED_PR_AUTHORS takes logins separated by spaces or commas)"
-      return 1
-    fi
-    printf '%s\n' "${login,,}"
-  done
-}
-
 # jq: whether a path is inside projects/<p>/, with no "", "." or ".." part that could lead out.
 # shellcheck disable=SC2016 # $p is jq's variable, not the shell's
 inside_project='def inside($p):
@@ -81,19 +49,15 @@ ready_prs() { # ready_prs <allowed logins, one per line> <project>...
   shift
   gh pr list --state open --limit 200 \
     --json number,title,url,headRefName,headRefOid,isDraft,labels,mergeable,statusCheckRollup,isCrossRepository,author,files,changedFiles |
-    jq -r --arg authors "$authors" --args "$inside_project"'
+    jq -r --arg authors "$authors" --args "$inside_project $(ticket_filters)"'
       ($ARGS.positional) as $projects
-      | ($authors | split("\n") | map(select(. != ""))) as $allowed
       | .[]
       | select(.isDraft == false)
-      | select(.labels | type == "array" and length < 100
-          and all(.[]; type == "object" and (.name | type == "string" and ascii_downcase != "needs-owner")))
-      | select(any(.labels[]; (.name | ascii_downcase) == "app-tested"))
+      | select(complete_labels and (labeled("needs-owner") | not) and labeled("app-tested"))
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
       | (.headRefName | split("/")[0]) as $project
       | select($projects | index($project))
-      | select(.isCrossRepository == false)
-      | select(.author.login? | type == "string" and (ascii_downcase as $a | $allowed | any(. == $a)))
+      | select(trusted($authors))
       | select(.files | type == "array" and length > 0 and length < 100)
       | select((.files | length) == .changedFiles)
       | select(all(.files[]; type == "object" and (.path | inside($project))))

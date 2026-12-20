@@ -66,19 +66,19 @@ notify() {
 needing_owner() {
   gh pr list --state open --limit 200 \
     --json number,title,url,headRefName,headRefOid,isDraft,labels,mergeable,statusCheckRollup,body |
-    jq -r '
+    jq -r "$(ticket_filters)"'
       .[]
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
       | ([.statusCheckRollup[]? | select(.name == "ci-gate")] | last) as $gate
       | (if .mergeable == "CONFLICTING" then "conflict"
          elif $gate == null or $gate.status != "COMPLETED" then empty
          elif $gate.conclusion == "SUCCESS" and .mergeable == "MERGEABLE" then
-           if any(.labels[]?; .name | ascii_downcase == "needs-owner") then
-             "owner", (if .isDraft == true then "draft" else empty end)
-           elif .isDraft == true then "draft"
-           elif .isDraft != false then empty
-           elif any(.labels[]?; .name | ascii_downcase == "app-tested") then "ready"
-           else "check" end
+           (if labeled("needs-owner") then "owner" else empty end),
+           (if .isDraft == true then "draft"
+            elif .isDraft != false then empty
+            elif complete_labels and labeled("app-tested") then
+              if labeled("needs-owner") then "owner-tested" else "ready" end
+            else "check" end)
          elif ($gate.conclusion | IN("SUCCESS", "SKIPPED", "NEUTRAL")) then empty
          else "failed" end) as $kind
       | ((.body // "") | capture("▶ Try this version: \\[[^]]*\\]\\((?<u>[^)]+)\\)").u // "") as $try
@@ -95,7 +95,11 @@ cmd_pass() {
   touch "$sent_file"
   local number sha kind message url try key committed
   while IFS=$'\t' read -r number sha kind message url try; do
-    if [[ $kind == ready ]] && ! app_tested "$number" "$sha"; then kind=check; fi
+    if [[ $kind == ready || $kind == owner-tested ]]; then
+      if ! app_tested "$number" "$sha"; then kind=check
+      elif [[ $kind == owner-tested ]]; then continue
+      fi
+    fi
     key="$number $sha $kind"
     grep -qxF "$key" "$sent_file" && continue
     case $kind in

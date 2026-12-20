@@ -91,7 +91,7 @@ The PR must come from a branch of this repo and an allowed author. Every changed
 
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
-For a conflicting ticket PR, including a draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. If it cannot resolve the conflict, the conflict alert is your cue. Deployments still wait for you to run the project's `deploy/update-site.sh`.
+Conflict fixes use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. If that fails, use the conflict alert. Deployments still wait for you to run `deploy/update-site.sh`.
 
 **App checks before ready.** `/implement` opens ticket PRs as drafts. The session runs every ticket check in the app on that commit and posts the evidence in the PR body. Android uses `/verify-ricknotes` on the emulator. Web uses Playwright against the built page. Only after every check passes and the evidence is posted does the session apply `app-tested` and mark the PR ready.
 
@@ -112,7 +112,7 @@ For phone alerts, run `scripts/pr-alerts.sh setup` on the home server to create 
 git fetch origin main && git tag -f server-scripts origin/main && git push -f origin server-scripts
 ```
 
-When `after-merge.sh` changes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag. It starts a pass immediately.
+The installed timer and its workflow reader `ci-jobs.py` come from your checkout. When either changes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag. It starts a pass immediately.
 
 The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks a required file, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
 

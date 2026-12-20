@@ -31,7 +31,8 @@ refute() { # refute <description> <unexpected substring> <actual text>
 # pr <number> <branch> <mergeable> <draft>
 pr() {
   jq -n --argjson n "$1" --arg b "$2" --arg m "$3" --argjson d "$4" \
-    '{number: $n, headRefName: $b, headRefOid: "sha\($n)", isDraft: $d, mergeable: $m}'
+    '{number: $n, headRefName: $b, headRefOid: "sha\($n)", isDraft: $d, mergeable: $m,
+      isCrossRepository: false, author: {login:"owner-login"}}'
 }
 
 mkdir -p "$work/bin"
@@ -44,6 +45,9 @@ mkdir -p "$work/bin"
   pr 6 alpha/07-draft CONFLICTING true
   pr 7 alpha/night-spec CONFLICTING false
   pr 8 alpha/100-hundredth CONFLICTING false
+  pr 10 alpha/10-fork CONFLICTING true | jq '.isCrossRepository = true'
+  pr 11 alpha/11-outsider CONFLICTING true | jq '.author.login = "outsider"'
+  pr 12 alpha/12-missing CONFLICTING false | jq 'del(.author)'
 } | jq -s . >"$work/prs.json"
 echo '[{"kind":"background","id":"w4","name":"alpha-04","state":"working"},
        {"kind":"background","id":"b5","name":"alpha-05","state":"blocked"},
@@ -61,7 +65,7 @@ printf '%s\n' '#!/usr/bin/env bash' \
   'esac' >"$work/bin/claude"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/git"
 chmod +x "$work/bin/gh" "$work/bin/claude" "$work/bin/git"
-export PATH="$work/bin:$PATH" PRS="$work/prs.json" SESSIONS="$work/sessions.json" LOG="$work/log" \
+export ALLOWED_PR_AUTHORS=owner-login PATH="$work/bin:$PATH" PRS="$work/prs.json" SESSIONS="$work/sessions.json" LOG="$work/log" \
   GH_LOG="$work/gh.log" FIX_CONFLICTS_STATE="$work/state" NEXT_TICKETS_OWN_SCOPE=0 NEXT_TICKETS_MAX_SESSIONS=10
 
 out="$(CLAUDE_CODE_EFFORT_LEVEL=high "$script" alpha)"
@@ -69,6 +73,10 @@ log="$(cat "$work/log")"
 check "a conflicting ticket PR gets a session under the ticket's name" "start effort-env: --bg --name alpha-03 --model claude-opus-5-5 --effort medium --permission-mode auto" "$log"
 check "the session is told to merge main into the PR's branch" "PR #1 (branch alpha/03-free" "$log"
 check "conflict fixes return to draft before pushing" "gh pr ready 1 --undo" "$log"
+refute "a fork draft cannot start a fix" "--name alpha-10 " "$log"
+refute "an unapproved draft author cannot start a fix" "--name alpha-11 " "$log"
+refute "missing author data blocks a fix" "--name alpha-12 " "$log"
+check "remove stale evidence before conflict pushes" "remove any app-tested label before pushing" "$log"
 check "conflict fixes repeat the app checks" "step 7 of /implement" "$log"
 check "the session is told not to merge the PR itself" "Don't open a PR and don't merge it" "$log"
 check "the start is reported" "started alpha-03 to merge main into #1" "$out"

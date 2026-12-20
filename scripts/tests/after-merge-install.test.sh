@@ -6,7 +6,7 @@ trap 'rm -rf "$work"' EXIT
 export HOME="$work/home" AFTER_MERGE_STATE="$work/custom-state" PATH="$work/bin:$PATH"
 unset AFTER_MERGE_REPO
 mkdir -p "$work/bin" "$work/repo"/{.github/workflows,projects/{ricknotes,active},scripts}
-cp scripts/{after-merge,auto-merge,ticket-checks}.sh "$work/repo/scripts/"
+cp scripts/ci-jobs.py scripts/{after-merge,auto-merge,ticket-checks}.sh "$work/repo/scripts/"
 cd "$work/repo"
 touch projects/{ricknotes,active}/README.md
 echo 'jobs: {ricknotes: {}, active: {}}' >.github/workflows/ci.yml

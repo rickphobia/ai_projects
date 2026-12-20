@@ -31,7 +31,7 @@ check_pass() {
   publish "$1"
   status=0
   out=$("$script" run 2>warnings) || status=$?
-  if [[ $status == 0 && $(wc -l <warnings) == 1 && $(cat warnings) == *warning*ci.yml* &&
+  if [[ $status == 0 && $(wc -l <warnings) == 1 && $(cat warnings) == *warning*ci.yml*"$2"* &&
     $out == $'auto-merge manual\nfix-conflicts manual\nstop-merged \nnext-tickets manual --yes\npr-alerts ' ]]; then
     echo "ok   $1 workflow warns once, runs only manual projects and keeps cleanup and alerts"
   else
@@ -41,11 +41,15 @@ check_pass() {
   fi
 }
 echo 'jobs: {automatic: [' >"$workflow"
-check_pass malformed
+check_pass malformed "invalid YAML"
+printf 'jobs: {}\njobs: {automatic: {}}\n' >"$workflow"
+check_pass duplicate "duplicate key"
+printf '%s\n' 'jobs: {"other\nautomatic": {}}' >"$workflow"
+check_pass multiline "invalid job"
 echo 'jobs: {}' >"$workflow"
-check_pass empty
+check_pass empty "no jobs"
 echo 'name: CI' >"$workflow"
-check_pass jobless
+check_pass jobless "no jobs"
 rm "$workflow"
-check_pass missing
+check_pass missing "cannot read"
 ((failures == 0))

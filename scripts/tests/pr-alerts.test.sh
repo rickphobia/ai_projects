@@ -74,6 +74,8 @@ cat >"$GH_PRS" <<EOF
   $(pr 7 alpha/01-draft ggg MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
   $(pr 10 alpha/04-pushed later MERGEABLE "$(gate COMPLETED SUCCESS)"),
   $(pr 11 alpha/05-untested none MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.labels = []'),
+  $(pr 13 alpha/07-truncated cut MERGEABLE "$(gate COMPLETED SUCCESS)" |
+    jq '.labels += [range(99) | {name:"label-\(.)"}]'),
   $(pr 12 alpha/06-device pending MERGEABLE "$(gate COMPLETED SUCCESS)" |
     jq '.isDraft = true | .labels = [{name:"needs-owner"}] | .body += "Needs owner: Test the pen"'),
   $(pr 9 alpha/03-stale old MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
@@ -89,6 +91,8 @@ refute "green drafts get no ready alert" "PR #7" "$out"
 check "a green draft older than two hours alerts" "PR #9 stuck as a draft" "$out"
 check "the draft age uses its head commit" "commits/old" "$(cat "$GH_LOG")"
 check "the alert asks for the owner's check" "PR #8 needs the owner's check" "$out"
+check "an owner step still flags missing app checks" "PR #8 needs your check" "$out"
+check "truncated labels never signal readiness" "PR #13 needs your check" "$out"
 check "an old label needs a fresh check" "PR #10 needs your check" "$out"
 check "no label needs a check" "PR #11 needs your check" "$out"
 check "a stuck draft with an owner step still alerts" "PR #12 stuck as a draft" "$out"

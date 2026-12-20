@@ -20,6 +20,7 @@ default_repo() {
   common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
   dirname "$common"
 }
+source_dir=$(cd "$(dirname "$0")" && pwd)
 repo="${AFTER_MERGE_REPO:-$(default_repo)}"
 state="${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 tag="${AFTER_MERGE_TAG:-server-scripts}"
@@ -47,16 +48,16 @@ ctl() { systemctl --user "$@"; }
 # Match only job IDs to project directories. Release jobs, filters and steps are not projects.
 # Read data only. The executable scripts still come from the reviewed tag.
 read_jobs() {
-  if ! jobs=$(git -C "$repo" show origin/main:.github/workflows/ci.yml 2>/dev/null | python3 -I -c '
-import sys, yaml
-jobs = yaml.load(sys.stdin, Loader=yaml.BaseLoader)["jobs"]
-if not isinstance(jobs, dict) or not jobs or not all(isinstance(job, dict) for job in jobs.values()):
-    sys.exit(1)
-print("\n".join(jobs))
-' 2>/dev/null); then
-    jobs=""
-    echo "after-merge: warning: cannot read jobs from origin/main ci.yml (check workflow and PyYAML). Using explicit switches only." >&2
+  local workflow reason
+  if ! workflow=$(git -C "$repo" show origin/main:.github/workflows/ci.yml 2>/dev/null); then
+    reason="cannot read workflow from git"
+  elif jobs=$(python3 -I "$source_dir/ci-jobs.py" <<<"$workflow" 2>&1); then
+    return
+  else
+    reason=${jobs##*$'\n'}
   fi
+  jobs=""
+  echo "after-merge: warning: origin/main ci.yml: $reason. Using explicit switches only." >&2
 }
 
 load_projects() {
@@ -99,9 +100,7 @@ setting() {
   fi
 }
 
-# Copies the five scripts from the tag into $state/scripts, all or none. Fails, saying why, when
-# the tag can't be fetched, isn't a commit, or lacks one of them; the installed copies then stay.
-# The tag is fetched into a ref of its own, so the checkout's tags are left alone.
+# Stage the reviewed scripts together. Fetch into a separate ref to leave local tags alone.
 install_from_tag() {
   local ref="refs/after-merge/$tag" commit file staging
   git -C "$repo" fetch -q --no-tags origin "+refs/tags/$tag:$ref" 2>/dev/null ||
@@ -229,13 +228,12 @@ print_projects() {
 }
 
 cmd_install() {
-  local source_dir dir
+  local dir
   dir=$(scripts_dir)
   load_projects "$dir"
   print_projects
-  source_dir=$(cd "$(dirname "$0")" && pwd)
   mkdir -p "$state" "$units"
-  [[ $source_dir == "$state" ]] || install -m 755 "$source_dir/after-merge.sh" "$state/"
+  [[ $source_dir == "$state" ]] || install -m 755 "$source_dir/"{after-merge.sh,ci-jobs.py} "$state/"
   # The timer runs without a login shell, so it gets this shell's PATH (claude, gh, jq).
   cat >"$units/$timer.service" <<EOF
 [Unit]
@@ -275,7 +273,7 @@ cmd_uninstall() {
   rm -f "$units/$timer.service" "$units/$timer.timer"
   ctl daemon-reload
   rm -rf "$state/scripts"
-  rm -f "$state/"{after-merge.sh,scripts-commit,lock} "$projects_file" "$automerge_file"
+  rm -f "$state/"{after-merge.sh,ci-jobs.py,scripts-commit,lock} "$projects_file" "$automerge_file"
   if [[ ${1:-} == --purge ]]; then rm -f "$projects_file.off" "$automerge_file.off"; fi
   echo "Uninstalled: the timer is off. Run stop-merged.sh and next-tickets.sh by hand again."
 }
