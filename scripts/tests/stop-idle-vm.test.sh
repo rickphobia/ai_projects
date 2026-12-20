@@ -42,6 +42,7 @@ STUB
 cat >"$work/bin/claude" <<'STUB'
 #!/usr/bin/env bash
 echo "claude $*" >>"$CLAUDE_LOG"
+if [[ ${FAKE_CLAUDE_HANG:-0} == 1 ]]; then exec sleep 5; fi
 if [[ ${FAKE_CLAUDE_FAIL:-0} == 1 ]]; then
   echo "claude: unavailable" >&2
   exit 1
@@ -71,10 +72,11 @@ assert_has() { if [[ $3 == *"$2"* ]]; then ok "$1"; else fail "$1" "expected '$2
 
 reset_case() {
   rm -rf "$AFTER_MERGE_STATE" "$HOME/connected"
-  mkdir -p "$HOME"
-  : >"$LOG"
-  : >"$CLAUDE_LOG"
-  touch "$HOME/tunnel"
+  mkdir -p "$HOME"; : >"$LOG"; : >"$CLAUDE_LOG"; touch "$HOME/tunnel"
+}
+write_config() {
+  mkdir -p "${config%/*}"
+  printf '%s\n' "EMULATOR_VM_INSTANCE=fixture" "EMULATOR_VM_ZONE='test-zone'" 'EMULATOR_VM_PROJECT="test-project"' >"$config"
 }
 
 run_stop() { st=0; out="$(bash "$script" 2>&1)" || st=$?; }
@@ -90,12 +92,7 @@ assert_eq "no config: no gcloud or tmux call" "" "$(cat "$LOG")"
 assert_eq "no config: no claude call" "" "$(cat "$CLAUDE_LOG")"
 if [[ -e $AFTER_MERGE_STATE ]]; then fail "no config: state untouched" "created $AFTER_MERGE_STATE"; else ok "no config: state untouched"; fi
 
-mkdir -p "${config%/*}"
-cat >"$config" <<'CONFIG'
-EMULATOR_VM_INSTANCE=fixture
-EMULATOR_VM_ZONE='test-zone'
-EMULATOR_VM_PROJECT="test-project"
-CONFIG
+write_config
 
 # 2. No sessions, no builders dir.
 reset_case
@@ -244,50 +241,53 @@ assert_eq "invalid config: exit 1" "1" "$st"
 assert_eq "invalid config: no claude" "" "$(cat "$CLAUDE_LOG")"
 assert_eq "invalid config: no gcloud" "" "$(cat "$LOG")"
 
-cat >"$config" <<'CONFIG'
-EMULATOR_VM_INSTANCE=fixture
-EMULATOR_VM_ZONE='test-zone'
-EMULATOR_VM_PROJECT="test-project"
-CONFIG
+write_config
+
+hold_lock() {
+  mkdir -p "${lock%/*}"; rm -f "$work/locked" "$work/release"
+  (flock -x 8; touch "$work/locked"; while [[ ! -f $work/release ]]; do sleep 0.05; done) 8>"$lock" &
+  holder=$!
+  while [[ ! -f $work/locked ]]; do kill -0 "$holder" 2>/dev/null || return 1; sleep 0.05; done
+}
 
 # 14. Shared flock: stop decides inside emulator-vm.lock after lock release.
 reset_case; mkdir -p "$builders"
 printf '%s\n' "$$" >"$builders/waking.pid"
 printf '%s\n' "$future" >"$builders/waking.sleep"
 lock="$AFTER_MERGE_STATE/emulator-vm.lock"
-(
-  flock -x 8
-  touch "$work/locked"
-  while [[ ! -f $work/release ]]; do sleep 0.05; done
-) 8>"$lock" &
-holder=$!
-while [[ ! -f $work/locked ]]; do sleep 0.05; done
+hold_lock
 bash "$script" >"$work/race.out" 2>&1 &
-stopper=$!
-sleep 0.2
+stopper=$!; sleep 0.2
 assert_eq "stop waits for emulator-vm.lock" "0" "$(grep -c 'instances stop' "$LOG" || true)"
-rm "$builders/waking.sleep"
-touch "$work/release"
-wait "$holder" "$stopper"
+rm "$builders/waking.sleep"; touch "$work/release"; wait "$holder" "$stopper"
 assert_eq "stop re-checks wake state inside lock and skips stop" "0" "$(grep -c 'instances stop' "$LOG" || true)"
 
 # 15. Shared flock: boot-emulator.sh also waits for emulator-vm.lock.
-rm -f "$work/locked" "$work/release" "$HOME/tunnel" "$HOME/connected"
-: >"$LOG"
-(
-  flock -x 8
-  touch "$work/locked"
-  while [[ ! -f $work/release ]]; do sleep 0.05; done
-) 8>"$lock" &
-holder=$!
-while [[ ! -f $work/locked ]]; do sleep 0.05; done
+rm -f "$HOME/tunnel" "$HOME/connected"; : >"$LOG"
+hold_lock
 bash "$helpers/boot-emulator.sh" >"$work/boot.out" 2>&1 &
-booter=$!
-sleep 0.2
+booter=$!; sleep 0.2
 assert_eq "boot-emulator waits for emulator-vm.lock" "0" "$(grep -c 'instances start' "$LOG" || true)"
-touch "$work/release"
-wait "$holder" "$booter"
+touch "$work/release"; wait "$holder" "$booter"
 assert_has "boot-emulator starts VM once lock is released" "gcloud compute instances start $args" "$(cat "$LOG")"
+
+# 16. Bounded flock wait and claude inventory timeout fail closed without touching the VM.
+reset_case; hold_lock
+st=0; out="$(EMULATOR_VM_LOCK_WAIT=1 timeout 5 bash "$script" 2>&1)" || st=$?
+assert_eq "stop lock timeout: exit 1" "1" "$st"
+assert_has "stop lock timeout: mentions lock" "emulator-vm.lock" "$out"
+assert_eq "stop lock timeout: no stop" "0" "$(grep -c 'instances stop' "$LOG" || true)"
+rm -f "$HOME/tunnel" "$HOME/connected"; : >"$LOG"
+st=0; out="$(EMULATOR_VM_LOCK_WAIT=1 timeout 5 bash "$helpers/boot-emulator.sh" 2>&1)" || st=$?
+assert_eq "boot lock timeout: exit 1" "1" "$st"
+assert_has "boot lock timeout: mentions lock" "emulator-vm.lock" "$out"
+assert_eq "boot lock timeout: no start" "0" "$(grep -c 'instances start' "$LOG" || true)"
+touch "$work/release"; wait "$holder"
+reset_case
+st=0; out="$(EMULATOR_VM_CLAUDE_TIMEOUT=1 FAKE_CLAUDE_HANG=1 timeout 5 bash "$script" 2>&1)" || st=$?
+assert_eq "claude timeout: exit 1" "1" "$st"
+assert_has "claude timeout: explains why" "session inventory" "$out"
+assert_eq "claude timeout: no stop" "0" "$(grep -c 'instances stop' "$LOG" || true)"
 
 if ((failures > 0)); then
   printf '%d check(s) failed\n' "$failures"

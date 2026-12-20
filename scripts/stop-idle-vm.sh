@@ -44,7 +44,7 @@ read_active_sessions() {
     echo "stop-idle-vm: cannot read session inventory (jq is not installed); leaving VM running" >&2
     return 1
   fi
-  if ! raw=$(claude agents --json); then
+  if ! raw=$(timeout "${EMULATOR_VM_CLAUDE_TIMEOUT:-30}" claude agents --json); then
     echo "stop-idle-vm: cannot read session inventory (claude agents --json failed); leaving VM running" >&2
     return 1
   fi
@@ -110,7 +110,10 @@ main() {
   state=$(emulator_vm_state_dir)
   mkdir -p "$state"
   (
-    flock -x 8
+    flock -w "${EMULATOR_VM_LOCK_WAIT:-30}" -x 8 || {
+      echo "stop-idle-vm: timed out waiting for emulator-vm.lock; leaving VM running" >&2
+      exit 1
+    }
     ricknotes_busy "$state/builders" || busy_rc=$?
     case $busy_rc in
       0) exit 0 ;;

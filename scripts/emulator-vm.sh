@@ -57,7 +57,7 @@ _boot_emulator_vm_locked() {
     echo "Cannot use VM with a local emulator or unclear adb state ($current)." >&2
     return 1
   fi
-  gcloud compute instances start "${vm_args[@]}"
+  timeout "${EMULATOR_VM_GCLOUD_TIMEOUT:-120}" gcloud compute instances start "${vm_args[@]}"
   # Compute can report RUNNING before sshd accepts connections.
   local attempt
   for attempt in {1..6}; do
@@ -102,13 +102,16 @@ boot_emulator_vm() {
   state=$(emulator_vm_state_dir)
   mkdir -p "$state"
   (
-    flock -x 8
+    flock -w "${EMULATOR_VM_LOCK_WAIT:-120}" -x 8 || {
+      echo "Timed out waiting for emulator-vm.lock." >&2
+      exit 1
+    }
     _boot_emulator_vm_locked "$adb" "$seconds"
   ) 8>"$state/emulator-vm.lock"
 }
 
 stop_emulator_vm() {
-  gcloud compute instances stop "${vm_args[@]}"
+  timeout "${EMULATOR_VM_GCLOUD_TIMEOUT:-120}" gcloud compute instances stop "${vm_args[@]}"
   close_emulator_tunnel
   echo 'Stopped VM emulator and closed emu-tunnel.'
 }
