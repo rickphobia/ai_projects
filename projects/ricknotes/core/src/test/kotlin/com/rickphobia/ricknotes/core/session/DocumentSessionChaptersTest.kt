@@ -7,6 +7,7 @@ import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,5 +81,14 @@ class DocumentSessionChaptersTest {
         val continuous = notebook(original.copy(pages = ordered))
         assertEquals(ExportPlan.of(continuous.snapshot(), inkWanted = true), split)
         assertEquals(4, (split as ExportPlan.WithInk).pages.size)
+    }
+
+    @Test
+    fun `lecture PDFs reject Chapter actions and identify the Document`() {
+        val lecture = open()
+        val error = assertThrows(IllegalStateException::class.java) { lecture.addChapter() }
+        assertTrue(error.message.orEmpty().contains("notes.pdf"))
+        assertTrue(error.message.orEmpty().contains("Notebook"))
+        assertFalse(lecture.canUndo)
     }
 }

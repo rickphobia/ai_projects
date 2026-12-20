@@ -191,16 +191,16 @@ class DocumentSession private constructor(
         return edit { history.delete(id) }
     }
 
-    /**
-     * The Notebook runs in page order, including the implicit first Chapter. Empty for a lecture PDF.
-     */
+    /** The Notebook runs in page order, including the implicit first Chapter. Empty for a lecture PDF. */
     val chapters: List<Chapter> get() = synchronized(lock) { history.chapters.toList() }
 
+    private fun notebookPaper() = checkNotNull(notebook) { "${store.pdf.fileName} is not a Notebook" }
+
     /** Extends the Chapter beginning at [firstPage], even if another Chapter follows it. */
-    fun addNotebookPage(firstPage: PageId): InkPage = insert(checkNotNull(notebook)) { history.appendTo(firstPage, it) }
+    fun addNotebookPage(firstPage: PageId): InkPage = insert(notebookPaper()) { history.appendTo(firstPage, it) }
 
     /** Appends a Chapter and its first page to the Notebook in one undo step. */
-    fun addChapter(): InkPage = insert(checkNotNull(notebook)) { history.addChapter(it) }
+    fun addChapter(): InkPage = insert(notebookPaper()) { history.addChapter(it) }
 
     /**
      * Adds an Inserted page with [background] right after the page [after], as one undo step. It

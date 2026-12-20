@@ -121,7 +121,7 @@ internal fun DocumentScreen(
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
     DisposableEffect(pages) { onDispose { pages.close() } }
     val opening by rememberOpening(pdf, pages)
-    (opening as? Opening.Ready)?.let { InkUpkeep(it.ink, scratch) }
+    (opening as? Opening.Ready)?.let { InkUpkeep(it.ink, tab, shown) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
     scratch.KeepOpen(pdf.path)
@@ -248,11 +248,13 @@ private fun InkControls(
 @Composable
 private fun InkUpkeep(
     ink: DocumentInk,
-    scratch: ScratchPanel,
+    tab: DocumentTab,
+    shown: Boolean,
 ) {
     FollowOtherTabs(ink)
+    if (!shown) tab.chapters.Hidden(tab, ink)
     LifecycleStartEffect(ink) { onStopOrDispose { ink.saveInBackground() } }
-    DisposableEffect(ink) { onDispose { scratch.closeWhenSaved(ink::close) } }
+    DisposableEffect(ink) { onDispose { tab.scratch.closeWhenSaved(ink::close) } }
 }
 
 /** Draws the strokes another Tab of the same Document adds, erases or undoes, on the next frame. */

@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,6 +39,31 @@ internal class ChapterPosition(
 internal class ChapterNavigation {
     private var selected by mutableStateOf<Int?>(null)
     private val places = mutableMapOf<Int, ChapterPosition>()
+    private var hiddenPosition: ReadingPosition? = null
+
+    /** The other Pane can insert pages before a hidden Tab. Keep its Layout on the same page ID. */
+    @Composable
+    fun Hidden(
+        tab: DocumentTab,
+        ink: DocumentInk,
+    ) {
+        LaunchedEffect(ink) {
+            val path = tab.pdf.path
+            var position = tab.positions.load(path) ?: return@LaunchedEffect
+            hiddenPosition = position
+            selected = null
+            if (ink.notebook == null) return@LaunchedEffect
+            val page = ink.pages.getOrNull(position.pageIndex)?.id
+            snapshotFlow { ink.pages }.collect { pages ->
+                val index = pages.indexOfFirst { it.id == page }
+                if (index >= 0 && index != position.pageIndex) {
+                    position = position.copy(pageIndex = index)
+                    hiddenPosition = position
+                    tab.positions.save(path, position)
+                }
+            }
+        }
+    }
 
     @Composable
     fun AddButton(ink: DocumentInk) {
@@ -71,7 +98,13 @@ internal class ChapterNavigation {
                 // A replaced PDF can lose pages. Keep the full list visible if a boundary disappeared.
                 chapters.map { indices[it.firstPage] ?: return@remember listOf(0) }
             }
-        val initial = starts.indexOfLast { it <= restored.pageIndex }
+        val initial =
+            remember(ink) {
+                val target = starts.indexOfLast { it <= restored.pageIndex }
+                // Split can reopen an existing Tab with the other Pane's page and zoom.
+                if (restored != hiddenPosition) places.remove(target)
+                target
+            }
         val index = (selected ?: initial).coerceIn(starts.indices)
         SideEffect { selected = index }
         val start = starts[index]

@@ -204,7 +204,7 @@ internal class DocumentInk private constructor(
             AppLog.i("removed page ${id.value} from ${pdf.name}")
             followSession()
         } else {
-            AppLog.w("remove of page ${id.value}, which isn't here")
+            AppLog.w("cannot remove page ${id.value}: missing or the only page of its Chapter")
         }
     }
 
