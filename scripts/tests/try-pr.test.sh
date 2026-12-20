@@ -50,8 +50,23 @@ check "the old timer's way in is refused too" "1" "$status"
 check "the old timer's way in calls nothing outside" "0" "$(wc -l <"$work/forbidden.log")"
 
 # The done-when of the change: no build command is left in the server's preview scripts.
+count_build_commands() { # count_build_commands <file>...
+  grep -hcE "npm (ci|run)|uv (sync|run)|godot" "$@" | awk '{n += $1} END {print n}'
+}
 check "no build command is left in try-pr.sh or previews.sh" "0" \
-  "$(grep -cE "npm (ci|run)|uv (sync|run)|godot" "$scripts/try-pr.sh" "$scripts/previews.sh" | awk -F: '{n += $2} END {print n}')"
+  "$(count_build_commands "$scripts/try-pr.sh" "$scripts/previews.sh")"
+
+colon_scripts="$work/a:b/scripts"
+mkdir -p "$colon_scripts"
+printf '%s\n' 'npm run build' >"$colon_scripts/try-pr.sh"
+printf '%s\n' '#!/usr/bin/env bash' >"$colon_scripts/previews.sh"
+colon_count="$(count_build_commands "$colon_scripts/try-pr.sh" "$colon_scripts/previews.sh")"
+if [[ $colon_count == "1" ]]; then
+  printf 'ok   %s\n' "build command check still counts matches under a path with a colon"
+else
+  printf 'FAIL %s\n     expected: 1\n     got: %s\n' "build command check still counts matches under a path with a colon" "$colon_count"
+  failures=$((failures + 1))
+fi
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"
