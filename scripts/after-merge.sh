@@ -104,14 +104,18 @@ setting() {
 
 # Stage the reviewed scripts together. Fetch into a separate ref to leave local tags alone.
 install_from_tag() {
-  local ref="refs/after-merge/$tag" commit file staging
+  local ref="refs/after-merge/$tag" commit file staging has_vm=0
   git -C "$repo" fetch -q --no-tags origin "+refs/tags/$tag:$ref" 2>/dev/null ||
     { echo "origin has no tag $tag, or it could not be fetched"; return 1; }
   commit=$(git -C "$repo" rev-parse -q --verify "$ref^{commit}") ||
     { echo "tag $tag does not point at a commit"; return 1; }
-  # Older tags can still stop sessions and send alerts without the shared checks.
+  # Older tags can still stop sessions and send alerts without the shared checks or VM stop.
   if git -C "$repo" show "$commit:scripts/auto-merge.sh" | grep -E "^# after-merge: needs-owner app-tested( |$)" >/dev/null; then
     pass_scripts+=(ticket-checks.sh)
+  fi
+  if [[ $(git -C "$repo" cat-file -t "$commit:scripts/stop-idle-vm.sh" 2>/dev/null) == blob ]]; then
+    pass_scripts+=(emulator-vm.sh stop-idle-vm.sh)
+    has_vm=1
   fi
   for file in "${pass_scripts[@]}"; do
     [[ $(git -C "$repo" cat-file -t "$commit:scripts/$file" 2>/dev/null) == blob ]] ||
@@ -119,20 +123,18 @@ install_from_tag() {
   done
   # Called in a condition, where set -e is off, so each step checks its own result.
   if ! { mkdir -p "$state/scripts" && staging=$(mktemp -d "$state/scripts.XXXXXX"); }; then
-    echo "could not make a folder in $state"
-    return 1
+    echo "could not make a folder in $state"; return 1
   fi
   for file in "${pass_scripts[@]}"; do
     if ! { git -C "$repo" show "$commit:scripts/$file" >"$staging/$file" && chmod +x "$staging/$file"; }; then
-      rm -rf "$staging"
-      echo "could not copy scripts/$file from tag $tag"
-      return 1
+      rm -rf "$staging"; echo "could not copy scripts/$file from tag $tag"; return 1
     fi
   done
   for file in "${pass_scripts[@]}"; do
     mv "$staging/$file" "$state/scripts/$file" || { echo "could not install $file"; return 1; }
   done
   rmdir "$staging"
+  if ((!has_vm)); then rm -f "$state/scripts/stop-idle-vm.sh" "$state/scripts/emulator-vm.sh"; fi
   if [[ $(cat "$state/scripts-commit" 2>/dev/null) != "$commit" ]]; then
     echo "$commit" >"$state/scripts-commit"
     echo "installed the scripts from tag $tag (${commit:0:7})" >&2
@@ -174,6 +176,11 @@ cmd_run() {
   for project in "${starting[@]}"; do
     "$dir/next-tickets.sh" "$project" --yes || { echo "next-tickets.sh $project failed"; failed=1; }
   done
+  if [[ -x $dir/stop-idle-vm.sh ]]; then
+    "$dir/stop-idle-vm.sh" || { echo "stop-idle-vm.sh failed"; failed=1; }
+  elif [[ -e $HOME/.config/ai-projects/emulator-vm.env || -L $HOME/.config/ai-projects/emulator-vm.env ]]; then
+    echo "after-merge: warning: $tag has no stop-idle-vm.sh; idle VM stop skipped" >&2
+  fi
   "$dir/pr-alerts.sh" || { echo "pr-alerts.sh failed"; failed=1; }
   return "$failed"
 }
@@ -212,21 +219,15 @@ switch_project() { # switch_project <list> on|off <project>
 }
 
 cmd_status() {
-  if ctl is-active -q "$timer.timer" 2>/dev/null; then
-    echo "Timer: on, every 5 minutes"
-  else
-    echo "Timer: off (scripts/after-merge.sh install)"
-  fi
-  load_projects status
-  print_projects
+  if ctl is-active -q "$timer.timer" 2>/dev/null; then echo "Timer: on, every 5 minutes"
+  else echo "Timer: off (scripts/after-merge.sh install)"; fi
+  load_projects status; print_projects
   echo "Log: journalctl --user -u $timer --since today"
 }
 
 print_projects() {
-  local on="${starting[*]}"
-  echo "Starts tickets for: ${on:-no project (scripts/after-merge.sh on <project>)}"
-  on="${merging[*]}"
-  echo "Merges ticket PRs by itself for: ${on:-no project (scripts/after-merge.sh automerge on <project>)}"
+  echo "Starts tickets for: ${starting[*]:-no project (scripts/after-merge.sh on <project>)}"
+  echo "Merges ticket PRs by itself for: ${merging[*]:-no project (scripts/after-merge.sh automerge on <project>)}"
 }
 
 cmd_install() {
@@ -282,9 +283,8 @@ cmd_uninstall() {
 
 main() {
   git check-ref-format "refs/tags/$tag" || die "not a tag name: $tag (AFTER_MERGE_TAG)"
-  if [[ -z $repo && ${1:-} != -h && ${1:-} != --help ]]; then
+  [[ -z $repo && ${1:-} != -h && ${1:-} != --help ]] &&
     die "no ai_projects checkout: set AFTER_MERGE_REPO, or run the script from inside one"
-  fi
   case ${1:-} in
     install) cmd_install ;;
     uninstall) shift; cmd_uninstall "$@" ;;

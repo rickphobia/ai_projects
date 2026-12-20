@@ -45,9 +45,12 @@ vm_device() {
     ss -H -ltnp 'sport = :5555' | grep -F '"ssh",' >/dev/null
 }
 
-boot_emulator_vm() {
+emulator_vm_state_dir() {
+  printf '%s\n' "${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
+}
+
+_boot_emulator_vm_locked() {
   local adb=$1 seconds=$2
-  load_emulator_vm
   local current rc=0
   current=$(require_single_emulator "$adb" 2>&1) || rc=$?
   if ((rc != 1)) && ! vm_device "$current"; then
@@ -70,7 +73,7 @@ boot_emulator_vm() {
     # tmux takes multiple arguments as argv. Keep reconnecting across network drops.
     tmux new-session -d -s emu-tunnel bash -c 'while true; do "$@"; sleep 5; done' _ \
       "$(command -v gcloud)" compute ssh "${vm_args[@]}" -- -N -o ServerAliveInterval=30 \
-      -o ExitOnForwardFailure=yes -L 5554:localhost:5554 -L 5555:localhost:5555
+      -o ExitOnForwardFailure=yes -L 5554:localhost:5554 -L 5555:localhost:5555 8>&-
   fi
   # An already running adb server may have scanned the emulator ports before SSH bound them.
   local deadline=$((SECONDS + seconds))
@@ -91,4 +94,21 @@ boot_emulator_vm() {
     return 1
   fi
   echo 'VM emulator-5554 is ready.'
+}
+
+boot_emulator_vm() {
+  local adb=$1 seconds=$2 state
+  load_emulator_vm
+  state=$(emulator_vm_state_dir)
+  mkdir -p "$state"
+  (
+    flock -x 8
+    _boot_emulator_vm_locked "$adb" "$seconds"
+  ) 8>"$state/emulator-vm.lock"
+}
+
+stop_emulator_vm() {
+  gcloud compute instances stop "${vm_args[@]}"
+  close_emulator_tunnel
+  echo 'Stopped VM emulator and closed emu-tunnel.'
 }
