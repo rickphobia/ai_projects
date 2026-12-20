@@ -77,9 +77,9 @@ load_projects() {
     merge=$(setting "$automerge_file" "$project")
     if [[ $start == on:explicit || ( $compatible == 1 && $start == "on:CI job" ) ]]; then starting+=("$project"); fi
     if ((compatible)) && [[ ${merge%%:*} == on ]]; then merging+=("$project"); fi
-    if [[ ${2:-} == install && $start == "on:CI job" && $merge == "on:CI job" ]]; then
-      printf 'after-merge: warning: %s starts and merges by default. To keep it off, run both commands.\n' "$project" >&2
-      printf '  scripts/after-merge.sh off %s\n  scripts/after-merge.sh automerge off %s\n' "$project" "$project" >&2
+    if [[ ${2:-} == install ]]; then
+      [[ $start != "on:CI job" ]] || printf 'after-merge: warning: %s starts tickets by default. To keep it off, run:\n  scripts/after-merge.sh off %s\n' "$project" "$project" >&2
+      [[ $merge != "on:CI job" ]] || printf 'after-merge: warning: %s merges ticket PRs by default. To keep it off, run:\n  scripts/after-merge.sh automerge off %s\n' "$project" "$project" >&2
     elif [[ $1 == status ]]; then
       echo "$project: tickets ${start%%:*} (${start#*:}), auto-merge ${merge%%:*} (${merge#*:})"
     fi

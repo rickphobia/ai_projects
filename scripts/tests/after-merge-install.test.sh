@@ -52,13 +52,44 @@ for project in active ricknotes; do
   check "name the start opt-out for $project" "$before" "scripts/after-merge.sh off $project"
   check "name the merge opt-out for $project" "$before" "scripts/after-merge.sh automerge off $project"
 done
-check "each default warns once, even with the first pass" "$(grep -c 'warning:' <<<"$out" || true)" 2
+check "each default warns once, even with the first pass" "$(grep -c 'warning:' <<<"$out" || true)" 4
 
-# An earlier explicit on survives a project gaining CI. Either switch can carry a setting.
+# An explicit setting suppresses only the warning for that switch.
 echo active >"$work/fresh/projects"
 echo ricknotes >"$work/fresh/auto-merge.off"
 out=$(AFTER_MERGE_STATE="$work/fresh" scripts/after-merge.sh install 2>&1)
-check "explicit decisions suppress the default warning" "$(grep -c 'warning:' <<<"$out" || true)" 0
+before=${out%%systemctl --user enable*}
+check "one explicit switch per project still warns for each defaulted switch" "$(grep -c 'warning:' <<<"$out" || true)" 2
+check "explicit start on active still warns about auto-merge" "$before" "scripts/after-merge.sh automerge off active"
+check "explicit start on active suppresses its start warning" "$(grep -c 'scripts/after-merge.sh off active' <<<"$before" || true)" 0
+check "merge opt-out on ricknotes still warns about starting tickets" "$before" "scripts/after-merge.sh off ricknotes"
+check "merge opt-out on ricknotes suppresses its merge warning" "$(grep -c 'scripts/after-merge.sh automerge off ricknotes' <<<"$before" || true)" 0
+
+# Only start tickets set off warns about auto-merge only.
+mkdir -p "$work/only-start-off"
+printf 'active\nricknotes\n' >"$work/only-start-off/projects.off"
+echo active >"$work/only-start-off/auto-merge.off"
+out=$(AFTER_MERGE_STATE="$work/only-start-off" scripts/after-merge.sh install 2>&1)
+before=${out%%systemctl --user enable*}
+check "only start tickets off warns once" "$(grep -c 'warning:' <<<"$out" || true)" 1
+check "only start tickets off warns about auto-merge" "$before" "scripts/after-merge.sh automerge off ricknotes"
+check "only start tickets off omits the start opt-out" "$(grep -c 'scripts/after-merge.sh off ricknotes' <<<"$before" || true)" 0
+
+# Only auto-merge set off warns about starting tickets only.
+mkdir -p "$work/only-merge-off"
+echo active >"$work/only-merge-off/projects.off"
+printf 'active\nricknotes\n' >"$work/only-merge-off/auto-merge.off"
+out=$(AFTER_MERGE_STATE="$work/only-merge-off" scripts/after-merge.sh install 2>&1)
+before=${out%%systemctl --user enable*}
+check "only auto-merge off warns once" "$(grep -c 'warning:' <<<"$out" || true)" 1
+check "only auto-merge off warns about starting tickets" "$before" "scripts/after-merge.sh off ricknotes"
+check "only auto-merge off omits the merge opt-out" "$(grep -c 'scripts/after-merge.sh automerge off ricknotes' <<<"$before" || true)" 0
+
+# Explicit settings on both switches suppress both warnings.
+echo active >"$work/fresh/auto-merge"
+echo ricknotes >"$work/fresh/projects.off"
+out=$(AFTER_MERGE_STATE="$work/fresh" scripts/after-merge.sh install 2>&1)
+check "explicit decisions on both switches suppress the default warnings" "$(grep -c 'warning:' <<<"$out" || true)" 0
 
 scripts/after-merge.sh off ricknotes
 scripts/after-merge.sh automerge off ricknotes
