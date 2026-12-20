@@ -24,8 +24,14 @@ internal fun JumpToRedMark(
     redInk: RedInk,
     scrollTo: suspend (RedMark) -> Unit,
 ) {
-    val mark = redInk.jumpedTo
-    LaunchedEffect(mark, redInk.jumps) { mark?.let { scrollTo(it) } }
+    val mark = redInk.pendingJump ?: return
+    LaunchedEffect(mark) {
+        try {
+            scrollTo(mark)
+        } finally {
+            if (redInk.pendingJump == mark) redInk.pendingJump = null
+        }
+    }
 }
 
 /** Outlines the Red mark the student jumped to from the Red ink list, if it is on page [pageId]. */

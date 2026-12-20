@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes
 
 import android.net.Uri
+import com.rickphobia.ricknotes.core.revisionlog.EntrySource
 
 /** Which screen is showing. Without a usable Study folder the app only offers the picker. */
 internal sealed interface Screen {
@@ -46,6 +47,7 @@ internal sealed interface Screen {
     data class Document(
         val studyFolder: String,
         val backTo: Screen? = null,
+        val entry: EntrySource? = null,
         val sharedImage: Uri? = null,
     ) : Screen {
         val back: Screen get() = backTo ?: Home(studyFolder)

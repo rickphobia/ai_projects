@@ -175,7 +175,7 @@ private fun RevisionLogRoute(
             val pdf = entryDocument(entry, route.studyFolder)
             if (pdf != null) {
                 openAtPage(storage, pdf, entry.source.pageNumber)
-                go(Screen.Document(route.studyFolder, backTo = route))
+                go(Screen.Document(route.studyFolder, backTo = route, entry = entry.source))
             }
             pdf != null
         },

@@ -27,6 +27,7 @@ import com.rickphobia.ricknotes.logging.AppLog
 internal fun PageNavigator(
     pageIndex: Int,
     pageCount: Int,
+    documentCount: Int,
     onJump: (pageIndex: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -34,10 +35,11 @@ internal fun PageNavigator(
     PageIndicator(pageIndex, pageCount, onClick = { asking = true }, modifier = modifier)
     if (asking) {
         JumpToPageDialog(
-            pageCount = pageCount,
+            pageCount = documentCount,
+            notebook = documentCount != pageCount,
             onJump = { index ->
                 asking = false
-                AppLog.i("jumping to page ${index + 1} of $pageCount")
+                AppLog.i("jumping to page ${index + 1} of $documentCount")
                 onJump(index)
             },
             onDismiss = { asking = false },
@@ -70,6 +72,7 @@ private fun PageIndicator(
 /** Asks for a page number; [onJump] gets the page's index, and only a page that exists can be chosen. */
 @Composable
 private fun JumpToPageDialog(
+    notebook: Boolean,
     pageCount: Int,
     onJump: (pageIndex: Int) -> Unit,
     onDismiss: () -> Unit,
@@ -84,7 +87,10 @@ private fun JumpToPageDialog(
             OutlinedTextField(
                 value = typed,
                 onValueChange = { typed = it },
-                label = { Text(stringResource(R.string.page_number_range, pageCount)) },
+                label = {
+                    val label = if (notebook) R.string.notebook_page_range else R.string.page_number_range
+                    Text(stringResource(label, pageCount))
+                },
                 singleLine = true,
                 isError = typed.isNotBlank() && target == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),

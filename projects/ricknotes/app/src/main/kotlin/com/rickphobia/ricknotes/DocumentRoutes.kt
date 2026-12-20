@@ -1,7 +1,9 @@
 package com.rickphobia.ricknotes
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.rickphobia.ricknotes.core.ink.FavouritePens
 import com.rickphobia.ricknotes.core.layout.TabPosition
@@ -16,6 +18,7 @@ import com.rickphobia.ricknotes.panes.PaneSources
 import com.rickphobia.ricknotes.panes.startPosition
 import com.rickphobia.ricknotes.revisionlog.CourseFolder
 import com.rickphobia.ricknotes.viewer.DocumentSettings
+import com.rickphobia.ricknotes.viewer.LocalEntryPage
 import com.rickphobia.ricknotes.viewer.SharedImage
 
 // Opens at the Entry's page even when the Document's Tab is already open, keeping the zoom it was
@@ -66,7 +69,10 @@ internal fun DocumentRoute(
             sources = sources,
             navigation = PaneNavigation(back = { go(route.back) }, home = { go(Screen.Home(route.studyFolder)) }),
         )
-    PaneScreen(context, sharedImage)
+    val target = remember(route.entry) { mutableStateOf(route.entry) }
+    CompositionLocalProvider(LocalEntryPage provides target) {
+        PaneScreen(context, sharedImage)
+    }
 }
 
 /** Home, or the Tabs when [start] is home and Tabs were left open. */

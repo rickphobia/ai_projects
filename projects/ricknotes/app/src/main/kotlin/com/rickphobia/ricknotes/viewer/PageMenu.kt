@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -30,7 +29,6 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.ink.DocumentInk
-import kotlinx.coroutines.launch
 
 /** The name of [this] background, as the page menu and New Notebook show it. */
 @StringRes
@@ -49,13 +47,13 @@ internal fun PageBackground.label(): Int =
  */
 @Composable
 internal fun PageControls(
-    ink: DocumentInk,
+    document: OpenDocument,
     pages: List<DocumentPage>,
     current: Int,
     listState: LazyListState,
     modifier: Modifier,
 ) {
-    val scope = rememberCoroutineScope()
+    val ink = document.ink
     var scrollTo by remember { mutableStateOf<PageId?>(null) }
     LaunchedEffect(scrollTo, pages) {
         val index = pages.indexOfFirst { it.id == scrollTo }
@@ -74,7 +72,11 @@ internal fun PageControls(
         PageNavigator(
             pageIndex = current,
             pageCount = pages.size,
-            onJump = { index -> scope.launch { listState.scrollToItem(index) } },
+            documentCount = if (ink.chapters.size > 1) ink.pages.size else pages.size,
+            onJump = { index ->
+                val page = if (ink.chapters.size > 1) ink.pages[index].id else pages[index].id
+                document.chapters.jumpTo(page)
+            },
         )
     }
 }
