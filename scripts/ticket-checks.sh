@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
+# after-merge: needs-owner app-tested check-suites
 # Ticket scripts enable pipefail so partial API reads fail.
 head_time() {
   gh api "repos/{owner}/{repo}/commits/$1" | jq -er '.commit.committer.date | fromdateiso8601'
+}
+
+# jq can normalize impossible dates such as February 31. Round-trip both API times.
+time_filters() {
+  cat <<'JQ'
+def rows: if type == "array" then .[] else error("expected an array") end;
+def timestamp:
+  . as $time | fromdateiso8601
+  | if todateiso8601 == $time then . else error("invalid timestamp") end;
+JQ
 }
 
 # GitHub creates suites on its own clock. A CI rerun can add later suites for
@@ -12,11 +23,8 @@ push_time() {
     echo "ticket-checks: $1: check suites API failed" >&2
     return 1
   fi
-  if ! pushed=$(jq -ers '
-    [ .[].check_suites[].created_at
-      | . as $time | fromdateiso8601
-      | if todateiso8601 == $time then . else error("invalid timestamp") end ]
-    | min // "none"' <<<"$pages" 2>/dev/null); then
+  if ! pushed=$(jq -ers "$(time_filters)"'
+    [ .[].check_suites | rows | .created_at | timestamp ] | min // "none"' <<<"$pages" 2>/dev/null); then
     echo "ticket-checks: $1: invalid check suite time or response" >&2
     return 1
   fi
@@ -32,9 +40,9 @@ app_tested() { # <PR number> <head SHA>
   local pushed
   pushed=$(push_time "$2") || return 1
   gh api --paginate "repos/{owner}/{repo}/issues/$1/events?per_page=100" |
-    jq -es --argjson pushed "$pushed" '
-      [ .[][] | select(.event == "labeled" and (.label.name | ascii_downcase) == "app-tested")
-        | .created_at | fromdateiso8601 ] | max > $pushed' >/dev/null
+    jq -es --argjson pushed "$pushed" "$(time_filters)"'
+      [ .[] | rows | select(.event == "labeled" and (.label.name | ascii_downcase) == "app-tested")
+        | .created_at | timestamp ] | max > $pushed' >/dev/null
 }
 
 # Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS

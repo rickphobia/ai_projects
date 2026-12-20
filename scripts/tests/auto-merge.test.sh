@@ -89,9 +89,11 @@ mkdir -p "$work/bin" "$work/files"
   ready 41 alpha/41-ci-rerun
   ready 42 alpha/42-suite-api-error
   ready 43 alpha/43-bad-suite-time
+  ready 44 alpha/44-impossible-label-date
+  ready 45 alpha/45-malformed-suite-list
 } | jq -s . >"$work/prs.json"
 rest_files 1 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
-for n in 4 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43; do
+for n in 4 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45; do
   rest_files "$n" '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
 done
 rest_files 9 '[{"filename": "projects/gamma/notes.md", "status": "modified"}]'
@@ -129,12 +131,14 @@ case "$1 $2" in
           */sha40/*) echo '{"check_suites":[]}'; exit ;;
           */sha41/*) echo '{"check_suites":[{"created_at":"2026-01-04T00:00:00Z"}]}' ;;
           */sha42/*) exit 1 ;;
+          */sha45/*) echo '{"check_suites":{"unexpected":{"created_at":"2026-01-02T00:00:00Z"}}}'; exit ;;
           */sha43/*) echo '{"check_suites":[{"created_at":"bad-time"}]}'; exit ;;
         esac
         echo '{"check_suites":[{"created_at":"2026-01-02T00:00:00Z"}]}' ;;
       */issues/*/events*)
         case $3 in
           */35/*) exit 1 ;;
+          */44/*) echo '[{"event":"labeled","label":{"name":"app-tested"},"created_at":"2026-02-31T00:00:00Z"}]'; exit ;;
           */32/*) day=01 ;;
           */34/*) day=02 ;;
           *) day=03 ;;
@@ -184,6 +188,8 @@ check "a later CI rerun keeps the earliest suite across pages" "merge 41 --merge
 refute "a suite API error blocks merging" "merge 42 " "$log"
 check "a suite API error is diagnosed" "sha42: check suites API failed" "$out"
 refute "an invalid suite time blocks merging" "merge 43 " "$log"
+refute "a nonexistent calendar date cannot prove testing" "merge 44 " "$log"
+refute "an object in place of a suite list fails closed" "merge 45 " "$log"
 check "invalid time is diagnosed" "sha43: invalid check suite time" "$out"
 check "the head push time comes from the exact SHA" "commits/sha37/check-suites" "$log"
 check "the timer requests all label events" "--paginate repos/{owner}/{repo}/issues/37/events" "$log"

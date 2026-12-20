@@ -18,6 +18,7 @@ for stub in auto-merge fix-conflicts stop-merged next-tickets pr-alerts; do
   # shellcheck disable=SC2016
   printf '#!/usr/bin/env bash\necho "%s $*"\n' "$stub" >"$work/bin/$stub.sh"
 done
+cp scripts/ticket-checks.sh "$work/bin/"
 grep '^# after-merge:' scripts/auto-merge.sh >>"$work/bin/auto-merge.sh"
 cat >"$work/bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
@@ -43,6 +44,22 @@ check() {
   else echo "FAIL $1"; ((++failures)); fi
 }
 
+# A fresh install must name every project that will start and merge by default.
+out=$(AFTER_MERGE_STATE="$work/fresh" scripts/after-merge.sh install 2>&1)
+before=${out%%systemctl --user enable*}
+for project in active ricknotes; do
+  check "warn before enabling $project" "$before" "warning: $project"
+  check "name the start opt-out for $project" "$before" "scripts/after-merge.sh off $project"
+  check "name the merge opt-out for $project" "$before" "scripts/after-merge.sh automerge off $project"
+done
+check "each default warns once, even with the first pass" "$(grep -c 'warning:' <<<"$out" || true)" 2
+
+# An earlier explicit on survives a project gaining CI. Either switch can carry a setting.
+echo active >"$work/fresh/projects"
+echo ricknotes >"$work/fresh/auto-merge.off"
+out=$(AFTER_MERGE_STATE="$work/fresh" scripts/after-merge.sh install 2>&1)
+check "explicit decisions suppress the default warning" "$(grep -c 'warning:' <<<"$out" || true)" 0
+
 scripts/after-merge.sh off ricknotes
 scripts/after-merge.sh automerge off ricknotes
 out=$(scripts/after-merge.sh install)
@@ -67,6 +84,9 @@ check "purge restores default merges" "$out" "auto-merge active ricknotes"
 sed -i '/^# after-merge:/d' "$work/bin/auto-merge.sh"
 echo '# after-merge: needs-owner app-tested' >>"$work/bin/auto-merge.sh"
 out=$(scripts/after-merge.sh run 2>&1)
+paused=$(scripts/after-merge.sh install 2>&1)
+check "install warns even if an old tag temporarily pauses defaults" "${paused%%systemctl --user enable*}" "warning: ricknotes"
+check "the paused install does not start CI defaults" "$(grep -c '^next-tickets ' <<<"$paused" || true)" 0
 check "a committer-date gate cannot merge" "$(grep -c '^auto-merge ' <<<"$out" || true)" 0
 
 # The previous tag knew needs-owner but would merge a PR without app evidence.
@@ -91,4 +111,9 @@ git -c user.name=t -c user.email=t@t commit -qm incomplete
 git tag incomplete
 out=$(AFTER_MERGE_TAG=incomplete scripts/after-merge.sh run 2>&1)
 check "a tag missing the required checks falls back to the complete install" "$out" "warning: could not read tag incomplete"
+
+# An interrupted copy can leave the latest command beside an old shared gate.
+echo '# stale copy' >"$AFTER_MERGE_STATE/scripts/ticket-checks.sh"
+out=$(AFTER_MERGE_TAG=incomplete scripts/after-merge.sh run 2>&1)
+check "an outdated cached check cannot authorize a merge" "$(grep -c '^auto-merge ' <<<"$out" || true)" 0
 ((failures == 0))

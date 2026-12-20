@@ -66,7 +66,9 @@ scripts/after-merge.sh automerge off ricknotes
 scripts/after-merge.sh install
 ```
 
-Installation prints which projects will start tickets and which will merge before enabling the timer and starting its first pass. Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name enables both ticket starts and auto-merge by default, including for future projects.
+Before enabling the timer and starting the first pass, installation lists which projects will start tickets and which will merge. For every CI project with no explicit setting on either switch, it warns and prints both opt-out commands. Installation continues immediately.
+
+Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name enables both ticket starts and auto-merge by default, including for future projects.
 
 If the workflow is missing, malformed or has no jobs, the timer logs one warning and uses only explicit opt-ins for that pass. Session cleanup and PR alerts still run.
 

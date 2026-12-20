@@ -12,6 +12,7 @@ for stub in auto-merge fix-conflicts stop-merged next-tickets pr-alerts; do
   # shellcheck disable=SC2016
   printf '#!/usr/bin/env bash\necho "%s $*"\n' "$stub" >"stubs/$stub.sh"
 done
+cp "${script%/*}/ticket-checks.sh" stubs/
 grep '^# after-merge:' "${script%/*}/auto-merge.sh" >>stubs/auto-merge.sh
 chmod +x stubs/*.sh
 git init -q -b main

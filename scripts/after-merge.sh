@@ -33,10 +33,7 @@ automerge_file="$state/auto-merge"
 # Shells started outside a desktop session (ssh, cron) may not set it; systemctl --user needs it.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
-die() {
-  printf 'after-merge: %s\n' "$*" >&2
-  exit 1
-}
+die() { printf 'after-merge: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   awk '/^# Usage:/ {p=1} p { if (!/^# .*[^[:space:]]/) exit; sub(/^# /, ""); print }' "$0"
@@ -45,8 +42,7 @@ usage() {
 
 ctl() { systemctl --user "$@"; }
 
-# Match only job IDs to project directories. Release jobs, filters and steps are not projects.
-# Read data only. The executable scripts still come from the reviewed tag.
+# Read only the job IDs from main. Executable scripts still come from the reviewed tag.
 read_jobs() {
   local workflow reason
   if ! workflow=$(git -C "$repo" show origin/main:.github/workflows/ci.yml 2>/dev/null); then
@@ -62,13 +58,16 @@ read_jobs() {
 
 load_projects() {
   local projects project start merge compatible=1
-  # An older tag (including a cached one) cannot protect owner checks. Keep manual starts only.
-  if [[ $1 == status ]] || grep -Fxq "$capability" "$1/auto-merge.sh"; then
+  # An interrupted installation could leave the command and its shared checks out of sync.
+  if [[ $1 != status ]] && { ! grep -Fxq "$capability" "$1/auto-merge.sh" ||
+    ! grep -Fxq "$capability" "$1/ticket-checks.sh"; }; then
+    compatible=0
+    echo "after-merge: automatic merges and CI defaults paused until $tag supports needs-owner and app-tested with check suites" >&2
+  fi
+  jobs=""
+  if ((compatible)) || [[ ${2:-} == install ]]; then
     git -C "$repo" fetch -q --no-tags origin main
     read_jobs
-  else
-    compatible=0 jobs=""
-    echo "after-merge: automatic merges and CI defaults paused until $tag supports needs-owner and app-tested with check suites" >&2
   fi
   projects=$(git -C "$repo" ls-tree -d --name-only origin/main:projects)
   starting=() merging=()
@@ -76,9 +75,12 @@ load_projects() {
     [[ $project =~ ^[a-z0-9][a-z0-9-]*$ ]] || continue
     start=$(setting "$projects_file" "$project")
     merge=$(setting "$automerge_file" "$project")
-    if [[ ${start%%:*} == on ]]; then starting+=("$project"); fi
+    if [[ $start == on:explicit || ( $compatible == 1 && $start == "on:CI job" ) ]]; then starting+=("$project"); fi
     if ((compatible)) && [[ ${merge%%:*} == on ]]; then merging+=("$project"); fi
-    if [[ $1 == status ]]; then
+    if [[ ${2:-} == install && $start == "on:CI job" && $merge == "on:CI job" ]]; then
+      printf 'after-merge: warning: %s starts and merges by default. To keep it off, run both commands.\n' "$project" >&2
+      printf '  scripts/after-merge.sh off %s\n  scripts/after-merge.sh automerge off %s\n' "$project" "$project" >&2
+    elif [[ $1 == status ]]; then
       echo "$project: tickets ${start%%:*} (${start#*:}), auto-merge ${merge%%:*} (${merge#*:})"
     fi
   done <<<"$projects"
@@ -94,8 +96,8 @@ listed() {
 
 setting() {
   if listed "$1.off" "$2"; then echo "off:opt-out"
-  elif grep -Fxq "$2" <<<"$jobs"; then echo "on:CI job"
   elif listed "$1" "$2"; then echo "on:explicit"
+  elif grep -Fxq "$2" <<<"$jobs"; then echo "on:CI job"
   else echo "off:no CI job"
   fi
 }
@@ -230,7 +232,7 @@ print_projects() {
 cmd_install() {
   local dir
   dir=$(scripts_dir)
-  load_projects "$dir"
+  load_projects "$dir" install
   print_projects
   mkdir -p "$state" "$units"
   [[ $source_dir == "$state" ]] || install -m 755 "$source_dir/"{after-merge.sh,ci-jobs.py} "$state/"

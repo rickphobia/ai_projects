@@ -32,13 +32,13 @@ git -C "$work/seed" push -q "$work/origin.git" main
 git clone -q "$work/origin.git" "$work/repo"
 git -C "$work/repo" checkout -q --orphan other-work
 git -C "$work/repo" rm -rqf .
-# The stubs' own $* and $STUB_LOG must stay unexpanded here.
 # shellcheck disable=SC2016
 for stub in auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh; do
   printf '#!/usr/bin/env bash\necho "%s $*" >>"$STUB_LOG"\n' "$stub" >"$work/stubs/$stub"
   chmod +x "$work/stubs/$stub"
 done
 # The stub proves project selection and order. Only auto-merge.test.sh checks PR eligibility.
+cp "${script%/*}/ticket-checks.sh" "$work/stubs/"
 grep '^# after-merge:' "${script%/*}/auto-merge.sh" >>"$work/stubs/auto-merge.sh"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$work/stubs/systemctl"
 chmod +x "$work/stubs/systemctl"
