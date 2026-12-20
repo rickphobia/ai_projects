@@ -151,7 +151,8 @@ internal class ScratchPanel(
             }) { Text("+") }
         }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
-            UndoRedoButtons(pad.canUndo(id), pad.canRedo(id), {
+            val history = pad.historyState(id)
+            UndoRedoButtons(history.canUndo, history.canRedo, {
                 pad.undo(id)
                 current.revision++
             }, {

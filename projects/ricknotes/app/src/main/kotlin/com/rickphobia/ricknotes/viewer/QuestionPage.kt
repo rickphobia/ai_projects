@@ -8,12 +8,15 @@ import android.graphics.Matrix
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.withMatrix
+import androidx.core.graphics.withTranslation
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
@@ -52,15 +55,19 @@ internal fun QuestionPage(
     penMode: () -> PenMode,
     switch: (Int) -> Unit,
 ) {
-    AndroidView(
-        modifier = Modifier.fillMaxSize().clipToBounds(),
-        factory = { QuestionView(it, current, number, offsets) },
-        update = { view ->
-            view.mode = penMode
-            view.switch = switch
-            current.revision.let { view.refresh() }
-        },
-    )
+    val lasso = remember(current, number) { QuestionLasso(current, number) }
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { QuestionView(it, current, number, offsets, lasso) },
+            update = { view ->
+                view.mode = penMode
+                view.switch = switch
+                current.revision.let { view.refresh() }
+            },
+        )
+        lasso.Menu()
+    }
 }
 
 // Keep the view viewport-sized even for very tall Questions. All distances except finger
@@ -71,6 +78,7 @@ private class QuestionView(
     private val current: OpenPad,
     private val number: Int,
     private val offsets: MutableMap<Int, Float>,
+    private val lasso: QuestionLasso,
 ) : FrameLayout(context) {
     lateinit var mode: () -> PenMode
     lateinit var switch: (Int) -> Unit
@@ -88,6 +96,7 @@ private class QuestionView(
         set(value) {
             val limit = (pad.question(number).heightPt - height / scale).coerceAtLeast(0f)
             offsets[number] = value.coerceIn(0f, limit)
+            lasso.scrolledTo(offsetPt)
             invalidate()
         }
     private var origin: TouchEvent? = null
@@ -116,10 +125,14 @@ private class QuestionView(
     }
 
     fun refresh() {
+        lasso.refresh(mode() == PenMode.Lasso)
+        lasso.scrolledTo(offsetPt)
+        // Moving (including undo and redo) replaces a stroke but keeps its ID.
+        val previous = strokes.associateBy { it.id }
         strokes = pad.question(number).strokes.sortedBy { it.tool != Tool.HIGHLIGHTER }
         meshes.keys.retainAll(strokes.mapTo(mutableSetOf()) { it.id })
         for (stroke in strokes) {
-            if (stroke.id !in meshes) meshes[stroke.id] = stroke.toMesh()
+            if (previous[stroke.id] !== stroke) meshes[stroke.id] = stroke.toMesh()
         }
         invalidate()
     }
@@ -128,9 +141,18 @@ private class QuestionView(
         pageToView.setScale(scale, scale)
         pageToView.preTranslate(0f, -offsetPt)
         canvas.withMatrix(pageToView) {
+            val selected = lasso.selection
             for (stroke in strokes) {
-                if (stroke.id !in erased) meshes[stroke.id]?.let { renderer.draw(canvas, it, pageToView) }
+                val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: continue
+                if (selected != null && stroke.id in selected.ids) {
+                    canvas.withTranslation(selected.drag.dx, selected.drag.dy) {
+                        renderer.draw(canvas, mesh, pageToView)
+                    }
+                } else {
+                    renderer.draw(canvas, mesh, pageToView)
+                }
             }
+            lasso.draw(canvas)
         }
     }
 
@@ -158,6 +180,7 @@ private class QuestionView(
                 }
 
                 is TouchAction.CancelStroke -> {
+                    lasso.cancel()
                     wet.cancelUnfinishedStrokes()
                     resetPen()
                 }
@@ -220,7 +243,12 @@ private class QuestionView(
     ) {
         val index = event.findPointerIndex(pointer)
         val point = PagePoint(event.getX(index) / scale, offsetPt + event.getY(index) / scale)
-        if (active == PenMode.Erase) {
+        if (active == PenMode.Lasso) {
+            if (last == null) lasso.down(point)
+            last = point
+            lasso.sample(point)
+            invalidate()
+        } else if (active == PenMode.Erase) {
             erased += strokesTouched(strokes, PAGE, last ?: point, point).map { it.id }
             last = point
             invalidate()
@@ -253,6 +281,8 @@ private class QuestionView(
             val now = current.clock.nowMs()
             val stroke = Stroke(id, PAGE, tool.tool, tool.colourArgb, tool.widthPt, now, points.toList())
             pad.add(number, stroke)
+        } else if (active == PenMode.Lasso) {
+            lasso.finish()
         } else if (erased.isNotEmpty()) {
             pad.erase(number, erased)
         }

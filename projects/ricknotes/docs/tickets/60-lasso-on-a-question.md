@@ -4,12 +4,12 @@
 
 **Blocked by:** 54 (Scratch panel on the Document screen)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-scratch, app-viewer
 
 **Effort:** low
 
-- [ ] Move and delete on a Question are undo steps in its editor (tested)
-- [ ] The floating menu on a Question offers only Move and Delete
-- [ ] On the emulator: select, move and delete strokes on a Question; screenshots in the PR
+- [x] Move and delete on a Question are undo steps in its editor (tested)
+- [x] The floating menu on a Question offers only Move and Delete
+- [x] On the emulator: select, move and delete strokes on a Question; screenshots in the PR

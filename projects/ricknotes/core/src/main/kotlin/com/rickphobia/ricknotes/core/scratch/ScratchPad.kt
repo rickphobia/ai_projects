@@ -10,6 +10,7 @@ import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
+import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
@@ -75,13 +76,20 @@ class ScratchPad private constructor(
         strokeIds: Set<StrokeId>,
     ) = open.getValue(id).edit { it.erase(strokeIds) }
 
+    fun move(
+        id: Int,
+        strokeIds: Set<StrokeId>,
+        offset: PageOffset,
+    ) = open.getValue(id).edit { it.move(strokeIds, offset) }
+
     fun undo(id: Int) = open.getValue(id).edit { it.undo() }
 
     fun redo(id: Int) = open.getValue(id).edit { it.redo() }
 
-    fun canUndo(id: Int) = open.getValue(id).history.canUndo
-
-    fun canRedo(id: Int) = open.getValue(id).history.canRedo
+    fun historyState(id: Int): QuestionHistoryState {
+        val history = open.getValue(id).history
+        return QuestionHistoryState(history.canUndo, history.canRedo)
+    }
 
     // Growing isn't an undo step. A finished stroke can also carry samples past the last move.
     fun reach(
@@ -120,6 +128,11 @@ class ScratchPad private constructor(
         }
     }
 }
+
+data class QuestionHistoryState(
+    val canUndo: Boolean,
+    val canRedo: Boolean,
+)
 
 interface ScratchSavingSession : SavingSession {
     /** Release the Document now if clean, otherwise on the save thread after a successful write. */
