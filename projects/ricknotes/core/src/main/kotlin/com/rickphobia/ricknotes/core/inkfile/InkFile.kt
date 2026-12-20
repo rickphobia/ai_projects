@@ -31,6 +31,7 @@ data class InkFile(
     val pictures: List<Picture> = emptyList(),
     val notebook: PageBackground? = null,
     val hiddenStrokes: Set<StrokeId> = emptySet(),
+    val chapters: List<Chapter> = emptyList(),
 ) {
     companion object {
         /** A Document nobody has written on yet: one page per PDF page, no strokes and no Pictures. */
@@ -46,3 +47,9 @@ class InkFileDamaged(
     val reason: String,
     cause: Throwable? = null,
 ) : Exception("$fileName can't be read ($reason)", cause)
+
+/** A named run of Notebook pages, ending where the next Chapter starts. */
+data class Chapter(
+    val name: String,
+    val firstPage: PageId,
+)

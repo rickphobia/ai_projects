@@ -38,6 +38,7 @@ object InkFileCodec {
                 pictures = file.pictures.map { it.toJson() },
                 notebook = file.notebook?.name?.lowercase(),
                 hiddenStrokes = file.hiddenStrokes.map { it.value },
+                chapters = file.chapters.map { ChapterJson(it.name, it.firstPage.value) },
             ),
         )
 
@@ -81,7 +82,16 @@ object InkFileCodec {
             }
         val notebookValue = notebook?.let { backgroundNamed(it) { "the Notebook has an unknown background \"$it\"" } }
         val hidden = hiddenStrokes.map(::StrokeId).toSet()
-        return InkFile(pdfPageCount, inkPages, inkStrokes, inkPictures, notebookValue, hidden)
+        if (chapters.isNotEmpty()) {
+            require(notebook != null) { "only a Notebook can have Chapters" }
+            val indices = inkPages.mapIndexed { index, page -> page.id.value to index }.toMap()
+            val boundaries = chapters.map { indices[it.firstPage] ?: -1 }
+            require(boundaries.first() == 0 && boundaries.zipWithNext().all { (a, b) -> a < b }) {
+                "Chapters must start on the first page and follow page order"
+            }
+        }
+        val starts = chapters.map { Chapter(it.name, PageId(it.firstPage)) }
+        return InkFile(pdfPageCount, inkPages, inkStrokes, inkPictures, notebookValue, hidden, starts)
     }
 
     private fun PageJson.toPage(): InkPage {
@@ -140,6 +150,7 @@ private data class InkFileJson(
     val notebook: String? = null,
     // Only once a red stroke is hidden as not a mistake; an older app ignores it too.
     val hiddenStrokes: List<String> = emptyList(),
+    val chapters: List<ChapterJson> = emptyList(),
 )
 
 // [background] is set only on an Inserted page, and absent before format version 3.
@@ -169,4 +180,10 @@ private data class PictureJson(
     val top: Float,
     val widthPt: Float,
     val heightPt: Float,
+)
+
+@Serializable
+private data class ChapterJson(
+    val name: String,
+    val firstPage: String,
 )

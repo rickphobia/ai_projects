@@ -18,6 +18,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Scratch pad** (tickets 53 Part 1, 54 and 55) — Open **Scratch pad** in the Document toolbar. Write with the pen, scroll with one finger and use **+** for a new Question. Tap a number or swipe sideways to switch. Fold the panel with **×** and tap its edge tab to return. Questions save beside the Document and stay out of Export with ink and the Red ink list.
   - **Send a Question** — Tap **Done**, then choose a Confidence or **Skip**. **Stuck** sends immediately. RickNotes saves the Question before writing its Send marker in `<name>.pdf.scratch/sent/`. In a paired Course folder, FolderSync carries both files to Drive. The confirmation means the marker was saved locally.
   - **Keyboard and mouse** (ticket 56) — With the Scratch pad open and no text box focused, press **1–4** for Done at **100%, 75%, 50% or 25%** respectively, or **5** for Stuck. Holding a key sends once. Roll the mouse wheel over the Document or Question to scroll it.
+  - **Notebook Chapters** (ticket 57) — Tap **+ Chapter** to start a new Chapter at the end with the Notebook’s paper. Use **‹** and **›** to switch Chapters and return to your place. **Add page** extends the current Chapter. The page counter starts over in each Chapter, and **Export with ink** includes them all in order.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.

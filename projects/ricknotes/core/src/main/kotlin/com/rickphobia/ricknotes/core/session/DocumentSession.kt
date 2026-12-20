@@ -7,6 +7,7 @@ import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
 import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
@@ -57,7 +58,7 @@ class DocumentSession private constructor(
 
     // Guarded by [lock], like [pendingConflicts]. Replaced only by Keep the other.
     private var content = opened.ink
-    private var history = historyOf(opened.ink)
+    private var history = opened.ink.history(pageCount)
 
     // The Conflict copies found on open, each dropped once resolved. An unreadable Ink file isn't
     // offered them: it is never written.
@@ -69,16 +70,7 @@ class DocumentSession private constructor(
             opened.seen,
             clock,
             listener,
-            snapshot = {
-                InkFile(
-                    pageCount,
-                    history.pages,
-                    history.strokes,
-                    history.pictures,
-                    content.notebook,
-                    content.hiddenStrokes,
-                )
-            },
+            snapshot = { history.saved(content, pageCount) },
         ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }
     private val lock = saving.lock
 
@@ -199,6 +191,17 @@ class DocumentSession private constructor(
         return edit { history.delete(id) }
     }
 
+    /** The Notebook runs in page order, including the implicit first Chapter. Empty for a lecture PDF. */
+    val chapters: List<Chapter> get() = synchronized(lock) { history.chapters.toList() }
+
+    private fun notebookPaper() = checkNotNull(notebook) { "${store.pdf.fileName} is not a Notebook" }
+
+    /** Extends the Chapter beginning at [firstPage], even if another Chapter follows it. */
+    fun addNotebookPage(firstPage: PageId): InkPage = insert(notebookPaper()) { history.appendTo(firstPage, it) }
+
+    /** Appends a Chapter and its first page to the Notebook in one undo step. */
+    fun addChapter(): InkPage = insert(notebookPaper()) { history.addChapter(it) }
+
     /**
      * Adds an Inserted page with [background] right after the page [after], as one undo step. It
      * lives only in the Ink file; the PDF is never changed.
@@ -206,16 +209,23 @@ class DocumentSession private constructor(
     fun insertPageAfter(
         after: PageId,
         background: PageBackground,
+    ): InkPage = insert(background) { history.insertPage(it, after) }
+
+    // The history records both page and boundary changes under the same lock.
+    private fun insert(
+        background: PageBackground,
+        change: (InkPage) -> Boolean,
     ): InkPage {
         checkWritable()
         val page = InkPage(PageId("$INSERTED_PAGE_PREFIX${UUID.randomUUID()}"), background)
-        edit { history.insertPage(page, after) }
+        edit { change(page) }
         return page
     }
 
     /**
      * Removes the Inserted page [id] with its strokes and Pictures, as one undo step, so undo brings
-     * them all back; false if it isn't here. Pictures' images stay in `.assets`.
+     * them all back. Returns false if absent or the only page of a Chapter.
+     * Pictures' images stay in `.assets`. Removing a first page promotes the next one.
      *
      * @throws IllegalArgumentException for one of the PDF's own pages, which can't be removed.
      */
@@ -262,7 +272,7 @@ class DocumentSession private constructor(
             synchronized(lock) {
                 val kept = conflicts.keepTheOther(nextConflict())
                 content = kept.ink
-                history = historyOf(content)
+                history = content.history(pageCount)
                 pendingConflicts = pendingConflicts.drop(1)
                 kept.seen
             }
@@ -274,16 +284,6 @@ class DocumentSession private constructor(
         }
 
     private fun checkWritable() = check(!readOnly) { "${store.fileName} is open read-only" }
-
-    // The undo history of [file], with no step to undo: every PDF page shows, whether it has ink or not.
-    private fun historyOf(file: InkFile): InkHistory =
-        InkHistory(
-            InkContent(
-                file.pages + InkFile.pdfPages(pageCount).filter { it !in file.pages },
-                file.strokes,
-                file.pictures,
-            ),
-        )
 
     /** Takes back the last change, or returns false if there is none. Saved like any change. */
     fun undo(): Boolean = edit { history.undo() }
