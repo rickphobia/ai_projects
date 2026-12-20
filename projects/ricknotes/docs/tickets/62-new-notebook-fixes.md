@@ -1,6 +1,10 @@
 # 62: + Notebook fixes from the audit of PR #391
 
-**What to build:** Fix what the audit of ticket 59's PR (#391, Sonnet 5.5, 20 Dec 2026) found in + Notebook. The name dialog is lost on rotation or process death after the Notebook's PDF is already made. The Study folder tree beside a Document may not show a Notebook made from the toolbar. A split with focus on the second Pane was never checked. `LocalNewNotebook` crashes when read outside the Document screen.
+**What to build:** Fix what the audit of ticket 59's PR (#391, Sonnet 5.5, 20 Dec 2026) found in + Notebook.
+The name dialog is lost on rotation or process death after the Notebook's PDF is already made.
+The Study folder tree beside a Document may not show a Notebook made from the toolbar.
+A split with focus on the second Pane was never checked.
+`LocalNewNotebook` crashes when read outside the Document screen.
 Start each fix from the finding's own input: a test that fails on `main` first. A finding that can't be reproduced is dropped, with what was tried in the PR body. Spec: `docs/specs/tutor-and-chapters.md`, stories 22–23.
 
 **Blocked by:** 58 (tickets 57 and 58 change the same Document toolbar)

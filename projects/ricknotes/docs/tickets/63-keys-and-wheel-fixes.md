@@ -1,6 +1,11 @@
 # 63: Number keys and mouse wheel fixes from the audit of PR #395
 
-**What to build:** Fix what the audit of ticket 56's PR (#395, Sonnet 5.5, 20 Dec 2026) found. The number keys got a second key handler in the viewer, where the spec puts them in `KeyShortcuts`. The text-focus guard reads `InputMethodManager.isAcceptingText`, which a hardware keyboard may not set. Every pointer-down asks focus for the whole Document. The wheel bypasses the page list's settled state. Ticket 56's tests only restate the key table.
+**What to build:** Fix what the audit of ticket 56's PR (#395, Sonnet 5.5, 20 Dec 2026) found.
+The number keys got a second key handler in the viewer, where the spec puts them in `KeyShortcuts`.
+The text-focus guard reads `InputMethodManager.isAcceptingText`, which a hardware keyboard may not set.
+Every pointer-down asks focus for the whole Document.
+The wheel bypasses the page list's settled state.
+Ticket 56's tests only restate the key table.
 Compose sends a key only along the focused node's path, so a focused text box should take a digit first. Prove that with a test or on the emulator before changing the guard, and drop what can't be reproduced, with what was tried, in the PR body. Spec: `docs/specs/tutor-and-chapters.md`, stories 9–11 and "Keys and mouse".
 
 **Blocked by:** 61 (the same scratch panel and Question page)

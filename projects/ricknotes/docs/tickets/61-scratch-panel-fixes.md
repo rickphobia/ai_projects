@@ -1,6 +1,14 @@
 # 61: Scratch pad fixes from the audits of PRs #392 and #394
 
-**What to build:** Fix what the audits of ticket 54's PR (#392) and ticket 55's PR (#394) found in the scratch pad (Sonnet 5.5, 20 Dec 2026). Opening the panel saves an empty Question. A cancelled stroke grows the page. The panel can write to a closed pad after a rename. A folded panel's ink waits on the save timer when the app stops. The panel doesn't come back as it was left. A send whose completion throws stops the Question saves queued with it. A double tap sends twice, and two sends in one millisecond say "Save failed" for a Question that saved. Three ticked criteria have no test behind them.
+**What to build:** Fix what the audits of ticket 54's PR (#392) and ticket 55's PR (#394) found in the scratch pad (Sonnet 5.5, 20 Dec 2026).
+Opening the panel saves an empty Question.
+A cancelled stroke grows the page.
+The panel can write to a closed pad after a rename.
+A folded panel's ink waits on the save timer when the app stops.
+The panel doesn't come back as it was left.
+A send whose completion throws stops the Question saves queued with it.
+A double tap sends twice, and two sends in one millisecond say "Save failed" for a Question that saved.
+Three ticked criteria have no test behind them.
 Start each fix from the finding's own input: a test that fails on `main` first. A finding that can't be reproduced is dropped, with what was tried in the PR body. Reading Send markers outside the app is `~/ee`'s `ink_view.py`, not this ticket. Spec: `docs/specs/tutor-and-chapters.md`, stories 1–8.
 
 **Blocked by:** 60 (tickets 56 and 60 change the same panel)
