@@ -38,6 +38,7 @@ for stub in auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-ale
   printf '#!/usr/bin/env bash\necho "%s $*" >>"$STUB_LOG"\n' "$stub" >"$work/stubs/$stub"
   chmod +x "$work/stubs/$stub"
 done
+# The stub proves project selection and order. Only auto-merge.test.sh checks PR eligibility.
 grep '^# after-merge:' "${script%/*}/auto-merge.sh" >>"$work/stubs/auto-merge.sh"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$work/stubs/systemctl"
 chmod +x "$work/stubs/systemctl"

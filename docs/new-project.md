@@ -77,7 +77,7 @@ The full form of the short list in `AGENTS.md` › Projects and code. They apply
 - Every project has automated tests and one command to run them, written in its README.
 - Unit-test the business logic with the outside services faked. Do not call real AI APIs in unit tests.
 - When fixing a bug, first write a test that reproduces it.
-- Open ticket PRs as drafts. Record each check in the running app in the PR body before marking ready. Use `/verify-ricknotes` on the Android emulator or Playwright on the built web page. For a step you cannot drive, follow `/implement` to apply `needs-owner` and name the step and reason before marking ready.
+- Open ticket PRs as drafts. Record each check in the running app in the PR body before marking ready. Use `/verify-ricknotes` on the Android emulator or Playwright on the built web page. Apply `app-tested` only after every check passes at this head. If a check needs the owner, keep the draft and follow `/implement` to apply `needs-owner` and name the step and reason.
 
 ### Dependencies
 

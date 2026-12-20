@@ -5,7 +5,7 @@
 #   uninstall [--purge]  remove the timer and opt-ins, keeping opt-outs unless purged
 #   on <project>  start this project's tickets after merges (stopping happens for every project)
 #   off <project> stop starting this project's tickets
-#   automerge on|off <project>  merge this project's ticket PRs by themselves once ci-gate is green
+#   automerge on|off <project>  automatically merge eligible app-tested tickets
 #   status        show why each switch is on or off and how to see the log
 #   run           one pass now (what the timer runs)
 #
@@ -23,7 +23,7 @@ default_repo() {
 repo="${AFTER_MERGE_REPO:-$(default_repo)}"
 state="${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 tag="${AFTER_MERGE_TAG:-server-scripts}"
-# The five scripts each pass runs, installed together from the tag.
+capability='# after-merge: needs-owner app-tested'
 pass_scripts=(auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh)
 units="$HOME/.config/systemd/user"
 timer=ai-projects-after-merge
@@ -62,12 +62,12 @@ print("\n".join(jobs))
 load_projects() {
   local projects project start merge compatible=1
   # An older tag (including a cached one) cannot protect owner checks. Keep manual starts only.
-  if [[ $1 == status ]] || grep -Fxq '# after-merge: needs-owner' "$1/auto-merge.sh"; then
+  if [[ $1 == status ]] || grep -Fxq "$capability" "$1/auto-merge.sh"; then
     git -C "$repo" fetch -q --no-tags origin main
     read_jobs
   else
     compatible=0 jobs=""
-    echo "after-merge: automatic merges and CI defaults paused until $tag supports needs-owner" >&2
+    echo "after-merge: automatic merges and CI defaults paused until $tag supports needs-owner and app-tested" >&2
   fi
   projects=$(git -C "$repo" ls-tree -d --name-only origin/main:projects)
   starting=() merging=()
@@ -108,6 +108,10 @@ install_from_tag() {
     { echo "origin has no tag $tag, or it could not be fetched"; return 1; }
   commit=$(git -C "$repo" rev-parse -q --verify "$ref^{commit}") ||
     { echo "tag $tag does not point at a commit"; return 1; }
+  # Older tags can still stop sessions and send alerts without the shared checks.
+  if git -C "$repo" show "$commit:scripts/auto-merge.sh" | grep -Fx "$capability" >/dev/null; then
+    pass_scripts+=(ticket-checks.sh)
+  fi
   for file in "${pass_scripts[@]}"; do
     [[ $(git -C "$repo" cat-file -t "$commit:scripts/$file" 2>/dev/null) == blob ]] ||
       { echo "tag $tag (${commit:0:7}) has no scripts/$file"; return 1; }
@@ -134,9 +138,7 @@ install_from_tag() {
   fi
 }
 
-# The folder holding the five scripts to run: the tag's versions, or the ones installed earlier
-# when the tag can't be read (one warning), never main's. Its messages go to stderr, the folder to
-# stdout.
+# Print the tagged script directory, falling back to installed copies with a warning.
 scripts_dir() {
   if [[ -n ${AFTER_MERGE_SCRIPTS:-} ]]; then
     echo "$AFTER_MERGE_SCRIPTS"

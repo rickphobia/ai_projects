@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merges the ticket PRs of projects selected by the timer, once each is ready:
-# ci-gate green, mergeable, out of draft and free of the needs-owner label. A ticket PR is one whose branch is
+# green ci-gate, fresh app-tested, mergeable, out of draft and no needs-owner. A ticket PR is one whose branch is
 # <project>/<NN>-..., as next-tickets.sh names them; spec, docs and repo PRs are never merged here.
 # The repo is public, so it only merges a PR opened from a branch of this repo (not a fork) by an
 # allowed author, whose every changed file (and every file it renames from) is inside
@@ -21,8 +21,10 @@
 #                       (only when unset: the account gh is signed in as. Set but naming no login,
 #                       or unset while gh can't say, nothing merges)
 # Capability checked by the installed timer before it can pass us projects.
-# after-merge: needs-owner
+# after-merge: needs-owner app-tested
 set -euo pipefail
+# shellcheck source=scripts/ticket-checks.sh
+source "$(dirname "$0")/ticket-checks.sh"
 
 alerts="${AUTO_MERGE_ALERTS:-$(cd "$(dirname "$0")" && pwd)/pr-alerts.sh}"
 
@@ -86,6 +88,7 @@ ready_prs() { # ready_prs <allowed logins, one per line> <project>...
       | select(.isDraft == false)
       | select(.labels | type == "array" and length < 100
           and all(.[]; type == "object" and (.name | type == "string" and ascii_downcase != "needs-owner")))
+      | select(any(.labels[]; (.name | ascii_downcase) == "app-tested"))
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
       | (.headRefName | split("/")[0]) as $project
       | select($projects | index($project))
@@ -130,6 +133,10 @@ main() {
   fi
   local number sha project changed title url failed=0
   while IFS=$'\t' read -r number sha project changed title url; do
+    if ! app_tested "$number" "$sha"; then
+      echo "auto-merge: left #$number. Cannot verify app-tested after $sha."
+      continue
+    fi
     if ! renames_inside "$number" "$project" "$changed"; then
       echo "auto-merge: left #$number ($title): it moves a file in from outside projects/$project/, or its full file list couldn't be read"
       continue

@@ -6,7 +6,7 @@ trap 'rm -rf "$work"' EXIT
 export HOME="$work/home" AFTER_MERGE_STATE="$work/custom-state" PATH="$work/bin:$PATH"
 unset AFTER_MERGE_REPO
 mkdir -p "$work/bin" "$work/repo"/{.github/workflows,projects/{ricknotes,active},scripts}
-cp scripts/{after-merge,auto-merge}.sh "$work/repo/scripts/"
+cp scripts/{after-merge,auto-merge,ticket-checks}.sh "$work/repo/scripts/"
 cd "$work/repo"
 touch projects/{ricknotes,active}/README.md
 echo 'jobs: {ricknotes: {}, active: {}}' >.github/workflows/ci.yml
@@ -63,4 +63,26 @@ out=$(scripts/after-merge.sh install)
 check "purge restores default starts" "$out" "next-tickets ricknotes --yes"
 check "purge restores default merges" "$out" "auto-merge active ricknotes"
 
+# The previous tag knew needs-owner but would merge a PR without app evidence.
+sed -i '/^# after-merge:/d' "$work/bin/auto-merge.sh"
+echo '# after-merge: needs-owner' >>"$work/bin/auto-merge.sh"
+out=$(scripts/after-merge.sh run 2>&1)
+check "a pre-app-tested merge script pauses merging" "$(grep -c '^auto-merge ' <<<"$out" || true)" 0
+check "the pause names the missing app-tested gate" "$out" "app-tested"
+
+# A reviewed tag must supply the checks alongside the five commands.
+unset AFTER_MERGE_SCRIPTS
+grep '^# after-merge:' scripts/auto-merge.sh >>"$work/bin/auto-merge.sh"
+cp "$work/bin/"*.sh scripts/
+git add scripts
+git -c user.name=t -c user.email=t@t commit -qm reviewed
+git tag server-scripts
+out=$(scripts/after-merge.sh run)
+check "the reviewed tag enables merges" "$out" "auto-merge active ricknotes"
+cmp scripts/ticket-checks.sh "$AFTER_MERGE_STATE/scripts/ticket-checks.sh"
+git rm -q scripts/ticket-checks.sh
+git -c user.name=t -c user.email=t@t commit -qm incomplete
+git tag incomplete
+out=$(AFTER_MERGE_TAG=incomplete scripts/after-merge.sh run 2>&1)
+check "a tag missing the required checks falls back to the complete install" "$out" "warning: could not read tag incomplete"
 ((failures == 0))

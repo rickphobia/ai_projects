@@ -83,21 +83,30 @@ The two switches are independent. Run `scripts/after-merge.sh status` to see bot
 
 Both `on` commands check that the project exists on `origin/main`. Projects without a matching job stay off unless explicitly enabled, including by an existing opt-in. To pause a project completely, use both `off` commands. To see the log, run `journalctl --user -u ai-projects-after-merge --since today`.
 
-**Merging without you.** Only the timer merges eligible ticket PRs. The ticket session never merges. The timer requires a branch named `<project>/<NN>-…`, a PR out of draft with no `needs-owner` label, a green `ci-gate` and no merge conflict. It merges the exact commit whose checks passed and sends "PR #N merged by itself" to your phone. Spec, docs and repo PRs always wait for you.
+**Merging without you.** Only the timer merges eligible tickets. The timer requires a branch named `<project>/<NN>-…`, a PR out of draft with no `needs-owner` label, a green `ci-gate`, no merge conflict and a fresh `app-tested` label. It merges the exact commit whose checks passed and sends "PR #N merged by itself" to your phone. Spec, docs and repo PRs always wait for you.
+
+The timer reads the head SHA’s committer date and the PR’s issue events. The current `app-tested` label needs a `labeled` event strictly later than that date. Missing or unreadable evidence blocks merging. The timer checks this record. The session runs the app and supplies the evidence.
 
 The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for you to review, including PRs with 100 or more files (`gh` lists at most 100).
 
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
-For a conflicting ticket PR, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. If it cannot resolve the conflict, the conflict alert is your cue. Deployments still wait for you to run the project's `deploy/update-site.sh`.
+For a conflicting ticket PR, including a draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. If it cannot resolve the conflict, the conflict alert is your cue. Deployments still wait for you to run the project's `deploy/update-site.sh`.
 
-**App checks before ready.** `/implement` opens ticket PRs as drafts. The session runs every ticket check in the app on that commit and posts the evidence in the PR body. Android uses `/verify-ricknotes` on the emulator. Web uses Playwright against the built page. Before another push, including a conflict fix, the session returns the PR to draft and repeats the checks.
+**App checks before ready.** `/implement` opens ticket PRs as drafts. The session runs every ticket check in the app on that commit and posts the evidence in the PR body. Android uses `/verify-ricknotes` on the emulator. Web uses Playwright against the built page. Only after every check passes and the evidence is posted does the session apply `app-tested` and mark the PR ready.
 
-Failures keep the PR in draft. If the session cannot drive a step, it records `Needs owner: <step> — <why>` on its own line, completes the other checks and confirms the `needs-owner` label before marking ready. The ready alert names the step for you to check before merging. Drafts get no ready alert.
+Before pushing again, including a conflict fix, return to draft and remove the old label. Test the new head and apply the label again. Failed or pending checks keep the PR in draft. For a step the session cannot drive, it records `Needs owner: <step> — <why>`, completes the other checks and adds `needs-owner`. The owner handles the missing check and merge.
 
-**Hearing when a PR needs you.** Each pass also runs `scripts/pr-alerts.sh`, which pushes one notification to your phone per ticket PR head commit: when it's ready (out of draft, `ci-gate` green, no merge conflict, with its `▶ Try this version` link as a button), when `ci-gate` fails, and when it gets a merge conflict (its session has stopped by then, so ask a session to merge `main` in). A background ticket session can't do this itself: only a Remote Control session can reach the phone. It sends to an [ntfy](https://ntfy.sh) topic, a free push app. Set it up once: run `scripts/pr-alerts.sh setup` on the home server, which makes a long random topic in `~/.config/ai-projects/ntfy-url` (not in the repo, which is public; anyone who knows the topic can read it), then install the ntfy app on the phone, subscribe to that topic, and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log. After a change to `after-merge.sh` itself, run `scripts/after-merge.sh install` again: the timer runs an installed copy of it.
+**Hearing when a PR needs you.** Each pass runs `scripts/pr-alerts.sh`. Expect one notification of each kind per ticket PR head commit.
 
-**Which scripts the timer runs.** Each pass installs the other five scripts (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself. Once you have read what changed in `scripts/` on `main`, move the tag from your checkout:
+- A green, mergeable PR with `needs-owner` names the missing step and reason, even in draft.
+- A green draft left for over two hours since its head commit alerts “stuck as a draft”.
+- A ready, green PR without a valid `app-tested` label alerts “needs your check”. A tested one is ready to try and merge. The alert includes the preview button when available.
+- A failed `ci-gate` or a merge conflict also sends an alert. If automatic conflict repair fails, ask a session to merge `main` in.
+
+For phone alerts, run `scripts/pr-alerts.sh setup` on the home server to create a random [ntfy](https://ntfy.sh) topic. Keep it private. Anyone who knows the topic can read it. Subscribe in the ntfy app and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log.
+
+**Which scripts the timer runs.** Each pass installs the five commands (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) and their shared `ticket-checks.sh` from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself. Once you have read what changed in `scripts/` on `main`, move the tag from your checkout:
 
 ```bash
 git fetch origin main && git tag -f server-scripts origin/main && git push -f origin server-scripts
@@ -105,9 +114,9 @@ git fetch origin main && git tag -f server-scripts origin/main && git push -f or
 
 When `after-merge.sh` changes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag. It starts a pass immediately.
 
-The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks one of the five, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
+The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks a required file, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
 
-If the tagged or cached merge script predates `needs-owner`, the timer logs a pause and withholds all automatic merges and CI defaults. Explicit ticket starts, session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports configured switches. Check the log for a paused pass.
+If the tagged or cached merge script lacks support for `needs-owner` or `app-tested`, the timer logs a pause and withholds all automatic merges and CI defaults. Explicit ticket starts, session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports configured switches. Check the log for a paused pass.
 
 **Cost.** A background session costs the same as opening a new session by hand: same model, same prompt caching, same start-up read of `AGENTS.md` and the ticket. Running three at once spends the same tokens sooner; it doesn't add any. Two things do add cost: a session left waiting for more than an hour loses its cache, so answer within the hour; and auto mode's safety check on risky actions uses a little extra.
 

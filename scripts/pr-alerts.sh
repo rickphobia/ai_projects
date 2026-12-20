@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Tells the owner's phone when a ticket PR needs them: once when it is ready (ci-gate green and no
-# merge conflict, with its "▶ Try this version" link), once when ci-gate fails, and once when it
-# gets a merge conflict. Each is sent once per PR head commit. A ticket PR is one whose branch is
-# <project>/<NN>-..., as next-tickets.sh names them. after-merge.sh runs a pass every 5 minutes, so
-# it needs no Claude session: a background ticket session can't reach the phone itself.
+# Notify once per condition per ticket PR head. Check draft age and app-tested
+# against the head commit, even when the session has stopped.
 #
 # Notifications go to an ntfy topic (https://ntfy.sh, a free push app). The repo is public, so the
 # topic lives outside it; anyone who knows the topic can read it, so it is a long random name.
@@ -18,6 +15,8 @@
 #   PR_ALERTS_NTFY_URL  the topic's URL (default: read from ~/.config/ai-projects/ntfy-url)
 #   PR_ALERTS_STATE     where the sent list lives (default ~/.local/state/ai-projects-pr-alerts)
 set -euo pipefail
+# shellcheck source=scripts/ticket-checks.sh
+source "$(dirname "$0")/ticket-checks.sh"
 
 config_file="$HOME/.config/ai-projects/ntfy-url"
 state="${PR_ALERTS_STATE:-$HOME/.local/state/ai-projects-pr-alerts}"
@@ -62,7 +61,7 @@ notify() {
 }
 
 # Prints "<number>\t<head sha>\t<kind>\t<message>\t<url>\t<try url>" for each open ticket PR that
-# needs the owner: kind is ready, owner, failed or conflict. A PR still running CI, or whose merge state
+# needs the owner: kind is ready, check, draft, owner, failed or conflict. A PR still running CI, or whose merge state
 # GitHub hasn't worked out yet, prints nothing until a later pass.
 needing_owner() {
   gh pr list --state open --limit 200 \
@@ -74,9 +73,12 @@ needing_owner() {
       | (if .mergeable == "CONFLICTING" then "conflict"
          elif $gate == null or $gate.status != "COMPLETED" then empty
          elif $gate.conclusion == "SUCCESS" and .mergeable == "MERGEABLE" then
-           if .isDraft != false then empty
-           elif any(.labels[]?; .name | ascii_downcase == "needs-owner") then "owner"
-           else "ready" end
+           if any(.labels[]?; .name | ascii_downcase == "needs-owner") then
+             "owner", (if .isDraft == true then "draft" else empty end)
+           elif .isDraft == true then "draft"
+           elif .isDraft != false then empty
+           elif any(.labels[]?; .name | ascii_downcase == "app-tested") then "ready"
+           else "check" end
          elif ($gate.conclusion | IN("SUCCESS", "SKIPPED", "NEUTRAL")) then empty
          else "failed" end) as $kind
       | ((.body // "") | capture("▶ Try this version: \\[[^]]*\\]\\((?<u>[^)]+)\\)").u // "") as $try
@@ -91,11 +93,20 @@ needing_owner() {
 cmd_pass() {
   mkdir -p "$state"
   touch "$sent_file"
-  local number sha kind message url try key
+  local number sha kind message url try key committed
   while IFS=$'\t' read -r number sha kind message url try; do
+    if [[ $kind == ready ]] && ! app_tested "$number" "$sha"; then kind=check; fi
     key="$number $sha $kind"
     grep -qxF "$key" "$sent_file" && continue
     case $kind in
+      draft)
+        if ! committed=$(head_time "$sha"); then
+          echo "pr-alerts: cannot read head date for #$number" >&2
+          continue
+        fi
+        (( $(date +%s) - committed > 7200 )) || continue
+        notify "PR #$number stuck as a draft" "$message" "$url" "$try" ;;
+      check) notify "PR #$number needs your check" "$message. Could not verify app-tested for this commit." "$url" "$try" ;;
       ready) notify "PR #$number ready to try and merge" "$message" "$url" "$try" ;;
       owner) notify "PR #$number needs the owner's check" "$message" "$url" "$try" ;;
       failed) notify "PR #$number: CI failed" "$message" "$url" ;;

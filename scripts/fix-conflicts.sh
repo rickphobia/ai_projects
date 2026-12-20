@@ -37,11 +37,11 @@ usage() {
 # Prints "<number>\t<head sha>\t<branch>\t<project>\t<NN>" for each open ticket PR of the given
 # projects that GitHub says conflicts with main.
 conflicting_prs() {
-  gh pr list --state open --limit 200 --json number,headRefName,headRefOid,isDraft,mergeable |
+  gh pr list --state open --limit 200 --json number,headRefName,headRefOid,mergeable |
     jq -r --args '
       ($ARGS.positional) as $projects
       | .[]
-      | select((.isDraft | not) and .mergeable == "CONFLICTING")
+      | select(.mergeable == "CONFLICTING")
       | (.headRefName | capture("^(?<p>[a-z0-9-]+)/(?<n>[0-9]+)-")) as $t
       | select($projects | index($t.p))
       | [.number, .headRefOid, .headRefName, $t.p, $t.n] | @tsv' "$@"
@@ -62,7 +62,8 @@ prompt_for() { # prompt_for <number> <branch> <project> <NN>
   printf '%s' "PR #$1 (branch $2${ticket:+, ticket $ticket}) has a merge conflict with main, so it can't merge. \
 Work in a new git worktree on branch $2; never switch the repo root's branch. Merge origin/main into it (never rebase \
 or force-push), resolve each conflict keeping what both sides do, then run the project's lint, type checks, tests and \
-build and commit. Before pushing, return the PR to draft with gh pr ready $1 --undo or stop if that fails. \
+build and commit. Before pushing, check the draft state. Skip conversion if already a draft, \
+otherwise run gh pr ready $1 --undo or stop if that fails. \
 Push and repeat the app checks and readiness rules in step 7 of /implement. Don't open a PR and don't merge it. \
 If a conflict needs a decision the code and the ticket don't settle, stop and say what it is."
 }

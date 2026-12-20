@@ -28,9 +28,27 @@ refute() { # refute <description> <unexpected substring> <actual text>
 }
 
 mkdir -p "$work/bin"
-# The stubs' own variables must stay unexpanded here.
-# shellcheck disable=SC2016
-printf '#!/usr/bin/env bash\necho "$*" >>"$GH_LOG"\ncat "$GH_PRS"\n' >"$work/bin/gh"
+cat >"$work/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$GH_LOG"
+case "$1 $2" in
+  "pr list") cat "$GH_PRS" ;;
+  "api repos/{owner}/{repo}/commits/"*)
+    case $2 in
+      */ggg) date=$(date -u -d '1 hour ago' +%FT%TZ) ;;
+      *) date=$(date -u -d "3 hours ago" +%FT%TZ) ;;
+    esac
+    jq -n --arg date "$date" '{commit:{committer:{date:$date}}}' ;;
+  "api --paginate")
+    case $3 in
+      */issues/10/events*) date=${TESTED_AT:-2025-12-31T00:00:00Z} ;;
+      */issues/*/events*) date=$(date -u +%FT%TZ) ;;
+      *) exit 1 ;;
+    esac
+    jq -cn --arg date "$date" '[{event:"labeled", label:{name:"app-tested"},created_at:$date}]' ;;
+  *) exit 1 ;;
+esac
+STUB
 # shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\nprintf "%%s " "$@" >>"$CURL_LOG"\necho >>"$CURL_LOG"\n' >"$work/bin/curl"
 chmod +x "$work/bin/gh" "$work/bin/curl"
@@ -41,7 +59,7 @@ gate() { # gate <status> <conclusion>
   printf '{"name": "check", "status": "COMPLETED", "conclusion": "FAILURE"}, {"name": "ci-gate", "status": "%s", "conclusion": "%s"}' "$1" "$2"
 }
 pr() { # pr <number> <branch> <sha> <mergeable> <checks json>
-  printf '{"number": %s, "title": "ricknotes: Thing %s", "url": "https://gh/pr/%s", "headRefName": "%s", "headRefOid": "%s", "mergeable": "%s", "isDraft": false, "labels": [], "statusCheckRollup": [%s], "body": "Ticket: x\\n▶ Try this version: [Build 9 (APK)](https://dl/%s.apk)\\n"}' \
+  printf '{"number": %s, "title": "ricknotes: Thing %s", "url": "https://gh/pr/%s", "headRefName": "%s", "headRefOid": "%s", "mergeable": "%s", "isDraft": false, "labels": [{"name":"app-tested"}], "statusCheckRollup": [%s], "body": "Ticket: x\\n▶ Try this version: [Build 9 (APK)](https://dl/%s.apk)\\n"}' \
     "$1" "$1" "$1" "$2" "$3" "$4" "$5" "$1"
 }
 
@@ -54,6 +72,11 @@ cat >"$GH_PRS" <<EOF
   $(pr 5 ricknotes/fix-send-to-crash eee MERGEABLE "$(gate COMPLETED SUCCESS)"),
   $(pr 6 ricknotes/48-unknown fff UNKNOWN "$(gate COMPLETED SUCCESS)"),
   $(pr 7 alpha/01-draft ggg MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
+  $(pr 10 alpha/04-pushed later MERGEABLE "$(gate COMPLETED SUCCESS)"),
+  $(pr 11 alpha/05-untested none MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.labels = []'),
+  $(pr 12 alpha/06-device pending MERGEABLE "$(gate COMPLETED SUCCESS)" |
+    jq '.isDraft = true | .labels = [{name:"needs-owner"}] | .body += "Needs owner: Test the pen"'),
+  $(pr 9 alpha/03-stale old MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
   $(pr 8 alpha/02-device hhh MERGEABLE "$(gate COMPLETED SUCCESS)" |
     jq '.labels = [{name:"bug"}, {name:"needs-owner"}] | .body += "Needs owner: Pair the pen — requires Bluetooth hardware.\r\nOther text"')
 ]
@@ -63,7 +86,13 @@ out="$("$script")"
 sent="$(cat "$work/curl.log")"
 check "a green, mergeable ticket PR is sent as ready" "PR #1 ready to try and merge" "$out"
 refute "green drafts get no ready alert" "PR #7" "$out"
+check "a green draft older than two hours alerts" "PR #9 stuck as a draft" "$out"
+check "the draft age uses its head commit" "commits/old" "$(cat "$GH_LOG")"
 check "the alert asks for the owner's check" "PR #8 needs the owner's check" "$out"
+check "an old label needs a fresh check" "PR #10 needs your check" "$out"
+check "no label needs a check" "PR #11 needs your check" "$out"
+check "a stuck draft with an owner step still alerts" "PR #12 stuck as a draft" "$out"
+check "a draft can request owner help immediately" "PR #12 needs the owner's check" "$out"
 check "the owner sees the step and reason" "Pair the pen — requires Bluetooth hardware." "$sent"
 refute "unrelated PR text stays out of the alert" "Other text" "$sent"
 check "the owner can still try the build" "https://dl/8.apk" "$sent"
@@ -84,12 +113,18 @@ refute "nothing is sent twice for the same commit" "PR #" "$out"
 check "no second push either" "0" "$(grep -c . "$work/curl.log" || true)"
 
 sed -i 's/"headRefOid": "aaa"/"headRefOid": "aa2"/' "$GH_PRS"
+sed -i 's/"headRefOid": "old"/"headRefOid": "old2"/' "$GH_PRS"
 out="$("$script")"
+check "another stuck draft head alerts once again" "PR #9 stuck as a draft" "$out"
 check "a new commit that is green again is sent again" "PR #1 ready to try and merge" "$out"
 
 jq 'map(if .number == 7 then .isDraft = false else . end)' "$GH_PRS" >"$work/ready"
 mv "$work/ready" "$GH_PRS"
 check "leaving draft alerts even without another push" "PR #7 ready to try and merge" "$("$script")"
+
+export TESTED_AT
+TESTED_AT=$(date -u +%FT%TZ)
+check "retesting the same head clears the check alert" "PR #10 ready to try and merge" "$("$script")"
 
 unset PR_ALERTS_NTFY_URL
 rm -rf "$work/state"

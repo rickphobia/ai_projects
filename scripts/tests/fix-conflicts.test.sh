@@ -59,7 +59,8 @@ printf '%s\n' '#!/usr/bin/env bash' \
   '  stop) echo "stop $2" >>"$LOG" ;;' \
   '  *) echo "start effort-env:${CLAUDE_CODE_EFFORT_LEVEL:-}${CLAUDE_EFFORT:-} $*" >>"$LOG" ;;' \
   'esac' >"$work/bin/claude"
-chmod +x "$work/bin/gh" "$work/bin/claude"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/git"
+chmod +x "$work/bin/gh" "$work/bin/claude" "$work/bin/git"
 export PATH="$work/bin:$PATH" PRS="$work/prs.json" SESSIONS="$work/sessions.json" LOG="$work/log" \
   GH_LOG="$work/gh.log" FIX_CONFLICTS_STATE="$work/state" NEXT_TICKETS_OWN_SCOPE=0 NEXT_TICKETS_MAX_SESSIONS=10
 
@@ -77,7 +78,9 @@ check "a blocked ticket session is stopped first" "stop b5" "$log"
 check "then a fix session takes its name" "--name alpha-05" "$log"
 refute "a project not listed is left" "--name beta-02" "$log"
 refute "a PR without a conflict is left" "alpha-06" "$log"
-refute "a draft PR is left" "alpha-07" "$log"
+check "a conflicted draft gets a fix session" "--name alpha-07" "$log"
+check "a draft stays in draft before the fix push" "if already a draft" "$log"
+
 refute "a branch that isn't a ticket's is left" "night-spec" "$log"
 refute "the caller's effort variables don't reach the session" "effort-env:high" "$log"
 
@@ -105,6 +108,13 @@ rm -rf "$work/state"
 echo '[{"kind":"background","id":"w100","name":"beta-100","state":"working"}]' >"$work/sessions.json"
 out100="$(NEXT_TICKETS_MAX_SESSIONS=1 "$script" alpha)"
 check "a 3-digit live session counts toward the session limit" "#1 waits: 1 ticket sessions already running" "$out100"
+
+pr 9 alpha/09-in-progress CONFLICTING true | jq -s . >"$PRS"
+echo '[{"kind":"background","id":"w9","name":"alpha-09","state":"working"}]' >"$SESSIONS"
+: >"$LOG"
+out=$("$script" alpha)
+check "a draft in progress keeps its working session" "#9 left to alpha-09" "$out"
+refute "a draft with a working session is left alone" "--name alpha-09" "$(cat "$LOG")"
 
 help_out="$("$script" --help)"
 check "--help prints Usage:" "Usage: scripts/fix-conflicts.sh <project>..." "$help_out"
