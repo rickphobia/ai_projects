@@ -89,6 +89,8 @@ Both `on` commands check that the project exists on `origin/main`. Projects with
 
 The timer uses the creation time of GitHub’s earliest check suite for the head SHA as its push time. The current `app-tested` label needs a `labeled` event strictly after that time. Rerunning CI leaves the first timestamp unchanged. Missing or unreadable evidence blocks merging. The timer cannot see the app run itself.
 
+Known limit: the gate reads the earliest check suite GitHub made for the head SHA, so a SHA already pushed before (on another branch or in a closed PR) keeps that older push time.
+
 The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for you to review, including PRs with 100 or more files (`gh` lists at most 100).
 
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
