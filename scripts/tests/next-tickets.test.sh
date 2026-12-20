@@ -395,12 +395,8 @@ fi
 
 # Damaged failure files: empty, whitespace, text, negative, multiline, directory.
 mkdir -p "$work/odd/adir"
-printf '' >"$work/odd/empty"
-printf '   \n' >"$work/odd/spaces"
-printf 'corrupt\n' >"$work/odd/text"
-printf -- '-1\n' >"$work/odd/neg"
-printf '1\n2\n' >"$work/odd/multi"
-printf '5\n\n' >"$work/odd/double-nl"
+printf '' >"$work/odd/empty"; printf '   \n' >"$work/odd/spaces"; printf 'corrupt\n' >"$work/odd/text"
+printf -- '-1\n' >"$work/odd/neg"; printf '1\n2\n' >"$work/odd/multi"; printf '5\n\n' >"$work/odd/double-nl"
 for damaged in "$work/odd/empty" "$work/odd/spaces" "$work/odd/text" "$work/odd/neg" "$work/odd/multi" "$work/odd/double-nl" "$work/odd/adir"; do
   status=0
   NEXT_TICKETS_FAILURE_FILE="$damaged" "$script" fixture 2 --dry-run >/dev/null 2>&1 || status=$?
@@ -444,10 +440,7 @@ check "'..' after a symlink writes consistently" "1" "$(cat "$work/odd/real/afte
 
 # Relative path from a subdirectory stays anchored to caller's cwd, not repo root.
 mkdir -p "$work/repo/projects/fixture/sub"
-(
-  cd "$work/repo/projects/fixture/sub"
-  GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true
-)
+(cd "$work/repo/projects/fixture/sub" && GH_FAIL=1 NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null 2>&1 || true)
 check "relative NEXT_TICKETS_FAILURE_FILE writes relative to caller cwd" "1" \
   "$(cat "$work/repo/projects/fixture/sub/rel-state/failures" 2>/dev/null || true)"
 if [[ -e "$work/repo/rel-state/failures" ]]; then
@@ -456,10 +449,7 @@ if [[ -e "$work/repo/rel-state/failures" ]]; then
 else
   echo "ok   relative path does not leak to repo root"
 fi
-(
-  cd "$work/repo/projects/fixture/sub"
-  NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null
-)
+(cd "$work/repo/projects/fixture/sub" && NEXT_TICKETS_FAILURE_FILE="rel-state/failures" "$script" fixture 2 --dry-run >/dev/null)
 check "relative NEXT_TICKETS_FAILURE_FILE resets relative to caller cwd" "0" \
   "$(cat "$work/repo/projects/fixture/sub/rel-state/failures" 2>/dev/null || true)"
 
@@ -490,10 +480,20 @@ GIT_DIR="$work/no-such-git-dir" "$script" fixture 2 --dry-run >/dev/null 2>&1 ||
 check "invalid inherited GIT_DIR exits non-zero" "1" "$status"
 rm -f "$NEXT_TICKETS_FAILURE_FILE"
 
-# No || true masking gh or claude in scripts/*.sh.
+# No || true masking gh or claude in scripts/*.sh (even under a /.claude/ path).
+find_masked() { grep -rh "|| true" "$1"/*.sh | grep -E '\b(gh|claude)\b' || true; }
+check_empty() {
+  if [[ -z $2 ]]; then printf 'ok   %s\n' "$1"; else
+    printf 'FAIL %s\n     %s\n' "$1" "$2"; failures=$((failures + 1))
+  fi
+}
 scripts_dir="$(dirname "$script")"
-masked="$(grep -rn "|| true" "$scripts_dir"/*.sh | grep -E '\b(gh|claude)\b' || true)"
-check "no || true line in scripts/*.sh mentions gh or claude" "0" "${#masked}"
+check_empty "no || true line in scripts/*.sh mentions gh or claude" "$(find_masked "$scripts_dir")"
+wt="$work/.claude/worktrees/x/scripts"
+mkdir -p "$wt" && cp "$scripts_dir"/*.sh "$wt/"
+check_empty "no || true line in scripts/*.sh matches a /.claude/ path" "$(find_masked "$wt")"
+printf '%s\n' 'gh pr view 1 || true' >"$wt/planted.sh"
+check "check still catches a planted gh || true line" "gh pr view 1 || true" "$(find_masked "$wt")"
 
 if ((failures > 0)); then
   echo "$failures check(s) failed"
