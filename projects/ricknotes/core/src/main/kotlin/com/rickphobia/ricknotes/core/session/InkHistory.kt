@@ -77,6 +77,15 @@ internal class InkHistory(
         return make(Change.ChaptersChanged(insert, chapters, chapters + Chapter("Chapter $number", page.id)))
     }
 
+    fun renameChapter(
+        firstPage: PageId,
+        name: String,
+    ): Boolean {
+        require(name.isNotBlank()) { "a Chapter needs a name" }
+        val renamed = chapters.map { if (it.firstPage == firstPage) it.copy(name = name) else it }
+        return renamed != chapters && make(Change.ChaptersChanged(null, chapters, renamed))
+    }
+
     fun hasInk(id: PageId): Boolean = strokeList.any { it.pageId == id } || content.pictures.any { it.pageId == id }
 
     /**

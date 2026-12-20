@@ -74,16 +74,10 @@ class DocumentSession private constructor(
         ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }
     private val lock = saving.lock
 
-    /**
-     * The file name of the sync app's Conflict copy of the Ink file, which must be resolved with
-     * [keepMine] or [keepTheOther] before anything is written, or null if there is none.
-     */
+    /** Pending Conflict copy to resolve with [keepMine] or [keepTheOther] before writing, if any. */
     val conflictCopy: String? get() = synchronized(lock) { pendingConflicts.firstOrNull()?.fileName?.toString() }
 
-    /**
-     * True when nothing may be drawn: the Ink file couldn't be read (it is then never saved), or it
-     * has a [conflictCopy] still to resolve.
-     */
+    /** Nothing may be drawn while the Ink file is unreadable or a Conflict copy is pending. */
     val readOnly: Boolean get() = unreadable || conflictCopy != null
 
     /** The background printed into this Document's pages if the app made it as a Notebook, else null. */
@@ -182,10 +176,7 @@ class DocumentSession private constructor(
         return edit { history.reframe(id, frame) }
     }
 
-    /**
-     * Takes the Picture [id] off its page, as one undo step; false if it isn't here. Its image stays
-     * in `.assets`, so undo works and Versions still point at a real file.
-     */
+    /** Removes [id] if present, keeping its image in `.assets` for undo and Versions. */
     fun deletePicture(id: PictureId): Boolean {
         checkWritable()
         return edit { history.delete(id) }
@@ -193,6 +184,15 @@ class DocumentSession private constructor(
 
     /** The Notebook runs in page order, including the implicit first Chapter. Empty for a lecture PDF. */
     val chapters: List<Chapter> get() = synchronized(lock) { history.chapters.toList() }
+
+    /** Names the Chapter starting at [firstPage]. Unchanged names do not add an undo step. */
+    fun renameChapter(
+        firstPage: PageId,
+        name: String,
+    ): Boolean {
+        checkWritable()
+        return edit { history.renameChapter(firstPage, name.trim()) }
+    }
 
     private fun notebookPaper() = checkNotNull(notebook) { "${store.pdf.fileName} is not a Notebook" }
 

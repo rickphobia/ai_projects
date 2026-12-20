@@ -12,19 +12,19 @@ internal sealed interface Change {
 
     fun undo(content: InkContent)
 
-    /** A Chapter boundary changes in the same undo step as its page. */
+    /** A rename, or a boundary change together with its page edit. */
     data class ChaptersChanged(
-        val page: Change,
+        val page: Change?,
         val before: List<Chapter>,
         val after: List<Chapter>,
     ) : Change {
         override fun apply(content: InkContent) {
-            page.apply(content)
+            page?.apply(content)
             content.chapters = after
         }
 
         override fun undo(content: InkContent) {
-            page.undo(content)
+            page?.undo(content)
             content.chapters = before
         }
     }
