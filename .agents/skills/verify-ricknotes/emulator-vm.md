@@ -37,7 +37,7 @@ Use one dedicated Linux x86-64 Compute Engine VM with nested virtualization enab
 
 Follow [Launch](SKILL.md#launch). Reserve the tmux session `emu-tunnel` and both local ports for this one VM. The helper retries dropped SSH forwards. Check `tmux capture-pane -pt emu-tunnel` locally for connection failures and `/tmp/emu.log` on the VM for boot failures. Keep identifying output private.
 
-Run `shutdown.sh` to disconnect. The timer handles VM costs only for registered builders and ticket sessions. For manual work follow the [launcher contract](../../../docs/workflow.md) when the timer is enabled. Without the timer, always stop the VM after disconnecting, including after a failed boot.
+Run `shutdown.sh` to disconnect. The timer handles VM costs only for registered builders and ticket sessions. For manual work follow the [launcher contract](../../../docs/workflow.md#emulator-vm-launcher-contract) when the timer is enabled. Without the timer, always stop the VM after disconnecting, including after a failed boot.
 
 ```bash
 source ~/.config/ai-projects/emulator-vm.env

@@ -74,6 +74,8 @@ If the workflow is missing, malformed or has no jobs, the timer logs one warning
 
 Each pass runs `auto-merge.sh` and `fix-conflicts.sh` for projects with merging enabled, stops merged sessions for every project, then runs `next-tickets.sh <project> --yes` where starts are enabled. Newly unblocked tickets can start in that same pass, within the session limits above. A branch without a running session stays paused. Each session costs tokens.
 
+Each pass then runs `stop-idle-vm.sh` (even when RickNotes starts and auto-merge are off) and `pr-alerts.sh`. Without `~/.config/ai-projects/emulator-vm.env`, `stop-idle-vm.sh` does nothing. If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass.
+
 The two switches are independent. Run `scripts/after-merge.sh status` to see both settings and their reasons for every project. Overrides persist in the timer's state folder across installs. `uninstall` removes the timer, installed scripts and explicit opt-ins. Both opt-outs survive a reinstall. Use `uninstall --purge` to remove them too.
 
 | Command after `scripts/after-merge.sh` | Effect |
@@ -110,7 +112,9 @@ Before pushing again, including a conflict fix, return to draft and remove the o
 
 For phone alerts, run `scripts/pr-alerts.sh setup` on the home server to create a random [ntfy](https://ntfy.sh) topic. Keep it private. Anyone who knows the topic can read it. Subscribe in the ntfy app and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log.
 
-**Which scripts the timer runs.** Each pass installs the five commands (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) and their shared `ticket-checks.sh` from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself. Once you have read what changed in `scripts/` on `main`, move the tag from your checkout:
+**Which scripts the timer runs.** Each pass installs the five commands (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) and their shared `ticket-checks.sh` from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself.
+
+When the tag includes `stop-idle-vm.sh`, it also installs `stop-idle-vm.sh` and `emulator-vm.sh` together; an older tag without `stop-idle-vm.sh` keeps the other steps running and warns if the VM config exists. Once you have read what changed in `scripts/` on `main`, move the tag from your checkout:
 
 ```bash
 git fetch origin main && git tag -f server-scripts origin/main && git push -f origin server-scripts
@@ -123,6 +127,17 @@ The next pass (within 5 minutes) installs them and logs the commit. If the tag c
 If the tagged or cached merge script lacks support for `needs-owner` or the check suite time comparison for `app-tested`, the timer logs a pause and withholds all automatic merges and CI defaults. Explicit ticket starts, session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports configured switches. Check the log for a paused pass.
 
 **Cost.** A background session costs the same as opening a new session by hand: same model, same prompt caching, same start-up read of `AGENTS.md` and the ticket. Running three at once spends the same tokens sooner; it doesn't add any. Two things do add cost: a session left waiting for more than an hour loses its cache, so answer within the hour; and auto mode's safety check on risky actions uses a little extra.
+
+### Emulator VM launcher contract
+
+When `~/.config/ai-projects/emulator-vm.env` exists, `stop-idle-vm.sh` stops the Cloud VM and closes `=emu-tunnel` only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json` and no awake builder registered in `$AFTER_MERGE_STATE` (default `~/.local/state/ai-projects-after-merge`).
+
+Builders and the timer must share the same OS user, default tmux socket and `$AFTER_MERGE_STATE`.
+
+- Before starting a builder, the launcher removes any leftover `$AFTER_MERGE_STATE/builders/<name>.sleep`, writes `$AFTER_MERGE_STATE/builders/<name>.pid` (one line, the launcher's PID, via a temp file and `mv`), and removes that `.pid` file on exit. A `.pid` file whose PID is not alive counts as gone; a malformed or unreadable `.pid` file warns and counts as awake.
+- While sleeping on a usage limit, the launcher writes `$AFTER_MERGE_STATE/builders/<name>.sleep` (one line, the wake time in Unix seconds), atomically via a temp file and `mv`. Before resuming, it removes that file, runs `.agents/skills/verify-ricknotes/helpers/boot-emulator.sh`, and resumes only if that succeeds.
+- A builder counts as asleep only when its `.sleep` file is a regular non-symlink file holding a single whole number (at most 18 digits after stripping leading zeros) strictly in the future; anything else counts as awake. Orphan `.sleep` files with no `.pid` file are ignored.
+- `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock`. `stop-idle-vm.sh` reads the session inventory and builder markers inside that lock, so a stop cannot land on a VM a builder just woke.
 
 ## Previews
 

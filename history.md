@@ -83,6 +83,15 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-20: the after-merge pass stops an idle RickNotes emulator VM (AI-59).** The owner asked to "use google vm for emulator" (20 Dec 2026). When `~/.config/ai-projects/emulator-vm.env` exists, `verify-ricknotes` uses the Cloud VM and allows Gradle alongside the verified SSH tunnel; without it, boots stay local.
+  - On 20 Dec 2026 the VM idled 1.3 h through a builder's usage-limit wait, so `stop-idle-vm.sh` runs on every pass (even with both RickNotes opt-outs) and stops the VM and closes `=emu-tunnel` when RickNotes has no working or blocked `ricknotes-<NN>` background session and no awake registered builder (see `docs/workflow.md` › Emulator VM launcher contract).
+  - If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass. Both `stop-idle-vm.sh` and `boot-emulator.sh` lock `$AFTER_MERGE_STATE/emulator-vm.lock` so a stop cannot hit a VM a builder just woke.
+  - `docs/workflow.md` pass steps ended at "Each session costs tokens." (no `stop-idle-vm.sh` step).
+  - `docs/workflow.md` › Which scripts the timer runs listed only "the five commands (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) and their shared `ticket-checks.sh`". It now also installs `stop-idle-vm.sh` and `emulator-vm.sh` together when the tag includes `stop-idle-vm.sh`.
+  - `.agents/skills/verify-ricknotes/SKILL.md` previously said: "Check a RickNotes feature end to end on the local Android emulator" and "**Never run the emulator and a RickNotes Gradle build at the same time.** The headless emulator uses 4.0–4.8 GB of RAM."
+  - In the same file, `build-debug.sh` "refuses if an emulator is running", `boot-emulator.sh` only started the local AVD ("This starts the AVD headless ..."), and `doctor.sh` checked "Android SDK at `${ANDROID_HOME:-$HOME/Android/Sdk}` (`adb` and `emulator` present)" and "Whether an emulator is already running (shut it down before running Gradle)".
+  - Cleanup previously said "Shut down the emulator so it does not keep 4–5 GB of RAM allocated:" with `shutdown.sh` sending "`adb -s "$serial" emu kill` and wait for the emulator to leave `adb devices`".
+
 - **2026-12-20: projects with CI start tickets and merge them by default after app checks (AI-57).** The owner asked whether "emulator test on google vm then auto merge if pass" was the default, then said "make it for all ai projects and for future too,, make them auto start new tickets too".
   His builder choice was "Codex, then Claude". The 30 Nov rule stands. The timer merges so a stopped session cannot stall the chain.
   - `AGENTS.md` Safety said "The owner reviews and merges. Never merge for them, except the ticket PRs of a project they switched to auto-merge (see `docs/workflow.md`)."
