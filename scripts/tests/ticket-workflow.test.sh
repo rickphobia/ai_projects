@@ -16,4 +16,11 @@ expect "$before_install" 'scripts/after-merge.sh off ricknotes'
 expect "$before_install" 'scripts/after-merge.sh automerge off ricknotes'
 expect "$(grep '^#' scripts/tests/after-merge.test.sh)" 'auto-merge.test.sh'
 expect "$(cat .agents/skills/implement/SKILL.md)" 'app-tested'
+for file in docs/workflow.md .agents/skills/implement/SKILL.md; do
+  echo "Checking $file"
+  expect "$(cat "$file")" 'earliest check suite'
+  expect "$(cat "$file")" 'push time'
+  expect "$(cat "$file")" 'cannot see the app run'
+done
+expect "$(cat docs/workflow.md)" 'Conflict sessions run only for projects with auto-merge on'
 ((failures == 0))

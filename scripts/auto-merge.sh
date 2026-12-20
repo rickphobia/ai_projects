@@ -21,7 +21,7 @@
 #                       (only when unset: the account gh is signed in as. Set but naming no login,
 #                       or unset while gh can't say, nothing merges)
 # Capability checked by the installed timer before it can pass us projects.
-# after-merge: needs-owner app-tested
+# after-merge: needs-owner app-tested check-suites
 set -euo pipefail
 # shellcheck source=scripts/ticket-checks.sh
 source "$(dirname "$0")/ticket-checks.sh"

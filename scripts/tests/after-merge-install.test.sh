@@ -63,6 +63,12 @@ out=$(scripts/after-merge.sh install)
 check "purge restores default starts" "$out" "next-tickets ricknotes --yes"
 check "purge restores default merges" "$out" "auto-merge active ricknotes"
 
+# The first app-tested gate trusted the committer date, even on a later push.
+sed -i '/^# after-merge:/d' "$work/bin/auto-merge.sh"
+echo '# after-merge: needs-owner app-tested' >>"$work/bin/auto-merge.sh"
+out=$(scripts/after-merge.sh run 2>&1)
+check "a committer-date gate cannot merge" "$(grep -c '^auto-merge ' <<<"$out" || true)" 0
+
 # The previous tag knew needs-owner but would merge a PR without app evidence.
 sed -i '/^# after-merge:/d' "$work/bin/auto-merge.sh"
 echo '# after-merge: needs-owner' >>"$work/bin/auto-merge.sh"

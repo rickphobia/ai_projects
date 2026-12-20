@@ -35,12 +35,17 @@ case "$1 $2" in
   "pr list") cat "$GH_PRS" ;;
   "api repos/{owner}/{repo}/commits/"*)
     case $2 in
+      */backdated|*/absent) date=2026-01-02T00:00:00Z ;;
       */ggg) date=$(date -u -d '1 hour ago' +%FT%TZ) ;;
       *) date=$(date -u -d "3 hours ago" +%FT%TZ) ;;
     esac
     jq -n --arg date "$date" '{commit:{committer:{date:$date}}}' ;;
   "api --paginate")
     case $3 in
+      */commits/backdated/check-suites*) echo '{"check_suites":[{"created_at":"2026-01-04T00:00:00Z"}]}'; exit ;;
+      */commits/absent/check-suites*) echo '{"check_suites":[]}'; exit ;;
+      */commits/*/check-suites*) echo '{"check_suites":[{"created_at":"2026-01-02T00:00:00Z"}]}'; exit ;;
+      */issues/14/events*|*/issues/15/events*) date=2026-01-03T00:00:00Z ;;
       */issues/10/events*) date=${TESTED_AT:-2025-12-31T00:00:00Z} ;;
       */issues/*/events*) date=$(date -u +%FT%TZ) ;;
       *) exit 1 ;;
@@ -74,6 +79,8 @@ cat >"$GH_PRS" <<EOF
   $(pr 7 alpha/01-draft ggg MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
   $(pr 10 alpha/04-pushed later MERGEABLE "$(gate COMPLETED SUCCESS)"),
   $(pr 11 alpha/05-untested none MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.labels = []'),
+  $(pr 14 alpha/08-old-commit backdated MERGEABLE "$(gate COMPLETED SUCCESS)"),
+  $(pr 15 alpha/09-no-suite absent MERGEABLE "$(gate COMPLETED SUCCESS)"),
   $(pr 13 alpha/07-truncated cut MERGEABLE "$(gate COMPLETED SUCCESS)" |
     jq '.labels += [range(99) | {name:"label-\(.)"}]'),
   $(pr 12 alpha/06-device pending MERGEABLE "$(gate COMPLETED SUCCESS)" |
@@ -97,6 +104,10 @@ check "an old label needs a fresh check" "PR #10 needs your check" "$out"
 check "no label needs a check" "PR #11 needs your check" "$out"
 check "a stuck draft with an owner step still alerts" "PR #12 stuck as a draft" "$out"
 check "a draft can request owner help immediately" "PR #12 needs the owner's check" "$out"
+check "old commit pushed after testing needs a fresh check" "PR #14 needs your check" "$out"
+refute "a later push cannot be reported as ready" "PR #14 ready" "$out"
+check "missing suite needs a fresh check" "PR #15 needs your check" "$out"
+refute "a missing suite cannot be reported as ready" "PR #15 ready" "$out"
 check "the owner sees the step and reason" "Pair the pen — requires Bluetooth hardware." "$sent"
 refute "unrelated PR text stays out of the alert" "Other text" "$sent"
 check "the owner can still try the build" "https://dl/8.apk" "$sent"

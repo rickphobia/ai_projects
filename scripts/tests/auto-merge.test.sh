@@ -83,9 +83,15 @@ mkdir -p "$work/bin" "$work/files"
   ready 35 alpha/35-missing-events
   ready 36 alpha/36-missing-date
   ready 37 alpha/37-retested
+  ready 38 alpha/38-old-commit-late-push
+  ready 39 alpha/39-label-after-suite
+  ready 40 alpha/40-no-suites
+  ready 41 alpha/41-ci-rerun
+  ready 42 alpha/42-suite-api-error
+  ready 43 alpha/43-bad-suite-time
 } | jq -s . >"$work/prs.json"
 rest_files 1 '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
-for n in 4 29 30 31 32 33 34 35 36 37; do
+for n in 4 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43; do
   rest_files "$n" '[{"filename": "projects/alpha/notes.md", "status": "modified"}]'
 done
 rest_files 9 '[{"filename": "projects/gamma/notes.md", "status": "modified"}]'
@@ -107,10 +113,25 @@ case "$1 $2" in
   "pr list") cat "$PRS" ;;
   "api user") [[ -n $GH_LOGIN ]] && echo "$GH_LOGIN" ;;
   "api repos/{owner}/{repo}/commits/sha"*)
-    [[ $2 != */sha36 ]] || exit 1
+    # Labels are on Jan 3. An old commit can be pushed on Jan 4, and a
+    # future-dated commit can already be on GitHub on Jan 2.
+    case $2 in
+      */sha36) exit 1 ;;
+      */sha39|*/sha41) echo '{"commit":{"committer":{"date":"2026-01-05T00:00:00Z"}}}'; exit ;;
+    esac
     echo '{"commit":{"committer":{"date":"2026-01-02T00:00:00Z"}}}' ;;
   "api --paginate")
     case $3 in
+      */commits/sha*/check-suites*)
+        case $3 in
+          */sha36/*) echo '{"check_suites":[{"created_at":null}]}'; exit ;;
+          */sha38/*) echo '{"check_suites":[{"created_at":"2026-01-04T00:00:00Z"}]}'; exit ;;
+          */sha40/*) echo '{"check_suites":[]}'; exit ;;
+          */sha41/*) echo '{"check_suites":[{"created_at":"2026-01-04T00:00:00Z"}]}' ;;
+          */sha42/*) exit 1 ;;
+          */sha43/*) echo '{"check_suites":[{"created_at":"bad-time"}]}'; exit ;;
+        esac
+        echo '{"check_suites":[{"created_at":"2026-01-02T00:00:00Z"}]}' ;;
       */issues/*/events*)
         case $3 in
           */35/*) exit 1 ;;
@@ -153,9 +174,18 @@ refute "a label before the head commit cannot authorize a merge" "merge 32 " "$l
 refute "a missing label cannot authorize a merge" "merge 33 " "$log"
 refute "the label must be strictly later" "merge 34 " "$log"
 refute "unreadable events block merging" "merge 35 " "$log"
-refute "an unreadable committer date blocks merging" "merge 36 " "$log"
+refute "an unreadable suite creation date blocks merging" "merge 36 " "$log"
 check "the label applied after the new commit allows that head" "merge 37 --merge --match-head-commit sha37" "$log"
-check "the head date comes from the exact SHA" "commits/sha37" "$log"
+refute "old commit pushed after the label cannot merge" "merge 38 " "$log"
+check "label after the suite permits a future-dated head" "merge 39 --merge --match-head-commit sha39" "$log"
+refute "no suite yet blocks merging" "merge 40 " "$log"
+check "no suite is diagnosed" "sha40: no check suites" "$out"
+check "a later CI rerun keeps the earliest suite across pages" "merge 41 --merge --match-head-commit sha41" "$log"
+refute "a suite API error blocks merging" "merge 42 " "$log"
+check "a suite API error is diagnosed" "sha42: check suites API failed" "$out"
+refute "an invalid suite time blocks merging" "merge 43 " "$log"
+check "invalid time is diagnosed" "sha43: invalid check suite time" "$out"
+check "the head push time comes from the exact SHA" "commits/sha37/check-suites" "$log"
 check "the timer requests all label events" "--paginate repos/{owner}/{repo}/issues/37/events" "$log"
 check "the merge is sent to the phone" "alert send PR #1 merged by itself PR 1 https://example/pr/1" "$log"
 check "the merge is reported" "merged #1" "$out"

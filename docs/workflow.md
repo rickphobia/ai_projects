@@ -85,13 +85,13 @@ Both `on` commands check that the project exists on `origin/main`. Projects with
 
 **Merging without you.** Only the timer merges eligible tickets. The timer requires a branch named `<project>/<NN>-…`, a PR out of draft with no `needs-owner` label, a green `ci-gate`, no merge conflict and a fresh `app-tested` label. It merges the exact commit whose checks passed and sends "PR #N merged by itself" to your phone. Spec, docs and repo PRs always wait for you.
 
-The timer reads the head SHA’s committer date and the PR’s issue events. The current `app-tested` label needs a `labeled` event strictly later than that date. Missing or unreadable evidence blocks merging. The timer checks this record. The session runs the app and supplies the evidence.
+The timer uses the creation time of GitHub’s earliest check suite for the head SHA as its push time. The current `app-tested` label needs a `labeled` event strictly after that time. Rerunning CI leaves the first timestamp unchanged. Missing or unreadable evidence blocks merging. The timer cannot see the app run itself.
 
 The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for you to review, including PRs with 100 or more files (`gh` lists at most 100).
 
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
-Conflict fixes use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. If that fails, use the conflict alert. Deployments still wait for you to run `deploy/update-site.sh`.
+Conflict sessions run only for projects with auto-merge on and use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. Deployments still wait for you to run `deploy/update-site.sh`.
 
 **App checks before ready.** `/implement` opens ticket PRs as drafts. The session runs every ticket check in the app on that commit and posts the evidence in the PR body. Android uses `/verify-ricknotes` on the emulator. Web uses Playwright against the built page. Only after every check passes and the evidence is posted does the session apply `app-tested` and mark the PR ready.
 
@@ -116,7 +116,7 @@ The installed timer and its workflow reader `ci-jobs.py` come from your checkout
 
 The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks a required file, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
 
-If the tagged or cached merge script lacks support for `needs-owner` or `app-tested`, the timer logs a pause and withholds all automatic merges and CI defaults. Explicit ticket starts, session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports configured switches. Check the log for a paused pass.
+If the tagged or cached merge script lacks support for `needs-owner` or the check suite time comparison for `app-tested`, the timer logs a pause and withholds all automatic merges and CI defaults. Explicit ticket starts, session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports configured switches. Check the log for a paused pass.
 
 **Cost.** A background session costs the same as opening a new session by hand: same model, same prompt caching, same start-up read of `AGENTS.md` and the ticket. Running three at once spends the same tokens sooner; it doesn't add any. Two things do add cost: a session left waiting for more than an hour loses its cache, so answer within the hour; and auto mode's safety check on risky actions uses a little extra.
 

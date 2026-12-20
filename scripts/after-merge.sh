@@ -24,7 +24,7 @@ source_dir=$(cd "$(dirname "$0")" && pwd)
 repo="${AFTER_MERGE_REPO:-$(default_repo)}"
 state="${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 tag="${AFTER_MERGE_TAG:-server-scripts}"
-capability='# after-merge: needs-owner app-tested'
+capability='# after-merge: needs-owner app-tested check-suites'
 pass_scripts=(auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh)
 units="$HOME/.config/systemd/user"
 timer=ai-projects-after-merge
@@ -68,7 +68,7 @@ load_projects() {
     read_jobs
   else
     compatible=0 jobs=""
-    echo "after-merge: automatic merges and CI defaults paused until $tag supports needs-owner and app-tested" >&2
+    echo "after-merge: automatic merges and CI defaults paused until $tag supports needs-owner and app-tested with check suites" >&2
   fi
   projects=$(git -C "$repo" ls-tree -d --name-only origin/main:projects)
   starting=() merging=()
@@ -108,7 +108,7 @@ install_from_tag() {
   commit=$(git -C "$repo" rev-parse -q --verify "$ref^{commit}") ||
     { echo "tag $tag does not point at a commit"; return 1; }
   # Older tags can still stop sessions and send alerts without the shared checks.
-  if git -C "$repo" show "$commit:scripts/auto-merge.sh" | grep -Fx "$capability" >/dev/null; then
+  if git -C "$repo" show "$commit:scripts/auto-merge.sh" | grep -E "^# after-merge: needs-owner app-tested( |$)" >/dev/null; then
     pass_scripts+=(ticket-checks.sh)
   fi
   for file in "${pass_scripts[@]}"; do

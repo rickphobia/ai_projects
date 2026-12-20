@@ -4,15 +4,37 @@ head_time() {
   gh api "repos/{owner}/{repo}/commits/$1" | jq -er '.commit.committer.date | fromdateiso8601'
 }
 
-# Call only when app-tested is currently present. An old label survives a push, so
-# require a fresh application on this PR after the exact head's committer date.
+# GitHub creates suites on its own clock. A CI rerun can add later suites for
+# the same SHA, so take the earliest time across all pages. Fail closed on gaps.
+push_time() {
+  local pages pushed
+  if ! pages=$(gh api --paginate "repos/{owner}/{repo}/commits/$1/check-suites?per_page=100"); then
+    echo "ticket-checks: $1: check suites API failed" >&2
+    return 1
+  fi
+  if ! pushed=$(jq -ers '
+    [ .[].check_suites[].created_at
+      | . as $time | fromdateiso8601
+      | if todateiso8601 == $time then . else error("invalid timestamp") end ]
+    | min // "none"' <<<"$pages" 2>/dev/null); then
+    echo "ticket-checks: $1: invalid check suite time or response" >&2
+    return 1
+  fi
+  if [[ $pushed == none ]]; then
+    echo "ticket-checks: $1: no check suites yet" >&2
+    return 1
+  fi
+  echo "$pushed"
+}
+
+# Require a current label and a fresh application after the head reached GitHub.
 app_tested() { # <PR number> <head SHA>
-  local committed
-  committed=$(head_time "$2") || return 1
+  local pushed
+  pushed=$(push_time "$2") || return 1
   gh api --paginate "repos/{owner}/{repo}/issues/$1/events?per_page=100" |
-    jq -es --argjson committed "$committed" '
+    jq -es --argjson pushed "$pushed" '
       [ .[][] | select(.event == "labeled" and (.label.name | ascii_downcase) == "app-tested")
-        | .created_at | fromdateiso8601 ] | max > $committed' >/dev/null
+        | .created_at | fromdateiso8601 ] | max > $pushed' >/dev/null
 }
 
 # Prints the GitHub logins whose PRs may be merged, in lower case, one per line: ALLOWED_PR_AUTHORS
