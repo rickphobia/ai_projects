@@ -84,8 +84,8 @@ internal class QuestionLasso(
         anchor =
             when {
                 selected == null -> null
-                selected.grabbedAt(PAGE, point) -> point
                 placing -> selected.bounds.run { PagePoint((left + right) / 2, (top + bottom) / 2) }
+                selected.grabbedAt(PAGE, point) -> point
                 else -> null
             }
         placing = false
