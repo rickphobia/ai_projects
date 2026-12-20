@@ -49,6 +49,12 @@ script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 source "$script_dir/emulator-serial.sh"
 
 adb_bin="$(resolve_adb_bin)"
+# shellcheck source=/dev/null
+source "$script_dir/../../../../scripts/emulator-vm.sh"
+if vm_configured; then
+  boot_emulator_vm "$adb_bin" "$boot_timeout"
+  exit 0
+fi
 
 emulator_bin="$sdk/emulator/emulator"
 if [[ ! -x $emulator_bin ]]; then

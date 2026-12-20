@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build RickNotes debug APK with ANDROID_HOME fallback, refusing if an emulator is running,
+# Build RickNotes debug APK with ANDROID_HOME fallback, refusing if a local emulator is running,
 # then stop the Gradle daemon and print the APK path. Does not write local.properties.
 # Usage: bash helpers/build-debug.sh
 set -euo pipefail
@@ -40,6 +40,8 @@ done
 script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 # shellcheck source=/dev/null
 source "$script_dir/emulator-serial.sh"
+# shellcheck source=/dev/null
+source "$script_dir/../../../../scripts/emulator-vm.sh"
 
 adb_bin="$(resolve_adb_bin)"
 emu_st=0
@@ -48,8 +50,10 @@ case "$emu_st" in
   1)
     ;;
   0|2)
-    printf 'error: an emulator is already running (%s); never run a Gradle build beside the emulator — shut it down with helpers/shutdown.sh first\n' "$emu_out" >&2
-    exit 1
+    if ! vm_device "$emu_out"; then
+      printf 'error: an emulator is already running (%s); never run a Gradle build beside a local emulator — stop it first (helpers/shutdown.sh in local mode)\n' "$emu_out" >&2
+      exit 1
+    fi
     ;;
   *)
     printf 'error: cannot verify no emulator is running before Gradle build (exit %d): %s\n' "$emu_st" "$emu_out" >&2

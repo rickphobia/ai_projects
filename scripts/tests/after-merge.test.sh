@@ -8,6 +8,8 @@ set -euo pipefail
 
 script="$(cd "$(dirname "$0")/.." && pwd)/after-merge.sh"
 work="$(mktemp -d)"
+export HOME="$work/home" AFTER_MERGE_REPO="$work/repo" AFTER_MERGE_STATE="$work/state" \
+  AFTER_MERGE_SCRIPTS="$work/stubs" STUB_LOG="$work/log"
 trap 'rm -rf "$work"' EXIT
 failures=0
 
@@ -43,8 +45,6 @@ grep '^# after-merge:' "${script%/*}/auto-merge.sh" >>"$work/stubs/auto-merge.sh
 printf '#!/usr/bin/env bash\nexit 1\n' >"$work/stubs/systemctl"
 chmod +x "$work/stubs/systemctl"
 export PATH="$work/stubs:$PATH"
-export AFTER_MERGE_REPO="$work/repo" AFTER_MERGE_STATE="$work/state" \
-  AFTER_MERGE_SCRIPTS="$work/stubs" STUB_LOG="$work/log"
 
 "$script" run >/dev/null
 check "with no project on, a pass only stops merged sessions" "stop-merged.sh " "$(cat "$work/log")"
