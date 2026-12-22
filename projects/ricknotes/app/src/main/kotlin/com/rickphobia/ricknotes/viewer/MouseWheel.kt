@@ -44,11 +44,15 @@ internal fun Modifier.mouseWheel(scrollBy: (Float) -> Unit): Modifier {
     }
 }
 
-/** Scrolls [list] with the wheel, first stopping a fling the way a finger put down does. */
+/** Scrolls [list] with the wheel, first stopping a fling the way a finger put down does; [onMove] hears of it. */
 @Composable
-internal fun Modifier.mouseWheel(list: LazyListState): Modifier {
+internal fun Modifier.mouseWheel(
+    list: LazyListState,
+    onMove: () -> Unit = {},
+): Modifier {
     val scope = rememberCoroutineScope()
     return mouseWheel { pixels ->
+        onMove()
         scope.launch { list.scroll(MutatePriority.UserInput) { scrollBy(pixels) } }
     }
 }

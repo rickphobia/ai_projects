@@ -91,7 +91,7 @@ internal class ChapterNavigation {
         LaunchedEffect(requested, lookup) {
             if (requested != null) {
                 val page = pages.indexOfFirst { it.id == requested }
-                if (page >= 0) shown.position.list.scrollToItem(page - start)
+                if (page >= 0) shown.position.goTo(page - start, requested)
                 requestedPage = null
             }
         }
@@ -125,7 +125,7 @@ private fun restoredPosition(
     document: OpenDocument,
     pageCount: Int,
 ): ReadingPosition {
-    val saved = document.positions.load(document.path) ?: ReadingPosition(0, ZoomLimits.MIN)
+    val saved = document.positions.load(document.path) ?: ReadingPosition(0, ZoomLimits.FILL_WIDTH)
     val position = saved.fitTo(pageCount, notebook = document.ink.notebook != null)
     AppLog.i("reopening ${File(document.path).name} at page ${position.pageIndex + 1}, zoom ${position.zoom}")
     return position

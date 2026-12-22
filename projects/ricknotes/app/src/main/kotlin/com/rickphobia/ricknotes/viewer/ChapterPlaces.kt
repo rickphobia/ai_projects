@@ -7,13 +7,44 @@ import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.session.ChapterIndex
 
-/** Where one Chapter is scrolled and zoomed to in one Tab. */
+/**
+ * Where one Chapter is scrolled and zoomed to in one Tab. [wentTo] is the page a jump or reopen went
+ * to, until the pages next move: near the end of the pages it can't reach the top of the screen, so
+ * where it sits doesn't tell which page was meant.
+ */
 internal class ChapterPosition(
     page: Int,
     zoom: Float,
+    wentTo: PageId? = null,
 ) {
     val list = LazyListState(page)
     val view = mutableStateOf(ZoomView(zoom, panX = 0f))
+    var wentTo by mutableStateOf(wentTo)
+        private set
+
+    /** Scrolls to page [id], the Chapter's page [index], with [offset] pixels of it above the screen. */
+    suspend fun goTo(
+        index: Int,
+        id: PageId,
+        offset: Int = 0,
+    ) {
+        list.scrollToItem(index, offset)
+        wentTo = id
+    }
+
+    /** The current page of [pages], the Chapter's, on a screen [viewportHeight] pixels high. */
+    fun currentPage(
+        pages: List<DocumentPage>,
+        viewportHeight: Int,
+    ): Int {
+        val wentToIndex = pages.indexOfFirst { it.id == wentTo }
+        return currentPage(visiblePages(list.layoutInfo), viewportHeight, wentToIndex) ?: list.firstVisibleItemIndex
+    }
+
+    /** The student moved the pages: the current page is whichever fills the screen again. */
+    fun moved() {
+        wentTo = null
+    }
 }
 
 /** Chapter [index] of [count] on screen: the [pages] it runs over in the whole Document, and its [position]. */
@@ -54,7 +85,7 @@ internal class ChapterPlaces {
     ): ReadingPosition {
         val place = places[index]
         val page = chapters.starts[index] + (place?.list?.firstVisibleItemIndex ?: 0)
-        return ReadingPosition(page, (place ?: current)?.view?.value?.zoom ?: ZoomLimits.MIN)
+        return ReadingPosition(page, (place ?: current)?.view?.value?.zoom ?: ZoomLimits.FILL_WIDTH)
     }
 
     /**
@@ -70,7 +101,10 @@ internal class ChapterPlaces {
         val index = pages.getOrNull(page)?.let { chapters.chapterFor(it.id) } ?: 0
         // Split can reopen an existing Tab with the other Pane's page and zoom.
         if (restored != hidden) places.remove(index)
-        current = places.getOrPut(index) { ChapterPosition(page - chapters.starts[index], restored.zoom) }
+        current =
+            places.getOrPut(index) {
+                ChapterPosition(page - chapters.starts[index], restored.zoom, pages.getOrNull(page)?.id)
+            }
         selected = index
         return index
     }
@@ -84,7 +118,8 @@ internal class ChapterPlaces {
         val starts = chapters.starts
         forgetPast(starts.size)
         val index = (target ?: selected ?: 0).coerceIn(starts.indices)
-        val position = places.getOrPut(index) { ChapterPosition(0, current?.view?.value?.zoom ?: ZoomLimits.MIN) }
+        val zoom = current?.view?.value?.zoom ?: ZoomLimits.FILL_WIDTH
+        val position = places.getOrPut(index) { ChapterPosition(0, zoom) }
         current = position
         val end = starts.getOrNull(index + 1) ?: pageCount
         return ShownChapter(index, starts.size, starts[index] until end, position)
