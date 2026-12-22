@@ -34,9 +34,6 @@ internal typealias Around = @Composable (@Composable () -> Unit) -> Unit
 /**
  * Shows each page the pen writes on in a real Compose window, sends it touches through [window] and
  * reads back the strokes it kept.
- *
- * Run each test on its own (`-e class ...CancelledPenTest#testName`): on the API 36 emulator Android's
- * render thread sometimes crashes when one process opens and closes this many ink windows.
  */
 internal abstract class PenPageTest : InstrumentationTestCase() {
     lateinit var activity: MainActivity
@@ -112,7 +109,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
 
     fun openPad() = OpenPad(documentFile().toPath(), NeverSaves)
 
-    private fun documentFile() = File(folder, "Week 3.pdf").apply { writeText("a Document") }
+    fun documentFile() = File(folder, "Week 3.pdf").apply { writeText("a Document") }
 
     fun show(content: @Composable () -> Unit) {
         instrumentation.runOnMainSync { activity.setContent { content() } }
@@ -213,7 +210,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
             pixelsPerPoint: Float,
         ) = PagePlacement(PageId.ofPdfPage(0), left, top, pixelsPerPoint, PAGE_PT, PAGE_PT)
 
-        private val FULL_SIZE = pageAt(0f, 0f, 1f)
+        val FULL_SIZE = pageAt(0f, 0f, 1f)
     }
 }
 

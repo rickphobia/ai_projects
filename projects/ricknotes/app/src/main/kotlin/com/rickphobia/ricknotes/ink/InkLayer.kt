@@ -89,8 +89,7 @@ private class TouchLayerView(
 
     init {
         addView(inProgress, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        // Sets up the low-latency renderer now rather than on the first stroke, so it isn't late.
-        inProgress.eagerInit()
+        inProgress.initSafely()
         landings.onPen = ::onTouchEvent
     }
 
