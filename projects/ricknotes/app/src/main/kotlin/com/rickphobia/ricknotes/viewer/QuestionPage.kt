@@ -33,7 +33,9 @@ import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
+import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
+import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.toMesh
 import com.rickphobia.ricknotes.ink.toTouchEvents
@@ -54,10 +56,11 @@ internal fun QuestionPage(
 ) {
     val lasso = remember(current, number) { QuestionLasso(current, number) }
     val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
+    val landings = remember { PenLandings() }
     Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(scroll::by)) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { QuestionView(it, current, number, scroll, lasso) },
+            modifier = Modifier.fillMaxSize().then(landings.modifier),
+            factory = { QuestionView(it, current, number, scroll, lasso, landings) },
             update = { view ->
                 view.mode = penMode
                 view.switch = switch
@@ -78,6 +81,7 @@ private class QuestionView(
     private val number: Int,
     private val scroll: QuestionScroll,
     private val lasso: QuestionLasso,
+    private val landings: PenLandings,
 ) : FrameLayout(context) {
     lateinit var mode: () -> PenMode
     lateinit var switch: (Int) -> Unit
@@ -154,33 +158,36 @@ private class QuestionView(
 
     override fun dispatchHoverEvent(event: MotionEvent) = onTouchEvent(event)
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        for (pointer in endingPen(event.toTouchEvents(), event.actionMasked, pen)) {
-            // A resting finger may shift while writing and lift after the pen lockout expires.
-            if (pointer.kind == PointerKind.PEN) origin = null
-            when (val action = touch.handle(pointer)) {
-                is TouchAction.StartStroke -> {
-                    begin(event, pointer.pointerId)
-                    sample(event, pointer.pointerId)
-                }
+    override fun onTouchEvent(sent: MotionEvent): Boolean {
+        SteadyTouch.read(sent) { event ->
+            if (landings.elsewhere(event)) return@read
+            for (pointer in endingPen(event.toTouchEvents(), event.actionMasked, pen)) {
+                // A resting finger may shift while writing and lift after the pen lockout expires.
+                if (pointer.kind == PointerKind.PEN) origin = null
+                when (val action = touch.handle(pointer)) {
+                    is TouchAction.StartStroke -> {
+                        begin(event, pointer.pointerId)
+                        sample(event, pointer.pointerId)
+                    }
 
-                is TouchAction.ExtendStroke -> {
-                    if (active is PenMode.Draw) wet.addToStroke(event, pointer.pointerId)
-                    sample(event, pointer.pointerId)
-                }
+                    is TouchAction.ExtendStroke -> {
+                        if (active is PenMode.Draw) wet.addToStroke(event, pointer.pointerId)
+                        sample(event, pointer.pointerId)
+                    }
 
-                is TouchAction.EndStroke -> {
-                    finish(event, pointer.pointerId)
-                }
+                    is TouchAction.EndStroke -> {
+                        finish(event, pointer.pointerId)
+                    }
 
-                is TouchAction.CancelStroke -> {
-                    lasso.cancel()
-                    wet.cancelUnfinishedStrokes()
-                    resetPen()
-                }
+                    is TouchAction.CancelStroke -> {
+                        lasso.cancel()
+                        wet.cancelUnfinishedStrokes()
+                        resetPen()
+                    }
 
-                else -> {
-                    navigate(action, pointer)
+                    else -> {
+                        navigate(action, pointer)
+                    }
                 }
             }
         }

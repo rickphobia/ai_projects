@@ -55,6 +55,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-22: a Question grows when a stroke ends near its bottom, and is saved from its first stroke on.** Was "grows downward as the pen nears its bottom".
   Why: growing under a moving pen left the page taller after a cancelled stroke, and opening the panel saved an empty Question (ticket 61).
 
+## docs/how-it-works.md
+
+### How a palm is kept out
+
+- **2026-12-22 (ticket 77): the pen's stroke is whole when a palm that landed first lifts.** Was "Compose also sends
+  one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps
+  what was written up to there." Why: Compose no longer cancels there (decision 0012), so nothing has to be guessed.
+
 ## docs/spec.md
 
 ### Testing Decisions: the on-tablet check
