@@ -21,9 +21,19 @@ event arrives once, and a cancel at a view is a real one.
 
 **Trade-offs:** in such a gesture Compose's own controls see the pen as a finger, or a finger as the pen; none of ours
 tells them apart. The copy leaves out the points Android batched, which only the ink views use. It relies on Compose
-passing a View the same event object it was given: `PalmFirstPenTest` fails if an update changes that, but CI doesn't
-run device tests, so **run it on the emulator with every Compose update.**
+passing a View the same event object it was given, and on when it sends a View a gesture: `PalmFirstPenTest` and
+`PalmElsewherePenTest` fail if an update changes that, but CI doesn't run device tests, so **run both on the emulator with
+every Compose update.**
 
-**Known limit, older than this decision:** when the palm lands first on something else, such as the other Pane, the pen's
-stroke here doesn't arrive at all: Compose sends an Android View nothing of a gesture whose `ACTION_DOWN` it never saw.
-The build before ticket 77 does the same. The owner agreed on 22 Dec 2026 to treat it as its own ticket.
+**A palm that landed first on something else** (the other Pane, the toolbar, the tree): Compose sends an Android View
+nothing of a gesture whose `ACTION_DOWN` it never saw. `PenLandings` is a Compose modifier on the View, so it does hear
+that a pen landed there, and hands the View the pen's part of the real event (ticket 79). It mirrors Compose's own rule:
+Compose sends the View a gesture from an `ACTION_DOWN` that landed on it until every touch that did has lifted. Outside
+that, the View takes a pen from `PenLandings` only, and `touchesIn` leaves that pen out of whatever Compose may still
+send, so no touch is followed twice. A cancel Compose keeps to itself then is passed on too.
+
+**Why that isn't the second touch system turned down above:** Compose still decides what each touch lands on, when it
+ends and when it is cancelled. Only the View's copy of the pen's events takes another way.
+
+**Limit:** only a pen is handed over. A finger that lands on a page while another touch rests elsewhere does what it
+did before, mostly nothing: it may be the hand that holds the pen.

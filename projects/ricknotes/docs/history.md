@@ -63,6 +63,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps
   what was written up to there." Why: Compose no longer cancels there (decision 0012), so nothing has to be guessed.
 
+## docs/decisions/0012-compose-sees-one-tool-per-gesture.md
+
+### A palm that landed first on something else
+
+- **2026-12-22 (ticket 79): the pen writes there too.** Was "**Known limit, older than this decision:** when the palm
+  lands first on something else, such as the other Pane, the pen's stroke here doesn't arrive at all." Why: the owner
+  agreed on 22 Dec 2026 to treat it as its own ticket, and this is it.
+
 ## docs/spec.md
 
 ### Testing Decisions: the on-tablet check

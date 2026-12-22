@@ -21,8 +21,11 @@ internal object SteadyTouch {
 
     private val firstTool = FirstTool()
 
-    // Only while Compose is handling a copy.
+    // Only while Compose is handling it. Without a change of tool, the copy is the event itself.
     private var sent: Sent? = null
+
+    /** The real event Compose is handling right now, if it came through [dispatch]. */
+    val current get() = sent?.real
 
     /** Hands a window's touch [event] to Compose. */
     fun dispatch(
@@ -30,14 +33,13 @@ internal object SteadyTouch {
         toCompose: (MotionEvent) -> Boolean,
     ): Boolean {
         val tool = firstTool.shown(event.actionMasked, event.getToolType(0))
-        if (tool == event.getToolType(0)) return toCompose(event)
-        val copy = event.withFirstTool(tool)
+        val copy = if (tool == event.getToolType(0)) event else event.withFirstTool(tool)
         sent = Sent(event, copy)
         try {
             return toCompose(copy)
         } finally {
             sent = null
-            copy.recycle()
+            if (copy !== event) copy.recycle()
         }
     }
 
@@ -48,14 +50,21 @@ internal object SteadyTouch {
     ) {
         // Compose passes on the very event it was given. A cancel it makes up is another one, and stays.
         val real = sent?.takeIf { it.copy === event }?.real ?: return use(event)
-        val dx = event.x - real.x
-        val dy = event.y - real.y
-        real.offsetLocation(dx, dy)
-        try {
-            use(real)
-        } finally {
-            real.offsetLocation(-dx, -dy)
-        }
+        real.shifted(event.x - real.x, event.y - real.y, use)
+    }
+}
+
+/** Gives [use] this event moved by ([dx], [dy]), and puts it back. */
+internal fun MotionEvent.shifted(
+    dx: Float,
+    dy: Float,
+    use: (MotionEvent) -> Unit,
+) {
+    offsetLocation(dx, dy)
+    try {
+        use(this)
+    } finally {
+        offsetLocation(-dx, -dy)
     }
 }
 

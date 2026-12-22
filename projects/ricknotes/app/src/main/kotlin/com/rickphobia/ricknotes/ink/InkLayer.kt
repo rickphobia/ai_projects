@@ -53,7 +53,7 @@ internal fun InkLayer(
                     )
                 layer.inProgress.addFinishedStrokesListener(touch)
                 layer.onTouch = { view, event ->
-                    for (pointer in event.toTouchEvents()) touch.carryOut(view, event, interpreter.handle(pointer))
+                    for (pointer in landings.touchesIn(event)) touch.carryOut(view, event, interpreter.handle(pointer))
                 }
             }
         },
@@ -82,7 +82,7 @@ private class DelegatingNavigation(
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class TouchLayerView(
     context: Context,
-    private val landings: PenLandings,
+    landings: PenLandings,
 ) : FrameLayout(context) {
     val inProgress = InProgressStrokesView(context)
     var onTouch: (TouchLayerView, MotionEvent) -> Unit = { _, _ -> }
@@ -91,13 +91,14 @@ private class TouchLayerView(
         addView(inProgress, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // Sets up the low-latency renderer now rather than on the first stroke, so it isn't late.
         inProgress.eagerInit()
+        landings.onPen = ::onTouchEvent
     }
 
     // Every touch is ours, even if a child of the Ink view would take it.
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        SteadyTouch.read(event) { if (!landings.elsewhere(it)) onTouch(this, it) }
+        SteadyTouch.read(event) { onTouch(this, it) }
         return true
     }
 

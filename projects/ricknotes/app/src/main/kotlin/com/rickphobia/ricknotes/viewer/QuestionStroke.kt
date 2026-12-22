@@ -49,3 +49,10 @@ internal fun endingPen(
     if (action != MotionEvent.ACTION_CANCEL || pen == null) return touches
     return touches + touches.last().copy(pointerId = pen, kind = PointerKind.PEN, phase = TouchPhase.CANCEL)
 }
+
+/**
+ * The pen touches or nears this Question, so the finger resting on it is the writing hand and swipes no more.
+ * Of a pen on the other Pane a Question hears only moves and the lift.
+ */
+internal val TouchEvent.penComes: Boolean
+    get() = kind == PointerKind.PEN && (phase == TouchPhase.DOWN || phase == TouchPhase.HOVER)

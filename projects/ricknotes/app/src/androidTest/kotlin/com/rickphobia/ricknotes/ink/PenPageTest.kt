@@ -28,6 +28,9 @@ import java.nio.file.Files
 /** The strokes a page has kept, once it has as many as given or time is up. */
 internal typealias KeptStrokes = (Int) -> List<Span>
 
+/** What is shown round the page the pen writes on. */
+internal typealias Around = @Composable (@Composable () -> Unit) -> Unit
+
 /**
  * Shows each page the pen writes on in a real Compose window, sends it touches through [window] and
  * reads back the strokes it kept.
@@ -40,6 +43,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     lateinit var ink: DocumentInk
     lateinit var window: WindowTouches
     var penMode: PenMode = PenMode.Draw(InkTool.Pen(PenColour.BLACK))
+    val scrolled = Scrolled()
     private lateinit var folder: File
 
     override fun setUp() {
@@ -60,30 +64,42 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     /** A Document with its one page at [page], and its ink layer wherever [around] puts it. */
     fun onDocumentAt(
         page: PagePlacement,
-        around: @Composable (@Composable () -> Unit) -> Unit,
+        around: Around,
         check: (KeptStrokes) -> Unit,
     ) {
         val pdf = documentFile()
         ink = DocumentInk.open(pdf, pageCount = 1)
-        show { around { InkLayer(ink, { listOf(page) }, NoNavigation, { penMode }, FingerGestures()) } }
+        show { around { InkLayer(ink, { listOf(page) }, scrolled, { penMode }, FingerGestures()) } }
         check { count -> settled(count) { ink.snapshot().strokes.map { Span.of(it, page.pixelsPerPoint) } } }
         instrumentation.runOnMainSync(ink::close)
         // The folder is deleted next, and a save still to come would fail and retry.
         waitUntil { !InkSessions.isOpen(pdf) }
     }
 
-    fun onRedoPad(check: (KeptStrokes) -> Unit) {
+    fun onRedoPad(check: (KeptStrokes) -> Unit) = onRedoPadAt({ it() }, check)
+
+    fun onRedoPadAt(
+        around: Around,
+        check: (KeptStrokes) -> Unit,
+    ) {
         val strokes = mutableStateListOf<DrawnStroke>()
-        show { RedoPad(strokes) }
+        show { around { RedoPad(strokes) } }
         val density = activity.resources.displayMetrics.density
         check { count -> settled(count) { strokes.map { Span.of(it.stroke, density) } } }
     }
 
-    fun onQuestion(check: (KeptStrokes) -> Unit) {
-        val open = OpenPad(documentFile().toPath(), NeverSaves)
+    fun onQuestion(check: (KeptStrokes) -> Unit) = onQuestionAt(widthShare = 1f, { it() }, check)
+
+    /** A Question where [around] puts it, [widthShare] of the window wide. */
+    fun onQuestionAt(
+        widthShare: Float,
+        around: Around,
+        check: (KeptStrokes) -> Unit,
+    ) {
+        val open = openPad()
         val number = open.pad.newQuestion()
-        show { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) }
-        val pixelsPerPoint = activity.window.decorView.width / Paper.WIDTH_PT.toFloat()
+        show { around { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) } }
+        val pixelsPerPoint = activity.window.decorView.width * widthShare / Paper.WIDTH_PT.toFloat()
         check { count ->
             settled(count) {
                 open.pad
@@ -93,6 +109,8 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
             }
         }
     }
+
+    fun openPad() = OpenPad(documentFile().toPath(), NeverSaves)
 
     private fun documentFile() = File(folder, "Week 3.pdf").apply { writeText("a Document") }
 
@@ -159,16 +177,6 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         while (!done() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(FRAME_MS)
     }
 
-    private object NoNavigation : TouchNavigation {
-        override fun stop() = Unit
-
-        override fun scroll(action: TouchAction.Scroll) = Unit
-
-        override fun pinch(action: TouchAction.Pinch) = Unit
-
-        override fun scrollEnd() = Unit
-    }
-
     // The folder is deleted at the end, so a save must not still be waiting.
     private object NeverSaves : Clock {
         override fun nowMs() = System.currentTimeMillis()
@@ -225,5 +233,25 @@ internal data class Span(
             val ys = stroke.points.map { it.y * pixelsPerPoint }
             return Span(xs.min(), ys.min(), xs.max() - xs.min(), ys.max() - ys.min())
         }
+    }
+}
+
+/** The fingers' scrolling of a page, which stays where it is. */
+internal class Scrolled : TouchNavigation {
+    var byPx = 0f
+        private set
+    var ends = 0
+        private set
+
+    override fun stop() = Unit
+
+    override fun scroll(action: TouchAction.Scroll) {
+        byPx += action.dy
+    }
+
+    override fun pinch(action: TouchAction.Pinch) = Unit
+
+    override fun scrollEnd() {
+        ends++
     }
 }

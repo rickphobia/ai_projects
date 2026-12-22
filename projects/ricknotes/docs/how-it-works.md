@@ -33,7 +33,10 @@ Every touch on the pages goes to the ink layer over them (`ink/InkLayer`), an An
 
 A palm may also land before the pen and lift while it writes. Compose would take the pen for a new device then and drop the rest of the stroke, so `MainActivity` passes every touch through `ink/SteadyTouch`, which shows Compose the tool the gesture began with; the ink views read the real event back (decision [0012](decisions/0012-compose-sees-one-tool-per-gesture.md)).
 
-While that palm rests on a page, Compose also sends the page a pen's tap on the toolbar, the Lasso menu or the other Pane; `ink/PenLandings` tells the page to ignore a pen that came down elsewhere.
+While that palm rests on a page, Compose also sends the page a pen's tap on the toolbar, the Lasso menu or the other
+Pane; `ink/PenLandings` tells the page to ignore a pen that came down elsewhere. The other way round, a palm that landed
+first on something else (the other Pane, the toolbar, the tree) makes Compose send the page nothing, so `PenLandings`
+hands it the events of a pen that lands on it.
 
 The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a tap at most 300 ms with no finger moving over 3 mm, and two fingers zoom only once their distance apart has changed by 8 mm since they landed, so a two-finger swipe only scrolls); millimetres are turned into pixels with the screen's real density.
 

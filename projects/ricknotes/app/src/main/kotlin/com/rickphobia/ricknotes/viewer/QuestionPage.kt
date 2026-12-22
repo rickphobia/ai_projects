@@ -27,7 +27,6 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.session.strokesTouched
 import com.rickphobia.ricknotes.core.touch.FingerGestures
-import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
@@ -37,7 +36,6 @@ import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.toMesh
-import com.rickphobia.ricknotes.ink.toTouchEvents
 import kotlin.math.abs
 import androidx.ink.strokes.Stroke as InkStroke
 
@@ -112,6 +110,7 @@ private class QuestionView(
         }
         addView(wet)
         wet.eagerInit()
+        landings.onPen = ::onTouchEvent
         wet.addFinishedStrokesListener(
             object : InProgressStrokesFinishedListener {
                 override fun onStrokesFinished(strokes: Map<InProgressStrokeId, InkStroke>) {
@@ -159,10 +158,8 @@ private class QuestionView(
 
     override fun onTouchEvent(sent: MotionEvent): Boolean {
         SteadyTouch.read(sent) { event ->
-            if (landings.elsewhere(event)) return@read
-            for (pointer in endingPen(event.toTouchEvents(), event.actionMasked, pen)) {
-                // A resting finger may shift while writing and lift after the pen lockout expires.
-                if (pointer.kind == PointerKind.PEN) origin = null
+            for (pointer in endingPen(landings.touchesIn(event), event.actionMasked, pen)) {
+                if (pointer.penComes) origin = null
                 when (val action = touch.handle(pointer)) {
                     is TouchAction.StartStroke -> {
                         begin(event, pointer.pointerId)
@@ -232,6 +229,11 @@ private class QuestionView(
 
             is TouchAction.Pinch, is TouchAction.Reject -> {
                 origin = null
+            }
+
+            // The pen is near. A resting finger may shift meanwhile, and that is no part of a swipe.
+            TouchAction.Ignore -> {
+                origin = pointer
             }
 
             else -> {}
