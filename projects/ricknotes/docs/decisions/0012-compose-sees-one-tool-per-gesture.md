@@ -23,3 +23,7 @@ event arrives once, and a cancel at a view is a real one.
 tells them apart. The copy leaves out the points Android batched, which only the ink views use. It relies on Compose
 passing a View the same event object it was given: `PalmFirstPenTest` fails if an update changes that, but CI doesn't
 run device tests, so **run it on the emulator with every Compose update.**
+
+**Known limit, older than this decision:** when the palm lands first on something else, such as the other Pane, the pen's
+stroke here doesn't arrive at all: Compose sends an Android View nothing of a gesture whose `ACTION_DOWN` it never saw.
+The build before ticket 77 does the same. The owner agreed on 22 Dec 2026 to treat it as its own ticket.
