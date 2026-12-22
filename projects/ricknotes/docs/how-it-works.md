@@ -31,6 +31,10 @@ The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a 
 
 Once finished, Ink hands it back; it becomes a `core` Stroke kept in `ink/DocumentInk`, and each page draws its own strokes scaled to its width (`PageInk`), so they stay put while scrolling and zooming. The wet copy stays in Ink's layer until the page has drawn the stroke once (`ink/WetInkHandoff`, at most 250 ms): removing it at handover, as Ink suggests, left a frame with the stroke nowhere, which flickered on pen up.
 
+The Lasso (`ink/LassoTool`, `ink/LassoMenu`) changes the strokes it holds with one `core` `session/StrokeEdit`: move, recolour or resize, each one undo step that keeps the strokes' IDs. A recolour leaves the alpha as it was, so the highlighter stays see-through.
+
+A resize scales points and width from the box's top-left corner. `session/StrokeResize` keeps it on the page, its longer side at least 10 pt and every width between 0.3 and 48 pt. A loop never selects Pictures, so neither touches one; a tapped Picture has its own corner (`core`'s `resizedPicture`) and no colours.
+
 Ink is saved by `core`'s Document session (`session/DocumentSession`), which `ink/DocumentInk` gets from `ink/InkSessions` (one session per PDF) (decision [0003](decisions/0003-ink-beside-the-pdf.md)). `Week 1.pdf` gets `Week 1.pdf.ink.json`: readable JSON (`inkfile/InkFileCodec`) with a format version, the PDF's page count, the page list (`pdf-1`, `pdf-2`, ...) and the strokes, whose points are packed as difference-encoded whole numbers in text (`inkfile/PointPacking`, positions to 1/100 PDF point). A Notebook's `chapters` list is optional, so a bad one (an unknown page, out of order, not starting at the first page) never makes the file damaged: the Notebook opens as one Chapter with a warning, its ink stays editable, and the next save leaves the bad list out. The Version taken on opening still has it.
 
 A save runs 2 seconds after the last stroke, and at once when the app goes to the background or the Document closes, on the app's one save thread (`ink/SaveThread`). It writes the hidden `.Week 1.pdf.ink.json.tmp`, flushes it to disk, and renames it over the Ink file in one step, so a crash mid-save leaves the old file whole; a temporary file left behind is ignored on open and written over by the next save.
@@ -166,6 +170,8 @@ Default Presets are only written to a new Presets file, so an existing `_ricknot
 ```
 
 **Red ink** (ticket 40): `core`'s `redink/RedMarks` finds a Document's Red marks from its strokes, the time now and the stroke IDs to leave out. Only pen strokes in the red pen's colour count, never the highlighter. Per page, in the order they were drawn, a stroke joins the group before it when it starts at most 60 s after the group's last stroke ended (`TIME_LIMIT_MS`) and its box is at most a fifth of the page's shorter side from the group's box (`DISTANCE_LIMIT_SHARE`); otherwise it starts a new group.
+
+A stroke the Lasso made red was not written as a mistake, so it goes in the Ink file's list of hidden strokes (`hiddenStrokes`, shared with Not a mistake) until the recolour is undone.
 
 A group is offered once its last stroke ended more than 60 s ago (`SETTLE_MS`). `viewer/RedInk` reads the strokes on the main thread and groups them on a background one, half a second after the ink changes (in any Tab of the Document) and then once a minute, so ink written before this ticket counts too. `viewer/RedInkList` shows the badge and the list; each row's picture is drawn when it shows (`viewer/RedMarkPicture`, about 480 px on its long edge) and never saved; `viewer/RedMarkJump` scrolls to a picked row and outlines it until the ink changes.
 

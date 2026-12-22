@@ -30,7 +30,7 @@ private val LASSO_LINE = 2.dp
 private const val DASH_PX = 12f
 private const val SELECTION_FILL_ALPHA = 0.08f
 
-// The square drawn on a selected Picture's corner, to show it can be dragged to resize.
+// The square drawn on a selection's corner, to show it can be dragged to resize.
 private val RESIZE_HANDLE = 12.dp
 
 /**
@@ -59,7 +59,7 @@ internal fun PageInk(
         val pageToBox = Matrix().apply { setScale(pixelsPerPoint, pixelsPerPoint) }
         // A selection being dragged is drawn where the pen has it, not yet where it is saved.
         val draggedIds = selection?.ids.orEmpty()
-        val draggedToBox = Matrix(pageToBox).apply { selection?.drag?.let { preTranslate(it.dx, it.dy) } }
+        val draggedToBox = Matrix(pageToBox).apply { selection?.let(::showDragged) }
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             strokes.forEach {
@@ -76,14 +76,20 @@ internal fun PageInk(
             val boxSize = Size((box.right - box.left) * pixelsPerPoint, (box.bottom - box.top) * pixelsPerPoint)
             drawRect(accent.copy(alpha = SELECTION_FILL_ALPHA), topLeft, boxSize)
             drawRect(accent, topLeft, boxSize, style = line)
-            if (selection.picture != null) {
+            if (selection.holdsSomething) {
                 val handle = RESIZE_HANDLE.toPx()
-                val corner = Offset(box.right * pixelsPerPoint, box.bottom * pixelsPerPoint)
+                val at = selection.corner(pageWidthPt, size.height / pixelsPerPoint)
+                val corner = Offset(at.x * pixelsPerPoint, at.y * pixelsPerPoint)
                 drawRect(accent, corner - Offset(handle / 2, handle / 2), Size(handle, handle))
             }
         }
         loop?.let { drawLoop(it.points.toList(), pixelsPerPoint, accent, line) }
     }
+}
+
+private fun Matrix.showDragged(selection: LassoSelection) {
+    preTranslate(selection.drag.dx, selection.drag.dy)
+    selection.resize?.let { preScale(it.scale, it.scale, it.corner.x, it.corner.y) }
 }
 
 private fun DrawScope.drawLoop(

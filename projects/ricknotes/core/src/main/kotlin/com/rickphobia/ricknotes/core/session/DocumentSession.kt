@@ -76,8 +76,8 @@ class DocumentSession private constructor(
     /** The background printed into this Document's pages if the app made it as a Notebook, else null. */
     val notebook: PageBackground? get() = synchronized(lock) { content.notebook }
 
-    /** The red strokes hidden as not a mistake, which no Red mark offers again. */
-    val hiddenStrokes: Set<StrokeId> get() = synchronized(lock) { content.hiddenStrokes }
+    /** The red strokes no Red mark offers: hidden as not a mistake, or made red by the Lasso. */
+    val hiddenStrokes: Set<StrokeId> get() = synchronized(lock) { history.hiddenStrokes }
 
     /**
      * Hides these stroke IDs as not a mistake, for good. It saves like any change but isn't an undo
@@ -85,11 +85,7 @@ class DocumentSession private constructor(
      */
     fun hideNotMistakes(ids: Set<StrokeId>) {
         checkWritable()
-        synchronized(lock) {
-            if (content.hiddenStrokes.containsAll(ids)) return
-            content = content.copy(hiddenStrokes = content.hiddenStrokes + ids)
-            saving.changed()
-        }
+        edit { history.hide(ids) }
     }
 
     /** Every page in the order it shows: the PDF's own pages with any Inserted pages between them. */
@@ -120,13 +116,13 @@ class DocumentSession private constructor(
         edit { history.erase(ids) }
     }
 
-    /** One Lasso drag, ignoring absent IDs. Returns false without an undo step if nothing moved. */
-    fun moveStrokes(
+    /** One Lasso edit, ignoring absent IDs. Returns false without an undo step if nothing changed. */
+    fun editStrokes(
         ids: Set<StrokeId>,
-        offset: PageOffset,
+        edit: StrokeEdit,
     ): Boolean {
         checkWritable()
-        return edit { history.move(ids, offset) }
+        return edit { history.edit(ids, edit) }
     }
 
     /**
