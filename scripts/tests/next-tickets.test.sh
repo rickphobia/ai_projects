@@ -113,7 +113,7 @@ check "only ready tickets start" "06 epsilon                                  st
 check "a running background session is in progress" "07 zeta                                     in progress: background session fixture-07" "$plan"
 check "a local ticket branch is in progress" "08 eta                                      in progress: branch fixture/08-eta" "$plan"
 check "numbers inside a blocker's title are ignored" "09 theta                                    START (effort low)" "$plan"
-check "the command names the session and the ticket" "--name fixture-02 --model claude-opus-5-5 --effort low --permission-mode auto" "$plan"
+check "the command names the session and the ticket" "--name fixture-02 --model claude-opus-5-6 --effort low --permission-mode auto" "$plan"
 check "a dry run starts nothing" "Dry run: nothing started." "$plan"
 if [[ -e $CLAUDE_STUB_LOG ]]; then
   echo "FAIL the dry run launched a session"
@@ -134,8 +134,8 @@ if [[ $launched == *"effort-env:high"* ]]; then
 else
   echo "ok   the caller's effort variables don't reach the ticket session"
 fi
-check "--yes launches ticket 02 in the background" "--bg|--name|fixture-02|--model|claude-opus-5-5|--effort|low|--permission-mode|auto|/implement projects/fixture/docs/tickets/02-alpha.md (work on branch fixture/02-alpha)|" "$launched"
-check "--yes launches ticket 04 at medium" "--name|fixture-04|--model|claude-opus-5-5|--effort|medium|" "$launched"
+check "--yes launches ticket 02 in the background" "--bg|--name|fixture-02|--model|claude-opus-5-6|--effort|low|--permission-mode|auto|/implement projects/fixture/docs/tickets/02-alpha.md (work on branch fixture/02-alpha)|" "$launched"
+check "--yes launches ticket 04 at medium" "--name|fixture-04|--model|claude-opus-5-6|--effort|medium|" "$launched"
 check "--yes launches ticket 09" "--name|fixture-09|" "$launched"
 count=$(grep -c . "$CLAUDE_STUB_LOG")
 check "exactly 3 sessions were launched" "3" "$count"

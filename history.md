@@ -28,6 +28,13 @@ Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.agents/skills/`
 
 ### Claude Code only
 
+- **2026-12-22: sessions run on Opus 5.6.** Was "Opus 5.5, at the effort the ticket needs". `scripts/next-tickets.sh` and
+  `scripts/fix-conflicts.sh` start on `claude-opus-5-6` too, and so say `docs/workflow.md` › Starting tickets and
+  › Keeping token use down.
+  - Why: the owner's words, 22 Dec 2026: "replace everything about opus 5.5 to opus 5.6 btw", then "i meant like tasks for
+    opus 5.5 switch to 5.6, for those analysis of 5.5 or like performance of 5.5 with research and test keep 5.5 yk right".
+  - The Artificial Analysis figures in "Keeping token use down" stay and now say they were measured on Opus 5.5.
+  - RSS News isn't part of this: its own move to another model is separate.
 - **2026-12-14: `/review-diff` runs on every ticket (`--spec-only` on small changes, both axes on big ones).** Was "The full review for big changes is `/review-diff`." and "The only agents started unasked: `/grilling`'s `fact-finder` lookups, and the sub-agents `/review-diff` and Design It Twice start by design." Why: `/implement` now starts `/review-diff`'s Spec sub-agent on small tickets too, so both lines say when one vs two sub-agents run (plan task AI-40).
 
 ## CLAUDE.md

@@ -15,7 +15,7 @@
 #
 # Settings (environment variables, all optional):
 #   FIX_CONFLICTS_STATE        where the tried list lives (default ~/.local/state/ai-projects-fix-conflicts)
-#   FIX_CONFLICTS_MODEL        model for the fix sessions (default claude-opus-5-5)
+#   FIX_CONFLICTS_MODEL        model for the fix sessions (default claude-opus-5-6)
 #   FIX_CONFLICTS_EFFORT       effort for the fix sessions (default medium)
 #   NEXT_TICKETS_MAX_SESSIONS  ticket sessions running at once, all projects (default 3)
 #   NEXT_TICKETS_OWN_SCOPE     1 to start each session in its own systemd scope (default 1)
@@ -25,7 +25,7 @@ source "$(dirname "$0")/ticket-checks.sh"
 
 state="${FIX_CONFLICTS_STATE:-$HOME/.local/state/ai-projects-fix-conflicts}"
 tried_file="$state/tried"
-model="${FIX_CONFLICTS_MODEL:-claude-opus-5-5}"
+model="${FIX_CONFLICTS_MODEL:-claude-opus-5-6}"
 effort="${FIX_CONFLICTS_EFFORT:-medium}"
 max_sessions="${NEXT_TICKETS_MAX_SESSIONS:-3}"
 own_scope="${NEXT_TICKETS_OWN_SCOPE:-1}"
