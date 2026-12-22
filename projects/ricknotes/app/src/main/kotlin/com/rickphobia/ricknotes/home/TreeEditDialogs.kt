@@ -1,7 +1,6 @@
 package com.rickphobia.ricknotes.home
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -34,7 +33,6 @@ import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.studyfolder.TreeNode
 import com.rickphobia.ricknotes.viewer.label
 
-private val PICKER_MAX_HEIGHT = 360.dp
 private const val PDF_EXTENSION = ".pdf"
 
 /** Which dialog a tree edit has open. */
@@ -131,7 +129,9 @@ fun TreeEditDialogs(
         }
 
         is TreeEditDialog.MoveTo -> {
-            FolderPickerDialog(checkNotNull(tree), dialog.node, dismiss) { editing.run(TreeEdit.Move(dialog.node, it)) }
+            val title = stringResource(R.string.move_title, dialog.node.name)
+            val question = FolderQuestion(title, stringResource(R.string.move_here), moving = dialog.node)
+            FolderPickerDialog(checkNotNull(tree), question, dismiss) { editing.run(TreeEdit.Move(dialog.node, it)) }
         }
 
         is TreeEditDialog.LinkToPdf -> {
@@ -238,57 +238,6 @@ private fun BackgroundDialog(
     )
 }
 
-/** New Notebook starts at the top. Move starts in the current folder and excludes [moving] itself. */
-@Composable
-internal fun FolderPickerDialog(
-    tree: TreeNode.Folder,
-    moving: TreeNode?,
-    onDismiss: () -> Unit,
-    onPick: (String) -> Unit,
-) {
-    val from = moving?.path?.substringBeforeLast('/', missingDelimiterValue = "")
-    var path by remember { mutableStateOf(from.orEmpty()) }
-    val folder = tree.find(path) ?: tree
-    val places = folder.children.filterIsInstance<TreeNode.Folder>().filter { it.path != moving?.path }
-    val title = moving?.let { stringResource(R.string.move_title, it.name) } ?: stringResource(R.string.new_notebook)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    folder.path.ifEmpty { stringResource(R.string.tree_study_folder_top) },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (folder.path.isNotEmpty()) {
-                    TextButton(onClick = { path = folder.path.substringBeforeLast('/', missingDelimiterValue = "") }) {
-                        Text(stringResource(R.string.folder_up))
-                    }
-                }
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = PICKER_MAX_HEIGHT)) {
-                    items(places, key = { it.path }) { place ->
-                        Text(
-                            text = place.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier =
-                                Modifier.fillMaxWidth().clickable { path = place.path }.padding(
-                                    vertical = 12.dp,
-                                ),
-                        )
-                    }
-                }
-            }
-        },
-        // Moving to where it already is would only be refused.
-        confirmButton = {
-            TextButton(onClick = { onPick(folder.path) }, enabled = folder.path != from) {
-                Text(stringResource(if (moving == null) R.string.pick_folder_button else R.string.move_here))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
 /** Lists the PDFs [dialog] offers; tapping one links the Orphaned ink to it. */
 @Composable
 private fun LinkToPdfDialog(
@@ -317,10 +266,3 @@ private fun LinkToPdfDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-private fun TreeNode.Folder.find(path: String): TreeNode.Folder? =
-    if (this.path == path) {
-        this
-    } else {
-        children.filterIsInstance<TreeNode.Folder>().firstNotNullOfOrNull { it.find(path) }
-    }

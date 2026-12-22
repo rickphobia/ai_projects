@@ -127,6 +127,10 @@ The Ink file (format version 2) lists each Picture's page, image name, position 
 
 "Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. A share before a Study folder is picked, or of another type, shows a message.
 
+**Add PDF** (ticket 68): the home screen's button opens Android's file picker, then `home/AddPdfDialog` asks for the folder, starting on the newest Recent Document's Course folder, and `PdfCopyIn` copies it in as for a drop.
+`imports/AddPdf` holds the pick. It is kept in the settings until the copy ends, so an app killed under the file picker or the dialog asks again.
+`imports/AddPdfModel` keeps the copy running through a rotation, so it is never made twice. A pick left when the app was closed is dropped, because Android's leave to read it ended.
+
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 
 Opening a Document adds a Tab after the others in the Focused Pane, or selects its Tab where it was if it is already open there. Closing the selected Tab selects the one that took its place (or the one before it when it was last); closing a Pane's last Tab closes the Pane, and closing the last Tab goes home.
@@ -242,7 +246,7 @@ core/src/main/kotlin/com/rickphobia/ricknotes/core/
 core/src/test/kotlin/  JUnit tests, mirroring core's packages
 app/src/main/kotlin/com/rickphobia/ricknotes/
   MainActivity.kt      entrypoint: wiring only
-  RickNotesApp.kt      which screen shows (Screen.kt lists them; DocumentRoutes.kt and ShareRoutes.kt lead to them)
+  RickNotesApp.kt      which screen shows (Screen.kt lists them; DocumentRoutes.kt, ShareRoutes.kt and AddPdfRoute.kt lead to them)
   TreeEditRoutes.kt    tree edits and + Notebook, joined to the Tabs, Recent Documents and Course folders
   adapters/settings/   SharedPreferences-backed settings and reading-position storage
   adapters/receiver/   posts a Send to the receiver over HTTPS
@@ -253,7 +257,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   settings/            Settings screen ("Change folder", Favourite pens, finger gestures, instant Send)
   diagnostics/         hidden pen test screen: raw stylus events, newest first
   ink/                 touch layer over the pages: MotionEvent conversion, Jetpack Ink strokes, drawing finished strokes, Document sessions and the save thread
-  imports/             reading dropped content into the app and checking it is an image or a PDF
+  imports/             reading dropped content into the app and checking it is an image or a PDF; Add PDF's steps
   panes/               Document screen: one or two Panes, tab bar, divider, tab dragging, tree drawer, Ctrl+W and Ctrl+\
   theme/               Material 3 light and dark theme (pages stay white)
   toolbar/             Document toolbar icons: pens, highlighter, eraser, Lasso, undo/redo, back, tree and split buttons
