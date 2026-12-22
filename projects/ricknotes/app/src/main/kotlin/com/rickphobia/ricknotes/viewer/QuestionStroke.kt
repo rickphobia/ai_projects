@@ -12,6 +12,9 @@ import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchPhase
 import java.util.UUID
 
+/** A Question is one page, however tall. */
+internal val QUESTION_PAGE = PageId.ofPdfPage(0)
+
 /** The stroke being written on Question [number]. The pad hears of it, and grows, only once it is kept. */
 internal class QuestionStroke(
     private val pad: ScratchPad,
@@ -28,8 +31,7 @@ internal class QuestionStroke(
         nowMs: Long,
     ) {
         val id = StrokeId(UUID.randomUUID().toString())
-        val page = PageId.ofPdfPage(0)
-        pad.add(number, Stroke(id, page, tool.tool, tool.colourArgb, tool.widthPt, nowMs, points.toList()))
+        pad.add(number, Stroke(id, QUESTION_PAGE, tool.tool, tool.colourArgb, tool.widthPt, nowMs, points.toList()))
         points.clear()
     }
 
