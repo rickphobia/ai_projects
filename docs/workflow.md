@@ -120,7 +120,7 @@ When the tag includes `stop-idle-vm.sh`, it also installs `stop-idle-vm.sh` and 
 git fetch origin main && git tag -f server-scripts origin/main && git push -f origin server-scripts
 ```
 
-The installed timer and its workflow reader `ci-jobs.py` come from your checkout. When either changes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag. It starts a pass immediately.
+The installed timer, its workflow reader `ci-jobs.py` and its own check `stale-timer.sh` come from your checkout. When any of them changes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag. It starts a pass immediately. Until then, each new tag commit gives one log warning and one phone alert, and the installed copy keeps running.
 
 The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks a required file, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
 
