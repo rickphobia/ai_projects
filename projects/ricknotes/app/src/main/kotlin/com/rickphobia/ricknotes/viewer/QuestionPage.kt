@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.view.MotionEvent
-import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +22,6 @@ import androidx.ink.authoring.InProgressStrokesView
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
-import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
@@ -55,10 +53,11 @@ internal fun QuestionPage(
     switch: (Int) -> Unit,
 ) {
     val lasso = remember(current, number) { QuestionLasso(current, number) }
-    Box(Modifier.fillMaxSize().clipToBounds()) {
+    val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
+    Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(scroll::by)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { QuestionView(it, current, number, scrolls, lasso) },
+            factory = { QuestionView(it, current, number, scroll, lasso) },
             update = { view ->
                 view.mode = penMode
                 view.switch = switch
@@ -77,7 +76,7 @@ private class QuestionView(
     context: Context,
     private val current: OpenPad,
     private val number: Int,
-    private val scrolls: QuestionScrolls,
+    private val scroll: QuestionScroll,
     private val lasso: QuestionLasso,
 ) : FrameLayout(context) {
     lateinit var mode: () -> PenMode
@@ -90,15 +89,8 @@ private class QuestionView(
     private val pageToView = Matrix()
     private val meshes = mutableMapOf<StrokeId, InkStroke?>()
     private var strokes = emptyList<Stroke>()
-    private val scale get() = width.toFloat() / Paper.WIDTH_PT
-    private var offsetPt: Float
-        get() = scrolls[number]
-        set(value) {
-            val limit = (pad.question(number).heightPt - height / scale).coerceAtLeast(0f)
-            scrolls[number] = value.coerceIn(0f, limit)
-            lasso.scrolledTo(offsetPt)
-            invalidate()
-        }
+    private val scale get() = scroll.scale
+    private val offsetPt get() = scroll.offsetPt
     private var origin: TouchEvent? = null
     private var active: PenMode = PenMode.Lasso
     private val stroke = QuestionStroke(pad, number)
@@ -108,11 +100,12 @@ private class QuestionView(
 
     init {
         setBackgroundColor(Color.WHITE)
-        val wheelFactor = ViewConfiguration.get(context).scaledVerticalScrollFactor
-        setOnGenericMotionListener { _, event ->
-            if (event.action != MotionEvent.ACTION_SCROLL) return@setOnGenericMotionListener false
-            offsetPt -= event.getAxisValue(MotionEvent.AXIS_VSCROLL) * wheelFactor / scale
-            true
+        addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            scroll.resize(right - left, bottom - top)
+        }
+        scroll.moved = {
+            lasso.scrolledTo(offsetPt)
+            invalidate()
         }
         addView(wet)
         wet.eagerInit()
@@ -223,7 +216,7 @@ private class QuestionView(
         val dy = pointer.y - start.y
         when (action) {
             is TouchAction.Scroll -> {
-                if (abs(dy) > abs(dx)) offsetPt -= action.dy / scale
+                if (abs(dy) > abs(dx)) scroll.by(-action.dy)
             }
 
             TouchAction.ScrollEnd -> {

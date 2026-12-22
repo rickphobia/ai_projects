@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -25,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
+import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.ink.PenMode
@@ -38,21 +41,26 @@ private const val VIEW_SAVE_DELAY_MS = 300L
 
 private val pads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
 
-/** The scratch panel of [pane]'s Tab showing the Document at [path], as it was left. */
+/** By Pane, what sends the Question its scratch panel shows. A Pane showing no Question has none. */
+internal typealias ScratchSends = MutableMap<Int, (ScratchSend) -> Unit>
+
+/** The scratch panel of [tab], as it was left. */
 @Composable
-internal fun rememberScratchPanel(
-    path: String,
-    pane: Int,
-): ScratchPanel {
+internal fun rememberScratchPanel(tab: DocumentTab): ScratchPanel {
+    val path = tab.pdf.path
+    val pane = tab.pane
     val context = LocalContext.current.applicationContext
     return remember(path, pane) {
-        ScratchPanel(ScratchPanelState(path, pane, pads, SaveThread, SharedPreferencesScratchViews.open(context)))
+        val views = SharedPreferencesScratchViews.open(context)
+        ScratchPanel(ScratchPanelState(path, pane, pads, SaveThread, views), pane, tab.scratchSends)
     }
 }
 
 /** Selection and scroll positions belong to this Tab. The Questions and undo histories are shared. */
 internal class ScratchPanel(
     private val state: ScratchPanelState,
+    private val pane: Int,
+    private val sends: ScratchSends,
 ) {
     @Composable
     fun Button() {
@@ -82,15 +90,6 @@ internal class ScratchPanel(
     fun closeWhenSaved(close: () -> Unit) = state.held?.pad?.whenSaved(close) ?: close()
 
     @Composable
-    fun Modifier.documentKeys(): Modifier {
-        val current = state.held
-        val context = LocalContext.current.applicationContext
-        return scratchKeys(state.expanded && current != null) { choice ->
-            current?.let { sendQuestion(context, it.pad, state.selected, choice) }
-        }
-    }
-
-    @Composable
     fun Beside(document: OpenDocument) {
         val current = state.held
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -109,6 +108,18 @@ internal class ScratchPanel(
         }
     }
 
+    /** Lets the number keys send the Question showing. */
+    @Composable
+    private fun TakeNumberKeys(pad: ScratchPad) {
+        val context = LocalContext.current.applicationContext
+        DisposableEffect(pad) {
+            val send = { choice: ScratchSend -> sendQuestion(context, pad, state.selected, choice) }
+            sends[pane] = send
+            // Another Tab of this Pane may have taken the keys already.
+            onDispose { sends.remove(pane, send) }
+        }
+    }
+
     @Composable
     private fun Questions(
         current: OpenPad,
@@ -118,6 +129,7 @@ internal class ScratchPanel(
         val id = state.selected
         val ids = remember(current.revision) { pad.ids }
         val list = rememberLazyListState()
+        TakeNumberKeys(pad)
         LaunchedEffect(id) { list.scrollToItem(ids.indexOf(id)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             LazyRow(Modifier.weight(1f), state = list) {
