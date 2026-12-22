@@ -43,7 +43,7 @@ This is ticket 01, the walking skeleton, done before any feature.
 4. Set up formatting, linting, type checks and a test runner before writing features.
 5. Add `.env.example` and a config module.
 6. Add the project to `.github/workflows/ci.yml`: a filter for `projects/<name>/**` in the `changes` job, a job named `<name>` running lint, type checks and tests with `if:` on that filter, and the new job in `ci-gate`'s `needs:` (`scripts/tests/ci-workflow.test.sh` fails without it). Copy the `ricknotes` job's shape.
-   Once the job lands on `origin/main`, the timer starts unblocked tickets and merges eligible ticket PRs by default. The owner merges the PR adding CI and all spec, docs and repo PRs. See "Doing it without being told" in `docs/workflow.md` for the two opt-outs.
+   Once the job lands on `origin/main`, the timer starts unblocked tickets and merges eligible ticket PRs by default. The lead session merges the PR adding CI and all other PRs, as "Merging without you" in `docs/workflow.md` says. See "Doing it without being told" in `docs/workflow.md` for the two opt-outs.
 7. Add a row to the project index in the root `README.md`.
 
 ## Code standards
