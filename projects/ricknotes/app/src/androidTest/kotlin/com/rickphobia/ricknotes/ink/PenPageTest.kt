@@ -96,7 +96,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         around: Around,
         check: (KeptStrokes) -> Unit,
     ) {
-        val open = OpenPad(documentFile().toPath(), NeverSaves)
+        val open = openPad()
         val number = open.pad.newQuestion()
         show { around { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) } }
         val pixelsPerPoint = activity.window.decorView.width * widthShare / Paper.WIDTH_PT.toFloat()
@@ -109,6 +109,8 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
             }
         }
     }
+
+    fun openPad() = OpenPad(documentFile().toPath(), NeverSaves)
 
     private fun documentFile() = File(folder, "Week 3.pdf").apply { writeText("a Document") }
 
