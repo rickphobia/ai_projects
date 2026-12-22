@@ -1,10 +1,15 @@
 package com.rickphobia.ricknotes.ink
 
 import android.view.MotionEvent
+import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.PointerKind
+import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
+import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchPhase
+import com.rickphobia.ricknotes.core.touch.TouchThresholds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RawPointerTest {
@@ -78,6 +83,54 @@ class RawPointerTest {
         val hard = pen.copy(pressure = 1.3f)
 
         assertEquals(1f, events(MotionEvent.ACTION_DOWN, pointers = arrayOf(hard)).single().pressure)
+    }
+
+    // The cancel Compose sends the ink layer, as logged on the emulator: one pointer, whatever was down.
+    private val bareCancel =
+        RawPointer(id = 0, MotionEvent.TOOL_TYPE_UNKNOWN, x = 0f, y = 0f, pressure = 1f, touchMajor = 0f)
+
+    private val interpreter = TouchInterpreter(FingerGestures(), TouchThresholds(), pixelsPerMm = 10f)
+
+    private fun actions(
+        action: Int,
+        timeMs: Long,
+        vararg pointers: RawPointer,
+        actionIndex: Int = 0,
+    ): List<TouchAction> =
+        touchEventsOf(action, actionIndex, action == MotionEvent.ACTION_CANCEL, timeMs, pointers.toList())
+            .map(interpreter::handle)
+
+    @Test
+    fun `the stroke after a cancelled one starts afresh`() {
+        actions(MotionEvent.ACTION_DOWN, 0, pen)
+        actions(MotionEvent.ACTION_MOVE, 94, pen.copy(x = 110f))
+
+        assertEquals(listOf(TouchAction.CancelStroke(0)), actions(MotionEvent.ACTION_CANCEL, 210, bareCancel))
+        assertEquals(
+            listOf(TouchAction.StartStroke(0, 10f, 320f)),
+            actions(MotionEvent.ACTION_DOWN, 1318, pen.copy(y = 320f)),
+        )
+    }
+
+    @Test
+    fun `a cancel ends the pen's stroke when a resting finger touched first`() {
+        val resting = finger.copy(id = 0)
+        val writing = pen.copy(id = 1)
+        actions(MotionEvent.ACTION_DOWN, 0, resting)
+        actions(MotionEvent.ACTION_POINTER_DOWN, 100, resting, writing, actionIndex = 1)
+
+        assertEquals(listOf(TouchAction.CancelStroke(1)), actions(MotionEvent.ACTION_CANCEL, 200, bareCancel))
+    }
+
+    @Test
+    fun `after a cancelled two-finger scroll one finger scrolls again`() {
+        val first = finger.copy(id = 0)
+        actions(MotionEvent.ACTION_DOWN, 0, first)
+        actions(MotionEvent.ACTION_POINTER_DOWN, 10, first, finger, actionIndex = 1)
+        actions(MotionEvent.ACTION_CANCEL, 20, bareCancel)
+
+        assertEquals(listOf(TouchAction.ScrollStart), actions(MotionEvent.ACTION_DOWN, 1000, first))
+        assertTrue(actions(MotionEvent.ACTION_MOVE, 1010, first.copy(y = 380f)).single() is TouchAction.Scroll)
     }
 
     private companion object {

@@ -33,10 +33,23 @@ class TouchInterpreter(
     private var eraser: Int? = null
 
     fun handle(event: TouchEvent): TouchAction =
-        when (event.kind) {
-            PointerKind.PEN -> handlePen(event)
-            PointerKind.FINGER -> handleFinger(event)
+        when {
+            event.phase == TouchPhase.CANCEL_ALL -> cancelAll(event)
+            event.kind == PointerKind.PEN -> handlePen(event)
+            else -> handleFinger(event)
         }
+
+    // The pen and a finger's erase are never both going: whichever is, is dropped.
+    private fun cancelAll(event: TouchEvent): TouchAction {
+        val drawing = penPointer
+        penPointer = null
+        fingers.clear()
+        pinch.restart()
+        tap.spoil()
+        hand.allCancelled(event)
+        val erased = callOffErase()
+        return drawing?.let(TouchAction::CancelStroke) ?: erased ?: TouchAction.Ignore
+    }
 
     // The pen showing up calls off a finger's erase right away, even if that finger is lying still
     // and sends nothing more until it lifts: it may be the hand that holds the pen.
@@ -132,10 +145,23 @@ class TouchInterpreter(
             return callOffErase() ?: TouchAction.Ignore
         }
         return when (event.phase) {
-            TouchPhase.DOWN -> down(before, event)
-            TouchPhase.MOVE -> move(before, event)
-            TouchPhase.UP -> up(event)
-            else -> cancel(event)
+            TouchPhase.DOWN -> {
+                down(before, event)
+            }
+
+            TouchPhase.MOVE -> {
+                move(before, event)
+            }
+
+            TouchPhase.UP -> {
+                up(event)
+            }
+
+            else -> {
+                tap.spoil()
+                val erased = if (eraser == event.pointerId) callOffErase() else null
+                erased ?: TouchAction.Ignore
+            }
         }
     }
 
@@ -196,11 +222,5 @@ class TouchInterpreter(
                 TouchAction.ScrollEnd
             }
         }
-    }
-
-    private fun cancel(event: TouchEvent): TouchAction {
-        tap.spoil()
-        val erased = if (eraser == event.pointerId) callOffErase() else null
-        return erased ?: TouchAction.Ignore
     }
 }
