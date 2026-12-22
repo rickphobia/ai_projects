@@ -50,6 +50,13 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 28. As a student, I want a Reply to appear by itself while the panel is open, and one whose Question is gone to stay readable, so that no answer is missed.
 29. As a student, I want a Reply that is half-synced, broken or too big to say so or show its text, so that it never stops me writing.
 
+### Asked questions
+
+30. As a student, I want my study chat's question to show at the top of a new page in the scratch pad, so that I write under it without copying it or looking at my phone.
+31. As a student, I want a new question to open by itself only when my page is blank or sent, and to wait behind a badge otherwise, so that my page never jumps while I write.
+32. As a student, I want Done and Stuck to send the question with my answer, so that the study chat knows what I answered.
+33. As a student, I want questions and Replies straight from the receiver while the panel is open, so that I don't wait for the sync.
+
 ### Chapters in a Notebook
 
 12. As a student, I want + Chapter on a Notebook to add a new Chapter at the end, starting with one blank page in the Notebook's background and named "Chapter N", so that each chapter gets its own column of pages.
@@ -79,6 +86,8 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 - **The marker reaches Drive with FolderSync like any file.** This repo has no watcher for it.
 - **Instant Send (ticket 71)** posts each Send to a receiver after its marker is written: once, off the pen and save threads, for 5 seconds at most. The request is in `docs/how-it-works.md`, "Instant Send", and why it takes only `https` in decision 0013. What a receiver does with a Send isn't this repo's.
 - **Replies (ticket 76)** come back through the pad's `replies/` folder, which only the study chat writes and the app only reads. The names, and what each part of the app does with the folder, are in `docs/how-it-works.md`, "Replies from the study chat". They show below the Question's page, never on it, so the pen can't write on one.
+- **Asked questions (ticket 81)** come through the pad's `asked/` folder, which only the study chat writes. The page that answers one is an ordinary Question. What ties them is a file of its own, since an older app refuses a Question file with an unknown field. The marker gains an optional `askedId`.
+  The app also asks the receiver for new questions and Replies, and keeps them in private storage until the sync brings them. The rules and names are in `docs/how-it-works.md`, "Questions from the study chat".
 - **The `~/ee` side** (not this repo): `ink_view.py` gets a way to render the newest sent Question of a paired course with its kind and Confidence. It is asked for in `~/ee`, and the revise quiz rule there already grades with Confidence.
 
 ### Keys and mouse

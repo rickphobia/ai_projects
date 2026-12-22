@@ -59,6 +59,14 @@ class NewItemsPollTest {
     }
 
     @Test
+    fun `a cursor of nothing stored yet, or of a time in ms, goes back as it came`() {
+        assertTrue(ask { """{"v":1,"next":0,"items":[]}""" })
+        assertTrue(ask { """{"v":1,"next":1797950000000,"items":[]}""" })
+        assertTrue(ask { """{"v":1,"next":1797950000001,"items":[]}""" })
+        assertEquals(listOf(null, 0L, 1_797_950_000_000), sinces)
+    }
+
+    @Test
     fun `the cursor stays when the items can't be stored, so they are asked for again`() {
         ask { """{"v":1,"next":7,"items":[]}""" }
         // A file where the folder should go stands for a full disk or a kill in between.

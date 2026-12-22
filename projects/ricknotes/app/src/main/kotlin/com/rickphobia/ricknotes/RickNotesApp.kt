@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.core.layout.renamed
 import com.rickphobia.ricknotes.core.revisionlog.Entry
+import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.core.studyfolder.RecentDocuments
@@ -52,11 +53,13 @@ import com.rickphobia.ricknotes.theme.RickNotesTheme
 import com.rickphobia.ricknotes.viewer.DocumentSettings
 import com.rickphobia.ricknotes.viewer.ReadingPositions
 import java.io.File
+import java.io.IOException
 
 /** Where the app keeps what it remembers: its settings, and where each Document was left. */
 class AppStorage<S>(
     val settings: S,
     val readingPositions: ReadingPositions,
+    private val receivedFolder: File,
 ) where S : SettingsSource, S : SettingsStore {
     val layout = LayoutSetting(settings)
     val recentDocuments = RecentDocuments(settings)
@@ -68,8 +71,8 @@ class AppStorage<S>(
 
     /**
      * The Document or folder at tree path [from] in [studyFolder] was renamed or moved to [to] in
-     * the app: its Tabs, Recent Documents, the reading positions of the [documents] it carried and
-     * the Revision log Entries from them follow it.
+     * the app: its Tabs, Recent Documents, the reading positions of the [documents] it carried,
+     * what the receiver sent for them and the Revision log Entries from them follow it.
      */
     fun renamed(
         studyFolder: String,
@@ -80,14 +83,26 @@ class AppStorage<S>(
         layout.change { renamed(from, to) }
         recentDocuments.renamed(from, to)
         for (document in documents) {
-            val moved = renamedPath(document, from, to)
-            val position = readingPositions.load(pdfAt(studyFolder, document).path)
-            if (moved != null && position != null) {
-                readingPositions.save(pdfAt(studyFolder, moved).path, position)
-                readingPositions.delete(pdfAt(studyFolder, document).path)
+            val moved = renamedPath(document, from, to) ?: continue
+            val oldPath = pdfAt(studyFolder, document).path
+            val newPath = pdfAt(studyFolder, moved).path
+            readingPositions.load(oldPath)?.let {
+                readingPositions.save(newPath, it)
+                readingPositions.delete(oldPath)
             }
+            receivedRenamed(File(oldPath), File(newPath))
         }
         RevisionLogSessions.followRename(File(studyFolder), from, to)
+    }
+
+    private fun receivedRenamed(
+        from: File,
+        to: File,
+    ) = try {
+        ReceivedItems.renamed(receivedFolder.toPath(), from.toPath(), to.toPath())
+    } catch (e: IOException) {
+        // The sync still brings the same items, so the rename stands.
+        AppLog.w("couldn't carry what was received for ${from.name}", e)
     }
 }
 

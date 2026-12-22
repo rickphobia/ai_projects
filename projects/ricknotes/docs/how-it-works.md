@@ -234,7 +234,7 @@ Done and Stuck always save the Question and write its Send marker first (`core`'
 With a receiver's address in Settings, `viewer/QuestionSender` then also hands the Send to a receiver you run:
 
 1. It shows "Sending…" and moves to a thread of its own, so neither the pen nor the save thread waits.
-2. `viewer/QuestionPicture` draws the Question as it was at the tap: the whole page on white, 2 pixels to the point.
+2. `viewer/QuestionPicture` draws the Question as it was at the tap: the whole page on white, 2 pixels to the point, with the asked question at its top if it answers one.
 3. `core`'s `scratch/InstantSend` builds the request, and `adapters/receiver/HttpSendPost` posts it once.
 4. The note then says "Sent", or "Sent by sync" when it didn't get there.
 
@@ -249,6 +249,7 @@ With a receiver's address in Settings, `viewer/QuestionSender` then also hands t
 | `confidence` | 25, 50, 75 or 100; left out for Skip and Stuck |
 | `heightPt` | the page's height in PDF points |
 | `timestamp` | the same as in the Send marker |
+| `askedId` | on a page that answers an asked question, that question's ID; otherwise left out |
 | `png` | the page, in base64 |
 
 **The answer:** any 2xx means the receiver has stored the Send. Anything else, a redirect included, or no answer within 5 seconds counts as not delivered. There is no retry, since the marker comes with the sync anyway.
@@ -292,6 +293,47 @@ A file the sync goes on writing changes size or time, so it is read again by its
 
 A Reply on its way under the old name while the Document is renamed comes down into a pad folder of the old name, and isn't shown. An older RickNotes doesn't read the folder.
 
+## Questions from the study chat
+
+The study chat asks a question by writing it into the Document's scratch pad. It is answered on a page of its own:
+
+| File in `<name>.pdf.scratch/` | Written by | Holds |
+|---|---|---|
+| `asked/<asked-id>.png`, `asked/<asked-id>.md` | the study chat only | the question as a picture, as text, or both. `asked-id` is when it was asked, in ms |
+| `links/<question-id>.json` | RickNotes only | `askedId`, the asked question this Question answers, and `headPt`, how far down the page it reaches |
+
+Names, links, broken and huge pictures are treated as in `replies/`, and RickNotes never writes, renames or deletes anything in `asked/`.
+
+**The page:** the question fills the page's width at the top (`viewer/AskedHead`), with a whole blank page below it. It is no ink, so the pen, eraser, Lasso and Undo never change it.
+Until the first stroke only the app's memory ties the page to the question. The link is then saved just before the Question. It is a file of its own because an older app refuses a Question file with a field it doesn't know.
+Once there is ink, `headPt` stays. A picture that comes after its text is made to fit in that space, so it can't slide under the ink.
+
+**When it opens:** by itself if the page showing is blank, or sent and unchanged since, and the pen has been away for 2 seconds. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`).
+A question asked over a day ago waits behind the badge.
+
+**The fast route:** while the panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).
+`document` is the PDF's path inside the Study folder, percent-encoded. `since` is left out the first time. The answer, at most 32 MB (32,000,000 bytes) and within 15 seconds:
+
+| Field | Value |
+|-------|-------|
+| `v` | 1 |
+| `next` | a whole number, sent back as `since` next time |
+| `items` | each with `kind` (`asked` or `reply`), `id` (the file's name without its ending), `text`, `png` (base64), and `questionId` for a Reply |
+
+Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
+The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, or a text at least as long.
+Anything but a 200 with such an answer doubles the wait, up to a minute, and the synced files come as usual. The log never has the address or an item's contents.
+
+| Doing this | Asked questions and links |
+|---|---|
+| Rename or move the Document, or its folder | both go with it, and so does what the receiver sent |
+| Delete the Document outside the app | the pad stays, as today. What the receiver sent stays in private storage, unused |
+| Delete a Question's file outside the app | its asked question waits for a page again. A later Question with that number doesn't get the old link |
+| Delete an asked question's files | the page keeps its ink and its space, and says the question can't be shown |
+| Export with ink, Send to, Log PDF | left out, like the rest of the pad |
+
+An older RickNotes reads neither folder. It shows such a page with blank space where the question is.
+
 ## Folder layout
 
 ```
@@ -314,7 +356,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   RickNotesApp.kt      which screen shows (Screen.kt lists them; DocumentRoutes.kt, ShareRoutes.kt and AddPdfRoute.kt lead to them)
   TreeEditRoutes.kt    tree edits and + Notebook, joined to the Tabs, Recent Documents and Course folders
   adapters/settings/   SharedPreferences-backed settings and reading-position storage
-  adapters/receiver/   posts a Send to the receiver over HTTPS
+  adapters/receiver/   posts a Send to the receiver, and asks it for new questions and Replies, over HTTPS
   logging/             AppLog and the rolling log file behind "Share log"
   files/               picker result to path, the PdfEntry a Document opens with
   studyfolder/         "All files access" and folder picker screens

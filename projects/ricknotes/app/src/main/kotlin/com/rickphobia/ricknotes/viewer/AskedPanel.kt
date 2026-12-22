@@ -1,0 +1,129 @@
+package com.rickphobia.ricknotes.viewer
+
+import android.content.Context
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.adapters.receiver.HttpNewItems
+import com.rickphobia.ricknotes.core.scratch.Asked
+import com.rickphobia.ricknotes.core.scratch.AskedQuestions
+import com.rickphobia.ricknotes.core.scratch.NewItemsPoll
+import com.rickphobia.ricknotes.core.scratch.PollPace
+import com.rickphobia.ricknotes.core.scratch.ReceivedItems
+import com.rickphobia.ricknotes.core.settings.ReceiverAddress
+import com.rickphobia.ricknotes.files.PdfEntry
+import com.rickphobia.ricknotes.logging.AppLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Where what the receiver sent waits for the sync. Out of Android's backup: the sync has it all. */
+internal fun receivedFolder(context: Context): File = File(context.noBackupFilesDir, "received")
+
+/**
+ * The study chat's questions in a scratch panel: watching for them, the badge, and what a page that
+ * answers one shows at its top. With no [receiver] nothing is asked for, and only the sync brings them.
+ */
+internal class AskedPanel private constructor(
+    private val state: AskedState,
+    private val receiver: ReceiverAddress?,
+    private val poll: NewItemsPoll,
+    private val pen: PenNearby,
+    private val unreadable: String,
+    private val folder: () -> AskedQuestions,
+) {
+    /** Goes round the page, to tell when the pen is at work there. */
+    val penWatch: Modifier get() = pen.modifier
+
+    /** Looks and asks while the panel is open and the app is on the screen. */
+    @Composable
+    fun Watch() {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(state, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { state.watch() }
+                receiver?.let { launch { fetch(it) } }
+            }
+        }
+    }
+
+    /** Asks the receiver at [address] again and again until cancelled. What came shows at the next look. */
+    private suspend fun fetch(address: ReceiverAddress) {
+        val pace = PollPace()
+        while (true) {
+            val answered = withContext(Dispatchers.IO) { poll.ask(address) }
+            delay(pace.next(answered))
+        }
+    }
+
+    /** Shows while a question has no page yet. [current] is read so an edit or another page shows it anew. */
+    @Composable
+    fun Badge(current: OpenPad) {
+        val waiting = current.revision.let { state.waiting().size }
+        if (waiting == 0) return
+        val scope = rememberCoroutineScope()
+        FilledTonalButton(onClick = { scope.launch { state.openNext() } }) {
+            val one = stringResource(R.string.asked_waiting)
+            Text(if (waiting == 1) one else stringResource(R.string.asked_waiting_many, waiting))
+        }
+    }
+
+    /** What the page of Question [id] shows at its top, or null for nothing, also until it is read. */
+    @Composable
+    fun head(
+        current: OpenPad,
+        id: Int,
+    ): AskedHead? {
+        val askedId =
+            current.revision.let {
+                current.pad
+                    .question(id)
+                    .asked
+                    ?.askedId
+            } ?: return null
+        val seen = state.seen
+        val asked = seen?.firstOrNull { it.id == askedId }
+        val head by produceState<AskedHead?>(null, askedId, asked, seen == null) {
+            if (seen != null) value = AskedHead.load(asked, unreadable).also { state.fits(askedId, it.heightPt) }
+        }
+        return head
+    }
+
+    /** The question [askedId] as it is on disk now, for the picture a Send takes along. Slow. */
+    fun find(askedId: Long): Asked? = folder().look().firstOrNull { it.id == askedId }
+
+    companion object {
+        fun of(
+            context: Context,
+            pdf: PdfEntry,
+            panel: ScratchPanelState,
+            receiver: ReceiverAddress?,
+            received: ReceivedItems,
+        ): AskedPanel {
+            val path = File(pdf.path).toPath()
+            val folder = {
+                AskedQuestions(path, received.asked) { file, e ->
+                    AppLog.w("couldn't read asked question ${file.path.fileName}", e)
+                }
+            }
+            val pen = PenNearby()
+            val unreadable = context.getString(R.string.asked_unreadable)
+            val poll = NewItemsPoll(pdf.treePath, received, HttpNewItems(sendThreads), AppLog::i)
+            val height: suspend (Asked) -> Float = { AskedHead.load(it, unreadable).heightPt }
+            val state = AskedState(panel, folder(), pen::isBusy, height)
+            return AskedPanel(state, receiver, poll, pen, unreadable, folder)
+        }
+    }
+}

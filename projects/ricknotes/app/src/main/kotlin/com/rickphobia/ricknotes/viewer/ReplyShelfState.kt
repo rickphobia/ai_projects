@@ -11,20 +11,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Path
 
 private const val LOOK_INTERVAL_MS = 2_000L
 
 /** The two rows of Replies below a Question. */
 internal enum class ReplyRow { QUESTION, LOOSE }
 
-/** The Replies beside the Document at [path], and which row of them is unfolded: one at most. */
+/**
+ * The Replies beside the Document at [path], with those in [received] that the sync hasn't brought
+ * yet, and which row of them is unfolded: one at most.
+ */
 internal class ReplyShelfState(
     path: String,
+    received: Path? = null,
     private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.w(text, e) },
 ) {
     private val name = File(path).name
     private val folder =
-        Replies(File(path).toPath()) { file, e -> log("couldn't read Reply ${file.path.fileName}", e) }
+        Replies(File(path).toPath(), received) { file, e -> log("couldn't read Reply ${file.path.fileName}", e) }
     var seen by mutableStateOf(RepliesSeen())
         private set
     var open by mutableStateOf<ReplyRow?>(ReplyRow.QUESTION)

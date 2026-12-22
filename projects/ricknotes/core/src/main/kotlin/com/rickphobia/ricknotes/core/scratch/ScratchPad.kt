@@ -28,6 +28,9 @@ class ScratchPad private constructor(
 ) : ScratchSavingSession by saves {
     private inner class OpenQuestion(
         var question: Question,
+        /** On disk, or about to be: only then is its number taken for good. */
+        var kept: Boolean,
+        var sent: Question? = null,
     ) {
         val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
 
@@ -36,14 +39,23 @@ class ScratchPad private constructor(
             change: (InkHistory) -> Boolean,
         ): Boolean {
             if (!change(history)) return false
-            question = Question(question.id, height, history.strokes)
+            question = question.copy(heightPt = height, strokes = history.strokes)
+            kept = true
             saves.changed(question)
             return true
         }
     }
 
-    private val open = store.questions().associateTo(sortedMapOf()) { it.id to OpenQuestion(it) }
+    private val open =
+        store.sentAsSaved().let { sent ->
+            store.questions().associateTo(sortedMapOf()) {
+                it.id to OpenQuestion(it, kept = true, sent = it.takeIf { it.id in sent })
+            }
+        }
     val ids: List<Int> get() = open.keys.toList()
+
+    /** The Questions that were sent as they are now. */
+    val sent: Set<Int> get() = open.filterValues { it.sent === it.question }.keys
 
     fun question(id: Int): Question = open.getValue(id).question
 
@@ -55,12 +67,30 @@ class ScratchPad private constructor(
         id: Int,
         choice: ScratchSend,
         complete: (Result<SentQuestion>) -> Unit,
-    ) = saves.send(question(id), choice, complete)
+    ) {
+        val sent = open.getValue(id)
+        sent.kept = true
+        sent.sent = sent.question
+        saves.send(sent.question, choice, complete)
+    }
 
     /** Kept only in memory until its first stroke or send. */
     fun newQuestion(): Int {
         val id = (open.keys.lastOrNull() ?: 0) + 1
-        open[id] = OpenQuestion(Question(id, START_HEIGHT_PT, emptyList()))
+        open[id] = OpenQuestion(Question(id, START_HEIGHT_PT, emptyList()), kept = false)
+        return id
+    }
+
+    /**
+     * The page that answers the asked question of [link], made if it has none yet. Like any page it
+     * is in memory only until its first stroke or send, so there is one such page at most: another
+     * asked question takes its place, and null leaves it blank.
+     */
+    fun ask(link: AskedLink?): Int {
+        val answering = open.values.firstOrNull { link != null && it.question.asked?.askedId == link.askedId }
+        if (answering?.kept == true) return answering.question.id
+        val id = open.entries.lastOrNull { !it.value.kept }?.key ?: newQuestion()
+        open.getValue(id).question = Question(id, START_HEIGHT_PT + (link?.headPt ?: 0f), emptyList(), link)
         return id
     }
 
@@ -125,9 +155,11 @@ class ScratchPad private constructor(
     }
 }
 
+/** Whether Question [id] is a page with nothing on it, not even an asked question. */
+fun ScratchPad.isBlank(id: Int): Boolean = question(id).run { strokes.isEmpty() && asked == null }
+
 /** The empty Question to go on to from [id]: itself or the last one if either is empty, or a new one. */
-fun ScratchPad.emptyQuestion(id: Int): Int =
-    listOf(id, ids.last()).firstOrNull { question(it).strokes.isEmpty() } ?: newQuestion()
+fun ScratchPad.emptyQuestion(id: Int): Int = listOf(id, ids.last()).firstOrNull(::isBlank) ?: ask(null)
 
 /** The Question a panel left at [id] shows again. An empty one was never saved, so it is made again. */
 fun ScratchPad.reopen(id: Int): Int {

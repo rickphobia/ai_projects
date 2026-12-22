@@ -4,8 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rickphobia.ricknotes.core.scratch.AskedLink
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.emptyQuestion
+import com.rickphobia.ricknotes.core.scratch.isBlank
 import com.rickphobia.ricknotes.core.scratch.reopen
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.SharedSessions
@@ -121,6 +123,28 @@ internal class ScratchPanelState(
     fun startQuestion() {
         val current = held ?: return
         selected = current.pad.emptyQuestion(selected)
+        current.revision++
+    }
+
+    /** The asked question the page showing answers, if any. */
+    val link: AskedLink? get() = held?.pad?.question(selected)?.asked
+
+    /** Whether another page may take the place of this one: it is blank, or sent as it is. */
+    val hasNothingUnsent: Boolean
+        get() = held?.pad?.let { it.isBlank(selected) || selected in it.sent } == true
+
+    /** Shows the page that answers the asked question of [link], from the top. */
+    fun showAsked(link: AskedLink) {
+        val current = held ?: return
+        selected = current.pad.ask(link)
+        scrolls[selected] = 0f
+        current.revision++
+    }
+
+    /** The asked question on the page showing turned out another height. A page with ink stays as it is. */
+    fun refit(link: AskedLink) {
+        val current = held ?: return
+        current.pad.ask(link)
         current.revision++
     }
 
