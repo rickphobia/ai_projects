@@ -262,7 +262,8 @@ private fun PaneTabs(
                     val document =
                         remember {
                             val pdf = pdfAt(context.studyFolder, tab.path)
-                            DocumentTab(pdf, TabPositions(layout, index, tab.path, context.positions), index) {
+                            val positions = TabPositions(layout, index, tab.path, context.positions)
+                            DocumentTab(pdf, positions, index, context.shortcuts.scratchSends) {
                                 // Read as Send to opens, so it follows the Layout as it is then.
                                 layout.layout.otherPaneDocument(index)?.let { File(context.studyFolder, it.path) }
                             }
@@ -288,19 +289,3 @@ private fun Modifier.focusOnTouch(focus: () -> Unit) =
             focus()
         }
     }
-
-/** Ctrl+W closes the Focused Pane's selected Tab, and Ctrl+\ splits it, while this screen shows. */
-@Composable
-private fun PaneShortcuts(context: PaneContext) {
-    DisposableEffect(context.shortcuts) {
-        val layout = context.layout
-        context.shortcuts.closeTab = {
-            layout.change { panes.getOrNull(focused)?.let { close(focused, it.selected) } ?: this }
-        }
-        context.shortcuts.split = { layout.change { split() } }
-        onDispose {
-            context.shortcuts.closeTab = null
-            context.shortcuts.split = null
-        }
-    }
-}

@@ -104,7 +104,7 @@ internal fun PageColumn(
 
     val background = MaterialTheme.colorScheme.surfaceVariant
     val viewport = Modifier.fillMaxSize().background(background).clipToBounds()
-    BoxWithConstraints(modifier = viewport.mouseWheel(listState::dispatchRawDelta)) {
+    BoxWithConstraints(modifier = viewport.mouseWheel(listState)) {
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val pageWidthPx = zoomedListWidth(screen, view.value) - gapPx * 2

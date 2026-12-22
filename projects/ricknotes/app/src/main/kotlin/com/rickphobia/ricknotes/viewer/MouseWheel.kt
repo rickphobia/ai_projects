@@ -1,32 +1,50 @@
 package com.rickphobia.ricknotes.viewer
 
 import android.view.ViewConfiguration
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 
-/** Compose hit-tests the wheel and converts AXIS_VSCROLL to positive-down scroll units. */
+/**
+ * Hands [scrollBy] the pixels to move down for each turn of the wheel over this element, negative
+ * for up. A notch moves the step Android sets for its own lists, so the wheel feels the same here
+ * as in other apps.
+ */
 @Composable
 internal fun Modifier.mouseWheel(scrollBy: (Float) -> Unit): Modifier {
-    val factor = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
+    val step = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val scroll = rememberUpdatedState(scrollBy)
-    return pointerInput(factor) {
+    return pointerInput(step) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (event.type != PointerEventType.Scroll) continue
                 for (change in event.changes) {
-                    val delta = change.scrollDelta.y
-                    if (delta != 0f) {
-                        scroll.value(delta * factor)
+                    // Compose already turned Android's positive-is-up axis over.
+                    val notches = change.scrollDelta.y
+                    if (notches != 0f) {
+                        scroll.value(notches * step)
                         change.consume()
                     }
                 }
             }
         }
+    }
+}
+
+/** Scrolls [list] with the wheel, first stopping a fling the way a finger put down does. */
+@Composable
+internal fun Modifier.mouseWheel(list: LazyListState): Modifier {
+    val scope = rememberCoroutineScope()
+    return mouseWheel { pixels ->
+        scope.launch { list.scroll(MutatePriority.UserInput) { scrollBy(pixels) } }
     }
 }

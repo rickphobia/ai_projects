@@ -66,13 +66,14 @@ private sealed interface Opening {
 }
 
 /**
- * The Document a Tab of [pane] shows, where the Tab keeps its reading position, and
- * [otherPane]: the PDF the other Pane shows when Send to can send Both Panes, or null.
+ * The Document a Tab of [pane] shows, where the Tab keeps its reading position, [scratchSends] for
+ * the number keys, and [otherPane]: the PDF the other Pane shows when Send to can send Both Panes, or null.
  */
 internal class DocumentTab(
     val pdf: PdfEntry,
     val positions: ReadingPositions,
     val pane: Int,
+    val scratchSends: ScratchSends,
     val chapters: ChapterNavigation = ChapterNavigation(),
     val otherPane: () -> File?,
 )
@@ -106,7 +107,7 @@ internal fun DocumentScreen(
     shown: Boolean,
 ) {
     val pdf = tab.pdf
-    val scratch = rememberScratchPanel(pdf.path, tab.pane)
+    val scratch = rememberScratchPanel(tab)
     BackHandler(enabled = shown, onBack = navigation.onBack)
     val favouritePens = settings.favouritePens
     // Each Document opens with the first Favourite pen.
@@ -123,7 +124,7 @@ internal fun DocumentScreen(
     scratch.KeepOpen()
     if (!shown) return
 
-    Column(modifier = with(scratch) { Modifier.fillMaxSize().documentKeys() }) {
+    Column(modifier = Modifier.fillMaxSize()) {
         DocumentTopBar(navigation) {
             (opening as? Opening.Ready)?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
