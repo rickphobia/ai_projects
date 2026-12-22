@@ -130,21 +130,33 @@ internal sealed interface Change {
         override fun undo(content: InkContent) = content.strokes.putBack(erased)
     }
 
-    /** [before] holds the strokes as they were, so undo puts them back exactly, with no rounding. */
-    data class Moved(
+    /**
+     * [before] and [after] are the same strokes before and after a [StrokeEdit], so undo puts them back
+     * exactly, with no rounding. [hidden] are the ones it made red: hidden from the Red marks while it stands.
+     */
+    data class Edited(
         val before: List<Stroke>,
-        val offset: PageOffset,
+        val after: List<Stroke>,
+        val hidden: Set<StrokeId>,
     ) : Change {
-        override fun apply(content: InkContent) =
-            replace(content.strokes, before.associate { it.id to it.movedBy(offset) })
+        override fun apply(content: InkContent) {
+            replace(content.strokes, after)
+            content.hiddenStrokes += hidden
+        }
 
-        override fun undo(content: InkContent) = replace(content.strokes, before.associateBy { it.id })
+        override fun undo(content: InkContent) {
+            replace(content.strokes, before)
+            content.hiddenStrokes -= hidden
+        }
 
-        // In place, so a moved stroke keeps its place in the drawing order.
+        // In place, so an edited stroke keeps its place in the drawing order.
         private fun replace(
             strokes: MutableList<Stroke>,
-            byId: Map<StrokeId, Stroke>,
-        ) = strokes.replaceAll { byId[it.id] ?: it }
+            with: List<Stroke>,
+        ) {
+            val byId = with.associateBy { it.id }
+            strokes.replaceAll { byId[it.id] ?: it }
+        }
     }
 }
 

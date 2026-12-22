@@ -337,7 +337,7 @@ class DocumentSessionTest {
         listOf("a", "b", "c").forEach { session.addStroke(stroke(it)) }
         val offset = PageOffset(30f, 120f)
 
-        assertTrue(session.moveStrokes(setOf(StrokeId("a"), StrokeId("c"), StrokeId("gone already")), offset))
+        assertTrue(session.editStrokes(listOf("a", "c", "gone").map(::StrokeId).toSet(), StrokeEdit.Move(offset)))
         assertEquals(listOf(stroke("a").movedBy(offset), stroke("b"), stroke("c").movedBy(offset)), session.strokes)
 
         assertTrue(session.undo())
@@ -351,8 +351,8 @@ class DocumentSessionTest {
         val session = open()
         session.addStroke(stroke("a"))
 
-        assertFalse(session.moveStrokes(setOf(StrokeId("not here")), PageOffset(10f, 10f)))
-        assertFalse(session.moveStrokes(setOf(StrokeId("a")), PageOffset(0f, 0f)))
+        assertFalse(session.editStrokes(setOf(StrokeId("not here")), StrokeEdit.Move(PageOffset(10f, 10f))))
+        assertFalse(session.editStrokes(setOf(StrokeId("a")), StrokeEdit.Move(PageOffset(0f, 0f))))
         session.undo()
 
         assertEquals(emptyList<Stroke>(), session.strokes)
@@ -365,7 +365,7 @@ class DocumentSessionTest {
         session.addStroke(stroke("b"))
         val offset = PageOffset(0f, 200f)
 
-        session.moveStrokes(setOf(StrokeId("a"), StrokeId("b")), offset)
+        session.editStrokes(setOf(StrokeId("a"), StrokeId("b")), StrokeEdit.Move(offset))
         clock.advance(DocumentSession.SAVE_DELAY_MS)
         assertEquals(listOf(stroke("a").movedBy(offset), stroke("b").movedBy(offset)), open().strokes)
 
@@ -390,7 +390,7 @@ class DocumentSessionTest {
         assertThrows(IllegalStateException::class.java) { session.eraseStrokes(setOf(StrokeId("a"))) }
         assertThrows(
             IllegalStateException::class.java,
-        ) { session.moveStrokes(setOf(StrokeId("a")), PageOffset(1f, 1f)) }
+        ) { session.editStrokes(setOf(StrokeId("a")), StrokeEdit.Move(PageOffset(1f, 1f))) }
         assertFalse(session.undo())
     }
 

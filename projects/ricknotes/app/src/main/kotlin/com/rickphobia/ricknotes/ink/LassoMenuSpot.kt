@@ -22,8 +22,9 @@ internal data class MenuSpot(
 
 /**
  * Where a [menu]-sized Lasso menu goes beside a selection's [box]: [gap] below it, or above it when
- * there is no room below, lined up with its left edge. It is always kept wholly on [screen], even if
- * that means covering the selection, so the pen can always reach it.
+ * there is no room below, lined up with its left edge. With no room for either it covers the top of
+ * the selection, never the corner that resizes it. It is always kept wholly on [screen], so the pen can
+ * always reach it.
  */
 internal fun lassoMenuSpot(
     box: ScreenBox,
@@ -33,7 +34,12 @@ internal fun lassoMenuSpot(
 ): MenuSpot {
     val below = box.bottom + gap
     val above = box.top - gap - menu.height
-    val y = if (below + menu.height <= screen.height || above < 0f) below else above
+    val y =
+        when {
+            below + menu.height <= screen.height -> below
+            above >= 0f -> above
+            else -> box.top
+        }
     return MenuSpot(
         x = box.left.coerceIn(0f, (screen.width - menu.width).coerceAtLeast(0f)),
         y = y.coerceIn(0f, (screen.height - menu.height).coerceAtLeast(0f)),

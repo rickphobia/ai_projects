@@ -25,7 +25,16 @@ class LassoMenuSpotTest {
     fun `a selection filling the screen's height keeps the menu inside the screen`() {
         val box = ScreenBox(100f, -50f, 300f, 900f)
 
-        assertEquals(MenuSpot(100f, 750f), lassoMenuSpot(box, menu, screen, gap = 10f))
+        assertEquals(MenuSpot(100f, 0f), lassoMenuSpot(box, menu, screen, gap = 10f))
+    }
+
+    @Test
+    fun `with no room above or below a tall selection, the menu leaves its bottom-right corner free`() {
+        val box = ScreenBox(100f, 70f, 220f, 576f)
+
+        val spot = lassoMenuSpot(box, ScreenSize(240f, 96f), ScreenSize(600f, 600f), gap = 12f)
+
+        assertEquals(MenuSpot(100f, 70f), spot)
     }
 
     @Test

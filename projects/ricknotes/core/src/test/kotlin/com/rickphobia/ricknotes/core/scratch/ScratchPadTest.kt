@@ -12,6 +12,7 @@ import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.core.session.FakeClock
 import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.core.session.StrokeEdit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -46,7 +47,7 @@ class ScratchPadTest {
         val original = pad.question(id)
         assertTrue(pad.historyState(id).canUndo)
         val selected = setOf(StrokeId("a"), StrokeId("b"))
-        assertTrue(pad.move(id, selected, PageOffset(5f, 30f)))
+        assertTrue(pad.edit(id, selected, StrokeEdit.Move(PageOffset(5f, 30f))))
         val moved = pad.question(id)
         val positions = moved.strokes.map { it.points.single().run { x to y } }
         assertEquals(listOf(15f to 40f, 10f to 90f, 15f to 50f), positions)
@@ -59,6 +60,25 @@ class ScratchPadTest {
         pad.redo(id)
         pad.saveNow()
         assertEquals(moved, open().question(id))
+    }
+
+    @Test
+    fun `recolouring a Lasso selection takes one undo and is there after reopening, red too`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        pad.add(id, stroke("a", 10f))
+        pad.add(id, stroke("b", 20f))
+        val selected = setOf(StrokeId("a"))
+
+        pad.edit(id, selected, StrokeEdit.Recolour(PenColour.RED))
+        val colours = listOf(PenColour.RED.argb, PenColour.BLACK.argb)
+        assertEquals(colours, pad.question(id).strokes.map { it.colourArgb })
+        pad.undo(id)
+        assertEquals(listOf(stroke("a", 10f), stroke("b", 20f)), pad.question(id).strokes)
+        pad.redo(id)
+        pad.saveNow()
+
+        assertEquals(colours, open().question(id).strokes.map { it.colourArgb })
     }
 
     @Test

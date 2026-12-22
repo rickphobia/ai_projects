@@ -88,10 +88,10 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 
 19. As a student, I want to write with the stylus with no noticeable lag, so that working out a tutorial feels like paper.
 20. As a student, I want the stroke to respond to pen pressure, so that my handwriting looks natural.
-21. As a student, I want pens in black, blue, red and green, so that I can use colour the way I do on paper.
+21. As a student, I want pens in black, blue, red, green and grey, so that I can use colour the way I do on paper.
 22. As a student, I want a highlighter that sits under my writing and doesn't hide the text, so that I can mark key lines in a lecture.
 23. As a student, I want a stroke eraser that removes whole strokes I touch, so that I can fix mistakes quickly.
-24. As a student, I want a Lasso that selects my strokes so I can move or delete them, so that I can make room for working I forgot.
+24. As a student, I want a Lasso that selects my strokes so I can move, recolour, resize or delete them, so that I can make room for working I forgot.
 25. As a student, I want undo and redo for each open Document, so that a mistake is one tap away from gone.
 26. As a student, I want undo history to last as long as the Tab is open, so that I can undo several steps back.
 27. As a student, I want strokes to stay attached to the right spot on the page at any zoom and scroll position, so that my notes line up with the slide.
@@ -113,7 +113,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 37. As the owner, I want a pen test screen that shows every event my Lenovo Xiaoxin Stylus 2023 sends, so that we learn which buttons reach the app.
 38. ~~Pen button actions~~ Dropped: the pen test showed the stylus's side button never reaches apps on ZUXOS, and the pen has no eraser end.
 39. ~~Pen button defaults~~ Dropped with 38.
-40. As a student, I want tapping the current pen in the toolbar to cycle through my **Favourite pens** list (default black → blue → red → green), so that switching to red for marking is one tap.
+40. As a student, I want tapping the current pen in the toolbar to cycle through my **Favourite pens** list (default black → blue → red → green → grey), so that switching to red for marking is one tap.
 41. As a student, I want to edit my Favourite pens list in Settings, so that the cycle only goes through the colours I use.
 
 ### Notes that never get lost (milestone 2, and every milestone after)
@@ -229,7 +229,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 The main test seam. One session per open Document; the UI talks only to it.
 
 - Opened with a Document path, a clock and the settings it needs. On open it reads the Ink file (or starts empty), takes a Version if an Ink file exists, and reports warnings: page-count mismatch, damaged Ink file, Conflict copy (milestone 3).
-- Operations: add stroke, erase strokes, move or delete a Lasso selection, insert or remove a blank page (milestone 3), undo, redo. Each operation is one undo step; undo history is in memory only and ends when the Tab closes.
+- Operations: add stroke, erase strokes, move, recolour, resize or delete a Lasso selection, insert or remove a blank page (milestone 3), undo, redo. Each operation is one undo step; undo history is in memory only and ends when the Tab closes.
 - Saving: a save is scheduled 2 seconds after the last change and forced when the app goes to the background. It writes a hidden temporary file in the same folder, flushes it to disk, then renames it over the Ink file in one atomic step. A failed save leaves the old file in place, keeps the changes in memory, retries, and shows "Not saved" until it succeeds.
 - Versions: a copy of the Ink file goes into a hidden `.versions` folder beside the Document when the session opens (before the first change) and at most every 15 minutes of writing after that. The newest 10 per Document are kept.
 - A damaged Ink file is never overwritten. The session opens read-only and offers the Versions. *(Superseded by `docs/specs/export-with-ink.md`: opens read-only and points to "Getting old ink back" in the README; no restore screen.)*
@@ -259,7 +259,7 @@ The second test seam. It takes plain touch events (pointer ID, pen or finger, po
 ### Pen test screen and Favourite pens
 
 - A hidden pen test screen (reached from Settings) lists every touch, hover, button and key event the stylus produces. Its findings for the Lenovo Xiaoxin Stylus 2023 are in the README: ZUXOS keeps the side button for itself (even with its system actions turned off) and the pen has no eraser end, so there are no pen button actions in v1. If a future pen's buttons do reach apps, the pen test screen will show it.
-- Tapping the current pen in the toolbar cycles through the Favourite pens list, editable in Settings (default black → blue → red → green).
+- Tapping the current pen in the toolbar cycles through the Favourite pens list, editable in Settings (default black → blue → red → green → grey).
 
 ### PDF view
 

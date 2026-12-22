@@ -59,7 +59,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 
 ### Scratch pad (finishes ticket 53)
 
-- The Lasso on a Question comes after the panel (ticket 60), and offers only Move and Delete.
+- The Lasso on a Question comes after the panel (ticket 60), and offers Move, Delete and the pen colours (ticket 73), but no resizing.
 - Ticket 53 Part 1 stays as merged: one Question per file in `<name>.pdf.scratch/`, Versions inside the pad, carried on rename and move, hidden in the tree, never exported.
 - **The Send marker gains two fields**: `kind` (`"done"` or `"stuck"`) and, for Done with a pick, `confidence` (25, 50, 75 or 100). Skip leaves `confidence` out. A Stuck marker never has one. The rest is unchanged (`questionId`, `heightPt`, `timestamp`). Readers treat a marker without `kind` (written by Part 1's code) as Done with no Confidence.
 - The marker is still written only after the Question saves, and is never replaced.

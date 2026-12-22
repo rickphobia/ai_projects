@@ -69,7 +69,7 @@ Strokes drawn with the red pen. Red ink means "I got this wrong".
 _Avoid_: correction, annotation
 
 **Red mark**:
-Red strokes on one page written close together in time and on the page, counted as one mistake. Offered in the Red ink list once its last stroke is over a minute old, until it is added as a Mistake or hidden as Not a mistake.
+Red strokes on one page written close together in time and on the page, counted as one mistake. Offered in the Red ink list once its last stroke is over a minute old, until it is added as a Mistake or hidden as Not a mistake. Strokes made red with the Lasso never become one.
 _Avoid_: red group, error, correction
 
 **Finger erase**:
@@ -84,7 +84,7 @@ _Avoid_: palm mode, touch rejection
 The short list of pen colours that tapping the current pen in the toolbar cycles through.
 
 **Lasso**:
-The tool that draws a loop around part of a page. The loop selects your own strokes to move or delete them, and can also be cut out as a Snip to add to a Revision log.
+The tool that draws a loop around part of a page. The loop selects your own strokes to move, recolour, resize or delete them, and can also be cut out as a Snip to add to a Revision log.
 _Avoid_: select tool
 
 **Picture**:

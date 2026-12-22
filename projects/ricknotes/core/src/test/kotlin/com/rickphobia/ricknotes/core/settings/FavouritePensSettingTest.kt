@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.settings
 import com.rickphobia.ricknotes.core.ink.FavouritePens
 import com.rickphobia.ricknotes.core.ink.PenColour.BLACK
 import com.rickphobia.ricknotes.core.ink.PenColour.GREEN
+import com.rickphobia.ricknotes.core.ink.PenColour.GREY
 import com.rickphobia.ricknotes.core.ink.PenColour.RED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -25,11 +26,11 @@ class FavouritePensSettingTest {
 
     @Test
     fun `saved list loads back in its order`() {
-        val pens = FavouritePens(listOf(RED, BLACK, GREEN))
+        val pens = FavouritePens(listOf(RED, BLACK, GREEN, GREY))
 
         SettingsLoader.saveFavouritePens(store, pens)
 
-        assertEquals("red,black,green", stored[SettingsLoader.FAVOURITE_PENS_KEY])
+        assertEquals("red,black,green,grey", stored[SettingsLoader.FAVOURITE_PENS_KEY])
         assertEquals(pens, SettingsLoader.loadFavouritePens(source))
     }
 

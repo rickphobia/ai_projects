@@ -1,20 +1,30 @@
 package com.rickphobia.ricknotes.ink
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.PenColour
+import com.rickphobia.ricknotes.toolbar.PenSwatch
 import com.rickphobia.ricknotes.toolbar.ToolIcon
+import com.rickphobia.ricknotes.toolbar.penName
 import kotlin.math.roundToInt
 
 // Far enough from the selection's box that the pen doesn't hit the menu when grabbing the box.
 private val MENU_GAP = 12.dp
+private val COLOUR = 24.dp
 
 /** One thing the Lasso menu can do with the selection. */
 internal data class LassoAction(
@@ -24,9 +34,9 @@ internal data class LassoAction(
 )
 
 /**
- * The menu of [actions] floating beside the Lasso selection of [ink], while there is one on a page
- * in [placements]. It follows the selection while it is dragged and stays wholly on screen. Put it
- * over the pages, filling the screen.
+ * The menu of [actions], and of colours for strokes, floating beside the Lasso selection of [ink]
+ * while there is one on a page in [placements]. It follows the selection while it is dragged and
+ * stays wholly on screen. Put it over the pages, filling the screen.
  */
 @Composable
 internal fun LassoMenu(
@@ -34,7 +44,7 @@ internal fun LassoMenu(
     placements: () -> List<PagePlacement>,
     actions: List<LassoAction>,
 ) {
-    if (ink.lasso.selection == null) return
+    val selection = ink.lasso.selection ?: return
     Surface(
         shape = MaterialTheme.shapes.medium,
         tonalElevation = 3.dp,
@@ -58,7 +68,23 @@ internal fun LassoMenu(
                 }
             },
     ) {
-        Row { actions.forEach { ToolIcon(it.icon, it.label, it.onClick) } }
+        Column {
+            Row { actions.forEach { ToolIcon(it.icon, it.label, it.onClick) } }
+            if (selection.ids.isNotEmpty()) ColourRow(ink.lasso::recolour)
+        }
+    }
+}
+
+/** The pen colours the selected strokes can take. */
+@Composable
+internal fun ColourRow(onPick: (PenColour) -> Unit) {
+    Row {
+        PenColour.entries.forEach { colour ->
+            val label = stringResource(R.string.recolour, penName(colour))
+            IconButton(onClick = { onPick(colour) }, modifier = Modifier.semantics { contentDescription = label }) {
+                PenSwatch(colour, COLOUR)
+            }
+        }
     }
 }
 

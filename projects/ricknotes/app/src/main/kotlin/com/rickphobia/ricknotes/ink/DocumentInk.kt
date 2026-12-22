@@ -13,9 +13,9 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 import com.rickphobia.ricknotes.core.session.DocumentSnapshot
-import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
+import com.rickphobia.ricknotes.core.session.StrokeEdit
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,11 +103,11 @@ internal class DocumentInk private constructor(
         changed()
     }
 
-    /** Moves the strokes with these IDs by [offset], as one undo step; false if none of them is here. */
-    fun move(
+    /** Moves, recolours or resizes the strokes with these IDs, as one undo step; false if nothing changed. */
+    fun edit(
         ids: Set<StrokeId>,
-        offset: PageOffset,
-    ): Boolean = session.moveStrokes(ids, offset).also { moved -> if (moved) followSession() }
+        edit: StrokeEdit,
+    ): Boolean = session.editStrokes(ids, edit).also { changed -> if (changed) followSession() }
 
     /** Moves or resizes the Picture [id] to [frame], as one undo step; false if nothing changed. */
     fun reframe(
@@ -232,7 +232,7 @@ internal class DocumentInk private constructor(
             .filter { it.stroke.pageId == pageId && !eraser.hides(it.stroke.id) }
             .sortedBy { it.stroke.tool != Tool.HIGHLIGHTER }
 
-    // After this Tab's own undo, redo, move, placing or delete: draws the session's ink, which now
+    // After this Tab's own undo, redo, Lasso edit, placing or delete: draws the session's ink, which now
     // holds every Tab's changes.
     private fun followSession() {
         redraw()
@@ -260,7 +260,7 @@ internal class DocumentInk private constructor(
         changes.intValue++
     }
 
-    // Keep meshes for strokes that haven't moved when following the session.
+    // Keep meshes for strokes that haven't changed when following the session.
     private fun redraw() {
         val built = strokes.associateBy { it.stroke.id }
         val now =

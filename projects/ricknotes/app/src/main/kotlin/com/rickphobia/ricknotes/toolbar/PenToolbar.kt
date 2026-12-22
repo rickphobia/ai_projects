@@ -1,10 +1,12 @@
 package com.rickphobia.ricknotes.toolbar
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
@@ -138,13 +140,18 @@ fun SplitButton(onSplit: () -> Unit) {
     ToolIcon(R.drawable.ic_split, stringResource(R.string.split), onSplit)
 }
 
-/** A round swatch of a pen's colour, as the Favourite pens editor shows it. */
+/** A round swatch of a pen's colour, outlined so that black still shows on a dark theme. */
 @Composable
 fun PenSwatch(
     colour: PenColour,
     size: Dp = SWATCH,
 ) {
-    Box(modifier = Modifier.size(size).background(Color(colour.argb), CircleShape))
+    Box(
+        Modifier
+            .size(size)
+            .background(Color(colour.argb), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+    )
 }
 
 @Composable
@@ -155,5 +162,6 @@ fun penName(colour: PenColour): String =
             PenColour.BLUE -> R.string.pen_blue
             PenColour.RED -> R.string.pen_red
             PenColour.GREEN -> R.string.pen_green
+            PenColour.GREY -> R.string.pen_grey
         },
     )

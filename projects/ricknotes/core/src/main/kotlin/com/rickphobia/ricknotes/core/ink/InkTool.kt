@@ -8,6 +8,7 @@ enum class PenColour(
     BLUE(0xFF1565C0.toInt()),
     RED(0xFFD32F2F.toInt()),
     GREEN(0xFF2E7D32.toInt()),
+    GREY(0xFF757575.toInt()),
 }
 
 /** What the pen draws with: one of the pens, or the highlighter. Saved into each Stroke it draws. */
@@ -91,6 +92,6 @@ data class FavouritePens(
     }
 
     companion object {
-        val DEFAULT = FavouritePens(listOf(PenColour.BLACK, PenColour.BLUE, PenColour.RED, PenColour.GREEN))
+        val DEFAULT = FavouritePens(PenColour.entries)
     }
 }

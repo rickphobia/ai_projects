@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.ink
 import com.rickphobia.ricknotes.core.ink.PenColour.BLACK
 import com.rickphobia.ricknotes.core.ink.PenColour.BLUE
 import com.rickphobia.ricknotes.core.ink.PenColour.GREEN
+import com.rickphobia.ricknotes.core.ink.PenColour.GREY
 import com.rickphobia.ricknotes.core.ink.PenColour.RED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -13,15 +14,15 @@ class InkToolTest {
     private val favourites = FavouritePens.DEFAULT
 
     @Test
-    fun `tapping the current pen cycles black blue red green and back`() {
+    fun `tapping the current pen cycles black blue red green grey and back`() {
         var tool: InkTool = InkTool.Pen(BLACK)
         val seen = mutableListOf<PenColour>()
-        repeat(4) {
+        repeat(5) {
             tool = tool.afterTappingPen((tool as InkTool.Pen).colour, favourites)
             seen.add((tool as InkTool.Pen).colour)
         }
 
-        assertEquals(listOf(BLUE, RED, GREEN, BLACK), seen)
+        assertEquals(listOf(BLUE, RED, GREEN, GREY, BLACK), seen)
     }
 
     @Test
@@ -76,7 +77,7 @@ class InkToolTest {
                 .movedEarlier(RED)
                 .with(BLUE)
 
-        assertEquals(listOf(RED, BLACK, GREEN, BLUE), edited.colours)
+        assertEquals(listOf(RED, BLACK, GREEN, GREY, BLUE), edited.colours)
         assertEquals(edited, edited.with(RED))
         assertEquals(edited, edited.movedEarlier(RED))
     }
