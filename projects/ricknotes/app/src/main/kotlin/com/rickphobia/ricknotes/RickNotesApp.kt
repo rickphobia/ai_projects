@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +15,7 @@ import com.rickphobia.ricknotes.core.revisionlog.Entry
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.core.studyfolder.RecentDocuments
+import com.rickphobia.ricknotes.core.studyfolder.UnnamedNotebook
 import com.rickphobia.ricknotes.core.studyfolder.renamedPath
 import com.rickphobia.ricknotes.diagnostics.PenTestScreen
 import com.rickphobia.ricknotes.files.PdfEntry
@@ -23,12 +23,8 @@ import com.rickphobia.ricknotes.home.CourseFolderActions
 import com.rickphobia.ricknotes.home.HomeLibrary
 import com.rickphobia.ricknotes.home.HomeNavigation
 import com.rickphobia.ricknotes.home.HomeScreen
-import com.rickphobia.ricknotes.home.LocalNewNotebook
-import com.rickphobia.ricknotes.home.TreeEditDialogs
 import com.rickphobia.ricknotes.home.TreeEditHooks
-import com.rickphobia.ricknotes.home.rememberTreeEditState
 import com.rickphobia.ricknotes.imports.IncomingShare
-import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.panes.PaneSources
@@ -60,6 +56,7 @@ class AppStorage<S>(
 ) where S : SettingsSource, S : SettingsStore {
     val layout = LayoutSetting(settings)
     val recentDocuments = RecentDocuments(settings)
+    val unnamedNotebook = UnnamedNotebook(settings)
 
     /** Opens [pdf] in a Tab, or selects its Tab, where it was last left. */
     fun open(pdf: PdfEntry) = layout.change { open(pdf.treePath, startPosition(readingPositions, pdf)) }
@@ -87,40 +84,6 @@ class AppStorage<S>(
         }
         RevisionLogSessions.followRename(File(studyFolder), from, to)
     }
-}
-
-/** What a tree edit in [studyFolder] needs beside the files. */
-private fun treeEditHooks(
-    studyFolder: String,
-    storage: AppStorage<*>,
-    courseFolders: CourseFoldersSetting<*>,
-) = TreeEditHooks(
-    stillSaving = { file -> InkSessions.isOpen(file.toFile()) || RevisionLogSessions.isSaving(file) },
-    followed = { from, to, documents ->
-        storage.renamed(studyFolder, from, to, documents)
-        courseFolders.renamed(from, to)
-    },
-)
-
-/** Share the Notebook dialogs across Panes. Read focus on tap, after the Pane has taken the touch. */
-@Composable
-private fun DocumentNotebooks(
-    folder: String,
-    storage: AppStorage<*>,
-    courses: CourseFoldersSetting<*>,
-    content: @Composable () -> Unit,
-) {
-    val hooks = treeEditHooks(folder, storage, courses)
-    val editing =
-        rememberTreeEditState(folder, hooks, { courses.folders }) {
-            storage.open(pdfAt(folder, it.path))
-        }
-    val newNotebook = {
-        val selected = storage.layout.layout.selectedTab
-        editing.newNotebook(focusedDocument = selected?.path)
-    }
-    CompositionLocalProvider(LocalNewNotebook provides newNotebook, content = content)
-    TreeEditDialogs(editing)
 }
 
 /** Where the home screen [route] leads, going there with [go]; a Document opens with [open]. */
@@ -289,8 +252,8 @@ fun <S> RickNotesApp(
                     val settings = { pdf: PdfEntry ->
                         documentSettings(pdf, current.studyFolder, favouritePens.pens, gestures, courseFolders.folders)
                     }
-                    val tree = TreeSource(recentDocuments::paths, courseFolders)
-                    DocumentNotebooks(current.studyFolder, storage, courseFolders) {
+                    DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
+                        val tree = TreeSource(recentDocuments::paths, courseFolders, editsRun)
                         DocumentRoute(current, storage, system.shortcuts, PaneSources(settings, tree)) { screen = it }
                     }
                 }
