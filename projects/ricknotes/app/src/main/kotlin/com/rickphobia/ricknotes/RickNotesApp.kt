@@ -46,7 +46,6 @@ import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
 import com.rickphobia.ricknotes.viewer.ReadingPositions
-import kotlinx.coroutines.launch
 import java.io.File
 
 /** Where the app keeps what it remembers: its settings, and where each Document was left. */
@@ -135,16 +134,12 @@ private fun RevisionLogRoute(
     go: (Screen) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val opener = remember(route) { EntryOpener(storage, route, scope, go) }
     RevisionLogScreen(
         courseFolder = File(route.studyFolder, route.courseFolder),
         onOpenDocument = { entry ->
             val pdf = entryDocument(entry, route.studyFolder)
-            if (pdf != null) {
-                scope.launch {
-                    openAtPage(storage, pdf, entry.source)
-                    go(Screen.Document(route.studyFolder, backTo = route))
-                }
-            }
+            if (pdf != null) opener.open(pdf, entry.source)
             pdf != null
         },
         onBack = { go(Screen.Home(route.studyFolder)) },

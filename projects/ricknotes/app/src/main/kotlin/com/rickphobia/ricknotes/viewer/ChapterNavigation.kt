@@ -125,7 +125,8 @@ private fun restoredPosition(
     document: OpenDocument,
     pageCount: Int,
 ): ReadingPosition {
-    val position = document.positions.load(document.path)?.fitTo(pageCount) ?: ReadingPosition(0, ZoomLimits.MIN)
+    val saved = document.positions.load(document.path) ?: ReadingPosition(0, ZoomLimits.MIN)
+    val position = saved.fitTo(pageCount, notebook = document.ink.notebook != null)
     AppLog.i("reopening ${File(document.path).name} at page ${position.pageIndex + 1}, zoom ${position.zoom}")
     return position
 }
