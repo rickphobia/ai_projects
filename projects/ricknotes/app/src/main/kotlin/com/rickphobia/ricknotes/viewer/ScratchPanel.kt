@@ -57,13 +57,15 @@ internal fun rememberScratchPanel(
     return remember(path, pane, receiver) {
         val views = SharedPreferencesScratchViews.open(context)
         val sender = QuestionSender.of(context, tab.pdf.treePath, receiver)
-        ScratchPanel(ScratchPanelState(path, pane, pads, SaveThread, views), pane, tab.scratchSends, sender)
+        val state = ScratchPanelState(path, pane, pads, SaveThread, views)
+        ScratchPanel(state, ReplyShelfState(path), pane, tab.scratchSends, sender)
     }
 }
 
 /** Selection and scroll positions belong to this Tab. The Questions and undo histories are shared. */
 internal class ScratchPanel(
     private val state: ScratchPanelState,
+    private val replies: ReplyShelfState,
     private val pane: Int,
     private val sends: ScratchSends,
     private val sender: QuestionSender,
@@ -161,10 +163,15 @@ internal class ScratchPanel(
         if (current.status.current.value == SaveStatus.FAILED) {
             Text(stringResource(R.string.not_saved), color = MaterialTheme.colorScheme.error)
         }
-        key(id) {
-            QuestionPage(current, id, state.scrolls, penMode) { step ->
-                ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                key(id) {
+                    QuestionPage(current, id, state.scrolls, penMode) { step ->
+                        ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
+                    }
+                }
             }
+            ReplyShelf(replies, current, id)
         }
     }
 }
