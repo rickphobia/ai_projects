@@ -30,6 +30,7 @@ import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.toolbar.ToolIcon
@@ -44,15 +45,19 @@ private val pads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
 /** By Pane, what sends the Question its scratch panel shows. A Pane showing no Question has none. */
 internal typealias ScratchSends = MutableMap<Int, (ScratchSend) -> Unit>
 
-/** The scratch panel of [tab], as it was left. */
+/** The scratch panel of [tab], as it was left. Its Sends also go straight to [receiver] when there is one. */
 @Composable
-internal fun rememberScratchPanel(tab: DocumentTab): ScratchPanel {
+internal fun rememberScratchPanel(
+    tab: DocumentTab,
+    receiver: ReceiverAddress?,
+): ScratchPanel {
     val path = tab.pdf.path
     val pane = tab.pane
     val context = LocalContext.current.applicationContext
-    return remember(path, pane) {
+    return remember(path, pane, receiver) {
         val views = SharedPreferencesScratchViews.open(context)
-        ScratchPanel(ScratchPanelState(path, pane, pads, SaveThread, views), pane, tab.scratchSends)
+        val sender = QuestionSender.of(context, tab.pdf.treePath, receiver)
+        ScratchPanel(ScratchPanelState(path, pane, pads, SaveThread, views), pane, tab.scratchSends, sender)
     }
 }
 
@@ -61,6 +66,7 @@ internal class ScratchPanel(
     private val state: ScratchPanelState,
     private val pane: Int,
     private val sends: ScratchSends,
+    private val sender: QuestionSender,
 ) {
     @Composable
     fun Button() {
@@ -111,9 +117,8 @@ internal class ScratchPanel(
     /** Lets the number keys send the Question showing. */
     @Composable
     private fun TakeNumberKeys(pad: ScratchPad) {
-        val context = LocalContext.current.applicationContext
         DisposableEffect(pad) {
-            val send = { choice: ScratchSend -> sendQuestion(context, pad, state.selected, choice) }
+            val send = { choice: ScratchSend -> sender.send(pad, state.selected, choice) }
             sends[pane] = send
             // Another Tab of this Pane may have taken the keys already.
             onDispose { sends.remove(pane, send) }
@@ -150,7 +155,7 @@ internal class ScratchPanel(
                 pad.redo(id)
                 current.revision++
             })
-            ScratchSendButtons(pad, id)
+            ScratchSendButtons(pad, id, sender)
             ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), state::fold)
         }
         if (current.status.current.value == SaveStatus.FAILED) {

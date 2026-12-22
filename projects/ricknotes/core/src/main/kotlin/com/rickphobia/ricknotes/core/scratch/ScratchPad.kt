@@ -47,11 +47,14 @@ class ScratchPad private constructor(
 
     fun question(id: Int): Question = open.getValue(id).question
 
-    /** Capture the Question at the tap. Completion runs on the save thread, never for a double tap. */
+    /**
+     * Capture the Question at the tap. Completion runs on the save thread, never for a double tap,
+     * and gets what was sent once its marker is on disk.
+     */
     fun send(
         id: Int,
         choice: ScratchSend,
-        complete: (Result<Unit>) -> Unit,
+        complete: (Result<SentQuestion>) -> Unit,
     ) = saves.send(question(id), choice, complete)
 
     /** Kept only in memory until its first stroke or send. */
@@ -189,7 +192,7 @@ private class ScratchSaves(
     fun send(
         question: Question,
         choice: ScratchSend,
-        complete: (Result<Unit>) -> Unit,
+        complete: (Result<SentQuestion>) -> Unit,
     ) {
         val now = clock.nowMs()
         synchronized(unsaved) {
@@ -206,9 +209,13 @@ private class ScratchSaves(
     @Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
     private fun publish(
         sent: Sent,
-        complete: (Result<Unit>) -> Unit,
+        complete: (Result<SentQuestion>) -> Unit,
     ) {
-        val result = runCatching { store.send(sent.question, sent.timestamp, sent.choice) }
+        val result =
+            runCatching {
+                store.send(sent.question, sent.timestamp, sent.choice)
+                SentQuestion(sent.question, sent.choice, sent.timestamp)
+            }
         if (result.isFailure) synchronized(unsaved) { sent.failed = true }
         try {
             complete(result)

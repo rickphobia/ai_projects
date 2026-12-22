@@ -98,8 +98,8 @@ private fun drawOutline(
     )
 }
 
-private fun Bitmap.toPng(): ByteArray =
+internal fun Bitmap.toPng(): ByteArray =
     ByteArrayOutputStream().use { out ->
-        check(compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)) { "a ${width}x$height Snip didn't encode as PNG" }
+        check(compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)) { "a ${width}x$height PNG failed to encode" }
         out.toByteArray()
     }

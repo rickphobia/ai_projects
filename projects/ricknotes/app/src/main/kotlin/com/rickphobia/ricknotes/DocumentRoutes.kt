@@ -3,27 +3,12 @@ package com.rickphobia.ricknotes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import com.rickphobia.ricknotes.core.ink.FavouritePens
-import com.rickphobia.ricknotes.core.studyfolder.CourseFolders
-import com.rickphobia.ricknotes.core.touch.FingerGestures
-import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.panes.PaneContext
 import com.rickphobia.ricknotes.panes.PaneNavigation
 import com.rickphobia.ricknotes.panes.PaneScreen
 import com.rickphobia.ricknotes.panes.PaneSources
-import com.rickphobia.ricknotes.revisionlog.CourseFolder
-import com.rickphobia.ricknotes.viewer.DocumentSettings
 import com.rickphobia.ricknotes.viewer.SharedImage
-
-/** What the Tab of [pdf] takes from the settings, with its Course folder found in [courses]. */
-internal fun documentSettings(
-    pdf: PdfEntry,
-    studyFolder: String,
-    pens: FavouritePens,
-    gestures: FingerGestures,
-    courses: CourseFolders,
-) = DocumentSettings(pens, gestures, CourseFolder.of(pdf, studyFolder, courses), studyFolder)
 
 /**
  * The Tabs of [route], Back going where it says and closing the last Tab going home. The selected
