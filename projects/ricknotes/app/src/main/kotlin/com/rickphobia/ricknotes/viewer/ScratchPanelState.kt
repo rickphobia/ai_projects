@@ -45,17 +45,18 @@ internal class QuestionScrolls {
 }
 
 /**
- * One Tab's scratch panel on the Document at [path]: open or folded, its Question and scrolls,
+ * The scratch panel of [pane]'s Tab on the Document at [path]: open or folded, its Question and scrolls,
  * restored from [views]. The pad itself is shared with the Document's other Tabs.
  */
 internal class ScratchPanelState(
     private val path: String,
+    private val pane: Int,
     private val pads: SharedSessions<OpenPad>,
     val clock: Clock,
     private val views: ScratchViews,
     private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.e(text, e) },
 ) {
-    private val left = views.load(path)
+    private val left = views.load(path, pane)
     var expanded by mutableStateOf(left?.open == true)
         private set
 
@@ -125,5 +126,5 @@ internal class ScratchPanelState(
 
     fun view() = ScratchView(expanded, selected, scrolls.watch(selected))
 
-    fun keepView() = views.save(path, view())
+    fun keepView() = views.save(path, pane, view())
 }

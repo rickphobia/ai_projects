@@ -38,20 +38,27 @@ class ScratchPanelStateTest {
             ) = Scheduled {}
         }
     private val pads = SharedSessions<OpenPad>({ it.pad }, { save -> save() })
-    private val kept = mutableMapOf<String, ScratchView>()
+    private val kept = mutableMapOf<Pair<String, Int>, ScratchView>()
     private val views =
         object : ScratchViews {
-            override fun load(documentPath: String) = kept[documentPath]?.let { ScratchView.decode(it.encode()) }
+            override fun load(
+                documentPath: String,
+                pane: Int,
+            ) = kept[documentPath to pane]?.let { ScratchView.decode(it.encode()) }
 
             override fun save(
                 documentPath: String,
+                pane: Int,
                 view: ScratchView,
             ) {
-                kept[documentPath] = view
+                kept[documentPath to pane] = view
             }
         }
 
-    private fun panel() = ScratchPanelState(pdf.path, pads, clock, views) { _, _ -> }
+    private fun panel(
+        path: String = pdf.path,
+        pane: Int = 0,
+    ) = ScratchPanelState(path, pane, pads, clock, views) { _, _ -> }
 
     /** Runs [use] while [panel] holds its pad, or once it has failed to, then lets the Tab go. */
     private fun whileHeld(
@@ -102,6 +109,29 @@ class ScratchPanelStateTest {
     }
 
     @Test
+    fun `after a rename nothing goes to the old pad`() {
+        val old = panel()
+        old.open()
+        whileHeld(old) { checkNotNull(old.held).pad.write(1, 10f) }
+        val renamed = File(temp.root, "Week 2.pdf")
+        val renamedFolder = File(temp.root, "Week 2.pdf.scratch")
+        assertTrue(pdf.renameTo(renamed) && folder.renameTo(renamedFolder))
+        // The old Tab's panel tries the old name: it holds no pad, so a tap has nothing to write to.
+        whileHeld(old) { assertTrue(old.failed) }
+        old.startQuestion()
+        assertNull(old.held)
+        val new = panel(renamed.path)
+        new.open()
+        whileHeld(new) {
+            val pad = checkNotNull(new.held).pad
+            pad.write(1, 20f)
+            assertEquals(2, pad.question(1).strokes.size)
+        }
+        assertFalse(folder.exists())
+        assertEquals(listOf("1.json"), renamedFolder.list()!!.filter { it.endsWith(".json") })
+    }
+
+    @Test
     fun `the panel comes back as it was left`() {
         val first = panel()
         first.open()
@@ -125,6 +155,27 @@ class ScratchPanelStateTest {
         val folded = panel()
         assertTrue(folded.wanted)
         assertFalse(folded.expanded)
+    }
+
+    @Test
+    fun `two Panes on one Document each come back as they were left`() {
+        val left = panel(pane = 0)
+        val right = panel(pane = 1)
+        left.open()
+        right.open()
+        whileHeld(left) {
+            checkNotNull(left.held).pad.write(1, 10f)
+            left.fold()
+            whileHeld(right) {
+                right.startQuestion()
+                checkNotNull(right.held).pad.write(2, 800f)
+                right.scrolls[2] = 200f
+            }
+        }
+        left.keepView()
+        right.keepView()
+        assertEquals(ScratchView(open = false, question = 1, scrollPt = 0f), panel(pane = 0).view())
+        assertEquals(ScratchView(open = true, question = 2, scrollPt = 200f), panel(pane = 1).view())
     }
 
     @Test

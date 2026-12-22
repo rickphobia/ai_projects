@@ -38,12 +38,15 @@ private const val VIEW_SAVE_DELAY_MS = 300L
 
 private val pads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
 
-/** The scratch panel of the Tab showing the Document at [path], as it was left. */
+/** The scratch panel of [pane]'s Tab showing the Document at [path], as it was left. */
 @Composable
-internal fun rememberScratchPanel(path: String): ScratchPanel {
+internal fun rememberScratchPanel(
+    path: String,
+    pane: Int,
+): ScratchPanel {
     val context = LocalContext.current.applicationContext
-    return remember(path) {
-        ScratchPanel(ScratchPanelState(path, pads, SaveThread, SharedPreferencesScratchViews.open(context)))
+    return remember(path, pane) {
+        ScratchPanel(ScratchPanelState(path, pane, pads, SaveThread, SharedPreferencesScratchViews.open(context)))
     }
 }
 

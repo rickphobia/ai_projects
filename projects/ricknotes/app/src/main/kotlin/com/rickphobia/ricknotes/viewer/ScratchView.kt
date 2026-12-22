@@ -23,12 +23,16 @@ data class ScratchView(
     }
 }
 
-/** Where each Document's [ScratchView] is kept, keyed by the PDF's path. None: never opened. */
+/** Where each Document's [ScratchView] in each Pane is kept, by the PDF's path. None: never opened there. */
 interface ScratchViews {
-    fun load(documentPath: String): ScratchView?
+    fun load(
+        documentPath: String,
+        pane: Int,
+    ): ScratchView?
 
     fun save(
         documentPath: String,
+        pane: Int,
         view: ScratchView,
     )
 }
