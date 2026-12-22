@@ -83,6 +83,7 @@ private class TouchLayerView(
 ) : FrameLayout(context) {
     val inProgress = InProgressStrokesView(context)
     var onTouch: (TouchLayerView, MotionEvent) -> Unit = { _, _ -> }
+    private val palmLift = PalmLift()
 
     init {
         addView(inProgress, LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -94,7 +95,7 @@ private class TouchLayerView(
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        onTouch(this, event)
+        onTouch(this, palmLift.read(event))
         return true
     }
 
