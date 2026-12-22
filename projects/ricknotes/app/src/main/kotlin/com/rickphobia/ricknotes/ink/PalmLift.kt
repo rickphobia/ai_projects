@@ -11,6 +11,8 @@ import android.view.MotionEvent
  * One per view; it reads every touch event the view gets.
  */
 internal class PalmLift {
+    // The tool that last touched alone. Compose compares the pen with it, so it cuts only a pen that wasn't first.
+    private var loneTool = MotionEvent.TOOL_TYPE_UNKNOWN
     private var penLeftAlone = false
     private var penUp: MotionEvent? = null
 
@@ -22,15 +24,17 @@ internal class PalmLift {
         return lifted?.takeIf { cut } ?: event
     }
 
-    /** Whether an event is a cancel straight after the last other touch lifted and left only the pen. */
+    /** Whether an event is a cancel straight after a touch that landed before the pen lifted and left it alone. */
     fun cutsPenShort(
         actionMasked: Int,
         actionIndex: Int,
         toolTypes: List<Int>,
     ): Boolean {
         val cut = penLeftAlone && actionMasked == MotionEvent.ACTION_CANCEL
+        toolTypes.singleOrNull()?.let { loneTool = it }
         penLeftAlone =
             actionMasked == MotionEvent.ACTION_POINTER_UP &&
+            loneTool != MotionEvent.TOOL_TYPE_STYLUS &&
             toolTypes.size == 2 &&
             toolTypes[1 - actionIndex] == MotionEvent.TOOL_TYPE_STYLUS
         return cut
