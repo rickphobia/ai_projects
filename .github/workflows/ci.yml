@@ -56,6 +56,10 @@ jobs:
               - ".agents/hooks.json"
               - "AGENTS.md"
               - "CLAUDE.md"
+              # The rule files merge-rule.test.sh reads (ci-workflow.test.sh checks they are all here).
+              - "README.md"
+              - "docs/**"
+              - ".agents/skills/**"
               # A PR that adds a project folder must bring its settings link (guard.test.sh checks it).
               - "projects/**"
             ricknotes:

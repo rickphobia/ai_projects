@@ -15,7 +15,7 @@ Experienced engineers all land on the same loop: **spec → plan → build in sm
 | 5 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
 | 6 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
 | 7 | Build in parallel | `scripts/next-tickets.sh <name>`: one background session per ticket that can start now | One PR per ticket |
-| 8 | Review and merge | The timer merges eligible ticket PRs. For the others, try the PR using its `▶ Try this version` link (see "Previews"), skim the diff, check its `Review:` line, then merge. GitHub only allows it once `ci-gate` is green | Tickets marked `done` on `main` |
+| 8 | Review and merge | The timer merges eligible ticket PRs. The lead session merges the others (see "Merging without you"). To try one, use its `▶ Try this version` link (see "Previews"). GitHub only allows a merge once `ci-gate` is green | Tickets marked `done` on `main` |
 | 9 | Deploy | On the home server: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
 | 10 | Repeat 7–9 | Tell your main session "merged": it **first** runs `scripts/stop-merged.sh <name>` (stops the finished sessions), then `scripts/next-tickets.sh <name>` again | — |
 
@@ -28,7 +28,7 @@ Bug: `/diagnosing-bugs`. It builds a failing check first, then fixes.
 - Only run tickets in parallel when all their blockers are `done` **and** their **Touches** don't overlap. Two sessions editing the same area is like two painters on the same wall.
 - Each parallel ticket gets its own fresh session, branch and PR. Two small tickets of the same kind can share one session to save its start-up cost.
 - **On the home server, each parallel session needs its own worktree.** Cloud sessions each get their own clone; local sessions share one checkout and would switch branches under each other. Start the extra ones from the repo root with `claude -w <project>-<NN>`: a worktree under `.claude/worktrees/`, on its own branch from `origin/main`, removed when you exit if it has nothing unsaved.
-- Each ticket's session watches its own PR until it is green and mergeable: it fixes merge conflicts (by merging `main` in) and failing CI by itself, so a PR only waits on you once it is green. A local session runs `gh pr checks --watch` (one command, not an event stream), tells you it is ready, and stops (reopen it with `claude --resume` to answer comments). A cloud session keeps watching until merge and answers review comments only for a big change; for a small one it completes the app checks and stops, and you resume it if CI fails. You review and merge PRs the timer leaves for you.
+- Each ticket's session watches its own PR until it is green and mergeable: it fixes merge conflicts (by merging `main` in) and failing CI by itself, so a PR is only ready once it is green. A local session runs `gh pr checks --watch` (one command, not an event stream), tells you it is ready, and stops (reopen it with `claude --resume` to answer comments). A cloud session keeps watching until merge and answers review comments only for a big change; for a small one it completes the app checks and stops, and you resume it if CI fails. The lead session merges PRs the timer leaves.
 - Merge one PR at a time; merging one can make the next conflict, and its session then fixes that.
 
 ## Starting tickets with `scripts/next-tickets.sh`
@@ -81,21 +81,28 @@ The two switches are independent. Run `scripts/after-merge.sh status` to see bot
 | Command after `scripts/after-merge.sh` | Effect |
 |---|---|
 | `off <project>` | Stop automatic starts, including after new merges. |
-| `automerge off <project>` | Leave merges to the owner and disable automatic conflict fixes. |
+| `automerge off <project>` | Stop the timer's merges and disable automatic conflict fixes. |
 | `on <project>` | Clear the start opt-out. Without a CI job, explicitly enable starts. |
 | `automerge on <project>` | Clear the merge opt-out. Without a CI job, explicitly enable merging. |
 
 Both `on` commands check that the project exists on `origin/main`. Projects without a matching job stay off unless explicitly enabled, including by an existing opt-in. To pause a project completely, use both `off` commands. To see the log, run `journalctl --user -u ai-projects-after-merge --since today`.
 
-**Merging without you.** Only the timer merges eligible tickets. The timer requires a branch named `<project>/<NN>-…`, a PR out of draft with no `needs-owner` label, a green `ci-gate`, no merge conflict and a fresh `app-tested` label. It merges the exact commit whose checks passed and sends "PR #N merged by itself" to your phone. Spec, docs and repo PRs always wait for you.
+**Merging without you.** Only the timer merges eligible tickets. The timer requires a branch named `<project>/<NN>-…`, a PR out of draft with no `needs-owner` label, a green `ci-gate`, no merge conflict and a fresh `app-tested` label. It merges the exact commit whose checks passed and sends "PR #N merged by itself" to your phone.
+
+The session that leads the work merges every other PR without asking you, never the one that built it.
+
+- Scripts, CI and anything else outside a project: `ci-gate` is green and a model from another company than the builder's agreed to the final commit.
+- Docs only: `ci-gate` is green and there is no conflict.
+- Rule files (`AGENTS.md`, `CLAUDE.md`, skills): you first said yes to the exact words.
+- Specs and tickets: you first said yes to what they say.
 
 The timer uses the creation time of GitHub’s earliest check suite for the head SHA as its push time. The current `app-tested` label needs a `labeled` event strictly after that time. Rerunning CI leaves the first timestamp unchanged. Missing or unreadable evidence blocks merging. The timer cannot see the app run itself.
 
 Known limit: the gate reads the earliest check suite GitHub made for the head SHA, so a SHA already pushed before (on another branch or in a closed PR) keeps that older push time.
 
-The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for you to review, including PRs with 100 or more files (`gh` lists at most 100).
+The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for the lead session to review, including PRs with 100 or more files (`gh` lists at most 100).
 
-One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, another project's, or a file it can't read waits for you, and the log says why.
+One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, another project's, or a file it can't read waits for the lead session, and the log says why.
 
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
@@ -103,7 +110,7 @@ Conflict sessions run only for projects with auto-merge on and use the same auth
 
 **App checks before ready.** `/implement` opens ticket PRs as drafts. The session runs every ticket check in the app on that commit and posts the evidence in the PR body. Android uses `/verify-ricknotes` on the emulator. Web uses Playwright against the built page. Only after every check passes and the evidence is posted does the session apply `app-tested` and mark the PR ready.
 
-Before pushing again, including a conflict fix, return to draft and remove the old label. Test the new head and apply the label again. Failed or pending checks keep the PR in draft. For a step the session cannot drive, it records `Needs owner: <step> — <why>`, completes the other checks and adds `needs-owner`. The owner handles the missing check and merge.
+Before pushing again, including a conflict fix, return to draft and remove the old label. Test the new head and apply the label again. Failed or pending checks keep the PR in draft. For a step the session cannot drive, it records `Needs owner: <step> — <why>`, completes the other checks and adds `needs-owner`. The owner does the missing step; then the lead session merges.
 
 **Hearing when a PR needs you.** Each pass runs `scripts/pr-alerts.sh`. Expect one notification of each kind per ticket PR head commit.
 
@@ -157,7 +164,7 @@ scripts/previews.sh uninstall
 
 You won't read every line of a 2,000-line PR, so automation carries most of the checking:
 
-- **`ci-gate`** is the one required check: the last job of `.github/workflows/ci.yml`, the one workflow that runs on pull requests and on `main`. Its first job finds which parts a PR changes, each changed part's jobs run (the repo's own scripts, and each project that isn't parked), and `ci-gate` needs all of them: it fails unless each one passed or was skipped, so a cancelled or failed job turns it red. A PR that changes only docs runs no project job and goes green in about a minute. Re-running a failed job by hand re-runs `ci-gate` with it. A PR runs its own copy of `ci.yml`, so a PR could weaken the gate; `scripts/tests/ci-workflow.test.sh` fails if `ci-gate` drops a job from `needs:` or stops failing on a failed one, and a change to `.github/` is a repo PR, which is never auto-merged, so the owner sees it.
+- **`ci-gate`** is the one required check: the last job of `.github/workflows/ci.yml`, the one workflow that runs on pull requests and on `main`. Its first job finds which parts a PR changes, each changed part's jobs run (the repo's own scripts, and each project that isn't parked), and `ci-gate` needs all of them: it fails unless each one passed or was skipped, so a cancelled or failed job turns it red. A PR that changes only docs runs no project job, only the repo's own checks, and goes green in about two minutes. Re-running a failed job by hand re-runs `ci-gate` with it. A PR runs its own copy of `ci.yml`, so a PR could weaken the gate; `scripts/tests/ci-workflow.test.sh` fails if `ci-gate` drops a job from `needs:` or stops failing on a failed one, and a change to `.github/` is a repo PR, which the timer never merges: a model from another company checks it first. This repo is public, so its checks run on GitHub's machines, never on the owner's own test machines.
 - **Same tools as CI.** CI runs shellcheck 0.9.0.6, so run it locally the same way: `uvx --from shellcheck-py==0.9.0.6 shellcheck <files>` (a newer shellcheck flags things CI doesn't, and the reverse).
 - **Fast checks before a push.** `.githooks/pre-push` runs the lint ratchet, and shellcheck on the changed scripts CI checks, on the commit being pushed. Turn it on once per clone: `git config core.hooksPath .githooks`. `git push --no-verify` skips it once.
 - **Ticket size.** `/to-tickets` aims for about 500 hand-written changed lines per ticket, so a PR can be skimmed.
@@ -200,7 +207,7 @@ Each step in a session re-reads everything the session has seen so far, so long 
 | `/grilling` | Same interview, without writing docs |
 | `/to-spec` | Turn the conversation into a spec file |
 | `/to-tickets` | Turn a spec into ticket files with blockers and parallel batches |
-| `/implement` | Build one ticket end to end, open a PR and keep it green until you merge |
+| `/implement` | Build one ticket end to end, open a PR and keep it green until it merges |
 | `/tdd` | Test-first loop (used by `/implement`) |
 | `/review-diff` | Review a diff against `AGENTS.md`, `docs/new-project.md` and the ticket |
 | `/pr` | Write a PR description with evidence and risk |
