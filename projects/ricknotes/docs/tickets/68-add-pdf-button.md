@@ -7,16 +7,16 @@ Not in this ticket: a button inside a Document, several files at once, anything 
 
 **Blocked by:** 67 (Course folders are two levels in)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-home, app-imports
 
 **Effort:** low
 
-- [ ] The folder question starts on the newest Recent Document's Course folder, else the top (tested)
-- [ ] A taken name becomes `(2)`; cancelling the file picker or the folder question copies nothing (tested where the state lives)
-- [ ] Turning the tablet, or Android killing the app while the file picker is open, neither loses the pick silently nor copies it twice
-- [ ] A picked file that can't be read, or isn't a PDF, shows the usual message and leaves nothing behind
-- [ ] On the emulator: a PDF picked from Downloads and put in a course opens there; added again it becomes `(2)`; cancelling at each step adds nothing
+- [x] The folder question starts on the newest Recent Document's Course folder, else the top (tested)
+- [x] A taken name becomes `(2)`; cancelling the file picker or the folder question copies nothing (tested where the state lives)
+- [x] Turning the tablet, or Android killing the app while the file picker is open, neither loses the pick silently nor copies it twice
+- [x] A picked file that can't be read, or isn't a PDF, shows the usual message and leaves nothing behind
+- [x] On the emulator: a PDF picked from Downloads and put in a course opens there; added again it becomes `(2)`; cancelling at each step adds nothing
 
 **Owner steps:** none: covered on the emulator.
