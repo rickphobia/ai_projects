@@ -40,4 +40,11 @@ class ReadingPositionTest {
     fun `a saved zoom outside the limits is brought inside them`() {
         assertEquals(ReadingPosition(3, ZoomLimits.MAX), ReadingPosition(3, zoom = 99f).fitTo(pageCount = 10))
     }
+
+    @Test
+    fun `a Document left at half size reopens there`() {
+        val saved = ReadingPosition(3, zoom = 0.5f).encode()
+
+        assertEquals(ReadingPosition(3, 0.5f), ReadingPosition.decode(saved)?.fitTo(pageCount = 10))
+    }
 }

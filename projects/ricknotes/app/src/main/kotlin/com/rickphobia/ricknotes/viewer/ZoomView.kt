@@ -2,18 +2,23 @@ package com.rickphobia.ricknotes.viewer
 
 /** How far a Document zooms. 1 is the page filling the screen's width. */
 object ZoomLimits {
-    const val MIN = 1f
+    /** Half the screen's width: more pages in view at once. */
+    const val MIN = 0.5f
+
+    /** Where a Document opens the first time. */
+    const val FILL_WIDTH = 1f
 
     // At 5x a slide's smallest labels (R₂ subscripts) are finger-sized on the 12.7" screen.
     const val MAX = 5f
 
-    fun clamp(zoom: Float): Float = if (zoom.isNaN()) MIN else zoom.coerceIn(MIN, MAX)
+    fun clamp(zoom: Float): Float = if (zoom.isNaN()) FILL_WIDTH else zoom.coerceIn(MIN, MAX)
 }
 
 /**
  * One step of a two-finger gesture, in screen pixels. [focusX] and [focusY] are the point between
  * the fingers, [offsetInFirstPage] is how far the top of the screen is below the top of the first
- * page showing, and [moveX]/[moveY] is how far the fingers moved together.
+ * page showing, and [moveX]/[moveY] is how far the fingers moved together. With [zoomLocked] the
+ * fingers only move the pages.
  */
 data class Pinch(
     val focusX: Float,
@@ -23,6 +28,7 @@ data class Pinch(
     val moveX: Float,
     val moveY: Float,
     val viewportWidth: Float,
+    val zoomLocked: Boolean = false,
 )
 
 /** A pinch's outcome: the new view, and how far to scroll the page list down. */
@@ -33,7 +39,8 @@ data class ZoomStep(
 
 /**
  * The zoom and sideways pan of an open Document. The page list is [zoom] times the screen's width
- * and [panX] pixels of it are scrolled off the left edge.
+ * and [panX] pixels of it are scrolled off the left edge. Below 1x the list is narrower than the
+ * screen and centred, so [panX] is minus the space to its left.
  */
 data class ZoomView(
     val zoom: Float,
@@ -41,7 +48,7 @@ data class ZoomView(
 ) {
     /** Zooms about the point between the fingers, so that point stays under them, and follows their move. */
     fun pinch(pinch: Pinch): ZoomStep {
-        val newZoom = ZoomLimits.clamp(zoom * pinch.zoomChange)
+        val newZoom = if (pinch.zoomLocked) zoom else ZoomLimits.clamp(zoom * pinch.zoomChange)
         val factor = newZoom / zoom
         // Everything below the first page's top grows by the same factor (the gaps between pages
         // don't, which is a few pixels of drift at most).
@@ -59,9 +66,15 @@ data class ZoomView(
         viewportWidth: Float,
     ): ZoomView = copy(panX = clampPan(panX - dx, zoom, viewportWidth))
 
+    /** This view with its pan made right for a screen [viewportWidth] wide: a new one, or one just resized. */
+    fun fitTo(viewportWidth: Float): ZoomView = panBy(0f, viewportWidth)
+
     private fun clampPan(
         pan: Float,
         zoom: Float,
         viewportWidth: Float,
-    ): Float = pan.coerceIn(0f, (viewportWidth * zoom - viewportWidth).coerceAtLeast(0f))
+    ): Float {
+        val hidden = viewportWidth * zoom - viewportWidth
+        return if (hidden < 0f) hidden / 2 else pan.coerceIn(0f, hidden)
+    }
 }

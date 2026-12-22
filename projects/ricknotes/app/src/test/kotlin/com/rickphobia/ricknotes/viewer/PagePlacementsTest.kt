@@ -3,9 +3,13 @@ package com.rickphobia.ricknotes.viewer
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
+import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
+import com.rickphobia.ricknotes.core.ink.pageAt
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PagePlacementsTest {
@@ -40,6 +44,36 @@ class PagePlacementsTest {
 
         assertEquals(listOf(PageId("inserted-1"), PageId.ofPdfPage(1)), placements.map { it.pageId })
         assertEquals(595f to 842f, placements[0].widthPt to placements[0].heightPt)
+    }
+
+    @Test
+    fun `a screen point at half size is the same page point as at full width, right up to each edge`() {
+        val page = documentPages(InkFile.pdfPages(2), sizes)
+        val screen = 1000f
+
+        fun placed(zoom: Float): PagePlacement {
+            val width = (screen * zoom).toInt() - 2 * 8
+            val view = ZoomView(zoom, panX = 0f).fitTo(screen)
+            val visible = listOf(VisiblePage(0, top = 8, height = width * 3 / 4))
+            return pagePlacements(visible, page, width, gapPx = 8, view).single()
+        }
+
+        val full = placed(1f)
+        val half = placed(0.5f)
+        assertEquals(258f, half.left)
+        assertEquals(742f, half.toScreen(PagePoint(720f, 0f)).x, 0.01f)
+        val edges = listOf(PagePoint(0f, 0f), PagePoint(720f, 0f), PagePoint(0f, 540f), PagePoint(720f, 540f))
+        val nearEdges = listOf(PagePoint(1f, 270f), PagePoint(719f, 270f), PagePoint(360f, 1f), PagePoint(360f, 539f))
+        for (point in edges + nearEdges) {
+            for (placement in listOf(full, half)) {
+                val back = placement.toPage(placement.toScreen(point))
+                assertEquals(point.x, back.x, 0.01f)
+                assertEquals(point.y, back.y, 0.01f)
+            }
+        }
+        // Grey on both sides belongs to no page.
+        assertNull(pageAt(listOf(half), ScreenPoint(250f, 100f)))
+        assertNull(pageAt(listOf(half), ScreenPoint(750f, 100f)))
     }
 
     @Test

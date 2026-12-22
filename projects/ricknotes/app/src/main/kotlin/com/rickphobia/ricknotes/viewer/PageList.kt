@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,12 +72,14 @@ internal data class OpenDocument(
     val chapters: ChapterNavigation,
     val ink: DocumentInk,
     val fingerGestures: FingerGestures,
-    val revisionLog: RevisionLogAdder,
     val openDropped: (File) -> Unit,
     val sharedImage: SharedImagePlacement?,
     val redInk: RedInk,
+    val zoomLocked: State<Boolean>,
     val penMode: () -> PenMode,
 ) {
+    val revisionLog: RevisionLogAdder get() = redInk.adder
+
     /** A PDF dropped onto a page is copied into this Document's folder. */
     val pdfDropTarget: PdfDropTarget
         get() = PdfDropTarget(checkNotNull(File(path).parentFile), openDropped)
@@ -104,7 +106,7 @@ internal fun PageColumn(
 
     val background = MaterialTheme.colorScheme.surfaceVariant
     val viewport = Modifier.fillMaxSize().background(background).clipToBounds()
-    BoxWithConstraints(modifier = viewport.mouseWheel(listState)) {
+    BoxWithConstraints(modifier = viewport.mouseWheel(listState, position::moved)) {
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val pageWidthPx = zoomedListWidth(screen, view.value) - gapPx * 2
@@ -112,13 +114,11 @@ internal fun PageColumn(
             PageLayout(checkNotNull(page.pdfIndex), number, page.size, screen.width - gapPx * 2, sharpMargin(screen))
         }
         val current by remember(screen) {
-            derivedStateOf {
-                currentPage(visiblePages(listState.layoutInfo), screen.height) ?: listState.firstVisibleItemIndex
-            }
+            derivedStateOf { position.currentPage(pagesState.value, screen.height) }
         }
         LaunchedEffect(listState, screen, gapPx) {
             // Opening the Scratch pad can halve the viewport while the pan is still in old pixels.
-            view.value = view.value.panBy(0f, screen.width.toFloat())
+            view.value = view.value.fitTo(screen.width.toFloat())
             snapshotFlow { listState.layoutInfo to view.value }.collectLatest { (info, stillView) ->
                 delay(SETTLE_MS)
                 settled = settle(info, stillView, screen, gapPx)
@@ -149,28 +149,29 @@ internal fun PageColumn(
                 }
             }
         }
-        val listView = PageListView(view, listState, screen, gapPx) { pagesState.value }
+        val listView = PageListView(position, screen, gapPx) { pagesState.value }
         PictureDropArea(document, listView::placements)
         TouchLayer(document, listView)
         LassoMenu(ink, listView::placements, lassoActions(ink, document.revisionLog))
         RevisionLogNoteBar(document.revisionLog, Modifier.align(Alignment.BottomCenter).padding(16.dp))
-        PageControls(document, pages, current, listState, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        PageControls(document, pages, current, position, Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 }
 
 /** What the touch layer needs to find pages on screen and move them. */
 private class PageListView(
-    val zoom: MutableState<ZoomView>,
-    val listState: LazyListState,
+    val position: ChapterPosition,
     val screen: ViewportSize,
     val gapPx: Int,
     val pages: () -> List<DocumentPage>,
 ) {
+    private val zoom = position.view
+
     /** Where each page on screen is right now. */
     fun placements(): List<PagePlacement> {
         val view = zoom.value
         val pageWidth = zoomedListWidth(screen, view) - gapPx * 2
-        return pagePlacements(visiblePages(listState.layoutInfo), pages(), pageWidth, gapPx, view)
+        return pagePlacements(visiblePages(position.list.layoutInfo), pages(), pageWidth, gapPx, view)
     }
 
     /** Scrolls to [mark] with it a little way down the screen, and pans sideways to its middle. */
@@ -181,7 +182,7 @@ private class PageListView(
         val pixelsPerPoint = (zoomedListWidth(screen, zoom.value) - gapPx * 2) / page.size.widthPt.toFloat()
         val area = withMargin(mark.box, page.size)
         val top = (area.top * pixelsPerPoint - screen.height / SCREEN_ABOVE_RED_MARK_SHARE).coerceAtLeast(0f)
-        listState.scrollToItem(index, top.roundToInt())
+        position.goTo(index, mark.pageId, top.roundToInt())
         // Read again after the scroll, so a pinch during it isn't undone.
         val view = zoom.value
         val middle = gapPx + (area.left + area.right) / 2 * pixelsPerPoint
@@ -201,8 +202,8 @@ private fun TouchLayer(
     val scope = rememberCoroutineScope()
     val flingBehavior = ScrollableDefaults.flingBehavior()
     val navigation =
-        remember(list.listState, list.screen, scope, flingBehavior) {
-            PageNavigation(list.zoom, list.listState, list.screen, scope, flingBehavior)
+        remember(list.position, list.screen, scope, flingBehavior, document.zoomLocked) {
+            PageNavigation(list.position, list.screen, scope, flingBehavior, document.zoomLocked)
         }
     JumpToRedMark(document.redInk, list::scrollTo)
     InkLayer(
@@ -251,7 +252,14 @@ private fun Modifier.zoomedLayout(
         val contentWidth = zoomedListWidth(screen, view.value)
         val placeable = measurable.measure(Constraints.fixed(contentWidth, constraints.maxHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {
-            placeable.place(-view.value.panX.roundToInt(), 0)
+            // A view new to this screen is centred from its first frame.
+            placeable.place(
+                -view.value
+                    .fitTo(screen.width.toFloat())
+                    .panX
+                    .roundToInt(),
+                0,
+            )
         }
     }
 
@@ -280,7 +288,3 @@ private fun settle(
         }
     return SettledView(pageWidth, parts)
 }
-
-// Item offsets count from the end of the list's top padding; the screen's top is viewportStartOffset.
-private fun visiblePages(info: LazyListLayoutInfo): List<VisiblePage> =
-    info.visibleItemsInfo.map { VisiblePage(it.index, it.offset - info.viewportStartOffset, it.size) }

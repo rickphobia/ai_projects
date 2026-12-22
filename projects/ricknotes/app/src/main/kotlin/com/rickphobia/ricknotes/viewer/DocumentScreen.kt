@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import com.rickphobia.ricknotes.toolbar.PenToolbar
 import com.rickphobia.ricknotes.toolbar.SplitButton
 import com.rickphobia.ricknotes.toolbar.TreeButton
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
+import com.rickphobia.ricknotes.toolbar.ZoomLockButton
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
@@ -109,10 +111,11 @@ internal fun DocumentScreen(
     val pdf = tab.pdf
     val scratch = rememberScratchPanel(tab)
     BackHandler(enabled = shown, onBack = navigation.onBack)
-    val favouritePens = settings.favouritePens
     // Each Document opens with the first Favourite pen.
-    val tool = remember(pdf.path) { mutableStateOf<InkTool>(InkTool.Pen(favouritePens.colours.first())) }
+    val tool = remember(pdf.path) { mutableStateOf<InkTool>(InkTool.Pen(settings.favouritePens.colours.first())) }
     val kind = remember(pdf.path) { mutableStateOf(PenKind.INK) }
+    // Saveable so turning the tablet keeps it; it goes when the Tab closes.
+    val zoomLocked = rememberSaveable(pdf.path) { mutableStateOf(false) }
     val pages = remember(pdf.path) { PdfPages(File(pdf.path)) }
     val shared =
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
@@ -129,7 +132,8 @@ internal fun DocumentScreen(
             (opening as? Opening.Ready)?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
             if (opening is Opening.Ready) scratch.Button()
-            PenToolbar(tool, kind, favouritePens)
+            PenToolbar(tool, kind, settings.favouritePens)
+            ZoomLockButton(zoomLocked)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk) }
         }
         when (val current = opening) {
@@ -159,10 +163,10 @@ internal fun DocumentScreen(
                         tab.chapters,
                         current.ink,
                         settings.fingerGestures,
-                        checkNotNull(redInk).adder,
                         openDropped = { copy -> navigation.openPdf(PdfEntry(copy.path, pdf.folder, copy.name)) },
                         sharedImage = shared?.placement,
                         redInk = checkNotNull(redInk),
+                        zoomLocked = zoomLocked,
                     ) { kind.value.mode(tool.value) },
                 )
             }

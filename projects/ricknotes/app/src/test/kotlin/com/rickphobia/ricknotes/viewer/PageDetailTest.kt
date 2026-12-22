@@ -75,6 +75,15 @@ class PageDetailTest {
     }
 
     @Test
+    fun `a page at half size, centred, shows whole and needs no sharp part`() {
+        val placed = PlacedPage(top = 8, left = 8, width = 484, height = 363)
+        val visible = placed.visiblePart(panX = -250, screen)
+
+        assertEquals(PixelRect(0, 0, 484, 363), visible)
+        assertEquals(DetailPlan.Drop, planDetail(null, visible, PageScale(484, 363, baseWidth = 984), margin = 100))
+    }
+
+    @Test
     fun `a page scrolled off the screen drops its sharp part`() {
         val current = SharpPart(PixelRect(0, 0, 1000, 800), pageWidth = zoomedPage.width)
 

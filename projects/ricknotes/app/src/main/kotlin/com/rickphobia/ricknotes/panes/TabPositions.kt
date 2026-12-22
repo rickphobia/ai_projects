@@ -16,7 +16,7 @@ internal fun startPosition(
     positions: ReadingPositions,
     pdf: PdfEntry,
 ): TabPosition {
-    val position = positions.load(pdf.path) ?: ReadingPosition(0, ZoomLimits.MIN)
+    val position = positions.load(pdf.path) ?: ReadingPosition(0, ZoomLimits.FILL_WIDTH)
     return TabPosition(position.pageIndex, position.zoom)
 }
 
