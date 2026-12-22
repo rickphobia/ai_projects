@@ -263,7 +263,8 @@ The study chat answers a Question by writing files into the Document's scratch p
 **What shows:** `core`'s `scratch/Replies` lists the folder, and `viewer/ReplyShelf` shows it below the Question, newest last. While the panel is open and the app on screen it lists again every 2 seconds, since nothing reliably tells an app what a sync app wrote.
 A Reply whose Question isn't in the pad goes in the **Loose replies** row. A blank new Question can take the number of one that is gone: the Reply stays loose until that page is written on or sent.
 
-**Pictures:** a listing reads only the size of a new picture, so each row has its full height from the start. Only those in view are decoded (`viewer/ReplyPictures`), at most 1,600 pixels wide. The text shows instead when a picture is missing, broken, half-synced or too big, and a short message when there is no text either. Too big means over 100 million pixels, over 16 million once made narrower, or over 20 times as tall as wide.
+**Pictures:** a listing reads only the size of a new picture, so each row has its full height from the start. Only those in view are decoded (`viewer/ReplyItem`), at most 1,600 pixels wide.
+The text shows instead when a picture is missing, broken, half-synced or too big, and a short message when there is no text either. Too big means over 100 million pixels, over 16 million once made narrower, or over 20 times as tall as wide.
 A file the sync goes on writing changes size or time, so it is read again by itself. Text shows as written, without Markdown formatting, up to 20,000 characters.
 
 **What the rest of the app does with `replies/`:**
