@@ -143,10 +143,7 @@ install_from_tag() {
 
 # Print the tagged script directory, falling back to installed copies with a warning.
 scripts_dir() {
-  if [[ -n ${AFTER_MERGE_SCRIPTS:-} ]]; then
-    echo "$AFTER_MERGE_SCRIPTS"
-    return
-  fi
+  if [[ -n ${AFTER_MERGE_SCRIPTS:-} ]]; then echo "$AFTER_MERGE_SCRIPTS"; return; fi
   local why file
   if ! why=$(install_from_tag); then
     for file in "${pass_scripts[@]}"; do
@@ -166,6 +163,8 @@ cmd_run() {
   cd "$repo"
   local dir failed=0 project
   dir="$(scripts_dir)"
+  # First, so a stale timer is reported even if it can't get through the rest of the pass.
+  "$source_dir/stale-timer.sh" "$repo" "$state" "$tag" "$dir" || { echo "stale-timer.sh failed"; failed=1; }
   load_projects "$dir"
   if ((${#merging[@]} > 0)); then
     "$dir/auto-merge.sh" "${merging[@]}" || { echo "auto-merge.sh failed"; failed=1; }
@@ -236,7 +235,7 @@ cmd_install() {
   load_projects "$dir" install
   print_projects
   mkdir -p "$state" "$units"
-  [[ $source_dir == "$state" ]] || install -m 755 "$source_dir/"{after-merge.sh,ci-jobs.py} "$state/"
+  [[ $source_dir == "$state" ]] || install -m 755 "$source_dir/"{after-merge.sh,ci-jobs.py,stale-timer.sh} "$state/"
   # The timer runs without a login shell, so it gets this shell's PATH (claude, gh, jq).
   cat >"$units/$timer.service" <<EOF
 [Unit]
@@ -276,7 +275,7 @@ cmd_uninstall() {
   rm -f "$units/$timer.service" "$units/$timer.timer"
   ctl daemon-reload
   rm -rf "$state/scripts"
-  rm -f "$state/"{after-merge.sh,ci-jobs.py,scripts-commit,lock} "$projects_file" "$automerge_file"
+  rm -f "$state/"{after-merge.sh,ci-jobs.py,stale-timer.sh,stale-timer-warned,stale-timer-alerted,scripts-commit,lock} "$projects_file" "$automerge_file"
   if [[ ${1:-} == --purge ]]; then rm -f "$projects_file.off" "$automerge_file.off"; fi
   echo "Uninstalled: the timer is off. Run stop-merged.sh and next-tickets.sh by hand again."
 }

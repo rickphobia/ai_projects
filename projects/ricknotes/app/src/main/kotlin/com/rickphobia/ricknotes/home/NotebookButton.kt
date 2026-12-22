@@ -9,9 +9,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.studyfolder.TreeNode
+import com.rickphobia.ricknotes.logging.AppLog
 
-/** Both Panes share one action and one set of dialogs, even when a new Tab opens. */
-internal val LocalNewNotebook = staticCompositionLocalOf<() -> Unit> { error("No Document screen") }
+/**
+ * Both Panes share one action and one set of dialogs, even when a new Tab opens. Outside the
+ * Document screen there is no Focused Pane to take a course from, so it only logs.
+ */
+internal val LocalNewNotebook =
+    staticCompositionLocalOf<() -> Unit> { { AppLog.w("+ Notebook used outside the Document screen") } }
 
 @Composable
 internal fun NotebookButton(onClick: () -> Unit) {

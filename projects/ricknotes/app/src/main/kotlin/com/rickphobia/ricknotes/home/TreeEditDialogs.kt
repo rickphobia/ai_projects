@@ -169,16 +169,8 @@ private fun NameDialog(
     onName: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val base =
-        if (initial.endsWith(
-                PDF_EXTENSION,
-                ignoreCase = true,
-            )
-        ) {
-            initial.length - PDF_EXTENSION.length
-        } else {
-            initial.length
-        }
+    val extension = if (initial.endsWith(PDF_EXTENSION, ignoreCase = true)) PDF_EXTENSION.length else 0
+    val base = initial.length - extension
     var typed by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, base))) }
     val focus = remember { FocusRequester() }
     val usable = typed.text.isNotBlank()
@@ -287,6 +279,7 @@ internal fun FolderPickerDialog(
                 }
             }
         },
+        // Moving to where it already is would only be refused.
         confirmButton = {
             TextButton(onClick = { onPick(folder.path) }, enabled = folder.path != from) {
                 Text(stringResource(if (moving == null) R.string.pick_folder_button else R.string.move_here))

@@ -61,6 +61,8 @@ These entries describe the file before the split above; the sections they name n
 
 ### Working on a project
 
+- **2026-12-22: a pre-push hook runs the fast checks.** Was no local hook. Why: on 20 Dec PR #393 failed `ci-gate` on Markdown lines over 400 characters, which the lint ratchet finds in a second (plan task AI-60). It checks the pushed commit, not the working folder, and only changed scripts, because shellcheck on all of them takes about 17 seconds.
+
 - **2026-12-13: each project's settings file is a link, and the guard hook runs in project sessions.** Was "each project keeps a copy of the root one. The root one also runs `.claude/hooks/guard.sh`, which only a session started at the root gets." Why: the copies lacked the root's hook block, so a session started in a project folder had no guard; a plain link didn't fix it, because the hook path was taken from the session's folder. Each project now links both `.claude/settings.json` and `.claude/hooks` to the root ones, and `guard.sh` finds the repo root physically from its own location (plan task AI-15).
 
 - **2026-11-01: sessions start at the repo root.** Was "Start Claude Code **inside the project folder**" (`cd ai_projects/projects/my-project && claude`), saying it loads the project's own `CLAUDE.md` and `.mcp.json`. Why: the owner starts local sessions at the root, as `CLAUDE.md`, `docs/workflow.md` step 1 and `scripts/next-tickets.sh` already did; no project has its own `CLAUDE.md` or `.mcp.json` (checked 1 Nov 2026).
@@ -107,6 +109,8 @@ These entries describe the file before the split above; the sections they name n
   A conflict fix could "run the project's lint, type checks, tests and build, commit and push." Now every push needs fresh app checks. A step the session cannot drive goes to the owner with `needs-owner`.
 
 - **2026-12-22: a ticket PR that lowers its own lint limits can merge by itself.** Was "Every changed path … must be inside `projects/<project>/`", with no exception. Why: after RickNotes ticket 62 shortened a long file, the lint ratchet needed `scripts/lint-baseline.json` lowered, and that outside path made the PR wait for the owner (plan task AI-62).
+
+- **2026-12-22: the timer says when its own installed copy is stale.** Was only "When either changes, run `scripts/after-merge.sh install`". Why: the tag rule reached `main` on 13 Dec but nobody reinstalled the timer, so for a week each pass still copied scripts from `main`, and on 20 Dec one failed on a script it didn't know to copy (plan task AI-61).
 
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
 
