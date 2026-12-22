@@ -2,12 +2,10 @@ package com.rickphobia.ricknotes.adapters.receiver
 
 import com.rickphobia.ricknotes.core.scratch.SendPost
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URL
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -30,13 +28,11 @@ internal class HttpSendPost(
         body: ByteArray,
     ): Int {
         val connection = url.openConnection() as HttpURLConnection
-        val answer = threads.submit<Int> { connection.exchange(body) }
+        val answer = threads.submit<Result<Int>> { runCatching { connection.exchange(body) } }
         try {
-            return answer.get(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            return answer.get(timeoutMs.toLong(), TimeUnit.MILLISECONDS).getOrThrow()
         } catch (e: TimeoutException) {
             throw SocketTimeoutException("no answer in $timeoutMs ms").apply { initCause(e) }
-        } catch (e: ExecutionException) {
-            throw e.cause as? IOException ?: IOException(e.cause)
         } finally {
             // Also ends a request that ran out of time, so it can't arrive after the student was told.
             connection.disconnect()

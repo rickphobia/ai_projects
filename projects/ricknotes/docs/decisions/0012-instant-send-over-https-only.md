@@ -18,5 +18,6 @@ so an emulator can use a stand-in receiver.
 
 **Trade-offs:** the receiver needs a real certificate, so a bare IP address on the home network won't do. The app can
 now reach the network, so a future change could send more than this. From Android 17 an app built for it needs one more
-permission (`ACCESS_LOCAL_NETWORK`) to reach a computer on the same local network. The tablet has Android 16. Until the
-app asks for it, a Send blocked that way goes by the sync.
+permission (`ACCESS_LOCAL_NETWORK`) to reach a computer on the same local network, though not over a VPN (Android's
+docs, checked 22 Dec 2026). The tablet has Android 16. Until the app asks for it, a Send blocked that way goes by the
+sync.

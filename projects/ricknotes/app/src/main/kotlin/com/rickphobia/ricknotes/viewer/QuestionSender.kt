@@ -70,6 +70,7 @@ internal class QuestionSender(
                 receiver?.let {
                     InstantRoute(it, InstantSend(HttpSendPost(sendThreads), AppLog::i), sendThreads, ::questionPicture)
                 }
+
             @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
             val text = { id: Int, args: Array<Any> -> context.getString(id, *args) }
             return QuestionSender(document, route, text, SendToasts(context)::show)
