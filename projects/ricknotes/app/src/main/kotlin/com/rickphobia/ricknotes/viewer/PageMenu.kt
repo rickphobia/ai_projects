@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -30,7 +29,6 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.ink.DocumentInk
-import kotlinx.coroutines.launch
 
 /** The name of [this] background, as the page menu and New Notebook show it. */
 @StringRes
@@ -44,18 +42,18 @@ internal fun PageBackground.label(): Int =
 
 /**
  * The page menu and the page indicator, for the page on screen, [current]. A new Inserted page is
- * scrolled to once it is laid out; a read-only Document has no page menu. On a Notebook's last
+ * scrolled to once it is laid out; a read-only Document has no page menu. On a Chapter's last
  * page, Add page adds one with the Notebook's background.
  */
 @Composable
 internal fun PageControls(
-    ink: DocumentInk,
+    document: OpenDocument,
     pages: List<DocumentPage>,
     current: Int,
     listState: LazyListState,
     modifier: Modifier,
 ) {
-    val scope = rememberCoroutineScope()
+    val ink = document.ink
     var scrollTo by remember { mutableStateOf<PageId?>(null) }
     LaunchedEffect(scrollTo, pages) {
         val index = pages.indexOfFirst { it.id == scrollTo }
@@ -66,15 +64,19 @@ internal fun PageControls(
     }
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ink.notebook != null && !ink.readOnly && current == pages.lastIndex) {
-            AddPageButton(onClick = { ink.addNotebookPage()?.let { scrollTo = it.id } })
+            AddPageButton(onClick = { scrollTo = ink.addNotebookPage(pages.first().id).id })
         }
         pages.getOrNull(current)?.takeIf { !ink.readOnly }?.let { page ->
-            PageMenu(page, number = current + 1, ink, onInserted = { scrollTo = it })
+            PageMenu(page, current + 1, ink, ink.notebook != null && pages.size == 1, onInserted = { scrollTo = it })
         }
         PageNavigator(
             pageIndex = current,
             pageCount = pages.size,
-            onJump = { index -> scope.launch { listState.scrollToItem(index) } },
+            documentCount = if (ink.chapters.size > 1) ink.pages.size else pages.size,
+            onJump = { index ->
+                val page = if (ink.chapters.size > 1) ink.pages[index].id else pages[index].id
+                document.chapters.jumpTo(page)
+            },
         )
     }
 }
@@ -89,12 +91,12 @@ private fun PageMenu(
     page: DocumentPage,
     number: Int,
     ink: DocumentInk,
+    onlyPage: Boolean,
     onInserted: (PageId) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<PageId?>(null) }
-    Box(modifier = modifier) {
+    Box {
         PageMenuButton(onClick = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(
@@ -117,11 +119,20 @@ private fun PageMenu(
                     text = { Text(stringResource(R.string.remove_page, number)) },
                     onClick = {
                         open = false
-                        if (ink.hasInk(page.id)) confirming = page.id else ink.removePage(page.id)
+                        if (onlyPage || ink.hasInk(page.id)) confirming = page.id else ink.removePage(page.id)
                     },
                 )
             }
         }
+    }
+    if (onlyPage && confirming != null) {
+        val dismiss = { confirming = null }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            text = { Text(stringResource(R.string.chapter_needs_page)) },
+            confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.ok)) } },
+        )
+        return
     }
     confirming?.let { id ->
         ConfirmRemovePage(

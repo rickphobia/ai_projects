@@ -1,5 +1,7 @@
 package com.rickphobia.ricknotes.core.studyfolder
 
+import com.rickphobia.ricknotes.core.scratch.ScratchStore
+import com.rickphobia.ricknotes.core.session.ConflictCopyNames
 import com.rickphobia.ricknotes.core.session.InkFileStore
 import com.rickphobia.ricknotes.core.session.PictureAssets
 import com.rickphobia.ricknotes.core.session.VersionStore
@@ -9,7 +11,7 @@ import java.nio.file.Path
 
 /**
  * The moves that carry the companions of the Document [pdf] to go with it to [target]: its Ink
- * file, its `.assets` folder and its Versions, whichever it has. Another Document's files, and
+ * file, its assets, scratch pad and Versions, whichever it has. Another Document's files, and
  * anything in `.versions` not named like one of this Document's Versions, stay where they are.
  */
 internal fun companionMoves(
@@ -20,20 +22,23 @@ internal fun companionMoves(
     val ink = store.inkFile
     val targetInk = InkFileStore(target).inkFile
     val assets = PictureAssets(pdf).folder
+    val pad = ScratchStore(pdf).folder
+    refuseIf(exists(pad) && !Files.isDirectory(pad, LinkOption.NOFOLLOW_LINKS)) { "Invalid scratch folder" }
     return listOfNotNull(
+        FileMove(pad, ScratchStore(target).folder).takeIf { exists(pad) },
         FileMove(ink, targetInk).takeIf { exists(ink) },
         FileMove(assets, PictureAssets(target).folder).takeIf { exists(assets) },
     ) + conflictCopyMoves(store, InkFileStore(target)) + versionMoves(ink, targetInk)
 }
 
-// A Conflict copy keeps what the sync app added to the Ink file's name, so it is still found as one.
+// A Conflict copy is renamed in its own form for the new Ink file's name, so it is still found as one.
 private fun conflictCopyMoves(
     store: InkFileStore,
     target: InkFileStore,
 ): List<FileMove> =
     store.conflictCopies().map { copy ->
-        val added = copy.fileName.toString().removePrefix(store.copyStem)
-        FileMove(copy, target.inkFile.resolveSibling(target.copyStem + added))
+        val renamed = checkNotNull(ConflictCopyNames.renamed(copy.fileName.toString(), store.fileName, target.fileName))
+        FileMove(copy, target.inkFile.resolveSibling(renamed))
     }
 
 private fun versionMoves(

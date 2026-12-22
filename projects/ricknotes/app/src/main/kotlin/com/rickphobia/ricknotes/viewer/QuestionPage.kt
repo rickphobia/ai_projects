@@ -1,0 +1,299 @@
+package com.rickphobia.ricknotes.viewer
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.withMatrix
+import androidx.core.graphics.withTranslation
+import androidx.ink.authoring.InProgressStrokeId
+import androidx.ink.authoring.InProgressStrokesFinishedListener
+import androidx.ink.authoring.InProgressStrokesView
+import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.Paper
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.ink.StrokePoint
+import com.rickphobia.ricknotes.core.ink.Tool
+import com.rickphobia.ricknotes.core.session.strokesTouched
+import com.rickphobia.ricknotes.core.touch.FingerGestures
+import com.rickphobia.ricknotes.core.touch.PointerKind
+import com.rickphobia.ricknotes.core.touch.TouchAction
+import com.rickphobia.ricknotes.core.touch.TouchEvent
+import com.rickphobia.ricknotes.core.touch.TouchInterpreter
+import com.rickphobia.ricknotes.core.touch.TouchThresholds
+import com.rickphobia.ricknotes.ink.PenMode
+import com.rickphobia.ricknotes.ink.inkBrush
+import com.rickphobia.ricknotes.ink.toMesh
+import com.rickphobia.ricknotes.ink.toTouchEvents
+import java.util.UUID
+import kotlin.math.abs
+import androidx.ink.strokes.Stroke as InkStroke
+
+private const val MM_PER_INCH = 25.4f
+private const val SWIPE_MM = 12f
+private val PAGE = PageId.ofPdfPage(0)
+
+@Composable
+internal fun QuestionPage(
+    current: OpenPad,
+    number: Int,
+    offsets: MutableMap<Int, Float>,
+    penMode: () -> PenMode,
+    switch: (Int) -> Unit,
+) {
+    val lasso = remember(current, number) { QuestionLasso(current, number) }
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { QuestionView(it, current, number, offsets, lasso) },
+            update = { view ->
+                view.mode = penMode
+                view.switch = switch
+                current.revision.let { view.refresh() }
+            },
+        )
+        lasso.Menu()
+    }
+}
+
+// Keep the view viewport-sized even for very tall Questions. All distances except finger
+// travel are in PDF points, so rotating or opening a second Pane keeps the same place.
+@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+private class QuestionView(
+    context: Context,
+    private val current: OpenPad,
+    private val number: Int,
+    private val offsets: MutableMap<Int, Float>,
+    private val lasso: QuestionLasso,
+) : FrameLayout(context) {
+    lateinit var mode: () -> PenMode
+    lateinit var switch: (Int) -> Unit
+    private val pad = current.pad
+    private val pixelsPerMm = resources.displayMetrics.xdpi / MM_PER_INCH
+    private val touch = TouchInterpreter(FingerGestures(), TouchThresholds(), pixelsPerMm)
+    private val wet = InProgressStrokesView(context)
+    private val renderer = CanvasStrokeRenderer.create()
+    private val pageToView = Matrix()
+    private val meshes = mutableMapOf<StrokeId, InkStroke?>()
+    private var strokes = emptyList<Stroke>()
+    private val scale get() = width.toFloat() / Paper.WIDTH_PT
+    private var offsetPt: Float
+        get() = offsets[number] ?: 0f
+        set(value) {
+            val limit = (pad.question(number).heightPt - height / scale).coerceAtLeast(0f)
+            offsets[number] = value.coerceIn(0f, limit)
+            lasso.scrolledTo(offsetPt)
+            invalidate()
+        }
+    private var origin: TouchEvent? = null
+    private var active: PenMode = PenMode.Lasso
+    private val points = mutableListOf<StrokePoint>()
+    private val erased = mutableSetOf<StrokeId>()
+    private var last: PagePoint? = null
+
+    init {
+        setBackgroundColor(Color.WHITE)
+        val wheelFactor = ViewConfiguration.get(context).scaledVerticalScrollFactor
+        setOnGenericMotionListener { _, event ->
+            if (event.action != MotionEvent.ACTION_SCROLL) return@setOnGenericMotionListener false
+            offsetPt -= event.getAxisValue(MotionEvent.AXIS_VSCROLL) * wheelFactor / scale
+            true
+        }
+        addView(wet)
+        wet.eagerInit()
+        wet.addFinishedStrokesListener(
+            object : InProgressStrokesFinishedListener {
+                override fun onStrokesFinished(strokes: Map<InProgressStrokeId, InkStroke>) {
+                    wet.removeFinishedStrokes(strokes.keys)
+                }
+            },
+        )
+    }
+
+    fun refresh() {
+        lasso.refresh(mode() == PenMode.Lasso)
+        lasso.scrolledTo(offsetPt)
+        // Moving (including undo and redo) replaces a stroke but keeps its ID.
+        val previous = strokes.associateBy { it.id }
+        strokes = pad.question(number).strokes.sortedBy { it.tool != Tool.HIGHLIGHTER }
+        meshes.keys.retainAll(strokes.mapTo(mutableSetOf()) { it.id })
+        for (stroke in strokes) {
+            if (previous[stroke.id] !== stroke) meshes[stroke.id] = stroke.toMesh()
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        pageToView.setScale(scale, scale)
+        pageToView.preTranslate(0f, -offsetPt)
+        canvas.withMatrix(pageToView) {
+            val selected = lasso.selection
+            for (stroke in strokes) {
+                val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: continue
+                if (selected != null && stroke.id in selected.ids) {
+                    canvas.withTranslation(selected.drag.dx, selected.drag.dy) {
+                        renderer.draw(canvas, mesh, pageToView)
+                    }
+                } else {
+                    renderer.draw(canvas, mesh, pageToView)
+                }
+            }
+            lasso.draw(canvas)
+        }
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent) = true
+
+    override fun dispatchHoverEvent(event: MotionEvent) = onTouchEvent(event)
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        for (pointer in event.toTouchEvents()) {
+            // A resting finger may shift while writing and lift after the pen lockout expires.
+            if (pointer.kind == PointerKind.PEN) origin = null
+            when (val action = touch.handle(pointer)) {
+                is TouchAction.StartStroke -> {
+                    begin(event, pointer.pointerId)
+                    sample(event, pointer.pointerId)
+                }
+
+                is TouchAction.ExtendStroke -> {
+                    if (active is PenMode.Draw) wet.addToStroke(event, pointer.pointerId)
+                    sample(event, pointer.pointerId)
+                }
+
+                is TouchAction.EndStroke -> {
+                    finish(event, pointer.pointerId)
+                }
+
+                is TouchAction.CancelStroke -> {
+                    lasso.cancel()
+                    wet.cancelUnfinishedStrokes()
+                    resetPen()
+                }
+
+                else -> {
+                    navigate(action, pointer)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun begin(
+        event: MotionEvent,
+        pointer: Int,
+    ) {
+        requestUnbufferedDispatch(event)
+        active = mode()
+        val tool = (active as? PenMode.Draw)?.tool ?: return
+        val transform =
+            Matrix().apply {
+                setScale(1 / scale, 1 / scale)
+                postTranslate(0f, offsetPt)
+            }
+        wet.startStroke(event, pointer, inkBrush(tool.tool, tool.colourArgb, tool.widthPt), transform)
+    }
+
+    private fun navigate(
+        action: TouchAction,
+        pointer: TouchEvent,
+    ) {
+        if (action == TouchAction.ScrollStart) origin = pointer
+        val start = origin ?: return
+        // A second finger or a rejected palm cannot finish or cancel the first finger's swipe.
+        if (pointer.pointerId != start.pointerId) return
+        // Count travel right through lift, including a fast swipe's last unbatched sample.
+        val dx = pointer.x - start.x
+        val dy = pointer.y - start.y
+        when (action) {
+            is TouchAction.Scroll -> {
+                if (abs(dy) > abs(dx)) offsetPt -= action.dy / scale
+            }
+
+            TouchAction.ScrollEnd -> {
+                origin = null
+                if (abs(dx) > maxOf(abs(dy), pixelsPerMm * SWIPE_MM)) switch(if (dx < 0) 1 else -1)
+            }
+
+            is TouchAction.Pinch, is TouchAction.Reject -> {
+                origin = null
+            }
+
+            else -> {}
+        }
+    }
+
+    private fun sample(
+        event: MotionEvent,
+        pointer: Int,
+    ) {
+        val index = event.findPointerIndex(pointer)
+        val point = PagePoint(event.getX(index) / scale, offsetPt + event.getY(index) / scale)
+        if (active == PenMode.Lasso) {
+            if (last == null) lasso.down(point)
+            last = point
+            lasso.sample(point)
+            invalidate()
+        } else if (active == PenMode.Erase) {
+            erased += strokesTouched(strokes, PAGE, last ?: point, point).map { it.id }
+            last = point
+            invalidate()
+        } else if (active is PenMode.Draw) {
+            if (pad.reach(number, point.y)) current.revision++
+            for (i in 0 until event.historySize) {
+                points +=
+                    StrokePoint(
+                        event.getHistoricalX(index, i) / scale,
+                        offsetPt + event.getHistoricalY(index, i) / scale,
+                        event.getHistoricalPressure(index, i).coerceIn(0f, 1f),
+                        event.getHistoricalEventTime(i) - event.downTime,
+                    )
+            }
+            val pressure = event.getPressure(index).coerceIn(0f, 1f)
+            points += StrokePoint(point.x, point.y, pressure, event.eventTime - event.downTime)
+        }
+    }
+
+    // Commit at pen-up so folding immediately can't lose a stroke waiting for Jetpack Ink's handoff.
+    private fun finish(
+        event: MotionEvent,
+        pointer: Int,
+    ) {
+        sample(event, pointer)
+        val tool = (active as? PenMode.Draw)?.tool
+        if (tool != null) {
+            wet.finishStroke(event, pointer)
+            val id = StrokeId(UUID.randomUUID().toString())
+            val now = current.clock.nowMs()
+            val stroke = Stroke(id, PAGE, tool.tool, tool.colourArgb, tool.widthPt, now, points.toList())
+            pad.add(number, stroke)
+        } else if (active == PenMode.Lasso) {
+            lasso.finish()
+        } else if (erased.isNotEmpty()) {
+            pad.erase(number, erased)
+        }
+        current.revision++
+        resetPen()
+    }
+
+    private fun resetPen() {
+        erased.clear()
+        points.clear()
+        last = null
+        invalidate()
+    }
+}

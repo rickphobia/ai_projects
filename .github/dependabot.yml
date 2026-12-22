@@ -1,0 +1,22 @@
+# Weekly update pull requests: one for RickNotes' Gradle dependencies, one for the workflows'
+# actions. Only RickNotes is kept; the parked projects get no updates.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /projects/ricknotes
+    schedule:
+      interval: weekly
+    groups:
+      ricknotes-gradle:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ricknotes:"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "repo:"

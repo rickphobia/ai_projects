@@ -1,0 +1,238 @@
+package com.rickphobia.ricknotes.core.scratch
+
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.Paper
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.inkfile.InkFile
+import com.rickphobia.ricknotes.core.session.AutoSave
+import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.InkContent
+import com.rickphobia.ricknotes.core.session.InkHistory
+import com.rickphobia.ricknotes.core.session.InkSaveFailed
+import com.rickphobia.ricknotes.core.session.PageOffset
+import com.rickphobia.ricknotes.core.session.SaveListener
+import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.core.session.SavingSession
+import com.rickphobia.ricknotes.core.session.Scheduled
+import java.nio.file.Path
+import kotlin.math.ceil
+
+/**
+ * One open pad per Document. Only the UI edits histories. The save thread gets immutable
+ * Questions so a slow write never blocks the pen or includes half of the next change.
+ */
+class ScratchPad private constructor(
+    store: ScratchStore,
+    private val saves: ScratchSaves,
+) : ScratchSavingSession by saves {
+    private inner class OpenQuestion(
+        var question: Question,
+    ) {
+        val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
+
+        fun edit(
+            height: Float = question.heightPt,
+            change: (InkHistory) -> Boolean,
+        ): Boolean {
+            if (!change(history)) return false
+            question = Question(question.id, height, history.strokes)
+            saves.changed(question)
+            return true
+        }
+    }
+
+    private val open = store.questions().associateTo(sortedMapOf()) { it.id to OpenQuestion(it) }
+    val ids: List<Int> get() = open.keys.toList()
+
+    fun question(id: Int): Question = open.getValue(id).question
+
+    /** Capture the Question at the tap. Completion runs on the save thread. */
+    fun send(
+        id: Int,
+        choice: ScratchSend,
+        complete: (Result<Unit>) -> Unit,
+    ) = saves.send(question(id), choice, complete)
+
+    fun newQuestion(): Int {
+        val id = (open.keys.lastOrNull() ?: 0) + 1
+        val question = Question(id, START_HEIGHT_PT, emptyList())
+        open[id] = OpenQuestion(question)
+        saves.changed(question)
+        return id
+    }
+
+    fun add(
+        id: Int,
+        stroke: Stroke,
+    ) {
+        require(stroke.pageId == PageId.ofPdfPage(0))
+        val height = grownHeight(question(id).heightPt, stroke.points.maxOf { it.y })
+        open.getValue(id).edit(height) { it.add(stroke) }
+    }
+
+    fun erase(
+        id: Int,
+        strokeIds: Set<StrokeId>,
+    ) = open.getValue(id).edit { it.erase(strokeIds) }
+
+    fun move(
+        id: Int,
+        strokeIds: Set<StrokeId>,
+        offset: PageOffset,
+    ) = open.getValue(id).edit { it.move(strokeIds, offset) }
+
+    fun undo(id: Int) = open.getValue(id).edit { it.undo() }
+
+    fun redo(id: Int) = open.getValue(id).edit { it.redo() }
+
+    fun historyState(id: Int): QuestionHistoryState {
+        val history = open.getValue(id).history
+        return QuestionHistoryState(history.canUndo, history.canRedo)
+    }
+
+    // Growing isn't an undo step. A finished stroke can also carry samples past the last move.
+    fun reach(
+        id: Int,
+        yPt: Float,
+    ): Boolean {
+        val current = question(id).heightPt
+        val height = grownHeight(current, yPt)
+        return height > current && open.getValue(id).edit(height) { true }
+    }
+
+    companion object {
+        const val START_HEIGHT_PT = Paper.HEIGHT_PT.toFloat()
+        const val GROW_BY_PT = START_HEIGHT_PT / 2
+        const val SAVE_DELAY_MS = AutoSave.SAVE_DELAY_MS
+        const val RETRY_DELAY_MS = AutoSave.RETRY_DELAY_MS
+        private const val GROW_WITHIN_PT = 150f
+
+        fun grownHeight(
+            heightPt: Float,
+            yPt: Float,
+        ): Float {
+            require(yPt.isFinite()) { "pen position $yPt" }
+            val extra = (yPt + GROW_WITHIN_PT - heightPt).coerceAtLeast(0f)
+            return heightPt + ceil(extra / GROW_BY_PT) * GROW_BY_PT
+        }
+
+        /** Reads the pad beside [pdf]. Call off the main thread. */
+        fun open(
+            pdf: Path,
+            clock: Clock,
+            listener: SaveListener = object : SaveListener {},
+        ): ScratchPad {
+            val store = ScratchStore(pdf)
+            return ScratchPad(store, ScratchSaves(store, clock, listener))
+        }
+    }
+}
+
+data class QuestionHistoryState(
+    val canUndo: Boolean,
+    val canRedo: Boolean,
+)
+
+interface ScratchSavingSession : SavingSession {
+    /** Release the Document now if clean, otherwise on the save thread after a successful write. */
+    fun whenSaved(close: () -> Unit)
+}
+
+private class ScratchSaves(
+    private val store: ScratchStore,
+    private val clock: Clock,
+    private val listener: SaveListener,
+) : ScratchSavingSession {
+    private val unsaved = mutableMapOf<Int, Question>()
+    private val sends = mutableListOf<() -> Unit>()
+    private val waiting = mutableListOf<() -> Unit>()
+    private var pending: Scheduled? = null
+
+    @Volatile
+    override var status = SaveStatus.SAVED
+        private set(value) {
+            if (field != value) {
+                field = value
+                listener.statusChanged(value)
+            }
+        }
+
+    fun changed(question: Question) =
+        synchronized(unsaved) {
+            unsaved[question.id] = question
+            if (status != SaveStatus.FAILED) status = SaveStatus.PENDING
+            schedule(ScratchPad.SAVE_DELAY_MS)
+        }
+
+    fun send(
+        question: Question,
+        choice: ScratchSend,
+        complete: (Result<Unit>) -> Unit,
+    ) {
+        val timestamp = clock.nowMs()
+        synchronized(unsaved) {
+            sends.add { complete(runCatching { store.send(question, timestamp, choice) }) }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
+    @Synchronized
+    private fun sendNow() {
+        val outgoing = synchronized(unsaved) { takeSends() }
+        outgoing.forEach { it() }
+    }
+
+    private fun takeSends() = sends.toList().also { sends.clear() }
+
+    private fun schedule(delay: Long) {
+        pending?.cancel()
+        pending = clock.schedule(delay, ::saveNow)
+    }
+
+    override fun whenSaved(close: () -> Unit) {
+        synchronized(unsaved) {
+            if (unsaved.isNotEmpty()) {
+                waiting.add(close)
+                return
+            }
+        }
+        close()
+    }
+
+    // Serialize writers. Remove only the exact snapshot saved, preserving edits made during IO.
+    @Synchronized
+    @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
+    override fun saveNow() {
+        // Even a previously queued fold save must publish tap-time snapshots before newer ink.
+        // Take both lists together and retry only edits, never sends.
+        val (outgoing, batch) =
+            synchronized(unsaved) {
+                pending?.cancel()
+                takeSends() to unsaved.values.toList()
+            }
+        outgoing.forEach { it() }
+        for (question in batch) {
+            try {
+                store.save(question, clock.nowMs())
+                synchronized(unsaved) {
+                    if (unsaved[question.id] === question) unsaved.remove(question.id)
+                }
+            } catch (e: Throwable) {
+                listener.saveFailed(InkSaveFailed("${store.folder.fileName}/${question.id}.json", e))
+            }
+        }
+        val ready =
+            synchronized(unsaved) {
+                if (unsaved.isNotEmpty()) {
+                    val failed = batch.any { unsaved[it.id] === it }
+                    if (failed) schedule(ScratchPad.RETRY_DELAY_MS)
+                    status = if (failed) SaveStatus.FAILED else SaveStatus.PENDING
+                    return
+                }
+                status = SaveStatus.SAVED
+                waiting.toList().also { waiting.clear() }
+            }
+        ready.forEach { it() }
+    }
+}

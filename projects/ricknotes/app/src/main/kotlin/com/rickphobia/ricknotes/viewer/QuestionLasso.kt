@@ -1,0 +1,180 @@
+package com.rickphobia.ricknotes.viewer
+
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.Path
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.Paper
+import com.rickphobia.ricknotes.core.session.PageOffset
+import com.rickphobia.ricknotes.core.session.boundsOf
+import com.rickphobia.ricknotes.core.session.strokesInLoop
+import com.rickphobia.ricknotes.ink.LassoSelection
+import com.rickphobia.ricknotes.ink.ScreenBox
+import com.rickphobia.ricknotes.ink.ScreenSize
+import com.rickphobia.ricknotes.ink.lassoMenuSpot
+import com.rickphobia.ricknotes.logging.AppLog
+import kotlin.math.roundToInt
+
+private const val DASH_PT = 5f
+private val PAGE = PageId.ofPdfPage(0)
+
+/** A selection belongs to this view. Only completed edits go to the shared Question. */
+internal class QuestionLasso(
+    private val current: OpenPad,
+    private val number: Int,
+) {
+    private val pad = current.pad
+    private var snapshot = pad.question(number)
+    private val loop = mutableListOf<PagePoint>()
+    private val path = Path()
+    private val line =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            pathEffect = DashPathEffect(floatArrayOf(DASH_PT, DASH_PT), 0f)
+        }
+    private var anchor: PagePoint? = null
+    private var placing by mutableStateOf(false)
+    private var scroll by mutableFloatStateOf(0f)
+    var selection by mutableStateOf<LassoSelection?>(null)
+        private set
+
+    fun refresh(enabled: Boolean) {
+        // Undo, redo or another Pane may have changed the selected strokes.
+        val latest = pad.question(number)
+        if (!enabled || latest !== snapshot) {
+            cancel()
+            selection = null
+            snapshot = latest
+        }
+    }
+
+    fun scrolledTo(offset: Float) {
+        scroll = offset
+    }
+
+    fun cancel() {
+        loop.clear()
+        path.rewind()
+        anchor = null
+        placing = false
+        selection = selection?.copy(drag = PageOffset(0f, 0f))
+    }
+
+    fun down(point: PagePoint) {
+        val selected = selection
+        anchor =
+            when {
+                selected == null -> null
+                placing -> selected.bounds.run { PagePoint((left + right) / 2, (top + bottom) / 2) }
+                selected.grabbedAt(PAGE, point) -> point
+                else -> null
+            }
+        placing = false
+        if (anchor == null) {
+            selection = null
+            path.moveTo(point.x, point.y)
+        }
+    }
+
+    fun sample(point: PagePoint) {
+        val from = anchor
+        if (from == null) {
+            loop.add(point)
+            path.lineTo(point.x, point.y)
+        } else {
+            val selected = selection ?: return
+            val offset = PageOffset(point.x - from.x, point.y - from.y)
+            val drag = selected.bounds.keepOnPage(offset, Paper.WIDTH_PT.toFloat(), snapshot.heightPt)
+            selection = selected.copy(drag = drag)
+        }
+    }
+
+    fun finish() {
+        if (anchor == null) {
+            val inside = strokesInLoop(snapshot.strokes, PAGE, loop)
+            selection = boundsOf(inside)?.let { LassoSelection(PAGE, inside.map { it.id }.toSet(), it, it) }
+            AppLog.d("Q$number Lasso selected ${inside.size} strokes")
+        } else {
+            val selected = checkNotNull(selection)
+            if (pad.move(number, selected.ids, selected.drag)) {
+                snapshot = pad.question(number)
+                selection = selected.copy(bounds = selected.shown)
+                AppLog.d("Q$number Lasso moved ${selected.ids.size} strokes by ${selected.drag}")
+            }
+        }
+        cancel()
+    }
+
+    fun draw(canvas: Canvas) {
+        line.color = android.graphics.Color.BLUE
+        canvas.drawPath(path, line)
+        selection?.box?.let { canvas.drawRect(it.left, it.top, it.right, it.bottom, line) }
+    }
+
+    private fun delete() {
+        val selected = selection ?: return
+        if (pad.erase(number, selected.ids)) {
+            AppLog.d("Q$number Lasso deleted ${selected.ids.size} strokes")
+            current.revision++
+        }
+        cancel()
+        selection = null
+    }
+
+    @Composable
+    fun Menu() {
+        if (selection == null) return
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            tonalElevation = 3.dp,
+            shadowElevation = 3.dp,
+            modifier =
+                Modifier.layout { measurable, constraints ->
+                    val menu = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(constraints.maxWidth, constraints.maxHeight) placeMenu@{
+                        val box = selection?.box ?: return@placeMenu
+                        val scale = constraints.maxWidth.toFloat() / Paper.WIDTH_PT
+                        val screenBox =
+                            ScreenBox(
+                                box.left * scale,
+                                (box.top - scroll) * scale,
+                                box.right * scale,
+                                (box.bottom - scroll) * scale,
+                            )
+                        val spot =
+                            lassoMenuSpot(
+                                screenBox,
+                                ScreenSize(menu.width.toFloat(), menu.height.toFloat()),
+                                ScreenSize(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()),
+                                12.dp.toPx(),
+                            )
+                        menu.place(spot.x.roundToInt(), spot.y.roundToInt())
+                    }
+                },
+        ) {
+            Row {
+                FilterChip(placing, { placing = !placing }, { Text(stringResource(R.string.scratch_move)) })
+                TextButton(onClick = ::delete) { Text(stringResource(R.string.delete_selection)) }
+            }
+        }
+    }
+}

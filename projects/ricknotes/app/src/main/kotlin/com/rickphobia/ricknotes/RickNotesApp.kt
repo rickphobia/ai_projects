@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.core.layout.renamed
@@ -14,6 +15,7 @@ import com.rickphobia.ricknotes.core.revisionlog.Entry
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.core.studyfolder.RecentDocuments
+import com.rickphobia.ricknotes.core.studyfolder.UnnamedNotebook
 import com.rickphobia.ricknotes.core.studyfolder.renamedPath
 import com.rickphobia.ricknotes.diagnostics.PenTestScreen
 import com.rickphobia.ricknotes.files.PdfEntry
@@ -23,7 +25,6 @@ import com.rickphobia.ricknotes.home.HomeNavigation
 import com.rickphobia.ricknotes.home.HomeScreen
 import com.rickphobia.ricknotes.home.TreeEditHooks
 import com.rickphobia.ricknotes.imports.IncomingShare
-import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.panes.PaneSources
@@ -45,6 +46,7 @@ import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
 import com.rickphobia.ricknotes.viewer.ReadingPositions
+import kotlinx.coroutines.launch
 import java.io.File
 
 /** Where the app keeps what it remembers: its settings, and where each Document was left. */
@@ -54,14 +56,15 @@ class AppStorage<S>(
 ) where S : SettingsSource, S : SettingsStore {
     val layout = LayoutSetting(settings)
     val recentDocuments = RecentDocuments(settings)
+    val unnamedNotebook = UnnamedNotebook(settings)
 
     /** Opens [pdf] in a Tab, or selects its Tab, where it was last left. */
     fun open(pdf: PdfEntry) = layout.change { open(pdf.treePath, startPosition(readingPositions, pdf)) }
 
     /**
      * The Document or folder at tree path [from] in [studyFolder] was renamed or moved to [to] in
-     * the app: its Tabs, Recent Documents and the reading positions of the [documents] it carried
-     * follow it.
+     * the app: its Tabs, Recent Documents, the reading positions of the [documents] it carried and
+     * the Revision log Entries from them follow it.
      */
     fun renamed(
         studyFolder: String,
@@ -74,23 +77,14 @@ class AppStorage<S>(
         for (document in documents) {
             val moved = renamedPath(document, from, to)
             val position = readingPositions.load(pdfAt(studyFolder, document).path)
-            if (moved != null && position != null) readingPositions.save(pdfAt(studyFolder, moved).path, position)
+            if (moved != null && position != null) {
+                readingPositions.save(pdfAt(studyFolder, moved).path, position)
+                readingPositions.delete(pdfAt(studyFolder, document).path)
+            }
         }
+        RevisionLogSessions.followRename(File(studyFolder), from, to)
     }
 }
-
-/** What a tree edit in [studyFolder] needs beside the files. */
-private fun treeEditHooks(
-    studyFolder: String,
-    storage: AppStorage<*>,
-    courseFolders: CourseFoldersSetting<*>,
-) = TreeEditHooks(
-    stillSaving = { pdf -> InkSessions.isOpen(pdf.toFile()) },
-    followed = { from, to, documents ->
-        storage.renamed(studyFolder, from, to, documents)
-        courseFolders.renamed(from, to)
-    },
-)
 
 /** Where the home screen [route] leads, going there with [go]; a Document opens with [open]. */
 private fun homeNavigation(
@@ -115,7 +109,7 @@ private fun homeLibrary(
     edits: TreeEditHooks,
 ): HomeLibrary {
     // Walks the Study folder; the home screen calls it off the main thread.
-    val dueCount = { RevisionLogSessions.dueCourses(File(studyFolder)).sumOf { it.entries.size } }
+    val dueCount = { RevisionLogSessions.countDue(File(studyFolder)) }
     return HomeLibrary(recentPaths, courseFolders, dueCount, edits)
 }
 
@@ -140,13 +134,16 @@ private fun RevisionLogRoute(
     storage: AppStorage<*>,
     go: (Screen) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     RevisionLogScreen(
         courseFolder = File(route.studyFolder, route.courseFolder),
         onOpenDocument = { entry ->
             val pdf = entryDocument(entry, route.studyFolder)
             if (pdf != null) {
-                openAtPage(storage, pdf, entry.source.pageNumber)
-                go(Screen.Document(route.studyFolder, backTo = route))
+                scope.launch {
+                    openAtPage(storage, pdf, entry.source)
+                    go(Screen.Document(route.studyFolder, backTo = route))
+                }
             }
             pdf != null
         },
@@ -159,13 +156,10 @@ private fun entryDocument(
     entry: Entry,
     studyFolder: String,
 ): PdfEntry? {
-    val path = entry.source.documentPath
-    val file = File(studyFolder, path)
-    if (!file.isFile) {
-        AppLog.w("Open in Document: ${file.name} not found")
-        return null
-    }
-    return PdfEntry(file.path, path.substringBeforeLast('/', ""), file.name)
+    val pdf = pdfAt(studyFolder, entry.source.documentPath)
+    if (File(pdf.path).isFile) return pdf
+    AppLog.w("Open in Document: ${pdf.name} not found")
+    return null
 }
 
 /** The Settings screen of [route], editing [favouritePens] and [fingerGestures] in place. */
@@ -254,14 +248,14 @@ fun <S> RickNotesApp(
                 }
 
                 is Screen.Document -> {
-                    val pens = favouritePens.pens
                     val gestures = fingerGestures.gestures
-                    val courses = courseFolders.folders
                     val settings = { pdf: PdfEntry ->
-                        documentSettings(pdf, current.studyFolder, pens, gestures, courses)
+                        documentSettings(pdf, current.studyFolder, favouritePens.pens, gestures, courseFolders.folders)
                     }
-                    val tree = TreeSource(recentDocuments::paths, courseFolders)
-                    DocumentRoute(current, storage, system.shortcuts, PaneSources(settings, tree)) { screen = it }
+                    DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
+                        val tree = TreeSource(recentDocuments::paths, courseFolders, editsRun)
+                        DocumentRoute(current, storage, system.shortcuts, PaneSources(settings, tree)) { screen = it }
+                    }
                 }
             }
         }

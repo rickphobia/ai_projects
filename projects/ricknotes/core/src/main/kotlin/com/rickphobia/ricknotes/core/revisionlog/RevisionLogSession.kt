@@ -4,13 +4,17 @@ import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.FolderListing
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.core.session.SavingSession
+import com.rickphobia.ricknotes.core.session.SeenFile
+import com.rickphobia.ricknotes.core.session.scanOr
 import com.rickphobia.ricknotes.core.session.writeSafely
+import com.rickphobia.ricknotes.core.studyfolder.renamedPath
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.time.Instant
 import java.time.LocalDate
@@ -23,20 +27,25 @@ import java.util.UUID
  * Snips per Entry. The log is saved like an Ink file, through an [AutoSave]: safely,
  * [SAVE_DELAY_MS] after the last change or at once on [saveNow], with a Version on open and at
  * most every [VERSION_INTERVAL_MS] while changing (decision 0007). It may be called from any
- * thread; the app keeps one per Course folder.
+ * thread; the app keeps one per Course folder while a screen uses it, so the log is read again
+ * after the sync app had a chance to bring down a newer one. A save that finds the log changed on
+ * disk since it was read keeps that file as a Conflict copy and writes this session's log.
+ *
+ * It is the one seam for every change to a log, so its operations stay together even past
+ * detekt's function count.
  */
+@Suppress("TooManyFunctions")
 class RevisionLogSession private constructor(
     private val folder: Path,
     private val clock: Clock,
     private val zone: ZoneId,
     listener: SaveListener,
     loaded: Loaded,
-) {
+) : SavingSession {
     /** Why the log couldn't be read, when it couldn't: it is then open read-only and never written. */
     val damaged: RevisionLogDamaged? = loaded.damaged
 
-    /** The sync app's Conflict copies of the log, by file name. Only warned about, never merged. */
-    val conflictCopies: List<String> = loaded.conflictCopies
+    private val conflictCopiesOnOpen = loaded.conflictCopies
 
     val readOnly: Boolean = damaged != null
 
@@ -47,9 +56,9 @@ class RevisionLogSession private constructor(
     private val saving =
         AutoSave(
             folder.resolve(LOG_FILE),
+            loaded.seen,
             clock,
             listener,
-            readOnly,
             snapshot = { RevisionLog(all.toList(), deletedRedStrokes) },
         ) { RevisionLogCodec.encode(it).toByteArray(Charsets.UTF_8) }
     private val lock = saving.lock
@@ -61,7 +70,13 @@ class RevisionLogSession private constructor(
     val deletedRedStrokes: Map<String, Set<StrokeId>>
         get() = synchronized(lock) { deleted.mapValues { it.value.toSet() } }
 
-    val status: SaveStatus get() = saving.status
+    /**
+     * The Conflict copies of the log, by file name: the sync app's found on open, then any a save
+     * kept because the log changed on disk. Only warned about, never merged.
+     */
+    val conflictCopies: List<String> get() = conflictCopiesOnOpen + saving.conflictCopiesKept
+
+    override val status: SaveStatus get() = saving.status
 
     /**
      * Adds an Entry of [kind] from [source], first due [ReviewSchedule.FIRST_GAP_DAYS] days from today. Its
@@ -183,6 +198,32 @@ class RevisionLogSession private constructor(
         }
     }
 
+    /**
+     * The Document or folder at tree path [from] was renamed or moved to [to]: its Entries, and the
+     * red stroke IDs of its deleted ones, follow it. Saved like any change. Returns how many
+     * Entries changed.
+     */
+    fun renamed(
+        from: String,
+        to: String,
+    ): Int {
+        check(!readOnly) { "$LOG_FILE in ${folder.parent.fileName} is open read-only" }
+        synchronized(lock) {
+            var carried = 0
+            all.replaceAll { entry ->
+                val moved = renamedPath(entry.source.documentPath, from, to) ?: return@replaceAll entry
+                carried++
+                entry.copy(source = entry.source.copy(documentPath = moved))
+            }
+            val deletedMoved = deleted.keys.mapNotNull { path -> renamedPath(path, from, to)?.let { path to it } }
+            for ((path, moved) in deletedMoved) {
+                deleted.remove(path)?.let { deleted.getOrPut(moved) { mutableSetOf() }.addAll(it) }
+            }
+            if (carried > 0 || deletedMoved.isNotEmpty()) saving.changed()
+            return carried
+        }
+    }
+
     /** The Entries due today or earlier in the tablet's time zone: oldest due first, then oldest added. */
     fun due(): List<Entry> {
         val today = dayIn(zone, clock.nowMs())
@@ -202,13 +243,15 @@ class RevisionLogSession private constructor(
     fun backSnip(entry: Entry): Path = folder.resolve("${entry.id.value}$BACK_SUFFIX")
 
     /** Saves any changes now, for when the app goes to the background. */
-    fun saveNow() = saving.saveNow()
+    override fun saveNow() = saving.saveNow()
 
     // What open found on disk.
     private class Loaded(
         val log: RevisionLog,
         val damaged: RevisionLogDamaged?,
         val conflictCopies: List<String>,
+        // Null when the log couldn't be read: it is then never written.
+        val seen: SeenFile?,
     )
 
     companion object {
@@ -231,20 +274,30 @@ class RevisionLogSession private constructor(
             clock: Clock,
             zone: ZoneId,
             listener: SaveListener = object : SaveListener {},
+        ): RevisionLogSession = open(courseFolder, clock, zone, listener, FolderListing.DISK)
+
+        internal fun open(
+            courseFolder: Path,
+            clock: Clock,
+            zone: ZoneId,
+            listener: SaveListener,
+            listing: FolderListing,
         ): RevisionLogSession {
             val folder = courseFolder.resolve(FOLDER)
-            val conflicts = conflictCopiesIn(folder)
-            val loaded =
+            var conflicts = emptyList<String>()
+            val contents =
                 try {
-                    load(folder.resolve(LOG_FILE))
+                    conflicts = conflictCopiesIn(folder, listing)
+                    read(folder.resolve(LOG_FILE))
                 } catch (e: RevisionLogDamaged) {
                     // No Version of a damaged file: it would push a good Version out of the newest 10.
+                    // A folder that can't be listed is never written either: a save could skip a Conflict copy.
                     return RevisionLogSession(
                         folder,
                         clock,
                         zone,
                         listener,
-                        Loaded(RevisionLog(emptyList()), e, conflicts),
+                        Loaded(RevisionLog(emptyList()), e, conflicts, seen = null),
                     )
                 }
             return RevisionLogSession(
@@ -252,9 +305,9 @@ class RevisionLogSession private constructor(
                 clock,
                 zone,
                 listener,
-                Loaded(loaded ?: RevisionLog(emptyList()), null, conflicts),
+                Loaded(contents.log ?: RevisionLog(emptyList()), null, conflicts, contents.seen),
             ).also {
-                if (loaded != null) it.saving.takeVersion()
+                if (contents.log != null) it.saving.takeVersion()
             }
         }
 
@@ -263,10 +316,13 @@ class RevisionLogSession private constructor(
          * the log whose name starts with the log's own name counts: "revision_log (1).json",
          * "revision_log.json.conflict" and the like. Hidden files are the app's own temporary files.
          */
-        private fun conflictCopiesIn(folder: Path): List<String> {
+        private fun conflictCopiesIn(
+            folder: Path,
+            listing: FolderListing,
+        ): List<String> {
             if (!Files.isDirectory(folder)) return emptyList()
             val stem = LOG_FILE.substringBeforeLast('.')
-            return Files.list(folder).use { files ->
+            return listing.scanOr(folder, ::notListed) { files ->
                 files
                     .map { it.fileName.toString() }
                     .filter { it != LOG_FILE && it.startsWith(stem) }
@@ -275,21 +331,27 @@ class RevisionLogSession private constructor(
             }
         }
 
-        // The log, or null if there is no log yet.
-        private fun load(file: Path): RevisionLog? {
-            val text =
+        private fun notListed(cause: Exception) =
+            RevisionLogDamaged(LOG_FILE, "can't list its folder for Conflict copies", cause)
+
+        // The log, or null if there is no log yet, and the file as it was read.
+        private fun read(file: Path): ReadLog {
+            val contents =
                 try {
-                    // Not Files.readString: Android only has it from API 36.1, and the tablet is on 36.
-                    String(Files.readAllBytes(file), Charsets.UTF_8)
-                } catch (_: NoSuchFileException) {
-                    return null
+                    SeenFile.read(file)
                 } catch (e: IOException) {
                     throw RevisionLogDamaged(LOG_FILE, "can't read it", e)
                 }
-            return RevisionLogCodec.decode(text, LOG_FILE)
+            val log = contents.bytes?.let { RevisionLogCodec.decode(String(it, Charsets.UTF_8), LOG_FILE) }
+            return ReadLog(log, contents.seen)
         }
     }
 }
+
+private class ReadLog(
+    val log: RevisionLog?,
+    val seen: SeenFile,
+)
 
 /** The date at [epochMs] in [zone]. */
 private fun dayIn(

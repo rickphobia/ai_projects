@@ -87,7 +87,7 @@ At the date's **Release Time**, court-booker waits a random moment between 00:01
 47. As the owner, I want a health check endpoint that reports whether the database and scheduler are working, so that Uptime Kuma can alert me.
 48. As the owner, I want structured logs for every scheduler tick, Booking Request run, Slot attempt, retry, outcome and duration (without Profile data), so that I can debug a failed night from the logs alone.
 49. As the owner, I want a dry-run command that fills the real Picktime form for a given date and Slot, takes a screenshot and stops before clicking Book, so that I can check the form steps against the live page safely.
-50. As the owner, I want the whole app to start from one Docker image and one env file, so that the Beelink can rebuild it from scratch.
+50. As the owner, I want the whole app to start from one Docker image and one env file, so that the home server can rebuild it from scratch.
 51. As the owner, I want `deploy/update-site.sh` to build `main`, swap the running container and roll back on a failed health check, so that deploys match the other projects.
 52. As the owner, I want a `deploy/rollback.sh` that brings back the previous image, so that a bad deploy is one command to undo.
 53. As the owner, I want the database and screenshots on a mounted volume, so that a redeploy keeps the Booking Requests and the Profile.
@@ -183,11 +183,11 @@ Profile fields are never logged; Picktime's error text is logged as-is.
 ### Deploy
 
 - `deploy/update-site.sh` follows the pawn-swarm model:
-  - Fetches `main` into `~/homelab/dev`.
+  - Fetches `main` into `$AI_PROJECTS_SERVER_ROOT/dev`.
   - Builds the image tagged with the commit.
   - Starts the new container with the env file and data volume, waits for `/healthz`, then retires the old one; if the health check fails, keeps the old one.
 - `deploy/rollback.sh` restarts the previous tag.
-- The env file and data volume live outside the repo under `~/homelab`.
+- The env file and data volume live outside the repo, under the server root (`AI_PROJECTS_SERVER_ROOT`).
 - The host nginx needs a one-time `location /ai-projects/court-booker/` proxy to the container on a shared Docker network. This is documented in the README and applied by hand with the owner's approval; it is not changed by the deploy script.
 
 ## Testing Decisions
@@ -245,4 +245,4 @@ Profile fields are never logged; Picktime's error text is logged as-is.
   - Picktime may switch on CAPTCHA per business. If that happens, bookings will fail with a clear reason, and the approach needs revisiting.
 - **Unknown until the first real booking:** whether Picktime or the venue limits bookings per unit per day, which would make a second Slot on the same day Failed with Picktime's message.
 - **Picktime's terms** forbid bots for "Users" (the businesses). Whether that covers customers is unclear. The human pace and real browser are there to keep risk low (decision 0002); the owner has accepted the remaining risk.
-- This is the first backend service on the Beelink, so `docs/new-project.md`'s walking-skeleton ticket also has to cover the Docker image, the deploy scripts and the nginx proxy note.
+- This is the first backend service on the home server, so `docs/new-project.md`'s walking-skeleton ticket also has to cover the Docker image, the deploy scripts and the nginx proxy note.

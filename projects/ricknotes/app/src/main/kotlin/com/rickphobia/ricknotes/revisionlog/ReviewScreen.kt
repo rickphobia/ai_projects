@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,8 +37,6 @@ import com.rickphobia.ricknotes.core.revisionlog.Grade
 import com.rickphobia.ricknotes.ink.DrawnStroke
 import com.rickphobia.ricknotes.ink.RedoPad
 import com.rickphobia.ricknotes.logging.AppLog
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A due card: an Entry and the course whose Revision log it is in. */
@@ -58,9 +55,12 @@ fun ReviewScreen(
     studyFolder: File,
     onBack: () -> Unit,
 ) {
-    val queue by produceState<List<DueCourse>?>(null, studyFolder) {
-        value = withContext(Dispatchers.IO) { RevisionLogSessions.dueCourses(studyFolder) }
-    }
+    // The due courses' logs are held only while Review shows, so coming back reads them again.
+    val queue by rememberOpenWhileShown(
+        studyFolder,
+        open = { RevisionLogSessions.openDue(studyFolder) },
+        close = { RevisionLogSessions.closeDue(studyFolder, it) },
+    )
     // The course picked, by Course folder path; null reviews them all.
     var picked by remember(studyFolder) { mutableStateOf<String?>(null) }
     // Rated cards leave today's Review; Again brings one back tomorrow, not now.

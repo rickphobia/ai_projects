@@ -1,99 +1,89 @@
 #!/usr/bin/env bash
-# Tests how scripts/previews.sh writes a preview link into a PR body. It sources the script, so no
-# command runs and nothing touches GitHub or systemd. Run: scripts/tests/previews.test.sh
+# Tests scripts/previews.sh now that the server builds no pull request: `sync` (what the installed
+# timer runs every minute) only stops leftover previews and runs clean, and `uninstall` switches the
+# timer off. systemctl is a stub that logs its calls and lists the leftover units in $UNITS; git,
+# gh, the build tools and systemd-run are stubs that log any call, which must never come.
+# Run: scripts/tests/previews.test.sh
 set -euo pipefail
 
-# shellcheck source=scripts/previews.sh
-source "$(cd "$(dirname "$0")/.." && pwd)/previews.sh"
+script="$(cd "$(dirname "$0")/.." && pwd)/previews.sh"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 failures=0
-url="https://box.tailnet.ts.net:9088/"
-link="▶ Try this version: $url"
 
-check() { # check <description> <expected> <actual>
-  if [[ $3 == "$2" ]]; then
+check() { # check <description> <expected substring> <actual text>
+  if [[ $3 == *"$2"* ]]; then
     printf 'ok   %s\n' "$1"
   else
-    printf 'FAIL %s\n--- expected\n%s\n--- got\n%s\n' "$1" "$2" "$3"
+    printf 'FAIL %s\n     expected to find: %s\n     got: %s\n' "$1" "$2" "$3"
     failures=$((failures + 1))
   fi
 }
 
-check "replaces the session's placeholder line" \
-  "$(printf 'Ticket: t.md\n%s\n\n## Summary' "$link")" \
-  "$(printf 'Ticket: t.md\n▶ No Artifact preview (index.wasm is 39.5 MB): try it with scripts/try-pr.sh 88\n\n## Summary' | body_with_link "$url")"
+mkdir -p "$work/bin" "$work/repo"
+# shellcheck disable=SC2016 # the stubs' own $* and $UNITS stay unexpanded here
+{
+  printf '#!/usr/bin/env bash\necho "systemctl $*" >>"%s/systemctl.log"\n' "$work"
+  printf 'if [[ $* == *list-units* ]]; then for n in $UNITS; do echo "try-pr-$n.service loaded active running try-pr $n"; done; fi\n'
+} >"$work/bin/systemctl"
+for tool in git gh npm uv godot systemd-run curl tailscale; do
+  # shellcheck disable=SC2016
+  printf '#!/usr/bin/env bash\necho "%s $*" >>"%s/forbidden.log"\nexit 1\n' "$tool" "$work" >"$work/bin/$tool"
+done
+chmod +x "$work/bin/"*
 
-check "replaces an older link" \
-  "$(printf 'Ticket: t.md\n%s\n\nText' "$link")" \
-  "$(printf 'Ticket: t.md\n▶ Try this version: https://old.example/\n\nText' | body_with_link "$url")"
-
-check "goes after the Ticket line when there is no preview line" \
-  "$(printf 'Ticket: t.md\n%s\n\n## Summary' "$link")" \
-  "$(printf 'Ticket: t.md\n\n## Summary' | body_with_link "$url")"
-
-check "goes at the top, followed by a blank line, when there is no Ticket line" \
-  "$(printf '%s\n\n## Summary\nText' "$link")" \
-  "$(printf '## Summary\nText' | body_with_link "$url")"
-
-check "an empty body gets just the link" \
-  "$link" \
-  "$(printf '' | body_with_link "$url")"
-
-check "running it twice changes nothing more" \
-  "$(printf 'Ticket: t.md\n%s\n\n## Summary' "$link")" \
-  "$(printf 'Ticket: t.md\n\n## Summary' | body_with_link "$url" | body_with_link "$url")"
-
-check "only the first preview line is replaced" \
-  "$(printf '%s\n\n▶ quoted later in the body' "$link")" \
-  "$(printf '▶ No Artifact preview\n\n▶ quoted later in the body' | body_with_link "$url")"
-
-# A fake gh that behaves like gh 2.45 on the Beelink: `gh pr edit` fails on the Projects (classic)
-# sunset, `gh api` works. It records the body the PR would get in a file: link_preview pipes into
-# gh, so gh runs in a subshell.
-sent=$(mktemp)
-trap 'rm -f "$sent"' EXIT
-gh() {
-  case "$1 $2" in
-    "pr view") echo "Ticket: t.md" ;;
-    "pr edit") echo "GraphQL: Projects (classic) is being deprecated" >&2; return 1 ;;
-    "api -X") [[ $3 == PATCH && $4 == "repos/{owner}/{repo}/pulls/88" && $5 == -F && $6 == body=@- ]] || return 1
-      cat >"$sent" ;;
-    *) return 1 ;;
-  esac
-}
-link_preview 88 "$url" >/dev/null 2>&1 || true
-check "writes the link through the REST API, which old gh versions can still edit" \
-  "$(printf 'Ticket: t.md\n%s' "$link")" \
-  "$(cat "$sent")"
-unset -f gh
-
-# A fake curl that answers from try number $answer_from on, counting tries in a file (curl runs
-# in the subshells the checks capture), and a fake systemctl reporting the preview's state.
-tries=$(mktemp)
-trap 'rm -f "$sent" "$tries"' EXIT
-curl() {
-  local n
-  n=$(($(cat "$tries") + 1))
-  echo "$n" >"$tries"
-  ((n >= answer_from))
-}
-# shellcheck disable=SC2317 # called by unit_state in the sourced script
-ctl() { echo "$preview_state"; }
-poll_seconds=0
-waited() { # waited <N> <seconds>: runs wait_for_preview and says how it ended
-  echo 0 >"$tries"
-  if wait_for_preview "$1" "$2"; then echo "ready after $(cat "$tries") tries"; else echo "gave up after $(cat "$tries") tries"; fi
+state="$work/home/.local/state/ai-projects-previews"
+units="$work/home/.config/systemd/user"
+run() { # run <command>: previews.sh as the timer runs it, with the stubs first on PATH
+  : >"$work/systemctl.log"
+  : >"$work/forbidden.log"
+  HOME="$work/home" PATH="$work/bin:$PATH" PREVIEWS_REPO="$work/repo" "$script" "$@" 2>&1
 }
 
-preview_state=active answer_from=3
-check "waits for a just-started preview until it answers" "ready after 3 tries" "$(waited 88 60)"
-preview_state=active answer_from=999
-check "gives up once the wait is over, so the next sync tries again" "gave up after 1 tries" "$(waited 88 0)"
-preview_state=failed answer_from=999
-check "stops waiting as soon as the preview's build or server fails" "gave up after 1 tries" "$(waited 88 60)"
-unset -f curl ctl waited
+# A server as the change finds it: one preview still running, one stopped by hand, the old scripts.
+mkdir -p "$state" "$units"
+echo abc >"$state/stopped-77"
+touch "$state/try-pr.sh" "$units/ai-projects-previews.service" "$units/ai-projects-previews.timer"
+status=0
+out=$(UNITS="77" run sync) || status=$?
+check "sync runs clean with a leftover preview" "0" "$status"
+check "sync stops the leftover preview" "stop try-pr-77.service" "$(cat "$work/systemctl.log")"
+check "sync clears the leftover preview's failed state" "reset-failed try-pr-77.service" "$(cat "$work/systemctl.log")"
+check "sync forgets the preview stopped by hand" "gone" "$([[ -e $state/stopped-77 ]] && echo there || echo gone)"
+check "sync says previews are off and how to switch the timer off" "scripts/previews.sh uninstall" "$out"
+check "sync calls none of git, gh, npm, uv, godot, systemd-run, curl or tailscale" "0" "$(wc -l <"$work/forbidden.log")"
+
+status=0
+out=$(UNITS="" run sync) || status=$?
+check "a later sync with nothing left runs clean" "0" "$status"
+check "a later sync stops nothing" "0" "$(grep -c ' stop ' "$work/systemctl.log" || true)"
+check "a later sync says nothing more" "0" "${#out}"
+check "a later sync calls nothing outside" "0" "$(wc -l <"$work/forbidden.log")"
+
+rm -rf "${work:?}/home"
+status=0
+UNITS="" run sync >/dev/null || status=$?
+check "sync runs clean on a server that never had previews" "0" "$status"
+
+mkdir -p "$state" "$units"
+touch "$units/ai-projects-previews.service" "$units/ai-projects-previews.timer"
+status=0
+out=$(UNITS="78" run uninstall) || status=$?
+check "uninstall runs clean" "0" "$status"
+check "uninstall switches the timer off for good" "disable --now ai-projects-previews.timer" "$(cat "$work/systemctl.log")"
+check "uninstall stops a leftover preview" "stop try-pr-78.service" "$(cat "$work/systemctl.log")"
+check "uninstall removes the timer's units" "gone" \
+  "$([[ -e $units/ai-projects-previews.timer || -e $units/ai-projects-previews.service ]] && echo there || echo gone)"
+check "uninstall removes the state folder" "gone" "$([[ -e $state ]] && echo there || echo gone)"
+check "uninstall calls nothing outside" "0" "$(wc -l <"$work/forbidden.log")"
+
+status=0
+out=$(run install) || status=$?
+check "install is refused: previews are off" "1" "$status"
+check "install says why" "previews are off" "$out"
 
 if ((failures > 0)); then
-  printf '%d failed\n' "$failures"
+  echo "$failures check(s) failed"
   exit 1
 fi
-echo "all passed"
+echo "all checks passed"

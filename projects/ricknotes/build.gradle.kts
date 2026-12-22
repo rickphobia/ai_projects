@@ -1,3 +1,9 @@
+buildscript {
+    configurations.named("classpath") {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     // Declaring the Kotlin plugin here also sets the Kotlin version AGP's built-in Kotlin uses in `app`.
@@ -7,6 +13,10 @@ plugins {
     // Applied here too so the root build scripts are checked.
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt) apply false
+}
+
+dependencyLocking {
+    lockAllConfigurations()
 }
 
 ktlint {

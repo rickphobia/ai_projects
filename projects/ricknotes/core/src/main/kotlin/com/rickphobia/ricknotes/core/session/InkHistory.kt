@@ -6,6 +6,8 @@ import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.inkfile.Chapter
+import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 
 /**
@@ -16,6 +18,7 @@ internal class InkContent(
     pages: List<InkPage>,
     strokes: List<Stroke>,
     pictures: List<Picture>,
+    var chapters: List<Chapter> = emptyList(),
 ) {
     val pages = pages.toMutableList()
     val strokes = strokes.toMutableList()
@@ -37,6 +40,7 @@ internal class InkHistory(
     private val undoSteps = ArrayDeque<Change>()
     private val redoSteps = ArrayDeque<Change>()
 
+    val chapters: List<Chapter> get() = content.chapters
     val pages: List<InkPage> get() = content.pages.toList()
     val strokes: List<Stroke> get() = strokeList.toList()
     val pictures: List<Picture> get() = content.pictures.toList()
@@ -55,6 +59,33 @@ internal class InkHistory(
         return make(Change.PageInserted(IndexedValue(index + 1, page)))
     }
 
+    fun appendTo(
+        firstPage: PageId,
+        page: InkPage,
+    ): Boolean {
+        val chapter = chapters.indexOfFirst { it.firstPage == firstPage }
+        require(chapter >= 0) { "no Chapter starts on ${firstPage.value}" }
+        val next = chapters.getOrNull(chapter + 1)
+        val index = if (next == null) content.pages.size else content.pages.indexOfFirst { it.id == next.firstPage }
+        return make(Change.PageInserted(IndexedValue(index, page)))
+    }
+
+    fun addChapter(page: InkPage): Boolean {
+        val names = chapters.map { it.name }.toSet()
+        val number = generateSequence(1) { it + 1 }.first { "Chapter $it" !in names }
+        val insert = Change.PageInserted(IndexedValue(content.pages.size, page))
+        return make(Change.ChaptersChanged(insert, chapters, chapters + Chapter("Chapter $number", page.id)))
+    }
+
+    fun renameChapter(
+        firstPage: PageId,
+        name: String,
+    ): Boolean {
+        require(name.isNotBlank()) { "a Chapter needs a name" }
+        val renamed = chapters.map { if (it.firstPage == firstPage) it.copy(name = name) else it }
+        return renamed != chapters && make(Change.ChaptersChanged(null, chapters, renamed))
+    }
+
     fun hasInk(id: PageId): Boolean = strokeList.any { it.pageId == id } || content.pictures.any { it.pageId == id }
 
     /**
@@ -66,7 +97,23 @@ internal class InkHistory(
         require(page.value.inserted) { "page ${id.value} is one of the PDF's own" }
         val strokes = strokeList.withIndex().filter { it.value.pageId == id }
         val pictures = content.pictures.withIndex().filter { it.value.pageId == id }
-        return make(Change.PageRemoved(page, strokes, pictures))
+        val removal = Change.PageRemoved(page, strokes, pictures)
+        val chapter = chapters.firstOrNull { it.firstPage == id }
+        val next = content.pages.getOrNull(page.index + 1)
+        return when {
+            chapter == null -> {
+                make(removal)
+            }
+
+            next == null || chapters.any { it.firstPage == next.id } -> {
+                false
+            }
+
+            else -> {
+                val promoted = chapters.map { if (it == chapter) it.copy(firstPage = next.id) else it }
+                make(Change.ChaptersChanged(removal, chapters, promoted))
+            }
+        }
     }
 
     fun place(picture: Picture): Boolean = make(Change.Placed(picture))
@@ -123,3 +170,24 @@ internal class InkHistory(
         return true
     }
 }
+
+/** Include new PDF pages on reopen. A Notebook written before Chapters starts as one run. */
+internal fun InkFile.history(pageCount: Int): InkHistory {
+    val all = pages + InkFile.pdfPages(pageCount).filter { it !in pages }
+    val unsplit = notebook != null && all.isNotEmpty() && chapters.isEmpty()
+    val starts = if (unsplit) listOf(Chapter("Chapter 1", all.first().id)) else chapters
+    return InkHistory(InkContent(all, strokes, pictures, starts))
+}
+
+/** Leave the field absent on an unsplit Notebook, including after undoing its first split. */
+internal fun InkHistory.saved(
+    original: InkFile,
+    pageCount: Int,
+): InkFile =
+    original.copy(
+        pdfPageCount = pageCount,
+        pages = pages,
+        strokes = strokes,
+        pictures = pictures,
+        chapters = if (chapters.size == 1 && original.chapters.isEmpty()) emptyList() else chapters,
+    )

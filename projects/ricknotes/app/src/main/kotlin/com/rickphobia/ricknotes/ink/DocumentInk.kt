@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.ink
 
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.ink.brush.Brush
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
@@ -76,10 +77,12 @@ internal class DocumentInk private constructor(
     private val session = held.session
     private val strokes = mutableStateListOf<DrawnStroke>().apply { addAll(loaded) }
     private val pictures = mutableStateListOf<Picture>().apply { addAll(session.pictures) }
-    private val pageList = mutableStateListOf<InkPage>().apply { addAll(session.pages) }
+    private val pageList = mutableStateOf(session.pages)
+    private val chapterList = mutableStateOf(session.chapters)
 
     /** Every page in the order it shows, Inserted pages included. */
-    val pages: List<InkPage> get() = pageList
+    val pages: List<InkPage> get() = pageList.value
+    val chapters get() = chapterList.value
 
     // Counts changes, so Compose reads canUndo and canRedo again after each one.
     private val changes = mutableIntStateOf(0)
@@ -97,7 +100,7 @@ internal class DocumentInk private constructor(
     val conflictCopy: String? get() = changes.intValue.let { session.conflictCopy }
 
     /** The background printed into this Document if the app made it as a Notebook, else null. */
-    val notebook: PageBackground? get() = session.notebook
+    val notebook: PageBackground? get() = changes.intValue.let { session.notebook }
 
     /** The red strokes hidden as not a mistake; read again after each change, like [readOnly]. */
     val hiddenStrokes: Set<StrokeId> get() = changes.intValue.let { session.hiddenStrokes }
@@ -120,10 +123,7 @@ internal class DocumentInk private constructor(
         changed()
     }
 
-    /**
-     * Hides these red strokes as not a mistake, for good; not an undo step. Every Tab of the
-     * Document counts its Red marks again.
-     */
+    /** Permanently hides red strokes and recounts Red marks in every Tab. */
     fun hideNotMistakes(ids: Set<StrokeId>) {
         session.hideNotMistakes(ids)
         AppLog.i("Not a mistake: ${ids.size} strokes hidden")
@@ -156,10 +156,7 @@ internal class DocumentInk private constructor(
         if (session.deletePicture(id)) followSession() else AppLog.w("delete of Picture ${id.value}, which isn't here")
     }
 
-    /**
-     * Copies [image] into the Document's `.assets` folder and places it on [pageId] at [frame], as
-     * one undo step. The copy runs off the main thread.
-     *
+    /** Copies [image] off the main thread and places it in one undo step.
      * @throws com.rickphobia.ricknotes.core.session.PictureNotPlaced if the image can't be copied.
      */
     suspend fun place(
@@ -183,8 +180,20 @@ internal class DocumentInk private constructor(
             followSession()
         }
 
-    /** Adds an Inserted page with the Notebook's background after the last page; null if this isn't a Notebook. */
-    fun addNotebookPage(): InkPage? = notebook?.let { insertPageAfter(pageList.last().id, it) }
+    fun addChapter() {
+        session.addChapter()
+        AppLog.i("added Chapter ${session.chapters.size} to ${pdf.name}")
+        followSession()
+    }
+
+    fun renameChapter(
+        firstPage: PageId,
+        name: String,
+    ) {
+        if (session.renameChapter(firstPage, name)) followSession()
+    }
+
+    fun addNotebookPage(firstPage: PageId): InkPage = session.addNotebookPage(firstPage).also { followSession() }
 
     /** True if page [id] has strokes or Pictures, so removing it asks first. */
     fun hasInk(id: PageId): Boolean = session.hasInk(id)
@@ -196,7 +205,7 @@ internal class DocumentInk private constructor(
             AppLog.i("removed page ${id.value} from ${pdf.name}")
             followSession()
         } else {
-            AppLog.w("remove of page ${id.value}, which isn't here")
+            AppLog.w("cannot remove page ${id.value}: missing or the only page of its Chapter")
         }
     }
 
@@ -274,8 +283,7 @@ internal class DocumentInk private constructor(
         changes.intValue++
     }
 
-    // Matches the drawn strokes and Pictures to the session's, keeping the meshes already built of
-    // strokes that haven't moved.
+    // Keep meshes for strokes that haven't moved when following the session.
     private fun redraw() {
         val built = strokes.associateBy { it.stroke.id }
         val now =
@@ -287,12 +295,9 @@ internal class DocumentInk private constructor(
         strokes.addAll(now)
         pictures.clear()
         pictures.addAll(session.pictures)
-        // Only when they changed: a new page list lays every page out again.
-        val nowPages = session.pages
-        if (nowPages != pageList.toList()) {
-            pageList.clear()
-            pageList.addAll(nowPages)
-        }
+        // Structural equality avoids laying out the pages again after a stroke edit.
+        pageList.value = session.pages
+        chapterList.value = session.chapters
         changes.intValue++
     }
 
@@ -311,13 +316,8 @@ internal class DocumentInk private constructor(
             val held = InkSessions.open(pdf, pageCount)
             val strokes = held.session.strokes
             AppLog.i("loaded ${strokes.size} strokes for ${pdf.name}")
-            return DocumentInk(
-                pdf,
-                held,
-                strokes.mapNotNull { stroke ->
-                    stroke.toMesh()?.let { DrawnStroke(stroke, it) }
-                },
-            )
+            val drawn = strokes.mapNotNull { stroke -> stroke.toMesh()?.let { DrawnStroke(stroke, it) } }
+            return DocumentInk(pdf, held, drawn)
         }
     }
 }

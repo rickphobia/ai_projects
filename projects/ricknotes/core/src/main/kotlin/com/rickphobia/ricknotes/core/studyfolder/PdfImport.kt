@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.studyfolder
 import com.rickphobia.ricknotes.core.session.copySafely
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
 import java.nio.file.Path
 
@@ -27,7 +28,8 @@ data class CopiedPdf(
  * overwritten. [source] is only read. Any folders in [name] are dropped, and `.pdf` is added if
  * it is missing. Slow on a big PDF: call it off the main thread.
  *
- * @throws PdfNotCopied if [folder] isn't there or reading or writing fails.
+ * @throws PdfNotCopied if [folder] isn't there, [name] can't be a file name there, or reading or
+ *   writing fails.
  */
 fun copyPdfInto(
     folder: Path,
@@ -35,21 +37,26 @@ fun copyPdfInto(
     name: String,
 ): CopiedPdf {
     val folderName = folder.fileName?.toString().orEmpty()
-    try {
-        val (base, extension) = splitName(name)
-        val wanted = folder.resolve(base + extension)
-        val target =
-            generateSequence(2) { it + 1 }
-                .map { folder.resolve("$base ($it)$extension") }
-                .let { sequenceOf(wanted) + it }
-                .first { !Files.exists(it, LinkOption.NOFOLLOW_LINKS) }
-        copySafely(source, target)
-        return CopiedPdf(target, nameClashed = target != wanted)
-    } catch (e: IOException) {
-        throw PdfNotCopied(folderName, e)
-    } catch (e: SecurityException) {
-        throw PdfNotCopied(folderName, e)
-    }
+    val cause: Exception =
+        try {
+            val (base, extension) = splitName(name)
+            val wanted = folder.resolve(base + extension)
+            val target =
+                generateSequence(2) { it + 1 }
+                    .map { folder.resolve("$base ($it)$extension") }
+                    .let { sequenceOf(wanted) + it }
+                    .first { !Files.exists(it, LinkOption.NOFOLLOW_LINKS) }
+            copySafely(source, target)
+            return CopiedPdf(target, nameClashed = target != wanted)
+        } catch (e: IOException) {
+            e
+        } catch (e: SecurityException) {
+            e
+        } catch (e: InvalidPathException) {
+            // The other app's name holds a character the file system can't, such as NUL.
+            e
+        }
+    throw PdfNotCopied(folderName, cause)
 }
 
 // A hidden name would vanish from the tree, so it gets the plain one instead.

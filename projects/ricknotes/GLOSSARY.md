@@ -1,6 +1,6 @@
 # RickNotes
 
-An Android tablet app for studying lecture and tutorial PDFs with a pen, with a red-pen error log that fills itself.
+An Android tablet app for studying lecture and tutorial PDFs with a pen, with a Revision log for red-ink Mistakes and Key points.
 
 ## Files
 
@@ -20,6 +20,10 @@ _Avoid_: note, file (when the PDF is meant)
 A Document the app created itself: a new PDF of blank A4 portrait pages with a blank, lined, grid or dotted background. Once created it is a Document like any other.
 _Avoid_: canvas, board, blank PDF
 
+**Chapter**:
+A named run of a Notebook's pages, shown on its own: the Document screen shows one Chapter at a time, and ‹ › moves between them. The pages stay one list in order, so an Export runs through every Chapter. Only Notebooks have Chapters.
+_Avoid_: section, column, tab
+
 **Ink file**:
 The file beside a Document that holds everything drawn or pasted on it: strokes and Pictures.
 _Avoid_: annotations, overlay, notes file
@@ -37,7 +41,7 @@ One earlier copy of an Ink file, kept on the tablet as a last resort. One is tak
 _Avoid_: backup, snapshot
 
 **Conflict copy**:
-A second copy of a file made by the sync app when both sides changed it. RickNotes warns about it and never merges it.
+A second copy of a file kept when both sides changed it: made by the sync app, or by RickNotes when a save finds the file changed on disk since it was read. RickNotes warns about it and never merges it.
 _Avoid_: duplicate
 
 **Inserted page**:
@@ -45,7 +49,7 @@ A blank A4 page added between a Document's pages, with a blank, lined, grid or d
 _Avoid_: extra page, blank page
 
 **Office file**:
-A pptx or docx in the Study folder. The app can't open it; `~/ee`'s daily job puts a PDF of it beside it in the paired courses.
+A pptx or docx in the Study folder. The app can't open it; the course-files daily job puts a PDF of it beside it in the paired courses.
 
 **Orphaned ink**:
 An Ink file whose PDF is missing, usually because the PDF was renamed or moved outside the app.
@@ -94,6 +98,27 @@ _Avoid_: clip, crop, screenshot, region, lasso
 **Preset**:
 A named prompt, such as "Answer only" or "Chapter overview", sent along with one Document, the two Documents in the Panes, or a Snip to the Gemini or Claude app.
 _Avoid_: template, mode
+
+## Scratch pad
+
+**Scratch pad**:
+A Document's own set of Questions, in a side panel of the Document screen, for rough working. It is kept beside the Document in `<name>.pdf.scratch/` and stays out of Export with ink, the Revision log and the Red ink list.
+_Avoid_: scratchpad, working pane, draft
+
+**Question**:
+One numbered page of a Scratch pad, for the working of one question. It has a fixed width and grows downward as the pen nears its bottom.
+_Avoid_: scratch page, problem
+
+**Send marker**:
+A small file a Question leaves in its pad's `sent/` folder when Done or Stuck is pressed, written only after the Question saves. It records which button was pressed and, for Done, the Confidence. A Claude chat reads the newest one with `~/ee`'s `ink_view.py`.
+_Avoid_: signal, ping, notification
+
+**Done / Stuck**:
+The two send buttons on a Question. Done means "check my working", and asks for a Confidence first. Stuck means "give me a hint".
+
+**Confidence**:
+How sure the owner is of a Done answer: Guess 25%, Unsure 50%, Fairly sure 75% or Sure 100%, or left out. The tutor treats a miss at 75% or more as a misconception and a right answer at 50% or less as a guess.
+_Avoid_: certainty, rating
 
 ## Revision log
 

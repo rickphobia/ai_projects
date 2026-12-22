@@ -3,20 +3,27 @@ package com.rickphobia.ricknotes.core.revisionlog
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.FolderListing
+import com.rickphobia.ricknotes.core.session.HugeFolderListing
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.Scheduled
+import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.core.session.failingPartway
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
@@ -225,6 +232,33 @@ class RevisionLogSessionTest {
         assertEquals("{ not json", String(Files.readAllBytes(logFile)))
     }
 
+    // RevisionLogAdder (add from a Document) and the Revision log screen both open the log this way.
+    @Test
+    fun `a log folder whose listing fails partway opens read-only and says why`() {
+        Files.createDirectories(logFolder)
+        val failing = failingPartway("revision_log.json")
+
+        val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, failing)
+
+        assertTrue(session.readOnly)
+        assertEquals("revision_log.json", session.damaged?.fileName)
+        assertEquals("can't list its folder for Conflict copies", session.damaged?.reason)
+        assertThrows(IllegalStateException::class.java) {
+            session.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        }
+    }
+
+    @Test
+    fun `a log folder that can't be listed at all opens read-only`() {
+        Files.createDirectories(logFolder)
+        val failing = FolderListing { throw IOException("access denied") }
+
+        val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, failing)
+
+        assertTrue(session.readOnly)
+        assertEquals("can't list its folder for Conflict copies", session.damaged?.reason)
+    }
+
     @Test
     fun `a log from a newer app opens read-only`() {
         Files.createDirectories(logFolder)
@@ -362,6 +396,19 @@ class RevisionLogSessionTest {
     }
 
     @Test
+    fun `a Conflict copy is found in a log folder of more files than memory holds`() {
+        val copy = "revision_log (1).json"
+        Files.createDirectories(logFolder)
+        Files.write(logFolder.resolve(copy), "{}".toByteArray())
+
+        val huge = HugeFolderListing(copy)
+
+        val session = RevisionLogSession.open(course, clock, ZoneOffset.UTC, object : SaveListener {}, huge)
+
+        assertEquals(listOf(copy), session.conflictCopies)
+    }
+
+    @Test
     fun `the log itself, its temporary file and Snips are not Conflict copies`() {
         val session = open()
         session.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
@@ -464,5 +511,150 @@ class RevisionLogSessionTest {
         session.saveNow()
 
         assertFalse(String(Files.readAllBytes(logFile), Charsets.UTF_8).contains("deletedRedStrokes"))
+    }
+
+    @Test
+    fun `a log changed on disk between open and save becomes a Conflict copy, and both versions survive`() {
+        val first = open()
+        val kept = first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        first.saveNow()
+        val mine = open()
+        // The sync app brings down a newer log: the same Entry and a Key point added elsewhere.
+        val elsewhere = open()
+        val theirs = elsewhere.addEntry(EntryKind.KEY_POINT, source, Snips(FRONT, BACK))
+        elsewhere.saveNow()
+        val newer = Files.readAllBytes(logFile)
+
+        val added = mine.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        mine.saveNow()
+
+        // Mine keeps the log's name, with every change made in this session.
+        val reopened = open()
+        assertEquals(listOf(kept, added), reopened.entries)
+        // The newer log from disk is kept whole beside it, as a Conflict copy the screen warns about.
+        val copy = reopened.conflictCopies.single()
+        assertArrayEquals(newer, Files.readAllBytes(logFolder.resolve(copy)))
+        assertTrue(copy.startsWith("revision_log.json."))
+        assertEquals(listOf(copy), mine.conflictCopies)
+        assertEquals(SaveStatus.SAVED, mine.status)
+        val copyEntries = RevisionLogCodec.decode(String(newer, Charsets.UTF_8), copy).entries
+        assertEquals(listOf(kept, theirs), copyEntries)
+    }
+
+    @Test
+    fun `a Revision log session closed by its last screen is read again from disk on the next open`() {
+        // Runs each save at once, as if the save thread were idle.
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        val saved = mutableListOf<Boolean>()
+
+        sessions.close(course) { saved.add(it) }
+
+        assertEquals(listOf(true), saved)
+        assertFalse(sessions.isOpen(course))
+        // The sync app brings down a log with one more Entry.
+        open().apply {
+            addEntry(EntryKind.KEY_POINT, source, Snips(FRONT, BACK))
+            saveNow()
+        }
+        val reopened = sessions.open(course) { open() }
+        assertNotSame(first, reopened)
+        assertEquals(2, reopened.entries.size)
+        reopened.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        sessions.close(course) { saved.add(it) }
+        assertEquals(3, open().entries.size)
+        assertEquals(emptyList<String>(), open().conflictCopies)
+    }
+
+    @Test
+    fun `a Revision log session whose save fails when its last screen closes is kept with its change`() {
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        // A folder where the temporary file goes makes every write fail, as a full disk would.
+        val temporary = logFolder.resolve(".revision_log.json.tmp")
+        Files.createDirectory(temporary)
+        Files.write(temporary.resolve("keep"), byteArrayOf(0))
+        val saved = mutableListOf<Boolean>()
+
+        sessions.close(course) { saved.add(it) }
+
+        assertEquals(listOf(false), saved)
+        assertTrue(sessions.isOpen(course))
+        assertSame(first, sessions.open(course) { open() })
+        assertEquals(1, first.entries.size)
+    }
+
+    @Test
+    fun `a close queued for an earlier Revision log session never ends a newer one`() {
+        // The save thread runs nothing until the test says so.
+        val queued = ArrayDeque<() -> Unit>()
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> queued.addLast(save) })
+        val first = sessions.open(course) { open() }
+        sessions.close(course) {}
+        assertSame(first, sessions.open(course) { open() })
+        sessions.close(course) {}
+
+        // The first close saves and lets the session go; the log is opened again before the second close runs.
+        queued.removeFirst()()
+        val newer = sessions.open(course) { open() }
+        assertNotSame(first, newer)
+        queued.removeFirst()()
+
+        assertTrue(sessions.isOpen(course))
+        assertSame(newer, sessions.held(course))
+        sessions.close(course) {}
+        queued.removeFirst()()
+        assertFalse(sessions.isOpen(course))
+    }
+
+    @Test
+    fun `a Revision log session closed while its save failed is read again from disk once a retry saves it`() {
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        val temporary = logFolder.resolve(".revision_log.json.tmp")
+        Files.createDirectory(temporary)
+        Files.write(temporary.resolve("keep"), byteArrayOf(0))
+        val saved = mutableListOf<Boolean>()
+        sessions.close(course) { saved.add(it) }
+        assertEquals(listOf(false), saved)
+
+        // The disk is fixed and the retry saves the log.
+        Files.delete(temporary.resolve("keep"))
+        Files.delete(temporary)
+        clock.advance(RevisionLogSession.RETRY_DELAY_MS)
+        assertEquals(SaveStatus.SAVED, first.status)
+        // Then the sync app brings down a log with one more Entry.
+        open().apply {
+            addEntry(EntryKind.KEY_POINT, source, Snips(FRONT, BACK))
+            saveNow()
+        }
+
+        val reopened = sessions.open(course) { open() }
+        assertNotSame(first, reopened)
+        assertEquals(2, reopened.entries.size)
+    }
+
+    @Test
+    fun `a Revision log session reopened while its retry is still pending keeps its unsaved change`() {
+        val sessions = SharedSessions<RevisionLogSession>({ it }, { save -> save() })
+        val first = sessions.open(course) { open() }
+        first.addEntry(EntryKind.MISTAKE, source, Snips(FRONT, BACK))
+        val temporary = logFolder.resolve(".revision_log.json.tmp")
+        Files.createDirectory(temporary)
+        Files.write(temporary.resolve("keep"), byteArrayOf(0))
+        sessions.close(course) {}
+        clock.advance(RevisionLogSession.RETRY_DELAY_MS)
+        assertEquals(SaveStatus.FAILED, first.status)
+
+        assertSame(first, sessions.open(course) { open() })
+        assertEquals(1, first.entries.size)
+        Files.delete(temporary.resolve("keep"))
+        Files.delete(temporary)
+        sessions.close(course) {}
+        assertFalse(sessions.isOpen(course))
+        assertEquals(1, open().entries.size)
     }
 }

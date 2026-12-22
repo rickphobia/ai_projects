@@ -1,8 +1,18 @@
+buildscript {
+    configurations.named("classpath") {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
+}
+
+dependencyLocking {
+    lockAllConfigurations()
 }
 
 // The catalog holds the platform as "<major>.<minor>" because that is the SDK package's name.
@@ -40,6 +50,7 @@ android {
 
     defaultConfig {
         applicationId = "com.rickphobia.ricknotes"
+        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
         minSdk =
             libs.versions.minSdk
                 .get()
@@ -52,6 +63,9 @@ android {
         // The same number as the release tag (ricknotes-v<N>), so Obtainium can match what is installed.
         versionName = buildNumber.toString()
     }
+
+    // Code under test may log: android.util.Log's stub then does nothing instead of throwing.
+    testOptions { unitTests.isReturnDefaultValues = true }
 
     signingConfigs {
         if (missingSigningVariables.isEmpty()) {
@@ -120,6 +134,13 @@ dependencies {
     implementation(libs.pdfbox.android) { exclude(group = "org.bouncycastle") }
 
     testImplementation(libs.junit)
+
+    // Android's built-in instrumentation runner supplies AndroidTestCase on the device.
+    val testApi =
+        androidComponents.sdkComponents.sdkDirectory.map {
+            it.file("platforms/android-${libs.versions.compileSdk.get()}/optional/android.test.base.jar")
+        }
+    androidTestCompileOnly(files(testApi))
 }
 
 // Without this, a release build with no key would quietly produce an unsigned APK.

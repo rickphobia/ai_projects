@@ -1,13 +1,13 @@
 name: duit-log
 
 on:
-  push:
-    paths:
-      - "projects/duit-log/**"
-      - ".github/workflows/duit-log.yml"
+  # Parked (`abandoned` in the root README index): runs only by hand. To unpark, move its
+  # jobs into ci.yml (see the comment at its top), so `ci-gate` waits for them.
+  workflow_dispatch:
+  # Kept so closing a PR still deletes its Preview prerelease (remove-preview); the build jobs
+  # skip "closed".
   pull_request:
-    # "closed" deletes the PR's Preview prerelease.
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
     paths:
       - "projects/duit-log/**"
       - ".github/workflows/duit-log.yml"
@@ -23,6 +23,7 @@ concurrency:
 
 defaults:
   run:
+    shell: bash
     working-directory: projects/duit-log
 
 env:
@@ -40,14 +41,14 @@ jobs:
       signed: ${{ steps.signed.outcome }}
       version-name: ${{ steps.version.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Runs the Gradle launcher; the build's own JDK comes from gradle/gradle-daemon-jvm.properties.
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
       # Caches Gradle's downloads and checks the committed wrapper jar is genuine.
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       # shellcheck comes preinstalled on the runner.
       - run: shellcheck scripts/*.sh scripts/tests/*.sh
       - run: scripts/tests/pr-try-link.test.sh
@@ -89,13 +90,13 @@ jobs:
           mkdir "$RUNNER_TEMP/apk"
           cp "app/build/outputs/apk/$build_type/app-$build_type.apk" "$RUNNER_TEMP/apk/$apk"
       - if: steps.signed.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: duit-log-apk
           path: ${{ runner.temp }}/apk/
           retention-days: 7
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: duit-log-reports
           path: projects/duit-log/*/build/reports/
@@ -113,7 +114,7 @@ jobs:
       run:
         working-directory: .
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: duit-log-apk
           path: ${{ runner.temp }}/apk
@@ -142,10 +143,10 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           sparse-checkout: projects/duit-log/scripts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: duit-log-apk
           path: ${{ runner.temp }}/apk
@@ -164,7 +165,9 @@ jobs:
           gh release create "$tag" "${apk[0]}" --prerelease --title "$tag" --target "$HEAD_SHA" \
             --notes "duit-log Preview build $DUITLOG_BUILD_NUMBER for #$PR_NUMBER, from $HEAD_SHA. Not for Obtainium: open the APK on the phone to install it beside duit-log."
           url="https://github.com/$GH_REPO/releases/download/$tag/$(basename "${apk[0]}")"
-          gh pr view "$PR_NUMBER" --json body --jq .body \
+          # Read the body first: piping a failed read would replace the whole body with the link line.
+          body=$(gh pr view "$PR_NUMBER" --json body --jq .body)
+          printf '%s' "$body" \
             | scripts/pr-try-link.sh "duit-log Preview build $DUITLOG_BUILD_NUMBER (APK)" "$url" \
             | gh pr edit "$PR_NUMBER" --body-file -
 

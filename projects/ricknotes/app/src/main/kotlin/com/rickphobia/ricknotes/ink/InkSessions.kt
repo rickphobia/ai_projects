@@ -3,10 +3,11 @@ package com.rickphobia.ricknotes.ink
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.rickphobia.ricknotes.core.session.DocumentSession
-import com.rickphobia.ricknotes.core.session.DocumentSessions
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.core.session.VersionFailed
 import com.rickphobia.ricknotes.logging.AppLog
 import java.io.File
 
@@ -23,7 +24,7 @@ internal class HeldSession(
 
 /** The app's Document sessions, one per open PDF however many Tabs show it. */
 internal object InkSessions {
-    private val sessions = DocumentSessions<HeldSession>({ it.session }, SaveThread::run)
+    private val sessions = SharedSessions<HeldSession>({ it.session }, SaveThread::run)
 
     /** Slow when the Ink file has to be read: call it off the main thread. */
     fun open(
@@ -61,6 +62,7 @@ internal object InkSessions {
 /** The session's save status as Compose state, and the save log. */
 internal class SaveStatusState(
     private val documentName: String,
+    private val logError: (String, Throwable?) -> Unit = AppLog::e,
 ) : SaveListener {
     // Written from the save thread: Compose state may be set from any thread.
     val current = mutableStateOf(SaveStatus.SAVED)
@@ -78,10 +80,25 @@ internal class SaveStatusState(
     }
 
     override fun saveFailed(error: InkSaveFailed) {
-        AppLog.e("save failed for $documentName; will retry", error)
+        logError("save failed for $documentName; will retry", error)
+    }
+
+    override fun versionFailed(error: VersionFailed) {
+        logError("couldn't take a Version of ${error.fileName}; the save goes on", error)
     }
 
     override fun versionSkipped(fileName: String) {
         AppLog.d("no Version of $fileName on open: same as the newest")
+    }
+
+    override fun changedOnDisk(
+        fileName: String,
+        conflictCopy: String?,
+    ) {
+        if (conflictCopy != null) {
+            AppLog.w("$fileName changed on disk since it was read; kept it as Conflict copy $conflictCopy")
+        } else {
+            AppLog.w("$fileName was deleted on disk since it was read; writing it again")
+        }
     }
 }

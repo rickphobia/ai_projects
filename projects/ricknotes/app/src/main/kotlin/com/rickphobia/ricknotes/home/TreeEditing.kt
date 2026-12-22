@@ -4,6 +4,7 @@ import com.rickphobia.ricknotes.core.studyfolder.TreeEditFailed
 import com.rickphobia.ricknotes.core.studyfolder.TreeEditRefused
 import com.rickphobia.ricknotes.core.studyfolder.TreeEdits
 import com.rickphobia.ricknotes.core.studyfolder.TreeNode
+import com.rickphobia.ricknotes.core.studyfolder.UnnamedNotebook
 import com.rickphobia.ricknotes.logging.AppLog
 import java.nio.file.Path
 
@@ -49,12 +50,15 @@ sealed interface TreeEditOutcome {
 
 /**
  * What a tree edit needs beside the files: [stillSaving] says whether the ink of a Document (its
- * PDF on disk) is still being saved from a closed Tab, and [followed] makes the Layout, Recent
- * Documents, Course folder marks and reading positions follow a renamed or moved path.
+ * PDF on disk) is still being saved from a closed Tab, or a Revision log (its file) by its session,
+ * and [followed] makes the Layout, Recent Documents, Course folder marks, reading positions and
+ * Revision log Entries follow a renamed or moved path. [unnamedNotebook] outlives the screen, so a
+ * new Notebook's name dialog can come back.
  */
 class TreeEditHooks(
     val stillSaving: (Path) -> Boolean,
     val followed: (from: String, to: String, documents: List<String>) -> Unit,
+    val unnamedNotebook: UnnamedNotebook<*>,
 )
 
 /**

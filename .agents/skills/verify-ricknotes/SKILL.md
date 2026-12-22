@@ -1,0 +1,125 @@
+---
+name: verify-ricknotes
+description: "Check a RickNotes feature end to end on a local or Cloud VM Android emulator, capturing screenshots and logcat evidence. Use when verifying a RickNotes change or checking a named feature from the feature map."
+---
+
+# Verify RickNotes
+
+Check one user-facing RickNotes feature at a time on the `ricknotes-tablet` Android emulator — never on the owner's tablet. Follow `verify-done`: only claim a feature passed when the screenshots and logcat captured in this session show it.
+
+All helper paths below are relative to `.agents/skills/verify-ricknotes/` and called with `bash` so file execute bits do not matter.
+
+## Launch
+
+**Never run a local emulator and a RickNotes Gradle build at the same time.** The local emulator uses 4.0–4.8 GB of RAM. Gradle can run while the emulator runs on a [Cloud VM](emulator-vm.md). The helpers use the VM when `~/.config/ai-projects/emulator-vm.env` exists. Leave that file absent for a local boot.
+
+1. Build the debug APK first, then stop the Gradle daemon to free RAM:
+   ```bash
+   bash .agents/skills/verify-ricknotes/helpers/build-debug.sh
+   ```
+   Exports `ANDROID_HOME` (defaulting to `$HOME/Android/Sdk`), refuses if a local emulator is running, builds `projects/ricknotes/app/build/outputs/apk/debug/app-debug.apk` (application id `com.rickphobia.ricknotes`), and stops the Gradle daemon.
+2. Boot the emulator (`ricknotes-tablet`, 2560x1600, API 36):
+   ```bash
+   bash .agents/skills/verify-ricknotes/helpers/boot-emulator.sh
+   ```
+   With the config, this starts the VM, runs `bash ~/boot-emu.sh` there, forwards ports 5554 and 5555 through a detached SSH tunnel and waits for `emulator-5554`. Run it again to reconnect.
+
+   Locally this starts the AVD headless (`-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4`), waits for `sys.boot_completed=1` (~75 s), waits 30 s for System UI to settle, dismisses any "System UI isn't responding" dialog, and disables animations.
+3. Install the debug APK, grant All files access (`MANAGE_EXTERNAL_STORAGE`), clear logcat, and launch RickNotes:
+   ```bash
+   bash .agents/skills/verify-ricknotes/helpers/install-and-start.sh --fresh
+   ```
+   `--fresh` uninstalls any existing `com.rickphobia.ricknotes` first (wiping its app data on the emulator so a local debug build can replace a newer or release build), then installs the debug APK. Omit `--fresh` to keep app settings across a restart via `adb -s "$serial" install -r` (which refuses version downgrades and tells you to rerun with `--fresh`).
+
+## Doctor
+
+Run before building or whenever a helper fails:
+
+```bash
+bash .agents/skills/verify-ricknotes/helpers/doctor.sh
+```
+
+What it checks:
+- Android SDK at `${ANDROID_HOME:-$HOME/Android/Sdk}` with `adb`. VM mode checks the config and client tools. Local mode checks `emulator` and the AVD below.
+- Local AVD `ricknotes-tablet` exists (`emulator -list-avds`). If missing, create it with:
+  ```bash
+  avdmanager create avd -n ricknotes-tablet \
+    -k "system-images;android-36;google_apis_tablet;x86_64" -d pixel_tablet
+  ```
+- `java` (17+ for Gradle) and `python3` (for UI XML parsing) on `PATH`
+- Whether a local emulator is already running (shut it down before running Gradle)
+- Available RAM (warns under 4,500 MB)
+
+## Drive
+
+1. Read `.agents/skills/verify-ricknotes/features/<feature>.md` before touching the emulator.
+2. If its `## Drive` section says **needs the tablet: not checkable on the emulator**, stop and report that clearly — do not invent emulator steps for a stylus, second app, or sync app.
+3. Create one evidence folder under `${TMPDIR:-/tmp}`, for example:
+   ```bash
+   EVIDENCE="${TMPDIR:-/tmp}/verify-ricknotes-<feature>-$(date +%Y%m%d-%H%M%S)"
+   mkdir -p "$EVIDENCE"
+   ```
+4. Follow the feature file's `## Drive` steps in order.
+5. **Dump and read the UI at every unfamiliar screen — never assume what appears next.** Call `dump-ui.sh` before tapping, especially inside Android's system folder picker (`Pick folder` opens `DocumentsUI`, whose buttons and layout vary by state).
+6. Use `tap-text.sh "<exact text or content-desc>"` to tap UI elements. It reads a fresh UI dump and fails loudly (listing every label it saw) when zero or more than one node matches.
+
+## Evidence
+
+Save every artefact into `$EVIDENCE` (under `${TMPDIR:-/tmp}`):
+- Screenshots captured with `bash .agents/skills/verify-ricknotes/helpers/screenshot.sh "$EVIDENCE/<step>.png"` — inspect each PNG to confirm the expected screen actually rendered.
+- Filtered `RickNotes` logcat captured with `bash .agents/skills/verify-ricknotes/helpers/logcat.sh "$EVIDENCE/logcat.txt"`.
+- Report every item named in the feature file's `## Evidence` section (file paths of screenshots plus the matching `RickNotes` logcat lines).
+
+## Cleanup
+
+Always clean up, even when a Drive step fails:
+
+1. Run the feature file's `## Cleanup` step (for example removing `/sdcard/RickNotesTest` on the emulator, because `/sdcard` persists across `-no-snapshot` boots).
+2. Shut down the local emulator to free RAM. In VM mode this only closes the tunnel. The after-merge pass stops the idle VM. Without the timer, stop it yourself as described in [VM setup](emulator-vm.md).
+   ```bash
+   bash .agents/skills/verify-ricknotes/helpers/shutdown.sh
+   ```
+
+## Helpers
+
+Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` from any folder. All helpers resolve the single running emulator via `emulator-serial.sh` and target only it (`adb -s "$serial"` — never `-e`, `-d`, or bare `adb`), print what they did, and exit non-zero on failure.
+
+| Helper | Purpose |
+|---|---|
+| `doctor.sh` | Check SDK, `adb`, `emulator`, `ricknotes-tablet` AVD, `java`, `python3`, RAM |
+| `emulator-serial.sh` | Print the serial (`emulator-<port>`) of the single ready emulator, refusing otherwise |
+| `build-debug.sh` | Set `ANDROID_HOME`, refuse if local emulator running, run `./gradlew assembleDebug` and `--stop` |
+| `boot-emulator.sh` | Boot locally or on the VM and wait for a ready emulator |
+| `install-and-start.sh` | Optionally uninstall first (`--fresh`, wiping app data), install debug APK, grant All files access, start app |
+| `push-test-pdf.sh` | Push a PDF (default `fixtures/sample.pdf`) into `/sdcard/RickNotesTest` |
+| `dump-ui.sh` | Dump `/sdcard/ui.xml`, print every node with `text` or `content-desc`, optionally save XML |
+| `tap-text.sh` | Find the single UI node matching exact `text` or `content-desc` and tap its centre |
+| `screenshot.sh` | Capture a verified PNG screenshot into the given path |
+| `logcat.sh` | Save `RickNotes:D` logcat lines (`*:S`) into the given file |
+| `shutdown.sh` | Close the VM tunnel or send `adb -s "$serial" emu kill` locally and wait for shutdown |
+
+## Features
+
+| Feature | Where checked | Summary |
+|---|---|---|
+| [`open-a-pdf.md`](features/open-a-pdf.md) | Emulator (worked example) | Pick Study folder, open `sample.pdf`, first page renders |
+| [`home-screen-tree.md`](features/home-screen-tree.md) | Emulator | Study folder tree, Recent row, mark/unmark Course folders |
+| [`folder-tree-editing.md`](features/folder-tree-editing.md) | Emulator | New folder, Rename, and Move to… in the home screen tree |
+| [`notebooks.md`](features/notebooks.md) | Emulator | Create A4 Notebook with paper background and Add page |
+| [`inserted-pages.md`](features/inserted-pages.md) | Emulator | Insert and remove paper pages inside a Document |
+| [`zoom-jump-resume.md`](features/zoom-jump-resume.md) | Emulator (jump/resume) / Tablet (pinch) | Page indicator, Go to page, resume position, pinch-zoom |
+| [`split-view-and-tabs.md`](features/split-view-and-tabs.md) | Emulator | Multiple Tabs, Split button, two Panes, tree drawer, restore |
+| [`settings-and-share-log.md`](features/settings-and-share-log.md) | Emulator | Study folder setting, Favourite pens, Finger gestures, Share log |
+| [`orphaned-ink.md`](features/orphaned-ink.md) | Emulator | Greyed Orphaned ink row and Link to PDF… |
+| [`conflict-copies.md`](features/conflict-copies.md) | Emulator | Conflict copy banner with Keep mine and Keep the other |
+| [`pen-writing-and-tools.md`](features/pen-writing-and-tools.md) | Tablet | Stylus drawing, pens/highlighter, eraser, undo/redo, Lasso |
+| [`palm-rejection-and-gestures.md`](features/palm-rejection-and-gestures.md) | Tablet | Palm lockout, Finger erase, two-/three-finger taps |
+| [`ink-saving-and-versions.md`](features/ink-saving-and-versions.md) | Tablet | 2 s auto-save to `.ink.json`, safe writes, `.versions` |
+| [`pen-test-screen.md`](features/pen-test-screen.md) | Tablet | Hidden Pen test screen for stylus events and buttons |
+| [`pictures-and-pdf-drops.md`](features/pictures-and-pdf-drops.md) | Tablet | Drag images/PDFs in split screen; move/resize/delete Pictures |
+| [`share-to-ricknotes.md`](features/share-to-ricknotes.md) | Tablet | Share → RickNotes for PDFs and images from another app |
+| [`revision-log-and-review.md`](features/revision-log-and-review.md) | Tablet | Mistakes/Key points, Revision log, Review with Redo, Log PDF |
+| [`red-ink-list.md`](features/red-ink-list.md) | Tablet | Red ink badge/list, Not a mistake, Add mistake, zoom to mark |
+| [`send-to-with-presets.md`](features/send-to-with-presets.md) | Tablet | Send to Gemini/Claude with Presets and Both Panes |
+| [`export-with-ink.md`](features/export-with-ink.md) | Tablet | Export PDF with strokes, Inserted pages, and Pictures |
+| [`study-folder-sync.md`](features/study-folder-sync.md) | Tablet | FolderSync two-way mirror of Course folders with Drive |

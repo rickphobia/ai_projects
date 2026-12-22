@@ -8,17 +8,14 @@ Researched 2026-10-01 from GitHub and official docs. Reddit and YouTube were blo
 
 ## Every project
 
-Worth adding to any project. Apart from mattpocock/skills, none of these is set up in the repo (checked 1 Nov 2026).
+What is installed in the repo today (checked 2026-12-14). No MCP servers (`.mcp.json`) or Claude Code plugins (`enabledPlugins` in `.claude/settings.json`) are set up at the repo root or in any project.
 
-| Tool | What it does | Install |
-|------|--------------|---------|
-| [Context7](https://github.com/upstash/context7) | Feeds Claude current, version-correct library docs. Stops invented APIs. | `claude mcp add --transport http context7 https://mcp.context7.com/mcp` |
-| Official `code-review` / `pr-review-toolkit` plugins | Multi-agent review of a diff or PR | `/plugin install code-review@claude-plugins-official` |
-| Official LSP plugin for the language (`pyright-lsp`, `typescript-lsp`, ...) | Real go-to-definition and type errors | `/plugin install pyright-lsp@claude-plugins-official` |
-| `security-guidance` plugin | Warns on risky edits | `/plugin install security-guidance@claude-plugins-official` |
-| [mattpocock/skills](https://github.com/mattpocock/skills) — **already in `.claude/skills/`**, adapted to this repo | Grill → spec → tickets → TDD → review workflow | Nothing to install. Don't also add Superpowers: two workflow packs fight each other |
-
-Optional: [Playwright MCP](https://github.com/microsoft/playwright-mcp) for web UIs, [GitHub MCP](https://github.com/github/github-mcp-server) with `--toolsets` limited.
+| Tool | What it does | Where |
+|------|--------------|-------|
+| [mattpocock/skills](https://github.com/mattpocock/skills) and `verify-done` (from [obra/superpowers](https://github.com/obra/superpowers)) | Grill → spec → tickets → TDD → verify → review workflow (12 skills; see [`.agents/skills/README.md`](../.agents/skills/README.md)). Don't add a second workflow pack: two workflow packs fight each other | `.agents/skills/` (`.claude/skills` links to it) |
+| `fact-finder` subagent | Cheap read-only repo lookups on Haiku, used by `/grilling` | `.claude/agents/fact-finder.md` |
+| Guardrails and `guard.sh` hook | Denies reading `.env`, asks before destructive commands, guards Bash and file edits via a `PreToolUse` hook across Claude Code, Codex and Antigravity | `.claude/settings.json`, `.claude/hooks/guard.sh`, `.claude/hooks/guard-adapter.sh`, `.codex/hooks.json`, `.agents/hooks.json` |
+| CI checks (`shellcheck` 0.9.0.6, `actionlint` 1.7.12, `zizmor` 1.33.1, `gitleaks` 8.30.1) | Shell linting, workflow linting and security audit, and secret scanning on every PR and push | `.github/workflows/ci.yml` |
 
 Skipped: Sequential Thinking (built-in thinking covers it), Serena (its own docs report Claude Code ignoring its tools), big mixed marketplaces (context bloat).
 
@@ -68,12 +65,13 @@ Only for a project whose job is to inspect software we don't have the source for
 |------|--------------|---------|
 | [REA](https://github.com/morluto/rea) | Inspects native binaries (via Hopper, Ghidra or IDA), Electron/JS apps, APKs, .NET assemblies, firmware, websites and HAR captures | `claude mcp add --scope project rea -- npx -y rea-agents@6.4.0 mcp` (checked 2026-10-11; bump the pin on purpose) |
 
-⚠️ Don't run `npx rea-agents setup`: it writes user-level config and installs its own workflow skill, which competes with ours. Prefer the static analyzers (JS, APK, .NET), which read files without running them. Runtime capture executes the target as your user, so don't run it on the Beelink, which also serves the site. Use a container or a cloud session instead.
+⚠️ Don't run `npx rea-agents setup`: it writes user-level config and installs its own workflow skill, which competes with ours. Prefer the static analyzers (JS, APK, .NET), which read files without running them. Runtime capture executes the target as your user, so don't run it on the home server, which also serves the site. Use a container or a cloud session instead.
 
 ## Sharing config through the repo
 
 - **MCP servers:** `claude mcp add --scope project ...` writes `.mcp.json`. Commit it. Put secrets in env vars as `${VAR}`, never in the file.
-- **Skills:** `.claude/skills/<name>/SKILL.md`, committed. Works per project folder too.
-- **Plugins:** `enabledPlugins` in `.claude/settings.json`. ⚠️ Cloud sessions (claude.ai/code) do **not** load plugins from this file; `.mcp.json` and `.claude/skills/` do work there.
+- **Skills:** `.agents/skills/<name>/SKILL.md`, committed (Codex and Antigravity read `.agents/skills/`; `.claude/skills` is a link to it for Claude Code). Works per project folder too.
+- **Guard hooks (Codex and Antigravity):** `.codex/hooks.json` and `.agents/hooks.json` wire `PreToolUse` to `.claude/hooks/guard-adapter.sh` → `guard.sh`. Codex loads `.codex/` only for a trusted project and runs a project hook only after `/hooks` trusts it (again after every change to the hook); Antigravity loads hooks only in a trusted workspace.
+- **Plugins:** `enabledPlugins` in `.claude/settings.json`. ⚠️ Cloud sessions (claude.ai/code) do **not** load plugins from this file; `.mcp.json` and the skills in `.agents/skills/` (via the `.claude/skills` link) do work there.
 
 Docs: [MCP](https://code.claude.com/docs/en/mcp) · [Skills](https://code.claude.com/docs/en/skills) · [Plugins](https://code.claude.com/docs/en/discover-plugins)

@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.session
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 
 /** One undo step: a change to a Document's pages, strokes or Pictures that can be made and taken back. */
@@ -10,6 +11,23 @@ internal sealed interface Change {
     fun apply(content: InkContent)
 
     fun undo(content: InkContent)
+
+    /** A rename, or a boundary change together with its page edit. */
+    data class ChaptersChanged(
+        val page: Change?,
+        val before: List<Chapter>,
+        val after: List<Chapter>,
+    ) : Change {
+        override fun apply(content: InkContent) {
+            page?.apply(content)
+            content.chapters = after
+        }
+
+        override fun undo(content: InkContent) {
+            page?.undo(content)
+            content.chapters = before
+        }
+    }
 
     /** [inserted] holds the new page with the place it goes in the page list. */
     data class PageInserted(

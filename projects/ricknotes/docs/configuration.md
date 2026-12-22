@@ -1,0 +1,90 @@
+# RickNotes configuration and pinned versions
+
+## Configuration
+
+App settings live in the app's private `settings` SharedPreferences file (`adapters/settings/SharedPreferencesSettingsSource.kt`), not in environment variables. Five classes read and write it through `SettingsSource` / `SettingsStore`:
+
+- `core/.../settings/SettingsLoader.kt`: Study folder (`study_folder`), Favourite pens (`favourite_pens`), and the Finger erase, two-finger tap and three-finger tap switches (`finger_erase`, `two_finger_tap_undo`, `three_finger_tap_redo`), validated strictly.
+- `core/.../settings/CourseFoldersLoader.kt`: manual Course folder marks and unmarks (`course_marks`, `course_unmarks`), validated strictly.
+- `core/.../layout/LayoutLoader.kt`: open Panes, Tabs, Focused Pane and divider as JSON (`layout`); an unreadable value starts empty with a warning in the log.
+- `core/.../studyfolder/RecentDocuments.kt`: the last 8 Documents opened (`recent_documents`), read leniently.
+- `core/.../studyfolder/UnnamedNotebook.kt`: a new Notebook whose name dialog is still open (`unnamed_notebook`), so a rotation or restart can show it again.
+
+Each Document's last page and zoom are kept separately in the private file `reading_positions`, keyed by the PDF's path (`adapters/settings/SharedPreferencesReadingPositions.kt`). A saved position is fitted to the PDF when it reopens (a page past the end goes to the last page, a zoom outside 1x to 5x is brought inside), and an unreadable one is ignored with a warning in Logcat.
+
+The Study folder is checked on every start: if it is missing, not a folder or unreadable, the app goes back to the folder picker and says which folder and why. Only folders on the tablet's own storage can be picked, not an SD card or USB drive. Send to Presets live in `_ricknotes/presets.json` in the Study folder (`core/.../presets/PresetsFile.kt`).
+
+Build-time values come from environment variables listed in `.env.example`:
+
+| Variable | Required | What it does |
+|----------|----------|--------------|
+| `ANDROID_HOME` | no | Where the Android SDK lives. Default `~/Android/Sdk`; `local.properties` (written by the setup script) also points Gradle at it |
+| `RICKNOTES_BUILD_NUMBER` | no | `versionCode` and `versionName`. Default 1; CI sets the run number plus 1000 |
+| `RICKNOTES_KEYSTORE_FILE` | for release and Preview builds | Path to the release keystore (`.jks`) |
+| `RICKNOTES_KEYSTORE_PASSWORD` | for release and Preview builds | The keystore's password |
+| `RICKNOTES_KEY_ALIAS` | for release and Preview builds | The key's alias in the keystore (`ricknotes`) |
+| `RICKNOTES_KEY_PASSWORD` | for release and Preview builds | The key's password |
+
+In CI the keystore comes from the `RICKNOTES_KEYSTORE_BASE64` secret, decoded to a temporary file for the build and deleted after it.
+
+## Pinned versions
+
+Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gradle in `gradle/wrapper/gradle-wrapper.properties` (with its checksum), the build JDK in `gradle/gradle-daemon-jvm.properties`, the SDK command-line tools and package revisions in `scripts/setup-android-sdk.sh`. Each was the newest stable release on 2026-10-04, checked at the source:
+
+| What | Version | Checked at |
+|------|---------|------------|
+| Gradle | 9.8.0 | services.gradle.org/versions/current |
+| JDK (build toolchain, Temurin via foojay) | 21 | Gradle `updateDaemonJvm` |
+| Android Gradle Plugin | 9.4.1 | Google Maven `com.android.tools.build:gradle` |
+| Kotlin | 2.4.20 | Maven Central `org.jetbrains.kotlin:kotlin-gradle-plugin` |
+| Compose BOM | 2026.09.00 | Google Maven `androidx.compose:compose-bom` |
+| Activity Compose | 1.13.0 | Google Maven `androidx.activity` |
+| Core KTX | 1.19.1 | Google Maven `androidx.core` |
+| Lifecycle | 2.11.0 | Google Maven `androidx.lifecycle` |
+| Jetpack Ink | 1.0.0 | Google Maven `androidx.ink` |
+| PdfBox-Android (without Bouncy Castle, decision [0008](decisions/0008-export-with-pdfbox-android.md)) | 2.0.27.0 (latest; checked 2026-11-23) | Maven Central `com.tom-roush:pdfbox-android` |
+| kotlinx.serialization JSON | 1.11.0 | Maven Central `org.jetbrains.kotlinx:kotlinx-serialization-json` |
+| JUnit | 4.13.2 | Maven Central `junit:junit` |
+| ktlint / ktlint Gradle plugin | 1.8.0 / 14.2.0 | Maven Central `com.pinterest.ktlint`, Gradle Plugin Portal |
+| detekt | 1.23.8 (2.0 is still alpha) | Maven Central and Gradle Plugin Portal |
+| foojay toolchain resolver | 1.0.0 | Gradle Plugin Portal (version in `settings.gradle.kts`) |
+| SDK platform | API 37 (`android-37.0`, revision 2) | `android sdk list --all` |
+| Build tools / platform tools | 37.0.0 / 37.0.1 | `android sdk list --all` |
+| SDK command-line tools | 23.0 | dl.google.com/android/repository/repository2-3.xml |
+
+The app requires API 36 (Android 16, the tablet's version) and targets API 37. Android lint's "newer version available" checks are off on purpose: a version bump is a reviewed change to these files, not a build that turns red overnight.
+
+### Dependencies
+
+Direct versions in `gradle/libs.versions.toml` and `settings.gradle.kts` are exact, but transitive dependency versions and downloaded artifact bytes are not pinned by version declarations alone.
+Because the build holds the release signing key, every Gradle configuration (settings, build scripts, root, `core`, and `app`) has dependency locking enabled
+(`settings-gradle.lockfile`, `buildscript-gradle.lockfile`, `gradle.lockfile`, and each module's `buildscript-gradle.lockfile` and `gradle.lockfile`), and `gradle/verification-metadata.xml` pins the SHA-256 checksum of every resolved artifact and metadata file.
+
+CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, and then either `assembleRelease` (on `main`) or `assemblePreview` (on pull requests).
+The regeneration must run every one of those tasks, so all configurations are in the lock files and all artifacts have checksums.
+They can run in one command or, on a machine short of memory, in several commands one after another: a later run adds its entries and keeps the ones already written.
+
+After changing a version in `gradle/libs.versions.toml` (or the settings plugin in `settings.gradle.kts`), refresh both the lock files and `gradle/verification-metadata.xml` from `projects/ricknotes/` on Linux x86-64 (so native artifacts such as `aapt2` match CI):
+
+```bash
+export GRADLE_USER_HOME="$(mktemp -d)"
+rm -f gradle/verification-metadata.xml
+./gradlew --write-locks --write-verification-metadata sha256 \
+  --no-configuration-cache --rerun-tasks \
+  lintAll test assembleDebug assembleRelease assemblePreview
+```
+
+The empty `GRADLE_USER_HOME` makes Gradle download and read every file, as CI's fresh runner does.
+With a warm cache it skips parent POMs and BOM modules it has already read, leaves their checksums out, and CI then fails verification.
+`rm -f gradle/verification-metadata.xml` clears old-version entries before regenerating;
+`--no-configuration-cache --rerun-tasks` prevents cached tasks from skipping resolution.
+Without the four `RICKNOTES_KEY*` signing variables exported, `assembleRelease` and `assemblePreview` stop at `checkReleaseSigning`; add `-x checkReleaseSigning` to refresh lock files and checksums without loading the release key.
+
+Then verify the build passes offline with the new files, and online from a second empty Gradle home, as CI runs it:
+
+```bash
+./gradlew lintAll test assembleDebug --offline
+GRADLE_USER_HOME="$(mktemp -d)" ./gradlew lintAll test assembleDebug
+```
+
+Review the diff in the `*.lockfile` files and `gradle/verification-metadata.xml` and commit them with the version change.

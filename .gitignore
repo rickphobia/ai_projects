@@ -17,6 +17,9 @@ venv/
 dist/
 build/
 
+# Personal setup notes (accounts, device names, addresses): see "Server settings and personal notes" in README.md
+*.local.md
+
 # Claude Code: worktrees from `claude -w` and personal permission approvals
 .claude/worktrees/
 .claude/settings.local.json

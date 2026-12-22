@@ -10,7 +10,7 @@
 
 **Effort:** medium
 
-**Owner steps:** before deploying, add `RSS_NEWS_ANTHROPIC_API_KEY=<your key>` to `~/homelab/env/rss-news.env`; without it the new container won't start (the old one keeps serving).
+**Owner steps:** before deploying, add `RSS_NEWS_ANTHROPIC_API_KEY=<your key>` to `$AI_PROJECTS_SERVER_ROOT/env/rss-news.env`; without it the new container won't start (the old one keeps serving).
 
 - [x] LanguageModel port with a score-Items operation, a real Anthropic adapter (timeouts, retries with backoff) and a scripted fake that returns usage
 - [x] Models per job and prices per model come from config; the scoring model defaults to `claude-haiku-5-5`

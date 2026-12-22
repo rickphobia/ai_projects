@@ -15,8 +15,14 @@ class ConflictNotResolved(
     cause: Exception,
 ) : Exception("couldn't resolve the Conflict copy $copyName: $reason", cause)
 
+/** A Conflict copy kept by Keep the other: its ink, and the Ink file as it now is on disk. */
+internal class KeptOther(
+    val ink: InkFile,
+    val seen: SeenFile,
+)
+
 /**
- * Resolves the sync app's Conflict copies of one Ink file, one at a time, by choice and never by
+ * Resolves the sync app's (or a save's) Conflict copies of one Ink file, one at a time, by choice and never by
  * merging. Whichever side isn't kept is moved into Versions, so no file is deleted.
  */
 internal class InkConflicts(
@@ -25,8 +31,16 @@ internal class InkConflicts(
 ) {
     private val versions = VersionStore(store.inkFile)
 
-    /** The Conflict copies beside the Ink file now, by name. */
-    fun pending(): List<Path> = store.conflictCopies()
+    /**
+     * The Conflict copies beside the Ink file now, by name.
+     *
+     * @throws InkFileDamaged if the folder can't be listed: without the list, saving could skip a
+     *   Conflict copy the student never chose about, so the Document opens read-only instead.
+     */
+    fun pending(): List<Path> = store.conflictCopies(::notListed)
+
+    private fun notListed(cause: Exception) =
+        InkFileDamaged(store.fileName, "can't list its folder for Conflict copies", cause)
 
     /**
      * Keep mine: moves [copy] into Versions and leaves the Ink file alone.
@@ -49,7 +63,7 @@ internal class InkConflicts(
      * @return the kept copy's contents, now the Ink file's.
      * @throws ConflictNotResolved if [copy] can't be read or the files can't be moved.
      */
-    fun keepTheOther(copy: Path): InkFile {
+    fun keepTheOther(copy: Path): KeptOther {
         val other = read(copy)
         try {
             versions.take(clock.nowMs())
@@ -60,11 +74,13 @@ internal class InkConflicts(
         return other
     }
 
-    // Read before anything moves, so a damaged copy never replaces a good Ink file.
-    private fun read(copy: Path): InkFile {
+    // Read before anything moves, so a damaged copy never replaces a good Ink file. A rename keeps
+    // the file's size and time, so the copy as read is the Ink file as seen once it is moved.
+    private fun read(copy: Path): KeptOther {
         val copyName = copy.fileName.toString()
         return try {
-            InkFileCodec.decode(String(Files.readAllBytes(copy), Charsets.UTF_8), copyName)
+            val contents = SeenFile.read(copy)
+            KeptOther(InkFileCodec.decode(String(contents.existing(copyName), Charsets.UTF_8), copyName), contents.seen)
         } catch (e: IOException) {
             throw ConflictNotResolved(copyName, "can't read it", e)
         } catch (e: InkFileDamaged) {

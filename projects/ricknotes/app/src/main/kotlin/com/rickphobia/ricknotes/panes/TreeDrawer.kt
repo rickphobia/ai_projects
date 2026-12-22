@@ -31,15 +31,19 @@ import java.nio.file.Path
 // Wide enough for a Course folder's Documents, narrow enough to leave most of a Pane to drop on.
 private val DRAWER_WIDTH = 360.dp
 
-/** What the tree drawer lists as the home screen does: Recent Documents, and the Course folder marks. */
+/**
+ * What the tree drawer lists as the home screen does: Recent Documents, and the Course folder marks.
+ * [editsRun] counts the changes made to the Study folder beside it; the tree is walked again after each.
+ */
 internal class TreeSource(
     val recentPaths: () -> List<String>,
     val courses: CourseFolderActions,
+    val editsRun: () -> Int,
 )
 
 /**
  * The Study folder tree in a drawer over the Document screen's start edge, opening on the same
- * semester as the home screen's. It is walked again each time the drawer opens.
+ * semester as the home screen's. It is walked again each time the drawer opens, and after an edit.
  */
 @Composable
 internal fun TreeDrawer(
@@ -50,7 +54,7 @@ internal fun TreeDrawer(
     modifier: Modifier = Modifier,
 ) {
     val folder = remember(studyFolder) { StudyFolder(Path.of(studyFolder)) }
-    val listing by rememberListing(folder, source.recentPaths)
+    val listing by rememberListing(folder, source.recentPaths, source.editsRun())
     Surface(
         shadowElevation = 8.dp,
         tonalElevation = 1.dp,

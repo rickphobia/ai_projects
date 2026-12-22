@@ -1,0 +1,435 @@
+/* Dark cards, after the owner's Cashflow tracker. Every colour the page uses is a token here. */
+:root {
+  color-scheme: dark;
+  --bg: #101114;
+  --card: #17181c;
+  --card-raised: #1f2126;
+  --line: #34363d;
+  --fg: #f1f2f4;
+  --muted: #a3a7b0;
+  --primary: #1e5eff;
+  --primary-fg: #ffffff;
+  --danger: #ff6b5a;
+  --good: #4ade80;
+  --backdrop: rgb(0 0 0 / 70%);
+  /* Face colours: light enough to read on the dark cards, with a glow of the same hue. */
+  --face-red: #ff5c5c;
+  --face-red-glow: rgb(255 92 92 / 65%);
+  --face-yellow: #ffd23f;
+  --face-yellow-glow: rgb(255 210 63 / 60%);
+  --face-blue: #5aa9ff;
+  --face-blue-glow: rgb(90 169 255 / 70%);
+  --radius: 10px;
+  --gap: 0.75rem;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--gap);
+  display: grid;
+  gap: var(--gap);
+}
+
+h1 {
+  margin: 0.5rem 0 0;
+  font-size: 1.6rem;
+  letter-spacing: 0.01em;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+}
+
+.card-value {
+  margin: 0.15rem 0 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.screen {
+  display: grid;
+  gap: var(--gap);
+}
+
+.clock-card {
+  text-align: center;
+  padding: 1rem;
+}
+
+.clock-time {
+  font-size: 2.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-round {
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+/* 4 across on a phone; 8 across (two rows of the base 16) once the screen has room. */
+.dice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 36rem) {
+  .dice-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.die-card {
+  display: grid;
+  min-width: 0;
+  padding: 0.5rem 0.4rem;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  /* A long press opens the change sheet: no text selection, callout or double-tap zoom in the way. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.die-card:disabled {
+  opacity: 1;
+}
+
+/* Eliminated: greyed and struck through, still tappable so it can be switched back on. */
+.die-card.die-eliminated {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.rename-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.rename-input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.5rem;
+  background: var(--card-raised);
+  color: inherit;
+  font: inherit;
+}
+
+.die-name {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.die-result {
+  display: block;
+  margin: 0.1rem 0 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* A face's colour follows the number shown, never whether it was changed. */
+.face {
+  font-weight: 700;
+}
+
+.face-red {
+  color: var(--face-red);
+  text-shadow: 0 0 0.4em var(--face-red-glow);
+}
+
+.face-yellow {
+  color: var(--face-yellow);
+  text-shadow: 0 0 0.4em var(--face-yellow-glow);
+}
+
+.face-blue {
+  color: var(--face-blue);
+  text-shadow: 0 0 0.4em var(--face-blue-glow);
+}
+
+/* In a summary line marked as changed, a 2, 4 or 5 stays plain rather than taking the line's red. */
+.record-changed .face-plain {
+  color: var(--fg);
+}
+
+.notice {
+  margin: 0;
+  color: var(--danger);
+}
+
+.primary-button {
+  width: 100%;
+  min-height: 3.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-fg);
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.primary-button:disabled,
+.secondary-button:disabled {
+  opacity: 0.5;
+}
+
+.secondary-button {
+  width: 100%;
+  min-height: 3rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card-raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Sheets open over the board, anchored to the bottom where a thumb reaches. */
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-items: end;
+  padding: var(--gap);
+  background: var(--backdrop);
+}
+
+.sheet {
+  display: grid;
+  gap: var(--gap);
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  background: var(--card-raised);
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.sheet-state {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.face-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.face-button {
+  min-height: 3.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.face-button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+.face-button:disabled {
+  opacity: 0.4;
+}
+
+/* The accusation answer fills the screen so the whole table can read it. */
+.answer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.answer-text {
+  margin: 0;
+  font-size: clamp(3rem, 17vw, 8rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.answer-changed .answer-text {
+  color: var(--danger);
+}
+
+.answer-not-changed .answer-text {
+  color: var(--good);
+}
+
+.answer-die {
+  margin: 0;
+  font-size: clamp(1.4rem, 7vw, 3rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+#startup-error {
+  color: var(--danger);
+}
+
+/* The board's menu: folded away under the roll and Undo buttons. */
+.board-menu {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.board-menu > summary {
+  min-height: 2.5rem;
+  line-height: 2.5rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.board-menu[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.board-menu > .secondary-button + .secondary-button {
+  margin-top: 0.5rem;
+}
+
+/* A sheet taller than the screen, such as the round log, scrolls inside itself. */
+.scroll-sheet {
+  max-height: calc(100dvh - 2 * var(--gap));
+  overflow-y: auto;
+}
+
+/* The round log and the summary list each round's dice in two columns. */
+.record-heading {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.record-dice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-die {
+  overflow-wrap: anywhere;
+}
+
+.record-die.die-eliminated {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.record-changed {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.summary-card {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.summary-totals {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.form-card {
+  display: grid;
+  gap: var(--gap);
+}
+
+.card-heading {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.form-field {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+}
+
+.form-field input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card-raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.problems {
+  padding-left: 2rem;
+}
+
+.problems[hidden] {
+  display: none;
+}

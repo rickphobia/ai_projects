@@ -1,12 +1,14 @@
 package com.rickphobia.ricknotes.viewer
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +29,13 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
+import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.files.PdfEntry
+import com.rickphobia.ricknotes.home.LocalNewNotebook
+import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
+import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.sendto.ExportSource
 import com.rickphobia.ricknotes.sendto.SendToButton
@@ -40,8 +46,9 @@ import com.rickphobia.ricknotes.toolbar.SplitButton
 import com.rickphobia.ricknotes.toolbar.TreeButton
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
+
+private val scratchPads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
 
 private sealed interface Opening {
     data object InProgress : Opening
@@ -66,9 +73,11 @@ private sealed interface Opening {
  * The Document a Tab shows, where the Tab keeps its reading position, and [otherPane]: the PDF the
  * other Pane shows when Send to can send Both Panes, or null.
  */
-class DocumentTab(
+internal class DocumentTab(
     val pdf: PdfEntry,
     val positions: ReadingPositions,
+    val chapters: ChapterNavigation = ChapterNavigation(),
+    val scratch: ScratchPanel = ScratchPanel(scratchPads, SaveThread),
     val otherPane: () -> File?,
 )
 
@@ -93,7 +102,7 @@ class DocumentNavigation(
  * placed in the middle of the screen, selected with the Lasso so the pen can move it.
  */
 @Composable
-fun DocumentScreen(
+internal fun DocumentScreen(
     tab: DocumentTab,
     settings: DocumentSettings,
     sharedImage: SharedImage?,
@@ -101,6 +110,7 @@ fun DocumentScreen(
     shown: Boolean,
 ) {
     val pdf = tab.pdf
+    val scratch = tab.scratch
     BackHandler(enabled = shown, onBack = navigation.onBack)
     val favouritePens = settings.favouritePens
     // Each Document opens with the first Favourite pen.
@@ -111,14 +121,17 @@ fun DocumentScreen(
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
     DisposableEffect(pages) { onDispose { pages.close() } }
     val opening by rememberOpening(pdf, pages)
-    (opening as? Opening.Ready)?.let { InkUpkeep(it.ink) }
+    (opening as? Opening.Ready)?.let { InkUpkeep(it.ink, tab, shown) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
+    scratch.KeepOpen(pdf.path)
     if (!shown) return
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = with(scratch) { Modifier.fillMaxSize().documentKeys() }) {
         DocumentTopBar(navigation) {
+            (opening as? Opening.Ready)?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
+            if (opening is Opening.Ready) scratch.Button()
             PenToolbar(tool, kind, favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk) }
         }
@@ -140,46 +153,56 @@ fun DocumentScreen(
                 LaunchedEffect(current.ink, kind.value) { if (kind.value != PenKind.LASSO) current.ink.lasso.clear() }
                 InkWarnings(current.ink)
                 shared?.Bar(current.ink)
-                PageList(
+                scratch.Beside(
                     OpenDocument(
                         pages,
                         current.pageSizes,
                         pdf.path,
                         tab.positions,
+                        tab.chapters,
                         current.ink,
                         settings.fingerGestures,
                         checkNotNull(redInk).adder,
                         openDropped = { copy -> navigation.openPdf(PdfEntry(copy.path, pdf.folder, copy.name)) },
                         sharedImage = shared?.placement,
                         redInk = checkNotNull(redInk),
-                    ) {
-                        when (kind.value) {
-                            PenKind.INK -> PenMode.Draw(tool.value)
-                            PenKind.ERASER -> PenMode.Erase
-                            PenKind.LASSO -> PenMode.Lasso
-                        }
-                    },
+                    ) { kind.value.mode(tool.value) },
                 )
             }
         }
     }
 }
 
-/** Opens [pages] and the ink of [pdf], off the main thread. */
+private fun PenKind.mode(tool: InkTool): PenMode =
+    when (this) {
+        PenKind.INK -> PenMode.Draw(tool)
+        PenKind.ERASER -> PenMode.Erase
+        PenKind.LASSO -> PenMode.Lasso
+    }
+
+/**
+ * Opens [pages] and the ink of [pdf], off the main thread. A Tab closed while the ink is still
+ * opening closes it again, so the Document is not left counted as open (and its Rename and Move
+ * refused); once the ink is shown, [InkUpkeep] closes it.
+ */
 @Composable
 private fun rememberOpening(
     pdf: PdfEntry,
     pages: PdfPages,
 ): State<Opening> =
     produceState<Opening>(Opening.InProgress, pages) {
-        value =
-            try {
-                val sizes = pages.open()
-                Opening.Ready(sizes, withContext(Dispatchers.IO) { DocumentInk.open(File(pdf.path), sizes.size) })
-            } catch (e: DocumentOpenException) {
-                AppLog.w("opening a Document failed: ${e.message}", e)
-                Opening.Failed(e)
-            }
+        try {
+            val sizes = pages.open()
+            openOrClose(
+                Dispatchers.IO,
+                open = { DocumentInk.open(File(pdf.path), sizes.size) },
+                deliver = { value = Opening.Ready(sizes, it) },
+                close = DocumentInk::close,
+            )
+        } catch (e: DocumentOpenException) {
+            AppLog.w("opening a Document failed: ${e.message}", e)
+            value = Opening.Failed(e)
+        }
     }
 
 /** Back, the tree drawer and split, then [tools] at the end; the tab bar above names the Document. */
@@ -192,8 +215,14 @@ private fun DocumentTopBar(
         BackButton(navigation.onBack)
         TreeButton(navigation.toggleTree)
         SplitButton(navigation.split)
-        Spacer(modifier = Modifier.weight(1f))
-        tools()
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NotebookButton(LocalNewNotebook.current)
+            tools()
+        }
     }
 }
 
@@ -217,16 +246,15 @@ private fun InkControls(
 
 /** Keeps an open Document's ink saved, and drawing what its other Tabs change, even while hidden. */
 @Composable
-private fun InkUpkeep(ink: DocumentInk) {
-    SaveWhenLeaving(ink)
+private fun InkUpkeep(
+    ink: DocumentInk,
+    tab: DocumentTab,
+    shown: Boolean,
+) {
     FollowOtherTabs(ink)
-}
-
-/** Saves the ink when the app goes to the background, and once more when the Document closes. */
-@Composable
-private fun SaveWhenLeaving(ink: DocumentInk) {
+    if (!shown) tab.chapters.Hidden(tab, ink)
     LifecycleStartEffect(ink) { onStopOrDispose { ink.saveInBackground() } }
-    DisposableEffect(ink) { onDispose { ink.close() } }
+    DisposableEffect(ink) { onDispose { tab.scratch.closeWhenSaved(ink::close) } }
 }
 
 /** Draws the strokes another Tab of the same Document adds, erases or undoes, on the next frame. */

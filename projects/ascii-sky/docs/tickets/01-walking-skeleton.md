@@ -1,6 +1,6 @@
 # 01: Walking skeleton
 
-**What to build:** the project exists and runs end to end. Opening `/ai-projects/ascii-sky/` shows a 120×45 Screen of placeholder ASCII text, light grey on black, scaled to fit the window while keeping its shape. Lint, format check, type checks, one unit test and the build run in CI on every push, and PRs get a preview on the Beelink. This is the base every other ticket builds on (see `docs/new-project.md`).
+**What to build:** the project exists and runs end to end. Opening `/ai-projects/ascii-sky/` shows a 120×45 Screen of placeholder ASCII text, light grey on black, scaled to fit the window while keeping its shape. Lint, format check, type checks, one unit test and the build run in CI on every push, and PRs get a preview on the home server. This is the base every other ticket builds on (see `docs/new-project.md`).
 
 **Blocked by:** None (can start immediately)
 
@@ -20,4 +20,4 @@
 - [x] `deploy/update-site.sh` and `deploy/rollback.sh` follow pawn-swarm's pattern; the project is added to `web_projects` and `build_web` in `scripts/try-pr.sh`
 - [x] README (from the template) covers install, configure, run, test and deploy; the project row is added to the root README index
 
-**Owner steps:** run `deploy/update-site.sh` on the Beelink after merging to publish the first version.
+**Owner steps:** run `deploy/update-site.sh` on the home server after merging to publish the first version.

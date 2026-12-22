@@ -2,6 +2,8 @@
 
 Owner: @rickphobia · 2026-10-04 · Replaces the "Study Notes App" draft spec. Words in **bold** on first use are defined in `GLOSSARY.md`; the decisions behind this spec are in `docs/decisions/`.
 
+> **Baseline spec (2026-10-04):** later specs in `docs/specs/` and decisions `0006`–`0010` supersede parts of milestones 3–6 below. Superseded sections are marked inline.
+
 ## Problem Statement
 
 I study lecture and tutorial PDFs with a pen on a Lenovo Xiaoxin Pad Pro 12.7 (TB375FC, Android 16) and a Lenovo Xiaoxin Stylus 2023. Today that takes three tools that don't talk to each other:
@@ -18,11 +20,11 @@ RickNotes is an Android tablet app that is a window onto my **Study folder**, th
 
 - I open any **Document** (a PDF) and write on it with the pen. The PDF is never changed: my ink is saved in an **Ink file** beside it, like tracing paper over a printed page.
 - I can make a **Notebook** (a new blank A4 PDF with lined, grid, dotted or blank pages) and insert blank pages into any Document for extra working space.
-- **Red ink** means "I got this wrong". The app collects red ink into an **Error log** by itself: one **Entry** per mistake, with a picture, course, Document, page and date, a category, a "why" line and redo dates, and a Review screen of what's due today.
+- **Red ink** means "I got this wrong". ~~The app collects red ink into an **Error log** by itself: one **Entry** per mistake, with a picture, course, Document, page and date, a category, a "why" line and redo dates, and a Review screen of what's due today.~~ *(Superseded by `docs/specs/revision-log-and-polish.md` and `docs/specs/red-ink-and-log-pdf.md`: one **Revision log** per Course folder for Mistakes and Key points, with Red marks offered in a Red ink list and added with a tap.)*
 - Two Documents side by side in a split view, like VS Code, with tabs in each **Pane**.
 - A **Send to** menu sends a Document (or later a **Snip**) to the Gemini or Claude app with a **Preset** prompt ready to paste, so I never re-type instructions.
 - Snips: cut part of a page, clean its background, and drop it into another Document, the error log, or another app.
-- "Convert to PDF" on a pptx or docx sends it to LibreOffice on my home server.
+- ~~"Convert to PDF" on a pptx or docx sends it to LibreOffice on my home server.~~ *(Dropped: the course-files daily job converts Office files, `docs/specs/one-study-folder.md`.)*
 - Notes are protected: safe saves, **Versions** I can restore, and warnings instead of silent merges.
 
 ## Build order
@@ -42,9 +44,11 @@ One **Milestone** at a time. A milestone is several tickets (one PR each) and is
 
 **Before milestone 3:** the Revision log, Pictures and UI polish feature (`docs/specs/revision-log-and-polish.md`). It replaces the Error log below with one Revision log per Course folder, and brings Pictures forward from milestone 7. Milestone 5 now only adds Red ink to the Revision log and a PDF of the log.
 
-**Milestone 7, Simple UI:** added on 2026-11-23, to be grilled before it is ticketed. It covers look and feel (closer to Nebo and GoodNotes) and fewer taps for everyday work, starting from how `~/ee`'s daily job puts course files on the tablet. Snips are milestone 8; specs and tickets written before 2026-11-23 call them milestone 7.
+**Before milestone 7's remaining parts:** the scratch pad for the tutor and chapters in a Notebook (`docs/specs/tutor-and-chapters.md`, grilled 2026-12-19): the scratch panel with Done and Stuck sends and a Confidence, number keys and the mouse wheel, Chapters in a Notebook, and a + Notebook button. It finishes ticket 53.
 
-**No Office converter:** `~/ee`'s daily job makes a PDF beside every Office file in the paired courses (`docs/specs/one-study-folder.md`), so the app has no converter and stories 97–99 are dropped. An Office file from anywhere else is converted on the laptop.
+**Milestone 7, Simple UI:** added on 2026-11-23, to be grilled before it is ticketed. It covers look and feel (closer to Nebo and GoodNotes) and fewer taps for everyday work, starting from how the course-files daily job puts course files on the tablet. Snips are milestone 8; specs and tickets written before 2026-11-23 call them milestone 7.
+
+**No Office converter:** the course-files daily job makes a PDF beside every Office file in the paired courses (`docs/specs/one-study-folder.md`), so the app has no converter and stories 97–99 are dropped. An Office file from anywhere else is converted on the laptop.
 
 **Milestone 6:** grilled on 2026-11-01 and settled in `docs/specs/export-with-ink.md`, which replaces stories 84 and 87 below and drops 85–86: there is no Version restore screen, and old ink comes back through Drive's version history (story 49 points there instead of offering Versions). Whether Drive keeps that history for Ink files is still to be checked.
 
@@ -58,7 +62,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 
 ### Getting builds onto the tablet
 
-1. As the owner, I want every merged change to arrive on my tablet as an update to "RickNotes", so that I can install it at the dorm without the Beelink.
+1. As the owner, I want every merged change to arrive on my tablet as an update to "RickNotes", so that I can install it at the dorm without the home server.
 2. As the owner, I want Obtainium to offer me each new RickNotes release, so that I don't have to look for APKs by hand.
 3. As the owner, I want every green pull request to give me a "Try this version" link to an APK, so that I can try a change on the tablet before I merge it.
 4. As the owner, I want pull-request builds to install as a separate "RickNotes Preview" app, so that a half-finished feature can never replace the app I rely on mid-tutorial.
@@ -121,12 +125,14 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 46. As a student, I want a Version of the Ink file taken when I open a Document, before my first new stroke, so that I can always get back to how it was before this session.
 47. As a student, I want a Version at most every 15 minutes while I write, and only the newest 10 kept, so that I can go back hours without filling the tablet.
 48. As a student, I want a clear "Not saved" warning that stays until a save succeeds, so that a full disk or a permissions problem never fails silently.
-49. As a student, I want a damaged Ink file never to be overwritten, and the Document opened read-only with an offer to restore a Version, so that one bad file can't turn into lost notes.
+49. As a student, I want a damaged Ink file never to be overwritten, and the Document opened read-only with an offer to restore a Version, so that one bad file can't turn into lost notes. *(Restore offer superseded by `docs/specs/export-with-ink.md`: the warning points to "Getting old ink back" in the README instead of a restore screen.)*
 50. As a student, I want a warning when the PDF beside an Ink file has a different page count from when I wrote on it, so that I know my ink may not line up after a lecturer re-uploads slides.
-51. As the owner, I want a log I can share from Settings, so that I can report a bug from the dorm without the Beelink or adb.
+51. As the owner, I want a log I can share from Settings, so that I can report a bug from the dorm without the home server or adb.
 52. As the owner, I want the log to hold no note content and to stay within a few MB, so that it is safe to attach to a GitHub issue.
 
 ### Folder tree, Notebooks and inserted pages (milestone 3)
+
+> **Partially superseded** by `docs/specs/milestones-3-4.md` (which wins where it differs) and `docs/specs/one-study-folder.md` (which drops story 61, Office files in the tree).
 
 53. As a student, I want a side drawer showing my Study folder as a tree, so that I find Documents by course and chapter.
 54. As a student, I want to create, rename and move folders and Documents in the tree, so that I organise courses without a file manager.
@@ -144,6 +150,8 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 
 ### Split view (milestone 4)
 
+> **Partially superseded** by `docs/specs/milestones-3-4.md` (built before milestone 3; at most two Panes, replacing story 70's three).
+
 66. As a student, I want a split button in each Pane's toolbar, and Ctrl+\ on a keyboard, to open the current Document in a new Pane at the same page, so that I see the lecture and the tutorial side by side.
 67. As a student, I want tabs in each Pane, so that I keep several Documents open in one Pane.
 68. As a student, I want to drag a Tab to the other Pane, and drag a Document from the tree onto a Pane, so that I arrange my workspace by hand.
@@ -155,7 +163,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 
 ### Error log (milestone 5)
 
-Replaced by `docs/specs/red-ink-and-log-pdf.md`; kept for history.
+> **Superseded** by `docs/specs/revision-log-and-polish.md` (per-course Revision log) and `docs/specs/red-ink-and-log-pdf.md` (Red ink list, added with a tap, and `<course> revision log.pdf`); kept for history.
 
 74. As a student, I want red strokes drawn close together, within about a minute of each other, to count as one mistake, so that one wrong answer makes one Entry.
 75. As a student, I want a "Collect errors" button, which also runs when I close a Document, so that my red ink reaches the error log without copying.
@@ -169,6 +177,8 @@ Replaced by `docs/specs/red-ink-and-log-pdf.md`; kept for history.
 83. As a student, I want tapping an Entry to open its Document at that page, so that I see the question in context.
 
 ### Export and Version restore (milestone 6)
+
+> **Superseded** by `docs/specs/export-with-ink.md` (replaces stories 84 and 87; drops stories 85–86 — no Version restore screen); kept for history.
 
 84. As a student, I want "Export with ink" to make a new PDF with my strokes, inserted pages and placed Snips drawn in, leaving the original untouched, so that I can share or print my notes.
 85. As a student, I want a screen listing the Versions of a Document's Ink file with their times, and a restore button, so that I can undo a disaster from yesterday.
@@ -187,10 +197,12 @@ Replaced by `docs/specs/red-ink-and-log-pdf.md`; kept for history.
 95. As a student, I want to share a Snip to the Gemini or Claude app with a Preset on the clipboard, so that I ask about exactly one question.
 96. As a student, I want placed Snips saved as images beside the Document and recorded in its Ink file, so that the PDF still never changes.
 
-### Office converter (dropped: `~/ee` converts Office files)
+### Office converter (dropped: the course-files job converts Office files)
+
+> **Dropped** (`docs/specs/one-study-folder.md`); kept for history.
 
 97. As a student, I want "Convert to PDF" on a pptx or docx to produce a PDF beside the original, so that new slides become Documents without the laptop.
-98. As a student, I want a clear message when the Beelink can't be reached, so that I know to try later or convert on the laptop.
+98. As a student, I want a clear message when the home server can't be reached, so that I know to try later or convert on the laptop.
 99. As the owner, I want the converter to be reachable only over Tailscale, with a health check, so that it isn't exposed to the internet and I can see when it's down.
 
 ## Implementation Decisions
@@ -201,9 +213,9 @@ Replaced by `docs/specs/red-ink-and-log-pdf.md`; kept for history.
 - Requires Android 16 (API 36) and targets the newest stable SDK. The app runs on one tablet, so there is no reason to support older versions.
 - File access through "All files access" with normal paths (decision 0002). The Study folder is stored as a path in the app's settings.
 - Two app variants from one codebase: **RickNotes** (`com.rickphobia.ricknotes`) built from `main`, and **RickNotes Preview** (`com.rickphobia.ricknotes.preview`) built from pull requests. Each has its own settings, so each has its own Study folder.
-- One release signing key for every APK, kept outside the repo on the Beelink with a backup, and in CI as an encrypted secret (decision 0004). `versionCode` is the CI run number, so it always goes up.
-- CI (`.github/workflows/ricknotes.yml`, scoped to `projects/ricknotes/**`) runs ktlint, detekt, Android lint, the JVM unit tests and a signed release build. On `main` it publishes a GitHub Release `ricknotes-v<N>` with the RickNotes APK; on a green PR it publishes or replaces a prerelease `ricknotes-pr-<N>` with the Preview APK and puts the link in the PR body, and deletes it when the PR closes. Obtainium on the tablet watches releases named `ricknotes-v*` (check Obtainium's filter option when building this).
-- Gradle wrapper, version catalog and JDK toolchain pin every tool version. A project setup script installs the pinned Android command-line tools and SDK packages, so the Beelink and a cloud session can build without Android Studio.
+- One release signing key for every APK, kept outside the repo on the home server with a backup, and in CI as an encrypted secret (decision 0004). `versionCode` is the CI run number, so it always goes up.
+- CI (the `ricknotes` jobs in `.github/workflows/ci.yml`, run when `projects/ricknotes/**` changes) runs ktlint, detekt, Android lint, the JVM unit tests and a signed release build. On `main` it publishes a GitHub Release `ricknotes-v<N>` with the RickNotes APK; on a green PR it publishes or replaces a prerelease `ricknotes-pr-<N>` with the Preview APK and puts the link in the PR body, and deletes it when the PR closes. Obtainium on the tablet watches releases named `ricknotes-v*` (check Obtainium's filter option when building this).
+- Gradle wrapper, version catalog and JDK toolchain pin every tool version. A project setup script installs the pinned Android command-line tools and SDK packages, so the home server and a cloud session can build without Android Studio.
 - Optional developer tool: connecting adb to the tablet over Tailscale for live logs and performance traces while tuning pen lag. Check that it works before relying on it; it is never the install path.
 
 ### Module layout
@@ -220,7 +232,7 @@ The main test seam. One session per open Document; the UI talks only to it.
 - Operations: add stroke, erase strokes, move or delete a Lasso selection, insert or remove a blank page (milestone 3), undo, redo. Each operation is one undo step; undo history is in memory only and ends when the Tab closes.
 - Saving: a save is scheduled 2 seconds after the last change and forced when the app goes to the background. It writes a hidden temporary file in the same folder, flushes it to disk, then renames it over the Ink file in one atomic step. A failed save leaves the old file in place, keeps the changes in memory, retries, and shows "Not saved" until it succeeds.
 - Versions: a copy of the Ink file goes into a hidden `.versions` folder beside the Document when the session opens (before the first change) and at most every 15 minutes of writing after that. The newest 10 per Document are kept.
-- A damaged Ink file is never overwritten. The session opens read-only and offers the Versions.
+- A damaged Ink file is never overwritten. The session opens read-only and offers the Versions. *(Superseded by `docs/specs/export-with-ink.md`: opens read-only and points to "Getting old ink back" in the README; no restore screen.)*
 - Failures use the project's own error types (for example, Ink file damaged, save failed, PDF missing), so the UI can tell them apart and show the right message.
 
 ### Ink file format
@@ -268,13 +280,15 @@ The second test seam. It takes plain touch events (pointer ID, pen or finger, po
 
 ### Milestones 3–8, as settled so far
 
+> **Superseded for milestones 3–6** by `docs/specs/revision-log-and-polish.md`, `docs/specs/milestones-3-4.md`, `docs/specs/red-ink-and-log-pdf.md`, `docs/specs/send-both-panes.md`, `docs/specs/one-study-folder.md`, `docs/specs/export-with-ink.md`, and decisions 0007–0010 (for example: per-course `_revision_log/revision_log.json` and `<course> revision log.pdf` replace `_error_log/error_log.json` and `error_log.pdf`; PdfBox-Android replaces Android's PDF writer for Export with ink; Sync deletions are on). Only Snips (milestone 8) remains at this level; kept for history.
+
 - **Sync:** FolderSync, two-way, every 15 minutes and when the app goes to the background, "keep both" on conflict, skipping the app's temporary files and `.versions`. The app detects Conflict copies by FolderSync's naming (check the exact pattern when building this) and warns; it never merges them.
 - **Notebooks** are made with Android's built-in PDF writer: A4 portrait pages with the background printed in, chosen at creation. More pages are added as inserted pages.
 - **Send to:** Android share menu with the Document (later a Snip) and the Preset's prompt on the clipboard; the ticket checks how the Gemini and Claude apps each receive shared files and text. "Include my ink" arrives with export in milestone 6.
 - **Error log:** `_error_log/error_log.json` is the source of truth, with one picture per Entry beside it (a Wrong entry's picture is the whole rendered page, and the Entry stores the box around its red ink in page coordinates); `error_log.pdf` is generated from them and never edited. Entries remember the stroke IDs they came from, which is how "no duplicates" is checked.
 - **Export** draws pages, inserted pages, strokes and Snips into a new PDF with Android's PDF writer. The exact file naming and location are decided when milestone 6 is grilled.
 - **Snips:** "Lift subject" uses Google's on-device ML Kit subject segmentation (the tablet has Google Play services); "make white see-through" is our own pixel step. Placed Snips are stored as described in the Ink file format.
-- **Office files:** converted by `~/ee`'s daily job with LibreOffice on the Beelink (decision 0006); the app only shows the PDFs.
+- **Office files:** converted by the course-files daily job with LibreOffice on the home server (decision 0006); the app only shows the PDFs.
 
 ### Default Presets
 
@@ -316,6 +330,6 @@ Starting prompts, to be edited in the Presets file:
 
 ## Further Notes
 
-- **Rules that protect notes**, which every ticket follows: never change an existing PDF; save within 2 seconds and on going to the background; always save via temporary file and swap; keep Versions and a restore screen; warn about Conflict copies, never merge; test in the Preview app on a copy of the Study folder; keep Nebo or Xodo installed for the first 2 weeks of the semester.
+- **Rules that protect notes**, which every ticket follows: never change an existing PDF; save within 2 seconds and on going to the background; always save via temporary file and swap; keep Versions and a restore screen *(restore screen dropped by `docs/specs/export-with-ink.md`; Getting old ink back uses Drive's Manage versions first, `.versions` last resort)*; warn about Conflict copies, never merge; test in the Preview app on a copy of the Study folder; keep Nebo or Xodo installed for the first 2 weeks of the semester.
 - **To check before or during the relevant ticket, not assumed:** current Jetpack Ink and AndroidX versions; Obtainium's release-name filter; FolderSync's Conflict copy naming; whether adb over Tailscale connects to the tablet; how the Gemini and Claude apps accept shared files plus text.
-- The tablet is at the dorm and the Beelink at home. Anything that has to work day to day must work with only GitHub and the tablet; the Beelink is for development sessions (reachable over Tailscale and code-server).
+- The tablet is at the dorm and the home server at home. Anything that has to work day to day must work with only GitHub and the tablet; the home server is for development sessions (reachable over Tailscale and code-server).

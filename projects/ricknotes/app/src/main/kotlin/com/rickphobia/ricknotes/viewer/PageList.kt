@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -45,7 +45,6 @@ import com.rickphobia.ricknotes.ink.LassoAction
 import com.rickphobia.ricknotes.ink.LassoMenu
 import com.rickphobia.ricknotes.ink.PageInk
 import com.rickphobia.ricknotes.ink.PenMode
-import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.revisionlog.RevisionLogAdder
 import com.rickphobia.ricknotes.revisionlog.RevisionLogNoteBar
 import kotlinx.coroutines.delay
@@ -68,12 +67,13 @@ private const val SHARP_MARGIN_SHARE = 8
 // A Red mark jumped to sits a quarter of the screen down, with the question above it in view.
 private const val SCREEN_ABOVE_RED_MARK_SHARE = 4f
 
-/** Where the pages of one Document are being looked at from: what [PageList] needs from its screen. */
+/** Where the pages of one Document are being looked at from: what [PageColumn] needs from its screen. */
 internal data class OpenDocument(
     val pages: PdfPages,
     val pageSizes: List<PageSize>,
     val path: String,
     val positions: ReadingPositions,
+    val chapters: ChapterNavigation,
     val ink: DocumentInk,
     val fingerGestures: FingerGestures,
     val revisionLog: RevisionLogAdder,
@@ -88,23 +88,27 @@ internal data class OpenDocument(
 }
 
 /**
- * The pages of a Document in one zoomable column, with the ink layer over them: the pen writes, one
- * finger scrolls, two fingers pinch-zoom and pan. It reopens where the student left it and
- * remembers where they leave it.
+ * A zoomable column of pages with ink on top. Saves and restores the reading position.
  */
 @Composable
-internal fun PageList(document: OpenDocument) {
+internal fun PageColumn(
+    document: OpenDocument,
+    pages: List<DocumentPage>,
+    start: Int,
+    position: ChapterPosition,
+) {
     val ink = document.ink
-    val pagesState = remember(ink) { derivedStateOf { documentPages(ink.pages, document.pageSizes) } }
-    val restored = remember(document.path) { restoredPosition(document, pagesState.value.size) }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = restored.pageIndex)
-    val view = remember { mutableStateOf(ZoomView(restored.zoom, panX = 0f)) }
+    // In-flight touch callbacks must see the latest page IDs after an insert or removal.
+    val pagesState = rememberUpdatedState(pages)
+    val offset by rememberUpdatedState(start)
+    val listState = position.list
+    val view = position.view
     var settled by remember { mutableStateOf<SettledView?>(null) }
     val strokeRenderer = remember { CanvasStrokeRenderer.create() }
 
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds(),
-    ) {
+    val background = MaterialTheme.colorScheme.surfaceVariant
+    val viewport = Modifier.fillMaxSize().background(background).clipToBounds()
+    BoxWithConstraints(modifier = viewport.mouseWheel(listState::dispatchRawDelta)) {
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val pageWidthPx = zoomedListWidth(screen, view.value) - gapPx * 2
@@ -117,12 +121,17 @@ internal fun PageList(document: OpenDocument) {
             }
         }
         LaunchedEffect(listState, screen, gapPx) {
+            // Opening the Scratch pad can halve the viewport while the pan is still in old pixels.
+            view.value = view.value.panBy(0f, screen.width.toFloat())
             snapshotFlow { listState.layoutInfo to view.value }.collectLatest { (info, stillView) ->
                 delay(SETTLE_MS)
                 settled = settle(info, stillView, screen, gapPx)
             }
         }
-        SavePosition(document) { ReadingPosition(current, view.value.zoom) }
+        // The indicator is local to this Chapter. A Layout always addresses the whole Document.
+        SavePosition(document) {
+            ReadingPosition(offset + current, view.value.zoom)
+        }
 
         LazyColumn(
             state = listState,
@@ -133,7 +142,7 @@ internal fun PageList(document: OpenDocument) {
             modifier = Modifier.zoomedLayout(view, screen),
         ) {
             // Keyed by page ID, so a page keeps its drawn image when one is inserted above it.
-            itemsIndexed(pagesState.value, key = { _, page -> page.id.value }) { index, page ->
+            itemsIndexed(pages, key = { _, page -> page.id.value }) { index, page ->
                 val overlay = @Composable { PageOverlay(ink, document.redInk, page, strokeRenderer) }
                 val background = page.background
                 if (background != null) {
@@ -149,7 +158,7 @@ internal fun PageList(document: OpenDocument) {
         TouchLayer(document, listView)
         LassoMenu(ink, listView::placements, lassoActions(ink, document.revisionLog))
         RevisionLogNoteBar(document.revisionLog, Modifier.align(Alignment.BottomCenter).padding(16.dp))
-        PageControls(ink, pagesState.value, current, listState, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        PageControls(document, pages, current, listState, Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 }
 
@@ -225,15 +234,6 @@ private fun lassoActions(
             revisionLog.add(EntryKind.KEY_POINT)
         },
     )
-
-private fun restoredPosition(
-    document: OpenDocument,
-    pageCount: Int,
-): ReadingPosition {
-    val position = document.positions.load(document.path)?.fitTo(pageCount) ?: ReadingPosition(0, ZoomLimits.MIN)
-    AppLog.i("reopening ${File(document.path).name} at page ${position.pageIndex + 1}, zoom ${position.zoom}")
-    return position
-}
 
 /** The page list's width at [view]'s zoom: the pages plus the gaps either side. */
 private fun zoomedListWidth(

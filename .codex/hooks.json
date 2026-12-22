@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR git rev-parse --show-toplevel </dev/null)\" || { echo 'Blocked: cannot find repo root for guard-adapter.sh.' >&2; exit 2; }; bash \"$r/.claude/hooks/guard-adapter.sh\" codex"
+          }
+        ]
+      }
+    ]
+  }
+}

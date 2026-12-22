@@ -30,6 +30,9 @@ internal object RevisionLogCodec {
             ignoreUnknownKeys = true
         }
 
+    // Reads only the fields this app knows, to tell whether a log holds others.
+    private val knownFieldsOnly = Json(json) { ignoreUnknownKeys = false }
+
     fun encode(log: RevisionLog): String =
         json.encodeToString(
             RevisionLogJson.serializer(),
@@ -63,6 +66,19 @@ internal object RevisionLogCodec {
             throw RevisionLogDamaged(fileName, "not valid Revision log JSON", e)
         } catch (e: IllegalArgumentException) {
             throw RevisionLogDamaged(fileName, e.message.orEmpty(), e)
+        }
+
+    /**
+     * True when [text], a log [decode] reads, holds fields this app doesn't know: encoding it again
+     * would drop them. Read without ignoring unknown keys, it can only fail on one.
+     */
+    @Suppress("SwallowedException")
+    fun holdsUnknownFields(text: String): Boolean =
+        try {
+            knownFieldsOnly.decodeFromString(RevisionLogJson.serializer(), text)
+            false
+        } catch (e: SerializationException) {
+            true
         }
 
     private fun Entry.toJson() =

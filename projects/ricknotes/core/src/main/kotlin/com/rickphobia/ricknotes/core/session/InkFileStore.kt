@@ -2,7 +2,6 @@ package com.rickphobia.ricknotes.core.session
 
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 
 /**
@@ -12,39 +11,28 @@ import java.nio.file.Path
  */
 internal class InkFileStore(
     val pdf: Path,
+    private val listing: FolderListing = FolderListing.DISK,
 ) {
     val inkFile: Path = pdf.resolveSibling("${pdf.fileName}$INK_SUFFIX")
     val fileName: String = inkFile.fileName.toString()
 
-    /** The Ink file's text, or null if this Document has none yet. */
-    fun read(): String? =
-        try {
-            // Not Files.readString: Android only has it from API 36.1, and the tablet is on 36.
-            String(Files.readAllBytes(inkFile), Charsets.UTF_8)
-        } catch (_: NoSuchFileException) {
-            null
-        }
-
-    /** What the name of a Conflict copy of the Ink file starts with: the Ink file's name without `.json`. */
-    val copyStem: String = fileName.removeSuffix(JSON_EXTENSION)
+    /** The Ink file's bytes, or null if this Document has none yet, and the file as they were read. */
+    fun read(): FileContents = SeenFile.read(inkFile)
 
     /**
-     * The sync app's Conflict copies of the Ink file, by name. FolderSync's naming is recorded in
-     * the README; any file beside the Ink file whose name starts with [copyStem], such as
-     * `Week 1.pdf.ink (1).json`, counts, unless it is a PDF or another PDF's Ink file. The app's
-     * own temporary files start with "." and so never count.
+     * The Conflict copies of the Ink file, by name: the files beside it named exactly as a copy of
+     * this Ink file in one of [ConflictCopyNames]' forms. FolderSync's naming is recorded in the
+     * README. Another Document's Ink file or copy never counts, even when its name starts with this
+     * Ink file's name.
      */
-    fun conflictCopies(): List<Path> =
-        Files.list(inkFile.parent).use { files ->
+    fun conflictCopies(): List<Path> = conflictCopies { throw it }
+
+    /** [conflictCopies], with a listing that fails thrown as [failed]'s error (see [scanOr]). */
+    fun <E : Exception> conflictCopies(failed: (Exception) -> E): List<Path> =
+        listing.scanOr(inkFile.parent, failed) { files ->
             files
-                .iterator()
-                .asSequence()
                 .filter { file ->
-                    val name = file.fileName.toString()
-                    name != fileName &&
-                        name.startsWith(copyStem) &&
-                        !name.endsWith(PDF_EXTENSION, ignoreCase = true) &&
-                        !name.endsWith("$PDF_EXTENSION$INK_SUFFIX", ignoreCase = true) &&
+                    ConflictCopyNames.isCopyOf(fileName, file.fileName.toString()) &&
                         Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
                 }.sortedBy { it.fileName.toString() }
                 .toList()
@@ -52,7 +40,5 @@ internal class InkFileStore(
 
     companion object {
         const val INK_SUFFIX = ".ink.json"
-        private const val JSON_EXTENSION = ".json"
-        private const val PDF_EXTENSION = ".pdf"
     }
 }

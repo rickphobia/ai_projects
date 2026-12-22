@@ -1,0 +1,16 @@
+{
+  "guard": {
+    "PreToolUse": [
+      {
+        "matcher": "^(run_command|edit_file|write_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ../.claude/hooks/guard-adapter.sh agy",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

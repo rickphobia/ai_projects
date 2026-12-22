@@ -10,6 +10,7 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -193,5 +194,123 @@ class DocumentSessionConflictTest {
     private companion object {
         // The ticket's guess at FolderSync's naming; see the README's "Sync app" section.
         const val COPY_NAME = "Week 1.pdf.ink (1).json"
+    }
+
+    @Test
+    fun `after Keep the other, the next save writes the kept file with no Conflict copy of it`() {
+        conflict()
+        val session = open()
+        session.keepTheOther()
+
+        session.addStroke(stroke("new"))
+        session.saveNow()
+
+        assertEquals(listOf("Week 1.pdf", "Week 1.pdf.ink.json"), files().filter { !it.startsWith(".") })
+        assertEquals(listOf("theirs", "new"), open().strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `an Ink file changed on disk while its Document is open becomes a Conflict copy offered on the next open`() {
+        saveInk("first")
+        val session = open()
+        // The sync app brings down another Ink file while the Document is open.
+        saveInk("theirs")
+        val newer = Files.readAllBytes(inkFile)
+
+        session.addStroke(stroke("mine"))
+        session.saveNow()
+
+        assertEquals(SaveStatus.SAVED, session.status)
+        val reopened = open()
+        assertEquals(listOf("first", "mine"), reopened.strokes.map { it.id.value })
+        val copy = checkNotNull(reopened.conflictCopy)
+        assertTrue(copy.startsWith("Week 1.pdf.ink.json."))
+        assertArrayEquals(newer, Files.readAllBytes(pdf.resolveSibling(copy)))
+        assertTrue(reopened.readOnly)
+        reopened.keepTheOther()
+        assertEquals(listOf("first", "theirs"), reopened.strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `another Document's Conflict copy is never offered for this one, even when its name starts with this one's`() {
+        saveInk("mine")
+        // A PDF whose name starts with this Document's Ink file name, less ".json".
+        val other = pdf.resolveSibling("Week 1.pdf.ink-notes.pdf").also { Files.write(it, "%PDF".toByteArray()) }
+        DocumentSession.open(other, 3, clock).apply {
+            addStroke(stroke("first"))
+            saveNow()
+        }
+        val otherSession = DocumentSession.open(other, 3, clock)
+        // The sync app brings down a newer Ink file of the other Document: its save keeps a Conflict copy.
+        DocumentSession.open(other, 3, clock).apply {
+            addStroke(stroke("theirs"))
+            saveNow()
+        }
+        otherSession.addStroke(stroke("other"))
+        otherSession.saveNow()
+        assertNotNull(DocumentSession.open(other, 3, clock).conflictCopy)
+        // Copies of a Document named like this Ink file with more after it, in the app's and FolderSync's forms.
+        val notesInk = "Week 1.pdf.ink.json.notes.pdf.ink.json"
+        Files.write(pdf.resolveSibling("Week 1.pdf.ink.json.notes.pdf"), "%PDF".toByteArray())
+        Files.copy(inkFile, pdf.resolveSibling("$notesInk.2026-12-01_10.00.00.ricknotes.old"))
+        Files.copy(inkFile, pdf.resolveSibling("$notesInk.2026-12-01_10.00.00.foldersync.old"))
+
+        val session = open()
+
+        assertNull(session.conflictCopy)
+        assertFalse(session.readOnly)
+        assertEquals(listOf("mine"), session.strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `an Ink file whose long name leaves no room for a Conflict copy's is still kept as one`() {
+        // 213 characters before ".pdf": the Ink file's name is 226 bytes, within the 255-byte limit.
+        val longPdf = pdf.resolveSibling("a".repeat(213) + ".pdf").also { Files.write(it, "%PDF".toByteArray()) }
+        DocumentSession.open(longPdf, 3, clock).apply {
+            addStroke(stroke("first"))
+            saveNow()
+        }
+        val session = DocumentSession.open(longPdf, 3, clock)
+        DocumentSession.open(longPdf, 3, clock).apply {
+            addStroke(stroke("theirs"))
+            saveNow()
+        }
+
+        session.addStroke(stroke("mine"))
+        session.saveNow()
+
+        assertEquals(SaveStatus.SAVED, session.status)
+        val reopened = DocumentSession.open(longPdf, 3, clock)
+        assertEquals(listOf("first", "mine"), reopened.strokes.map { it.id.value })
+        val copy = checkNotNull(reopened.conflictCopy)
+        // Its hidden temporary file, "." + name + ".tmp", must fit 255 bytes too.
+        assertTrue(copy.toByteArray(Charsets.UTF_8).size <= 250)
+        reopened.keepTheOther()
+        assertEquals(listOf("first", "theirs"), reopened.strokes.map { it.id.value })
+    }
+
+    @Test
+    fun `a folder that can't be listed for Conflict copies opens the Document read-only and says why`() {
+        saveInk("mine")
+        val store = InkFileStore(pdf, failingPartway("Week 1.pdf"))
+
+        val session = DocumentSession.open(store, 3, clock, object : SaveListener {})
+
+        assertTrue(session.readOnly)
+        val unreadable = session.warnings.single() as SessionWarning.InkFileUnreadable
+        assertEquals("Week 1.pdf.ink.json", unreadable.error.fileName)
+        assertEquals("can't list its folder for Conflict copies", unreadable.error.reason)
+        assertThrows(IllegalStateException::class.java) { session.addStroke(stroke("more")) }
+    }
+
+    @Test
+    fun `a Conflict copy is found in a folder of more files than memory holds`() {
+        conflict()
+
+        val store = InkFileStore(pdf, HugeFolderListing(COPY_NAME))
+
+        val session = DocumentSession.open(store, 3, clock, object : SaveListener {})
+
+        assertEquals(COPY_NAME, session.conflictCopy)
     }
 }
