@@ -112,6 +112,17 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         window.send(MotionEvent.ACTION_UP, pen(900f, y = WRITTEN_Y))
     }
 
+    /** Drags the pen down from the middle of the stroke [write] left: that moves it only if the Lasso holds it. */
+    fun lassoMovesTheStroke(kept: KeptStrokes): Boolean {
+        val before = kept(1).single().top
+        window.send(MotionEvent.ACTION_DOWN, pen(700f, WRITTEN_Y))
+        window.send(MotionEvent.ACTION_MOVE, pen(700f, WRITTEN_Y + DRAG_PX))
+        window.send(MotionEvent.ACTION_UP, pen(700f, WRITTEN_Y + DRAG_PX))
+        val moved = kept(1).single().top - before
+        assertEquals("all the way or not at all", if (moved > DRAG_PX / 2) DRAG_PX else 0f, moved, TOLERANCE_PX)
+        return moved > DRAG_PX / 2
+    }
+
     fun assertWholeStrokes(
         count: Int,
         spans: List<Span>,
@@ -169,6 +180,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     companion object {
         const val WRITTEN_Y = 900f
         const val TOLERANCE_PX = 3f
+        private const val DRAG_PX = 100f
         private const val PAGE_PT = 4000f
         private const val SETTLE_MS = 500L
         private const val WAIT_MS = 5_000L
