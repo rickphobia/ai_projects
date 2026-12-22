@@ -9,36 +9,55 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failures=0
 
-# fake <log> <exit code of first run>: prints the log and fails on its first run, then succeeds.
-# Each run appends a line to $work/runs.
+# fake <exit code> <log>...: each run replays the next log and fails with the exit code; once the
+# logs are used up, it succeeds. Each run appends "run" to $EVENTS.
 cat >"$work/fake" <<'FAKE'
 #!/usr/bin/env bash
-echo run >>"$RUNS"
-if [[ $(wc -l <"$RUNS") -eq 1 ]]; then cat "$1"; exit "$2"; fi
+echo run >>"$EVENTS"
+code=$1
+shift "$(grep -c '^run$' "$EVENTS")"
+if [[ $# -gt 0 ]]; then cat "$1"; exit "$code"; fi
 echo "BUILD SUCCESSFUL"
 FAKE
-chmod +x "$work/fake"
+# A sleep that returns at once and appends "wait <seconds>" to $EVENTS.
+mkdir "$work/bin"
+cat >"$work/bin/sleep" <<'FAKE'
+#!/usr/bin/env bash
+echo "wait $1" >>"$EVENTS"
+FAKE
+chmod +x "$work/fake" "$work/bin/sleep"
+export EVENTS="$work/events" PATH="$work/bin:$PATH"
+unset RETRY_WAITS
 
-check() { # check <description> <log> <first exit> <expected exit> <expected runs>
-  local status=0 runs
-  : >"$work/runs"
-  RUNS="$work/runs" "$script" "$work/fake" "$here/logs/$2" "$3" >/dev/null 2>&1 || status=$?
-  runs=$(wc -l <"$work/runs")
-  if [[ $status -eq $4 && $runs -eq $5 ]]; then
-    printf 'ok   %s\n' "$1"
+check() { # check <description> <expected exit> <expected events> <command> [args...]
+  local description=$1 want_status=$2 want_events=$3 status=0 events
+  shift 3
+  : >"$EVENTS"
+  "$script" "$@" >/dev/null 2>&1 || status=$?
+  events=$(paste -sd, "$EVENTS")
+  if [[ $status -eq $want_status && $events == "$want_events" ]]; then
+    printf 'ok   %s\n' "$description"
   else
-    printf 'FAIL %s: exit %s (want %s), runs %s (want %s)\n' "$1" "$status" "$4" "$runs" "$5"
+    printf 'FAIL %s: exit %s (want %s), events %s (want %s)\n' \
+      "$description" "$status" "$want_status" "$events" "$want_events"
     failures=$((failures + 1))
   fi
 }
 
-check "download error: one retry, then success" download-error.log 1 0 2
-check "test failure: no retry, its own exit code" test-failure.log 7 7 1
+download="$here/logs/download-error.log"
+test_failure="$here/logs/test-failure.log"
 
-# A command that succeeds runs once.
-: >"$work/runs"
-# shellcheck disable=SC2016 # $RUNS expands in the child shell
-RUNS="$work/runs" "$script" bash -c 'echo run >>"$RUNS"' >/dev/null
-if [[ $(wc -l <"$work/runs") -eq 1 ]]; then echo "ok   success: runs once"; else echo "FAIL success: runs once"; failures=$((failures + 1)); fi
+check "success: runs once" 0 "run" "$work/fake" 1
+check "download error: waits, then succeeds" 0 "run,wait 60,run" "$work/fake" 1 "$download"
+check "two download errors: waits longer the second time" 0 "run,wait 60,run,wait 180,run" \
+  "$work/fake" 1 "$download" "$download"
+check "download error every time: gives up with its own exit code" 7 "run,wait 60,run,wait 180,run" \
+  "$work/fake" 7 "$download" "$download" "$download" "$download"
+check "test failure: no wait, no retry, its own exit code" 7 "run" "$work/fake" 7 "$test_failure"
+check "download error, then a test failure: stops there" 7 "run,wait 60,run" \
+  "$work/fake" 7 "$download" "$test_failure"
+RETRY_WAITS="0" check "RETRY_WAITS sets the waits and the number of retries" 7 "run,wait 0,run" \
+  "$work/fake" 7 "$download" "$download" "$download"
+RETRY_WAITS="soon" check "a bad RETRY_WAITS stops before the command runs" 2 "" "$work/fake" 1
 
 exit $((failures > 0))
