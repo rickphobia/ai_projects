@@ -74,11 +74,11 @@ internal class PaneContext(
     val navigation: PaneNavigation,
 )
 
-/** What every Pane shares: the drags between Panes, the toolbar's tree drawer button, and the Tabs' zoom locks. */
+/** What every Pane shares: the drags between Panes, the toolbar's tree drawer button, and the Tabs' switches. */
 internal class PaneControls(
     val dragging: TabDragging,
     val toggleTree: () -> Unit,
-    val zoomLocks: ZoomLocks,
+    val switches: OpenTabSwitches,
 )
 
 /** A shared image, and the path of the Tab it goes onto. */
@@ -111,9 +111,9 @@ internal fun PaneScreen(
     val sharedTo = remember { layout.layout.focused to layout.layout.selectedTab?.path }
     val dragging = remember(context) { TabDragging(context) }
     var treeOpen by remember { mutableStateOf(false) }
-    val zoomLocks = rememberSaveable(saver = ZoomLocks.Saver) { ZoomLocks() }
-    SideEffect { zoomLocks.keepOpenTabs(layout.layout) }
-    val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, zoomLocks)
+    val switches = rememberSaveable(saver = OpenTabSwitches.Saver) { OpenTabSwitches() }
+    SideEffect { switches.keepOpenTabs(layout.layout) }
+    val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, switches)
     val pane: @Composable (Int, Modifier) -> Unit = { index, modifier ->
         // Keyed by place: when the first Pane closes, the second's Tabs move into the first's place.
         key(index) {
@@ -268,8 +268,8 @@ private fun PaneTabs(
                         remember {
                             val pdf = pdfAt(context.studyFolder, tab.path)
                             val positions = TabPositions(layout, index, tab.path, context.positions)
-                            val zoomLocked = controls.zoomLocks.of(index, tab.path)
-                            DocumentTab(pdf, positions, index, context.shortcuts.scratchSends, zoomLocked) {
+                            val switches = controls.switches.of(index, tab.path)
+                            DocumentTab(pdf, positions, index, context.shortcuts.scratchSends, switches) {
                                 // Read as Send to opens, so it follows the Layout as it is then.
                                 layout.layout.otherPaneDocument(index)?.let { File(context.studyFolder, it.path) }
                             }

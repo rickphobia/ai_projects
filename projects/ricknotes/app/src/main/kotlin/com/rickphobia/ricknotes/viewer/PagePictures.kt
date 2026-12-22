@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Canvas
@@ -99,16 +100,20 @@ private fun PagePictures(
     }
 }
 
-private fun load(file: File): ImageBitmap? {
+private fun load(file: File): ImageBitmap? =
+    decodePicture(file, MAX_IMAGE_PX)?.asImageBitmap()?.also { loadedImages.put(file.name, it) }
+
+/** The Picture image in [file], its long side at most [maxLongSidePx], or null (logged) if it can't be read. */
+internal fun decodePicture(
+    file: File,
+    maxLongSidePx: Int,
+): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.path, bounds)
     val longSide = maxOf(bounds.outWidth, bounds.outHeight)
     var sample = 1
-    while (longSide / sample > MAX_IMAGE_PX) sample *= 2
+    while (longSide / sample > maxLongSidePx) sample *= 2
     val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
-    if (bitmap == null) {
-        AppLog.e("can't draw Picture image ${file.name}; it is kept but not shown")
-        return null
-    }
-    return bitmap.asImageBitmap().also { loadedImages.put(file.name, it) }
+    if (bitmap == null) AppLog.e("can't draw Picture image ${file.name}; it is kept but not shown")
+    return bitmap
 }

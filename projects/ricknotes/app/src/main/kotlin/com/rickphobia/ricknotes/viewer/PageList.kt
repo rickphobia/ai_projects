@@ -75,10 +75,11 @@ internal data class OpenDocument(
     val openDropped: (File) -> Unit,
     val sharedImage: SharedImagePlacement?,
     val redInk: RedInk,
-    val zoomLocked: State<Boolean>,
+    val switches: TabSwitches,
     val penMode: () -> PenMode,
 ) {
     val revisionLog: RevisionLogAdder get() = redInk.adder
+    val zoomLocked: State<Boolean> get() = switches.zoomLocked
 
     /** A PDF dropped onto a page is copied into this Document's folder. */
     val pdfDropTarget: PdfDropTarget

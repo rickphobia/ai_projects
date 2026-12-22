@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for RickNotes: a page with a strip of thumbnails at its left, in the style of Material Symbols (24px). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+  <path
+      android:fillColor="@android:color/white"
+      android:fillType="evenOdd"
+      android:pathData="M160,160H800Q840,160 840,200V760Q840,800 800,800H160Q120,800 120,760V200Q120,160 160,160ZM400,240V720H760V240ZM200,240V360H320V240ZM200,420V540H320V420ZM200,600V720H320V600Z" />
+</vector>
