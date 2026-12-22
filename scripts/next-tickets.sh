@@ -16,7 +16,7 @@
 # will start from, whatever branch this checkout is on.
 #
 # Settings (environment variables, all optional):
-#   NEXT_TICKETS_MODEL            model for the sessions (default claude-opus-5-5)
+#   NEXT_TICKETS_MODEL            model for the sessions (default claude-opus-5-6)
 #   NEXT_TICKETS_PERMISSION_MODE  permission mode (default auto)
 #   NEXT_TICKETS_REF              git ref to read tickets from (default origin/main)
 #   NEXT_TICKETS_FETCH            1 to `git fetch` the ref's remote first, 0 to skip (default 1)
@@ -27,7 +27,7 @@
 #                                 (default ${XDG_STATE_HOME:-$HOME/.local/state}/ai-projects-next-tickets/failures)
 set -euo pipefail
 
-model="${NEXT_TICKETS_MODEL:-claude-opus-5-5}"
+model="${NEXT_TICKETS_MODEL:-claude-opus-5-6}"
 permission_mode="${NEXT_TICKETS_PERMISSION_MODE:-auto}"
 ref="${NEXT_TICKETS_REF:-origin/main}"
 fetch="${NEXT_TICKETS_FETCH:-1}"

@@ -10,11 +10,9 @@ import android.util.LruCache
 import androidx.core.graphics.createBitmap
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.Executors
 
 /**
  * Draws the pages of one Document with `PdfRenderer`.
@@ -27,10 +25,10 @@ class PdfPages(
     private val file: File,
     cacheBytes: Int = defaultCacheBytes(),
 ) {
-    private val executor = Executors.newSingleThreadExecutor { Thread(it, "pdf-${file.name}") }
-    private val thread = executor.asCoroutineDispatcher()
+    private val queue = RenderQueue("pdf-${file.name}")
+    private val thread = queue.pages
 
-    // Touched only on [thread].
+    // Touched only on the queue's one thread.
     private var descriptor: ParcelFileDescriptor? = null
     private var renderer: PdfRenderer? = null
     private var closed = false
@@ -125,6 +123,20 @@ class PdfPages(
             draw(pageIndex, region.width, region.height, transform)
         }
 
+    /**
+     * Draws the whole of page [pageIndex] small, [widthPx] wide, once no page on screen is waiting to
+     * be drawn. Kept by the caller, not in the cache here, so thumbnails never push a page out of it.
+     */
+    suspend fun renderThumbnail(
+        pageIndex: Int,
+        size: PageSize,
+        widthPx: Int,
+    ): Bitmap =
+        withContext(queue.thumbnails) {
+            if (closed) throw CancellationException("${file.name} is closed")
+            draw(pageIndex, widthPx, size.heightPx(widthPx), transform = null)
+        }
+
     /** Draws a page into a [widthPx] by [heightPx] image; [transform] maps PDF points to it (null fits the page). */
     private fun draw(
         pageIndex: Int,
@@ -158,7 +170,7 @@ class PdfPages(
     /** Closes the PDF once any render already running finishes, then ends the render thread. */
     fun close() {
         cache.evictAll()
-        executor.execute {
+        queue.close {
             closed = true
             renderer?.close()
             descriptor?.close()
@@ -166,7 +178,6 @@ class PdfPages(
             descriptor = null
             AppLog.i("closed ${file.name}")
         }
-        executor.shutdown()
     }
 
     private fun openFailure(cause: Exception): DocumentOpenException {
