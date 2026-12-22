@@ -42,6 +42,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 - **2026-12-14: replaced "error log" with the glossary's own term.** Was "An Android tablet app for studying lecture and tutorial PDFs with a pen, with a red-pen error log that fills itself." Why: `GLOSSARY.md` defines **Revision log** and lists "error log" under `_Avoid_`, and Red marks are offered in the Red ink list and added with a tap rather than collected automatically.
 
+### Course folder
+
+- **2026-12-22 (ticket 67): Course folders are two levels in.** Was "The folder for one course, such as
+  `Y1/Sem1/EE2001`. Folders three levels inside the Study folder are Course folders, and any folder can be marked or
+  unmarked as one by hand." `docs/how-it-works.md` ("Sync app") said "A course folder that isn't three levels down is
+  marked as a Course folder by long-pressing it in the tree, once." Why: the tablet holds short `semester/course`
+  folders (`y1s1/circuit`), so every course had to be marked by hand; decision 0011.
+
 ### Scratch pad
 
 - **2026-12-22: a Question grows when a stroke ends near its bottom, and is saved from its first stroke on.** Was "grows downward as the pen nears its bottom".

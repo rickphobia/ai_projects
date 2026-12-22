@@ -35,11 +35,21 @@ class NotebooksTest {
 
     @Test
     fun `the Notebook button uses the Focused Pane's course even when another course was opened more recently`() {
-        val recent = listOf(TreeNode.Document("other.pdf", "Y1/Sem1/Math/other.pdf"))
+        val recent = listOf(TreeNode.Document("other.pdf", "y1s1/math/other.pdf"))
 
-        val folder = Notebooks.suggestedFolder(CourseFolders(), "Y1/Sem1/EE2001/lectures/week1.pdf", recent)
+        val folder = Notebooks.suggestedFolder(CourseFolders(), "y1s1/EE2001/lectures/week1.pdf", recent)
 
-        assertEquals("Y1/Sem1/EE2001", folder)
+        assertEquals("y1s1/EE2001", folder)
+    }
+
+    @Test
+    fun `the Notebook button puts it in the course's pnotes from a Document in any of its folders`() {
+        folder("y1s1/circuit/pnotes")
+        val course = Notebooks.suggestedFolder(CourseFolders(), "y1s1/circuit/eLearning/week1/lec1.pdf")!!
+
+        val path = notebooks.create(course, CourseFolders(), PageBackground.LINED, today)
+
+        assertEquals("y1s1/circuit/pnotes/Notes 2026-10-24.pdf", path)
     }
 
     @Test
@@ -48,7 +58,7 @@ class NotebooksTest {
         val recent =
             listOf(
                 TreeNode.Document("week1.pdf", "Calc/lectures/week1.pdf"),
-                TreeNode.Document("other.pdf", "Y1/Sem1/Math/other.pdf"),
+                TreeNode.Document("other.pdf", "y1s1/math/other.pdf"),
             )
 
         assertEquals("Calc", Notebooks.suggestedFolder(courses, null, recent))
@@ -56,9 +66,9 @@ class NotebooksTest {
 
     @Test
     fun `ask for a folder when the current Document is outside a course even if an older one has a course`() {
-        val courses = CourseFolders().unmark("Y1/Sem1/Other")
-        val lecture = TreeNode.Document("week1.pdf", "Y1/Sem1/Math/week1.pdf")
-        val other = TreeNode.Document("plan.pdf", "Y1/Sem1/Other/plan.pdf")
+        val courses = CourseFolders().unmark("y1s1/other")
+        val lecture = TreeNode.Document("week1.pdf", "y1s1/math/week1.pdf")
+        val other = TreeNode.Document("plan.pdf", "y1s1/other/plan.pdf")
 
         assertNull(Notebooks.suggestedFolder(courses, other.path, listOf(lecture)))
         assertNull(Notebooks.suggestedFolder(courses, recent = listOf(other, lecture)))
@@ -91,29 +101,29 @@ class NotebooksTest {
 
     @Test
     fun `a Course folder with a pnotes folder gets it there`() {
-        folder("Y1/Sem1/EE2001/pnotes")
+        folder("y1s1/EE2001/pnotes")
 
-        val path = notebooks.create("Y1/Sem1/EE2001", CourseFolders(), PageBackground.LINED, today)
+        val path = notebooks.create("y1s1/EE2001", CourseFolders(), PageBackground.LINED, today)
 
-        assertEquals("Y1/Sem1/EE2001/pnotes/Notes 2026-10-24.pdf", path)
+        assertEquals("y1s1/EE2001/pnotes/Notes 2026-10-24.pdf", path)
     }
 
     @Test
     fun `a Course folder without pnotes gets it in the folder itself`() {
-        folder("Y1/Sem1/EE2001")
+        folder("y1s1/EE2001")
 
-        val path = notebooks.create("Y1/Sem1/EE2001", CourseFolders(), PageBackground.LINED, today)
+        val path = notebooks.create("y1s1/EE2001", CourseFolders(), PageBackground.LINED, today)
 
-        assertEquals("Y1/Sem1/EE2001/Notes 2026-10-24.pdf", path)
+        assertEquals("y1s1/EE2001/Notes 2026-10-24.pdf", path)
     }
 
     @Test
     fun `pnotes is only used in a Course folder`() {
-        folder("Y1/Sem1/pnotes")
+        folder("y1s1/pnotes")
 
-        val path = notebooks.create("Y1/Sem1", CourseFolders(), PageBackground.BLANK, today)
+        val path = notebooks.create("y1s1", CourseFolders(), PageBackground.BLANK, today)
 
-        assertEquals("Y1/Sem1/Notes 2026-10-24.pdf", path)
+        assertEquals("y1s1/Notes 2026-10-24.pdf", path)
     }
 
     @Test
