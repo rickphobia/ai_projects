@@ -106,6 +106,7 @@ Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` 
 | [`home-screen-tree.md`](features/home-screen-tree.md) | Emulator | Study folder tree, Recent row, mark/unmark Course folders |
 | [`folder-tree-editing.md`](features/folder-tree-editing.md) | Emulator | New folder, Rename, and Move to… in the home screen tree |
 | [`notebooks.md`](features/notebooks.md) | Emulator | Create A4 Notebook with paper background and Add page |
+| [`add-pdf.md`](features/add-pdf.md) | Emulator | Add PDF button: file picker, folder dialog, copy opens |
 | [`inserted-pages.md`](features/inserted-pages.md) | Emulator | Insert and remove paper pages inside a Document |
 | [`zoom-jump-resume.md`](features/zoom-jump-resume.md) | Emulator (jump/resume) / Tablet (pinch) | Page indicator, Go to page, resume position, pinch-zoom |
 | [`split-view-and-tabs.md`](features/split-view-and-tabs.md) | Emulator | Multiple Tabs, Split button, two Panes, tree drawer, restore |

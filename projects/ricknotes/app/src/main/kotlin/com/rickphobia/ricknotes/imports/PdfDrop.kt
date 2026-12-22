@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.imports
 
 import android.app.Activity
 import android.content.ClipDescription
+import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.view.DragEvent
@@ -65,13 +66,13 @@ class PdfDrop(
 }
 
 /**
- * Copies a PDF from another app, dropped or shared, into a folder (never overwriting: see
+ * Copies a PDF from another app, dropped, shared or picked, into a folder (never overwriting: see
  * [copyPdfInto]) and passes the copy on. The original is only read. Content that isn't a readable
  * PDF shows a message. Logs the type, size and whether the name clashed, never the content or
  * where it came from.
  */
 class PdfCopyIn(
-    private val activity: Activity,
+    private val context: Context,
     private val scope: CoroutineScope,
 ) {
     /** Copies the PDF at [uri] into [folder] off the main thread, then calls [opened]; [done] runs either way. */
@@ -82,7 +83,7 @@ class PdfCopyIn(
         done: () -> Unit = {},
     ) {
         scope.launch {
-            val received = File(File(activity.cacheDir, DROPS_FOLDER), UUID.randomUUID().toString())
+            val received = File(File(context.cacheDir, DROPS_FOLDER), UUID.randomUUID().toString())
             try {
                 val copied = withContext(Dispatchers.IO) { receive(uri, received, folder) }
                 opened(copied)
@@ -122,7 +123,7 @@ class PdfCopyIn(
         try {
             received.parentFile?.mkdirs()
             val input =
-                activity.contentResolver.openInputStream(uri) ?: throw IOException("the provider gave no stream")
+                context.contentResolver.openInputStream(uri) ?: throw IOException("the provider gave no stream")
             input.use { source -> received.outputStream().use { source.copyTo(it) } }
         } catch (e: IOException) {
             throw PdfNotReceived(R.string.pdf_drop_unreadable, "couldn't read the received content", e)
@@ -133,7 +134,7 @@ class PdfCopyIn(
     // The name the other app shows; blank if it gives none, and copyPdfInto picks one then.
     private fun displayName(uri: Uri): String =
         try {
-            activity.contentResolver
+            context.contentResolver
                 .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
                 .orEmpty()
@@ -145,7 +146,7 @@ class PdfCopyIn(
     private fun tell(
         @StringRes message: Int,
     ) {
-        Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 }
 

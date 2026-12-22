@@ -96,6 +96,20 @@ fun UndoRedoButtons(
     }
 }
 
+/** Keeps pinches from changing the zoom while [locked]; tapping it again unlocks. */
+@Composable
+fun ZoomLockButton(locked: MutableState<Boolean>) {
+    ToolIcon(
+        icon = if (locked.value) R.drawable.ic_lock else R.drawable.ic_lock_open,
+        label = stringResource(if (locked.value) R.string.unlock_zoom else R.string.lock_zoom),
+        selected = locked.value,
+        onClick = {
+            locked.value = !locked.value
+            AppLog.d("zoom locked: ${locked.value}")
+        },
+    )
+}
+
 @Composable
 fun BackButton(onBack: () -> Unit) {
     ToolIcon(R.drawable.ic_arrow_back, stringResource(R.string.back), onBack)

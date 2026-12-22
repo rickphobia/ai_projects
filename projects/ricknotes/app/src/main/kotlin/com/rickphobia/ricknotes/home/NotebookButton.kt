@@ -1,10 +1,8 @@
 package com.rickphobia.ricknotes.home
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
@@ -30,24 +28,13 @@ internal fun NotebookFolderPicker(
     tree: TreeNode.Folder?,
     dismiss: () -> Unit,
 ) {
+    val title = stringResource(R.string.new_notebook)
+    val question = FolderQuestion(title, stringResource(R.string.pick_folder_button))
     if (tree != null) {
-        FolderPickerDialog(tree, null, dismiss, editing.menu.newNotebook)
-        return
-    }
-    val listing by rememberListing(editing.studyFolder, recentPaths = { emptyList() })
-    when (val current = listing) {
-        is Listing.Ready -> {
-            FolderPickerDialog(current.tree, null, dismiss, editing.menu.newNotebook)
-        }
-
-        else -> {
-            val message = (current as? Listing.Failed)?.message ?: stringResource(R.string.listing_pdfs)
-            AlertDialog(
-                onDismissRequest = dismiss,
-                title = { Text(stringResource(R.string.new_notebook)) },
-                text = { Text(message) },
-                confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
-            )
+        FolderPickerDialog(tree, question, dismiss, editing.menu.newNotebook)
+    } else {
+        WhenListed(editing.studyFolder, recentPaths = { emptyList() }, title, dismiss) {
+            FolderPickerDialog(it.tree, question, dismiss, editing.menu.newNotebook)
         }
     }
 }

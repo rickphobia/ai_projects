@@ -1,8 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import androidx.compose.foundation.gestures.FlingBehavior
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import com.rickphobia.ricknotes.core.touch.TouchAction
@@ -13,15 +12,18 @@ import kotlinx.coroutines.launch
 
 /**
  * Moves the page list the way the fingers on the ink layer say: one finger scrolls up and down (and
- * sideways when zoomed) and flings when let go, two fingers pinch-zoom about the point between them.
+ * sideways when zoomed) and flings when let go, two fingers pinch-zoom about the point between them,
+ * or only scroll while [zoomLocked].
  */
 internal class PageNavigation(
-    private val view: MutableState<ZoomView>,
-    private val listState: LazyListState,
+    private val position: ChapterPosition,
     private val screen: ViewportSize,
     private val scope: CoroutineScope,
     private val flingBehavior: FlingBehavior,
+    private val zoomLocked: State<Boolean>,
 ) : TouchNavigation {
+    private val view = position.view
+    private val listState = position.list
     private val velocity = VelocityTracker()
     private var travelled = Offset.Zero
     private var fling: Job? = null
@@ -33,6 +35,7 @@ internal class PageNavigation(
     }
 
     override fun scroll(action: TouchAction.Scroll) {
+        position.moved()
         // The list scrolls forward as the finger moves up.
         listState.dispatchRawDelta(-action.dy)
         view.value = view.value.panBy(action.dx, screen.width.toFloat())
@@ -41,6 +44,7 @@ internal class PageNavigation(
     }
 
     override fun pinch(action: TouchAction.Pinch) {
+        position.moved()
         // A pinch ends in no fling, even if one finger carries on after the other lifts.
         velocity.resetTracking()
         val pinch =
@@ -52,6 +56,7 @@ internal class PageNavigation(
                 moveX = action.moveX,
                 moveY = action.moveY,
                 viewportWidth = screen.width.toFloat(),
+                zoomLocked = zoomLocked.value,
             )
         val step = view.value.pinch(pinch)
         view.value = step.view

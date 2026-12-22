@@ -10,17 +10,17 @@ Compose sends a key only along the focused node's path, so a focused text box sh
 
 **Blocked by:** 61 (the same scratch panel and Question page)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-viewer
 
 **Effort:** low
 
-- [ ] The number keys live with the Ctrl shortcuts in `KeyShortcuts` (the spec's one place), and the viewer's second handler is gone
-- [ ] A digit typed in any text box reachable while the panel shows (rename, a "why" line, a Notebook name) sends nothing, with a hardware keyboard too (tested, or shown on the emulator with `adb shell input keyevent` while the box has focus)
-- [ ] A held key and a key with Ctrl, Alt or Shift send nothing; only a key down counts (tested on the real key event path, not just the table)
-- [ ] Wheel scrolling moves the page indicator and the saved position like a finger scroll; a Question with no width or no file is skipped, not divided by (tested)
-- [ ] The wheel's step and direction live in one place, with a comment saying why that step
-- [ ] On the emulator: key 2 with the panel open leaves one Done 75% marker; the same key in a text box types a 2; a wheel scroll moves the indicator
+- [x] The number keys live with the Ctrl shortcuts in `KeyShortcuts` (the spec's one place), and the viewer's second handler is gone
+- [x] A digit typed in any text box reachable while the panel shows (rename, a "why" line, a Notebook name) sends nothing, with a hardware keyboard too (tested, or shown on the emulator with `adb shell input keyevent` while the box has focus)
+- [x] A held key and a key with Ctrl, Alt or Shift send nothing; only a key down counts (tested on the real key event path, not just the table)
+- [x] Wheel scrolling moves the page indicator and the saved position like a finger scroll; a Question with no width or no file is skipped, not divided by (tested)
+- [x] The wheel's step and direction live in one place, with a comment saying why that step
+- [x] On the emulator: key 2 with the panel open leaves one Done 75% marker; the same key in a text box types a 2; a wheel scroll moves the indicator
 
-**Owner steps:** the on-tablet check with the keyboard and mouse (in the PR body).
+**Owner steps:** none: covered on the emulator.
