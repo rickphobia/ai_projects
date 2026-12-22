@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -73,6 +81,28 @@ internal fun TakeShare(
             }
         }
     }
+}
+
+/**
+ * The screen showing, from [first] on. Turning the tablet starts again at [first], except while home
+ * asks for the Document a shared image goes on: it asks again, so the image isn't lost.
+ */
+@Composable
+internal fun rememberScreen(
+    hasAllFilesAccess: Boolean,
+    first: () -> Screen,
+): MutableState<Screen> {
+    var asking by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val screen =
+        remember(hasAllFilesAccess) {
+            val start = first()
+            val folder = start.studyFolder.takeIf { hasAllFilesAccess }
+            val image = asking?.let(::ImageToPlace)
+            mutableStateOf(if (folder != null && image != null) Screen.Home(folder, image) else start)
+        }
+    val asksFor = (screen.value as? Screen.Home)?.sharedImage?.uri
+    if (hasAllFilesAccess) SideEffect { asking = asksFor }
+    return screen
 }
 
 /** The Study folder of a screen, or null before one is picked. */

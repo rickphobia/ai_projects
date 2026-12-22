@@ -49,6 +49,8 @@ Ink is saved by `core`'s Document session (`session/DocumentSession`), which `in
 
 A save runs 2 seconds after the last stroke, and at once when the app goes to the background or the Document closes, on the app's one save thread (`ink/SaveThread`). It writes the hidden `.Week 1.pdf.ink.json.tmp`, flushes it to disk, and renames it over the Ink file in one step, so a crash mid-save leaves the old file whole; a temporary file left behind is ignored on open and written over by the next save.
 
+A Picture still being copied when its Document's last Tab closes keeps the session open until it is placed (`InkSessions.keepOpen`, ticket 80). Otherwise the ended session would save later, over what the Document opened again had written.
+
 A failed save keeps the strokes in memory, shows "Not saved" and retries every 5 seconds. Closing a Document saves it; if that save fails, its session stays in `InkSessions` and keeps retrying, and reopening the Document gets that same session back, so no newer ink is replaced by an older file. On open, strokes are rebuilt into Jetpack Ink meshes with the same brush. An Ink file that can't be read (bad JSON, bad points, or a newer format version) opens the Document read-only with a message, and the pen draws nothing until it is fixed.
 
 **Versions** (`session/VersionStore`): opening a Document whose Ink file can be read copies that file into the hidden `.versions` folder beside it, before any new stroke, as `.versions/Week 1.pdf.ink.json.<time in ms>.version`. While you write, the save that comes at least 15 minutes after the last Version first takes another one of the Ink file as it was before that save. Only the newest 10 per Document are kept.
@@ -142,7 +144,7 @@ The Ink file (format version 2) lists each Picture's page, image name, position 
 With Documents open, the image goes to the Tab in view in the Focused Pane (ticket 78). `core`'s `layout/PictureTab` follows the Layout until the image has been read, so a Tab closed or switched before then doesn't take it along, and then stays with that Tab, so it is placed once.
 If the Tabs close before it is placed, or another image is shared first, a message says it wasn't added. Sharing the same picture again places it again.
 
-"Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. A share before a Study folder is picked, or of another type, shows a message.
+"Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. Turning the tablet while home asks for the Document asks again (`rememberScreen` in `ShareRoutes`). A share before a Study folder is picked, or of another type, shows a message.
 
 **Add PDF** (ticket 68): the home screen's button opens Android's file picker, then `home/AddPdfDialog` asks for the folder, starting on the newest Recent Document's Course folder, and `PdfCopyIn` copies it in as for a drop.
 `imports/AddPdf` holds the pick. It is kept in the settings until the copy ends, so an app killed under the file picker or the dialog asks again.
@@ -155,6 +157,8 @@ Opening a Document adds a Tab after the others in the Focused Pane, or selects i
 `settings/LayoutSetting` saves the Layout as JSON in app settings (key `layout`, through `core`'s `LayoutLoader`) on every change, including each Tab's page and zoom half a second after they settle, and restores it on start. A saved Layout that can't be read starts empty, with a warning naming the problem (not the paths) in the log.
 
 `panes/PaneScreen` draws one or two Panes (side by side when wider than tall, stacked otherwise) with a draggable `panes/PaneDivider` (double-tap makes them equal), `panes/TabBar`, and `panes/TabDragging` to drag a Tab to the other Pane. Each selected Tab draws pages; background Tabs keep their session and position without drawing. Opening the same Document in both Panes shares one session through `ink/InkSessions` (`core`'s `session/SharedSessions`), so ink and undo history stay live across both until its last Tab closes.
+
+A Pane has an index, which changes when the one before it closes, and a place (`Layout.placeOf`), which stays the same while it is open (ticket 80). `PaneScreen` keys each Pane by its place and `panes/PaneTabs` each Tab by its path, both outside any `if`, because Compose matches a key inside one only at the same index. So the Tabs that stay keep their session, undo history, page and zoom when another Tab or Pane closes. What belongs to a Tab (its position, switches and scratch panel) is kept by place too, and the saved Layout holds the first Pane's place.
 
 Going home keeps the saved Layout while closing the open Document sessions (after saving). Ctrl+W (close Tab) and Ctrl+\ (split) reach the screen through `panes/KeyShortcuts`, which `MainActivity` hands every key no view took (`onKeyShortcut` for Ctrl keys, `onKeyDown` for the rest), since Compose only passes keys to a focused element and the page list never takes focus. The number keys go the same way, to the Question showing in the Focused Pane: a text box keeps the digits typed in it, so they never arrive. The log records the number of Panes and Tabs when they change, never the paths.
 

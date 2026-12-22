@@ -42,6 +42,19 @@ internal object InkSessions {
     /** A Tab of [pdf] is moving to the other Pane: keeps its session until it opens there. */
     fun handOver(pdf: File) = sessions.handOver(pdf.toPath())
 
+    /** Runs [change] on the open [pdf], keeping its session until it is done even if its last Tab closes first. */
+    suspend fun <T> keepOpen(
+        pdf: File,
+        change: suspend () -> T,
+    ): T {
+        sessions.hold(pdf.toPath())
+        try {
+            return change()
+        } finally {
+            close(pdf)
+        }
+    }
+
     /** True while a Tab shows [pdf], or its ink from a closed Tab is not yet saved. */
     fun isOpen(pdf: File) = sessions.isOpen(pdf.toPath())
 

@@ -66,9 +66,7 @@ internal class TabDragging(
                 ?.tabs
                 ?.getOrNull(tab) ?: return
         val other = layout.panes.getOrNull((from + 1) % MAX_PANES) ?: return
-        // The first Pane's place is kept when it closes, Tabs and all, so its last Tab never reopens.
-        val reopens = other.tabs.none { it.path == moving.path } && !(from == 0 && layout.panes[0].tabs.size == 1)
-        if (reopens) InkSessions.handOver(File(context.studyFolder, moving.path))
+        if (other.tabs.none { it.path == moving.path }) InkSessions.handOver(File(context.studyFolder, moving.path))
         context.layout.change { moveToOtherPane(from, tab) }
     }
 }

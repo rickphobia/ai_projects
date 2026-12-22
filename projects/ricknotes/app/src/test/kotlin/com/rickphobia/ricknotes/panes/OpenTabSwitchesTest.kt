@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.panes
 import androidx.compose.runtime.saveable.SaverScope
 import com.rickphobia.ricknotes.core.layout.Layout
 import com.rickphobia.ricknotes.core.layout.TabPosition
+import com.rickphobia.ricknotes.core.layout.placeOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -44,6 +45,17 @@ class OpenTabSwitchesTest {
 
             assertEquals(listOf(false, false, false), restored.of(0, notes).values())
         }
+    }
+
+    @Test
+    fun `closing the first Pane keeps the lock of the Tab left`() {
+        val switches = OpenTabSwitches()
+        switches.of(1, notes).zoomLocked.value = true
+
+        val left = split.close(0, 0)
+        switches.keepOpenTabs(left)
+
+        assertTrue(switches.of(left.placeOf(0), notes).zoomLocked.value)
     }
 
     @Test

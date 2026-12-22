@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.panes
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import com.rickphobia.ricknotes.core.layout.placeOf
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.viewer.ScratchSends
 
@@ -18,7 +19,7 @@ class KeyShortcuts {
     /** What Ctrl+\ does, set while a screen with Tabs shows. */
     var split: (() -> Unit)? = null
 
-    /** The number keys send for the scratch panel showing in this Pane, if it has one. */
+    /** The number keys send for the scratch panel showing in the Pane at this place, if it has one. */
     var focusedPane: () -> Int = { 0 }
 
     internal val scratchSends: ScratchSends = mutableMapOf()
@@ -75,7 +76,7 @@ internal fun PaneShortcuts(context: PaneContext) {
             layout.change { panes.getOrNull(focused)?.let { close(focused, it.selected) } ?: this }
         }
         context.shortcuts.split = { layout.change { split() } }
-        context.shortcuts.focusedPane = { layout.layout.focused }
+        context.shortcuts.focusedPane = { layout.layout.run { placeOf(focused) } }
         onDispose {
             context.shortcuts.closeTab = null
             context.shortcuts.split = null

@@ -3,7 +3,6 @@ package com.rickphobia.ricknotes.panes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,19 +30,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.core.layout.MIN_PANE_SHARE
 import com.rickphobia.ricknotes.core.layout.makeEqual
-import com.rickphobia.ricknotes.core.layout.otherPaneDocument
+import com.rickphobia.ricknotes.core.layout.placeOf
 import com.rickphobia.ricknotes.core.layout.setDivider
 import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.home.DocumentDrag
 import com.rickphobia.ricknotes.home.TreeOpens
 import com.rickphobia.ricknotes.settings.LayoutSetting
-import com.rickphobia.ricknotes.viewer.DocumentNavigation
-import com.rickphobia.ricknotes.viewer.DocumentScreen
 import com.rickphobia.ricknotes.viewer.DocumentSettings
-import com.rickphobia.ricknotes.viewer.DocumentTab
 import com.rickphobia.ricknotes.viewer.ReadingPositions
 import com.rickphobia.ricknotes.viewer.SharedImage
-import java.io.File
 
 // Thin enough not to cover the page, but visible beside the other Pane.
 private val FOCUS_MARK_WIDTH = 2.dp
@@ -109,14 +104,12 @@ internal fun PaneScreen(
     SideEffect { switches.keepOpenTabs(layout.layout) }
     val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, switches)
     val pane: @Composable (Int, Modifier) -> Unit = { index, modifier ->
-        // Keyed by place: when the first Pane closes, the second's Tabs move into the first's place.
-        key(index) {
-            OnePane(context, index, sharedImage, controls, modifier)
-        }
+        OnePane(context, index, sharedImage, controls, modifier)
     }
     // Follows the finger while the divider is dragged; the Layout is changed (and saved) when it lets go.
     var share by remember(layout.layout.divider) { mutableFloatStateOf(layout.layout.divider) }
 
+    // Each Pane is keyed by its place, outside any condition, so its Tabs stay open when the other closes.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val sideBySide = maxWidth > maxHeight
         val length = with(LocalDensity.current) { (if (sideBySide) maxWidth else maxHeight).toPx() }
@@ -130,15 +123,19 @@ internal fun PaneScreen(
         if (sideBySide) {
             Row(modifier = Modifier.fillMaxSize()) {
                 repeat(paneCount) { index ->
-                    if (index > 0) PaneDivider(sideBySide = true, divider)
-                    pane(index, Modifier.weight(shares[index]).fillMaxHeight())
+                    key(layout.layout.placeOf(index)) {
+                        if (index > 0) PaneDivider(sideBySide = true, divider)
+                        pane(index, Modifier.weight(shares[index]).fillMaxHeight())
+                    }
                 }
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
                 repeat(paneCount) { index ->
-                    if (index > 0) PaneDivider(sideBySide = false, divider)
-                    pane(index, Modifier.weight(shares[index]).fillMaxWidth())
+                    key(layout.layout.placeOf(index)) {
+                        if (index > 0) PaneDivider(sideBySide = false, divider)
+                        pane(index, Modifier.weight(shares[index]).fillMaxWidth())
+                    }
                 }
             }
         }
@@ -210,7 +207,7 @@ private fun OnePane(
         modifier =
             modifier
                 .onGloballyPositioned { dragging.paneBounds[index] = it.boundsInRoot() }
-                .focusOnTouch { layout.change { focus(index) } }
+                .focusOnTouch(index) { layout.change { focus(index) } }
                 .then(mark),
     ) {
         TabBar(
@@ -226,65 +223,13 @@ private fun OnePane(
     }
 }
 
-/**
- * The Tabs of the Pane at [index] below its tab bar. A Tab is opened the first time it is selected
- * and stays open, drawing nothing, while another is selected; a missing one shows [MissingDocument].
- */
-@Composable
-private fun PaneTabs(
-    context: PaneContext,
+// Sees every touch before the page, the pen or a button does, and lets it through to them.
+private fun Modifier.focusOnTouch(
     index: Int,
-    shared: SharedImage?,
-    controls: PaneControls,
-    modifier: Modifier,
-) {
-    val layout = context.layout
-    val pane = layout.layout.panes.getOrNull(index) ?: return
-    val selected = pane.selectedTab.path
-    val navigation =
-        DocumentNavigation(
-            openPdf = { pdf -> layout.change { open(pdf.treePath, startPosition(context.positions, pdf), index) } },
-            onBack = context.navigation.back,
-            split = { layout.change { focus(index).split() } },
-            toggleTree = controls.toggleTree,
-        )
-    // Not Compose state: it only grows while the selected Tab is drawn, so nothing reads it stale.
-    val selectedOnce = remember { mutableSetOf<String>() }
-    selectedOnce.add(selected)
-    Box(modifier = modifier) {
-        pane.tabs.forEachIndexed { tabIndex, tab ->
-            if (tab.missing) {
-                if (tab.path == selected) MissingDocument { layout.change { close(index, tabIndex) } }
-            } else if (tab.path in selectedOnce) {
-                key(tab.path) {
-                    val document =
-                        remember {
-                            val pdf = pdfAt(context.studyFolder, tab.path)
-                            val positions = TabPositions(layout, index, tab.path, context.positions)
-                            val switches = controls.switches.of(index, tab.path)
-                            DocumentTab(pdf, positions, index, context.shortcuts.scratchSends, switches) {
-                                // Read as Send to opens, so it follows the Layout as it is then.
-                                layout.layout.otherPaneDocument(index)?.let { File(context.studyFolder, it.path) }
-                            }
-                        }
-                    DocumentScreen(
-                        document,
-                        context.sources.settings(document.pdf),
-                        shared?.takeIf { it.tab.isAt(index, tab.path) },
-                        navigation,
-                        shown = tab.path == selected,
-                    )
-                }
-            }
-        }
+    focus: () -> Unit,
+) = pointerInput(index) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        focus()
     }
 }
-
-// Sees every touch before the page, the pen or a button does, and lets it through to them.
-private fun Modifier.focusOnTouch(focus: () -> Unit) =
-    pointerInput(Unit) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            focus()
-        }
-    }

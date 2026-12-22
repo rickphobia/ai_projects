@@ -9,18 +9,18 @@ class PictureTab {
     var waiting = true
         private set
 
-    // Its Pane and its Document's path: the same Document can be open in both Panes.
+    // Its Pane's place and its Document's path: the same Document can be open in both Panes.
     private var tab: Pair<Int, String>? = null
 
     /** Call on each change of [layout], before asking [isAt]. */
     fun follow(layout: Layout) {
-        if (waiting) tab = layout.selectedTab?.let { layout.focused to it.path }
+        if (waiting) tab = layout.selectedTab?.let { layout.placeOf(layout.focused) to it.path }
     }
 
     fun isAt(
-        pane: Int,
+        place: Int,
         path: String,
-    ): Boolean = tab == pane to path
+    ): Boolean = tab == place to path
 
     /** The picture is being placed, or was refused with a message: it no longer moves. */
     fun settle() {
