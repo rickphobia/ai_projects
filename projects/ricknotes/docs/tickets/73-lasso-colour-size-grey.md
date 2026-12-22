@@ -11,20 +11,20 @@ Spec: `docs/spec.md`, stories 21, 24 and 40.
 
 **Blocked by:** 66 and 69
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-session, core-ink, app-ink, app-toolbar, app-viewer (the Question's Lasso menu)
 
 **Effort:** medium
 
-- [ ] Recolour and resize of three strokes: undo and redo each, save and reopen with the same result (tested)
-- [ ] A recoloured red stroke leaves the Red marks, and strokes made red never become one, also after redo and reopening (tested)
-- [ ] An Ink file from before this ticket opens and isn't written until edited (tested), and the app from before this ticket opens a file with grey ink and shows it (emulator)
-- [ ] A resize stops at the page's edges and at a smallest and largest size (tested)
-- [ ] On the emulator, in `y1s1/circuit`: recolour and resize Pen and Highlighter strokes at 1x, 0.5x and 3x, in a split, in a Notebook Chapter and near a page's edge, with undo and redo
-- [ ] On the emulator: close and reopen, and kill the app just after a resize; the ink is whole each time
-- [ ] On the emulator: Export with ink and Save a copy show the new colour and size
-- [ ] On the emulator: update from the version before with notes already written; they are unchanged and can be recoloured and resized
-- [ ] On the emulator: the grey pen writes, is in Favourite pens, and a Question's strokes can be recoloured
+- [x] Recolour and resize of three strokes: undo and redo each, save and reopen with the same result (tested)
+- [x] A recoloured red stroke leaves the Red marks, and strokes made red never become one, also after redo and reopening (tested)
+- [x] An Ink file from before this ticket opens and isn't written until edited (tested), and the app from before this ticket opens a file with grey ink and shows it (emulator)
+- [x] A resize stops at the page's edges and at a smallest and largest size (tested)
+- [x] On the emulator, in `y1s1/circuit`: recolour and resize Pen and Highlighter strokes at 1x, 0.5x and 3x, in a split, in a Notebook Chapter and near a page's edge, with undo and redo
+- [x] On the emulator: close and reopen, and kill the app just after a resize; the ink is whole each time
+- [x] On the emulator: Export with ink and Save a copy show the new colour and size
+- [x] On the emulator: update from the version before with notes already written; they are unchanged and can be recoloured and resized
+- [x] On the emulator: the grey pen writes, is in Favourite pens, and a Question's strokes can be recoloured
 
 **Owner steps:** none: covered on the emulator.
