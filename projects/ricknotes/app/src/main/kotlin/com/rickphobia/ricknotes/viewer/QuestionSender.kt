@@ -28,13 +28,13 @@ internal class InstantRoute(
 /**
  * Sends the Questions of [document], its path inside the Study folder. The marker comes first,
  * always. Only then does the Send also take the [instant] route, when the owner set a receiver.
- * [show] tells the student how it went, from any thread.
+ * [show] tells the student how it went, from any thread; a note that is not final is soon replaced.
  */
 internal class QuestionSender(
     private val document: String,
     private val instant: InstantRoute?,
     private val text: (Int, Array<Any>) -> String,
-    private val show: (String) -> Unit,
+    private val show: (note: String, isFinal: Boolean) -> Unit,
 ) {
     fun send(
         pad: ScratchPad,
@@ -49,12 +49,12 @@ internal class QuestionSender(
         }
         val sent = result.getOrNull()
         if (sent == null || instant == null) {
-            show(sendNote(id, choice, error, text))
+            show(sendNote(id, choice, error, text), true)
         } else {
-            show(choiceNote(R.string.scratch_sending, id, choice, text))
+            show(choiceNote(R.string.scratch_sending, id, choice, text), false)
             instant.threads.execute {
                 val delivery = instant.sends.deliver(instant.receiver, document, sent, instant.picture)
-                show(choiceNote(delivery.note, id, choice, text))
+                show(choiceNote(delivery.note, id, choice, text), true)
             }
         }
     }
@@ -86,16 +86,20 @@ private val Delivery.note: Int
             Delivery.NOT_DELIVERED -> R.string.scratch_sent_by_sync
         }
 
-/** Shows each note at once: "Sending" gives way to how it went instead of keeping it waiting. */
+/** "Sending" gives way to the next note at once. How a Send went is never cut short: the next one waits. */
 private class SendToasts(
     private val context: Context,
 ) {
     // Touched only on the main thread.
-    private var showing: Toast? = null
+    private var sending: Toast? = null
 
-    fun show(note: String) =
-        context.mainExecutor.execute {
-            showing?.cancel()
-            showing = Toast.makeText(context, note, Toast.LENGTH_LONG).also { it.show() }
-        }
+    fun show(
+        note: String,
+        isFinal: Boolean,
+    ) = context.mainExecutor.execute {
+        sending?.cancel()
+        val toast = Toast.makeText(context, note, Toast.LENGTH_LONG)
+        toast.show()
+        sending = toast.takeUnless { isFinal }
+    }
 }

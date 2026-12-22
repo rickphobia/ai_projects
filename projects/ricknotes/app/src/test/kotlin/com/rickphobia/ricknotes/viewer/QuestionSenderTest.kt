@@ -31,6 +31,9 @@ class QuestionSenderTest {
     private val posted = mutableListOf<String>()
     private val drawn = mutableListOf<Question>()
 
+    // Null when the Question is too tall to draw.
+    private var picture: ByteArray? = byteArrayOf(1)
+
     // The send thread's work, run when the test says so.
     private val waiting = ArrayDeque<Runnable>()
 
@@ -64,11 +67,11 @@ class QuestionSenderTest {
             ReceiverAddress.parse(receiver)?.let { address ->
                 InstantRoute(address, InstantSend(post) {}, waiting::add) { question ->
                     drawn.add(question)
-                    byteArrayOf(1)
+                    picture
                 }
             }
         val text = { id: Int, args: Array<Any> -> (listOf(NAMES.getValue(id)) + args).joinToString(" ") }
-        return QuestionSender("circuit/Tutorial 3.pdf", route, text, notes::add)
+        return QuestionSender("circuit/Tutorial 3.pdf", route, text) { note, _ -> notes.add(note) }
     }
 
     private fun send(
@@ -130,6 +133,20 @@ class QuestionSenderTest {
     }
 
     @Test
+    fun `a page that is too big isn't sent and the note says so`() {
+        for (tooBig in listOf(null, ByteArray(InstantSend.MAX_BODY_BYTES))) {
+            sentFolder.deleteRecursively()
+            notes.clear()
+            picture = tooBig
+            val again = ScratchPad.open(pdf.toPath(), AtOnce).apply { add(newQuestion(), stroke("working")) }
+            sender("https://example.test") { _, _ -> error("asked") }.send(again, again.ids.last(), ScratchSend.STUCK)
+            waiting.removeFirst().run()
+            assertEquals(1, markers().size)
+            assertEquals("too big", notes.last().substringBefore(" ${again.ids.last()}"))
+        }
+    }
+
+    @Test
     fun `no address means no request and the note as before`() {
         send(ScratchSend.SURE, receiver = "") { error("asked") }
         assertTrue(waiting.isEmpty())
@@ -154,6 +171,7 @@ class QuestionSenderTest {
                 R.string.scratch_sending to "sending",
                 R.string.scratch_sent to "sent",
                 R.string.scratch_sent_by_sync to "by sync",
+                R.string.scratch_sent_by_sync_too_big to "too big",
                 R.string.scratch_marker_failed to "marker failed",
             )
     }
