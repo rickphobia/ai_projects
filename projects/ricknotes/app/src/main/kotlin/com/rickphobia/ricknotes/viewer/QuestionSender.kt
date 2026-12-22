@@ -1,0 +1,100 @@
+package com.rickphobia.ricknotes.viewer
+
+import android.content.Context
+import android.widget.Toast
+import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.adapters.receiver.HttpSendPost
+import com.rickphobia.ricknotes.core.scratch.Delivery
+import com.rickphobia.ricknotes.core.scratch.InstantSend
+import com.rickphobia.ricknotes.core.scratch.Question
+import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.core.settings.ReceiverAddress
+import com.rickphobia.ricknotes.logging.AppLog
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+
+/** Draws and posts Sends, apart from the save thread so a slow receiver never holds up a save. */
+private val sendThreads = Executors.newCachedThreadPool { Thread(it, "instant-send") }
+
+/** Where a Send goes besides its marker: straight to the [receiver], as the Question [picture] draws. */
+internal class InstantRoute(
+    val receiver: ReceiverAddress,
+    val sends: InstantSend,
+    val threads: Executor,
+    val picture: (Question) -> ByteArray?,
+)
+
+/**
+ * Sends the Questions of [document], its path inside the Study folder. The marker comes first,
+ * always. Only then does the Send also take the [instant] route, when the owner set a receiver.
+ * [show] tells the student how it went, from any thread.
+ */
+internal class QuestionSender(
+    private val document: String,
+    private val instant: InstantRoute?,
+    private val text: (Int, Array<Any>) -> String,
+    private val show: (String) -> Unit,
+) {
+    fun send(
+        pad: ScratchPad,
+        id: Int,
+        choice: ScratchSend,
+    ) = pad.send(id, choice) { result ->
+        val error = result.exceptionOrNull()
+        if (error == null) {
+            AppLog.i("sent scratch Q$id (${choice.kind})")
+        } else {
+            AppLog.e("couldn’t send scratch Q$id", error)
+        }
+        val sent = result.getOrNull()
+        if (sent == null || instant == null) {
+            show(sendNote(id, choice, error, text))
+        } else {
+            show(choiceNote(R.string.scratch_sending, id, choice, text))
+            instant.threads.execute {
+                val delivery = instant.sends.deliver(instant.receiver, document, sent, instant.picture)
+                show(choiceNote(delivery.note, id, choice, text))
+            }
+        }
+    }
+
+    companion object {
+        /** The app's own: notes as toasts, and HTTP to [receiver] unless that is null, which means off. */
+        fun of(
+            context: Context,
+            document: String,
+            receiver: ReceiverAddress?,
+        ): QuestionSender {
+            val route =
+                receiver?.let {
+                    InstantRoute(it, InstantSend(HttpSendPost(sendThreads), AppLog::i), sendThreads, ::questionPicture)
+                }
+            @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
+            val text = { id: Int, args: Array<Any> -> context.getString(id, *args) }
+            return QuestionSender(document, route, text, SendToasts(context)::show)
+        }
+    }
+}
+
+private val Delivery.note: Int
+    get() =
+        when (this) {
+            Delivery.DELIVERED -> R.string.scratch_sent
+            Delivery.TOO_BIG -> R.string.scratch_sent_by_sync_too_big
+            Delivery.NOT_DELIVERED -> R.string.scratch_sent_by_sync
+        }
+
+/** Shows each note at once: "Sending" gives way to how it went instead of keeping it waiting. */
+private class SendToasts(
+    private val context: Context,
+) {
+    // Touched only on the main thread.
+    private var showing: Toast? = null
+
+    fun show(note: String) =
+        context.mainExecutor.execute {
+            showing?.cancel()
+            showing = Toast.makeText(context, note, Toast.LENGTH_LONG).also { it.show() }
+        }
+}

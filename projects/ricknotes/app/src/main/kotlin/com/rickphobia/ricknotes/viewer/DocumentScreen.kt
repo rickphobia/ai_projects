@@ -112,7 +112,7 @@ internal fun DocumentScreen(
     shown: Boolean,
 ) {
     val pdf = tab.pdf
-    val scratch = rememberScratchPanel(tab)
+    val scratch = rememberScratchPanel(tab, settings.receiver)
     BackHandler(enabled = shown, onBack = navigation.onBack)
     // Each Document opens with the first Favourite pen.
     val tool = remember(pdf.path) { mutableStateOf<InkTool>(InkTool.Pen(settings.favouritePens.colours.first())) }

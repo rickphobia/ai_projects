@@ -56,7 +56,7 @@ class ScratchSavesTest {
         assertTrue(blocked.mkdir())
         pad.add(id, stroke("working", 20f))
         val results = mutableListOf<Result<Unit>>()
-        pad.send(id, ScratchSend.STUCK) { results.add(it) }
+        pad.send(id, ScratchSend.STUCK) { results.add(it.map {}) }
         clock.advance(0)
         assertTrue(results.single().exceptionOrNull() is java.io.IOException)
         assertFalse(folder.resolve("sent").exists())
@@ -75,11 +75,11 @@ class ScratchSavesTest {
         val sentFolder = folder.resolve("sent")
         assertTrue(sentFolder.createNewFile())
         val results = mutableListOf<Result<Unit>>()
-        pad.send(id, ScratchSend.STUCK) { results.add(it) }
+        pad.send(id, ScratchSend.STUCK) { results.add(it.map {}) }
         clock.advance(0)
         assertTrue(results.single().exceptionOrNull() is SendMarkerFailed)
         assertTrue(sentFolder.delete())
-        pad.send(id, ScratchSend.STUCK) { results.add(it) }
+        pad.send(id, ScratchSend.STUCK) { results.add(it.map {}) }
         clock.advance(0)
         assertEquals(Result.success(Unit), results.last())
         assertEquals(1, sentFolder.listFiles()!!.size)
@@ -115,7 +115,7 @@ class ScratchSavesTest {
         pad.add(id, stroke("working", 20f))
         val results = mutableListOf<Result<Unit>>()
 
-        fun tap(choice: ScratchSend) = pad.send(id, choice) { results.add(it) }
+        fun tap(choice: ScratchSend) = pad.send(id, choice) { results.add(it.map {}) }
         tap(ScratchSend.STUCK)
         clock.advance(200)
         tap(ScratchSend.STUCK)
@@ -135,8 +135,8 @@ class ScratchSavesTest {
         pad.add(id, stroke("working", 20f))
         val results = mutableListOf<Result<Unit>>()
         clock.advance(100)
-        pad.send(id, ScratchSend.SURE) { results.add(it) }
-        pad.send(id, ScratchSend.STUCK) { results.add(it) }
+        pad.send(id, ScratchSend.SURE) { results.add(it.map {}) }
+        pad.send(id, ScratchSend.STUCK) { results.add(it.map {}) }
         clock.advance(0)
         assertEquals(List(2) { Result.success(Unit) }, results)
         val store = ScratchStore(pdf)

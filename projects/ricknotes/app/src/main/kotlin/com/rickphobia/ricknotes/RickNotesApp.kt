@@ -31,6 +31,7 @@ import com.rickphobia.ricknotes.panes.PaneSources
 import com.rickphobia.ricknotes.panes.TreeSource
 import com.rickphobia.ricknotes.panes.pdfAt
 import com.rickphobia.ricknotes.panes.startPosition
+import com.rickphobia.ricknotes.revisionlog.CourseFolder
 import com.rickphobia.ricknotes.revisionlog.ReviewScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogSessions
@@ -40,11 +41,14 @@ import com.rickphobia.ricknotes.settings.FavouritePensSetting
 import com.rickphobia.ricknotes.settings.FingerGesturesEditor
 import com.rickphobia.ricknotes.settings.FingerGesturesSetting
 import com.rickphobia.ricknotes.settings.LayoutSetting
+import com.rickphobia.ricknotes.settings.ReceiverEditor
+import com.rickphobia.ricknotes.settings.ReceiverSetting
 import com.rickphobia.ricknotes.settings.SettingsActions
 import com.rickphobia.ricknotes.settings.SettingsScreen
 import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
+import com.rickphobia.ricknotes.viewer.DocumentSettings
 import com.rickphobia.ricknotes.viewer.ReadingPositions
 import java.io.File
 
@@ -56,6 +60,7 @@ class AppStorage<S>(
     val layout = LayoutSetting(settings)
     val recentDocuments = RecentDocuments(settings)
     val unnamedNotebook = UnnamedNotebook(settings)
+    val receiver = ReceiverSetting(settings)
 
     /** Opens [pdf] in a Tab, or selects its Tab, where it was last left. */
     fun open(pdf: PdfEntry) = layout.change { open(pdf.treePath, startPosition(readingPositions, pdf)) }
@@ -157,18 +162,20 @@ private fun entryDocument(
     return null
 }
 
-/** The Settings screen of [route], editing [favouritePens] and [fingerGestures] in place. */
+/** The Settings screen of [route], editing [favouritePens], [fingerGestures] and [receiver] in place. */
 @Composable
 private fun SettingsRoute(
     route: Screen.Settings,
     favouritePens: FavouritePensSetting<*>,
     fingerGestures: FingerGesturesSetting<*>,
+    receiver: ReceiverSetting<*>,
     actions: SettingsActions,
 ) {
     SettingsScreen(
         studyFolder = route.studyFolder,
         favouritePens = { FavouritePensEditor(favouritePens.pens, favouritePens::change) },
         fingerGestures = { FingerGesturesEditor(fingerGestures.gestures, fingerGestures::change) },
+        receiver = { ReceiverEditor(receiver.address, receiver::change) },
         actions = actions,
     )
 }
@@ -235,7 +242,7 @@ fun <S> RickNotesApp(
                             shareLog = system.shareLog,
                             back = { screen = Screen.Home(current.studyFolder) },
                         )
-                    SettingsRoute(current, favouritePens, fingerGestures, actions)
+                    SettingsRoute(current, favouritePens, fingerGestures, storage.receiver, actions)
                 }
 
                 is Screen.PenTest -> {
@@ -245,7 +252,9 @@ fun <S> RickNotesApp(
                 is Screen.Document -> {
                     val gestures = fingerGestures.gestures
                     val settings = { pdf: PdfEntry ->
-                        documentSettings(pdf, current.studyFolder, favouritePens.pens, gestures, courseFolders.folders)
+                        val course = CourseFolder.of(pdf, current.studyFolder, courseFolders.folders)
+                        val receiver = storage.receiver.address
+                        DocumentSettings(favouritePens.pens, gestures, course, current.studyFolder, receiver)
                     }
                     DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
                         val tree = TreeSource(recentDocuments::paths, courseFolders, editsRun)

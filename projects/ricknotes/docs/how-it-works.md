@@ -193,6 +193,36 @@ A PDF that can't be opened raises `DocumentOpenException` (`Missing`, `PasswordP
 
 Logging goes through `logging/AppLog`, which writes every line to logcat and to a rolling file in the app's private storage (`files/logs/`): `logging/RollingLogFile` moves `ricknotes.log` to `ricknotes.1.log` when it would pass 1 MB, so the log never takes more than 2 MB. "Share log" in Settings copies both into one file in the cache and sends it through the Android share menu with a `FileProvider`. The file leaves the tablet, so it holds file names, timings and errors only: never stroke data, page images or clipboard text (the pen test screen logs to logcat only for that reason).
 
+## Instant Send
+
+Done and Stuck always save the Question and write its Send marker first (`core`'s `scratch/ScratchStore`), and the folder sync carries both.
+With a receiver's address in Settings, `viewer/QuestionSender` then also hands the Send to a receiver you run:
+
+1. It shows "Sending…" and moves to a thread of its own, so neither the pen nor the save thread waits.
+2. `viewer/QuestionPicture` draws the Question as it was at the tap: the whole page on white, 2 pixels to the point.
+3. `core`'s `scratch/InstantSend` builds the request, and `adapters/receiver/HttpSendPost` posts it once.
+4. The note then says "Sent", or "Sent by sync" when it didn't get there.
+
+**The request:** `POST <address>/send`, `Content-Type: application/json`, at most 10 MB (10,000,000 bytes), with these fields:
+
+| Field | Value |
+|-------|-------|
+| `v` | 1 |
+| `document` | the PDF's path inside the Study folder |
+| `questionId`, `questionNumber` | the Question's number, twice: today they are the same |
+| `kind` | `done` or `stuck` |
+| `confidence` | 25, 50, 75 or 100; left out for Skip and Stuck |
+| `heightPt` | the page's height in PDF points |
+| `timestamp` | the same as in the Send marker |
+| `png` | the page, in base64 |
+
+**The answer:** any 2xx means the receiver has stored the Send. Anything else, a redirect included, or no answer within 5 seconds counts as not delivered. There is no retry, since the marker comes with the sync anyway.
+So a receiver can get the same Send twice, by POST and later by sync, and tells by `questionId` and `timestamp`.
+A request over 10 MB, or a Question over about 20 A4 pages tall, isn't sent, and the note says so.
+
+The log has one line per try: the Question's number and the HTTP status or the kind of error. It never has the address or the picture.
+Only `https` works, with a certificate Android trusts: decision [0012](decisions/0012-instant-send-over-https-only.md).
+
 ## Folder layout
 
 ```
@@ -215,11 +245,12 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   RickNotesApp.kt      which screen shows (Screen.kt lists them; DocumentRoutes.kt and ShareRoutes.kt lead to them)
   TreeEditRoutes.kt    tree edits and + Notebook, joined to the Tabs, Recent Documents and Course folders
   adapters/settings/   SharedPreferences-backed settings and reading-position storage
+  adapters/receiver/   posts a Send to the receiver over HTTPS
   logging/             AppLog and the rolling log file behind "Share log"
   files/               picker result to path, the PdfEntry a Document opens with
   studyfolder/         "All files access" and folder picker screens
   home/                home screen: Recent Documents row and Study folder tree (Compose)
-  settings/            Settings screen ("Change folder", Favourite pens, finger gestures)
+  settings/            Settings screen ("Change folder", Favourite pens, finger gestures, instant Send)
   diagnostics/         hidden pen test screen: raw stylus events, newest first
   ink/                 touch layer over the pages: MotionEvent conversion, Jetpack Ink strokes, drawing finished strokes, Document sessions and the save thread
   imports/             reading dropped content into the app and checking it is an image or a PDF

@@ -25,7 +25,6 @@ import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
-import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.session.strokesTouched
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.PointerKind
@@ -123,7 +122,7 @@ private class QuestionView(
         lasso.scrolledTo(offsetPt)
         // Moving (including undo and redo) replaces a stroke but keeps its ID.
         val previous = strokes.associateBy { it.id }
-        strokes = pad.question(number).strokes.sortedBy { it.tool != Tool.HIGHLIGHTER }
+        strokes = pad.question(number).drawingOrder()
         meshes.keys.retainAll(strokes.mapTo(mutableSetOf()) { it.id })
         for (stroke in strokes) {
             if (previous[stroke.id] !== stroke) meshes[stroke.id] = stroke.toMesh()

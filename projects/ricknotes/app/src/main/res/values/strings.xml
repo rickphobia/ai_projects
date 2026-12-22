@@ -172,6 +172,13 @@
   <string name="remove">Remove</string>
   <string name="add_pen">Add %1$s</string>
   <string name="finger_gestures">Finger gestures</string>
+  <string name="instant_send">Instant Send</string>
+  <string name="instant_send_help">Done and Stuck in the scratch pad always go with the folder sync. With the address of a receiver you run, they also go straight there.</string>
+  <string name="receiver_address">Receiver address</string>
+  <string name="receiver_example">https://example.test</string>
+  <string name="receiver_problem">This address %1$s.</string>
+  <string name="instant_send_on">On: each Send also goes straight to this address.</string>
+  <string name="instant_send_off">Off: Sends go with the folder sync only.</string>
   <string name="finger_gestures_help">Two fingers always scroll and zoom. A resting palm never marks or erases.</string>
   <string name="finger_erase">Finger erase</string>
   <string name="finger_erase_help">One finger erases whole strokes instead of scrolling.</string>

@@ -14,6 +14,9 @@
   <string name="scratch_sure">Sure %1$d%%</string>
   <string name="scratch_skip">Skip</string>
   <string name="scratch_sent">Sent · Q%1$d %2$s</string>
+  <string name="scratch_sending">Q%1$d %2$s saved. Sending…</string>
+  <string name="scratch_sent_by_sync">Sent by sync · Q%1$d %2$s. It couldn’t go straight to your computer.</string>
+  <string name="scratch_sent_by_sync_too_big">Sent by sync · Q%1$d %2$s. The page is too big to go straight to your computer.</string>
   <string name="scratch_marker_failed">Q%1$d is saved, but couldn’t be sent. Try again.</string>
   <string name="scratch_send_failed">Save failed. Couldn’t send Q%1$d.</string>
 </resources>
