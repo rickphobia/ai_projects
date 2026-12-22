@@ -44,7 +44,11 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ### Course folder
 
-- **2026-12-22 (ticket 67): Course folders are two levels in.** Was "The folder for one course, such as `Y1/Sem1/EE2001`. Folders three levels inside the Study folder are Course folders, and any folder can be marked or unmarked as one by hand." `docs/how-it-works.md` ("Sync app") said "A course folder that isn't three levels down is marked as a Course folder by long-pressing it in the tree, once." Why: the tablet holds short `semester/course` folders (`y1s1/circuit`), so every course had to be marked by hand; decision 0011.
+- **2026-12-22 (ticket 67): Course folders are two levels in.** Was "The folder for one course, such as
+  `Y1/Sem1/EE2001`. Folders three levels inside the Study folder are Course folders, and any folder can be marked or
+  unmarked as one by hand." `docs/how-it-works.md` ("Sync app") said "A course folder that isn't three levels down is
+  marked as a Course folder by long-pressing it in the tree, once." Why: the tablet holds short `semester/course`
+  folders (`y1s1/circuit`), so every course had to be marked by hand; decision 0011.
 
 ## docs/decisions/0009-study-folder-mirrors-usm.md
 
