@@ -64,7 +64,7 @@ internal fun PageControls(
     }
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ink.notebook != null && !ink.readOnly && current == pages.lastIndex) {
-            AddPageButton(onClick = { scrollTo = ink.addNotebookPage(pages.first().id).id })
+            AddPageButton(onClick = { scrollTo = ink.addNotebookPage(pages.map { it.id })?.id })
         }
         pages.getOrNull(current)?.takeIf { !ink.readOnly }?.let { page ->
             PageMenu(page, current + 1, ink, ink.notebook != null && pages.size == 1, onInserted = { scrollTo = it })
@@ -109,7 +109,7 @@ private fun PageMenu(
                     text = { Text(stringResource(background.label())) },
                     onClick = {
                         open = false
-                        onInserted(ink.insertPageAfter(page.id, background).id)
+                        ink.insertPageAfter(page.id, background)?.let { onInserted(it.id) }
                     },
                 )
             }

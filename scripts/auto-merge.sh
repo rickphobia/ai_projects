@@ -12,8 +12,9 @@
 # so one pass merges a PR and starts the tickets it unblocks.
 #
 # It merges the exact commit whose checks it read (--match-head-commit), so a push that lands
-# between the read and the merge makes the merge fail instead of merging untested code. Each merge
-# is pushed to the owner's phone through pr-alerts.sh.
+# between the read and the merge makes the merge fail instead of merging untested code. The command
+# names the repo too: a guard on the home server refuses any other form. Each merge is pushed to the
+# owner's phone through pr-alerts.sh.
 #
 # Usage: scripts/auto-merge.sh <project>...
 #
@@ -148,9 +149,14 @@ main() {
   case ${1:-} in
     "" | -h | --help) usage "$([[ -z ${1:-} ]] && echo 1 || echo 0)" ;;
   esac
-  local authors
+  local authors repo
   if ! authors=$(allowed_authors); then
     echo "auto-merge: merging nothing: $authors"
+    return 1
+  fi
+  if ! repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner) ||
+    [[ ! $repo =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ ]]; then
+    echo "auto-merge: merging nothing: gh could not name this repo as owner/name (it said '$repo')"
     return 1
   fi
   local number sha project changed outside title url reason failed=0
@@ -167,7 +173,7 @@ main() {
       echo "auto-merge: left #$number ($title): $reason"
       continue
     fi
-    if gh pr merge "$number" --merge --match-head-commit "$sha" >/dev/null; then
+    if gh pr merge "$number" -R "$repo" --merge --match-head-commit "$sha" >/dev/null; then
       echo "auto-merge: merged #$number ($title)"
       "$alerts" send "PR #$number merged by itself" "$title" "$url" ||
         echo "auto-merge: couldn't send the alert for #$number"
