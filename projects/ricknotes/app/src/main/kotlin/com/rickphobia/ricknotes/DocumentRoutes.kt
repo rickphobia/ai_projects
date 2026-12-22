@@ -42,7 +42,9 @@ internal fun DocumentRoute(
     LaunchedEffect(selected) { selected?.let(storage.recentDocuments::opened) }
     val sharedImage =
         remember(route.sharedImage) {
-            route.sharedImage?.let { uri -> SharedImage(uri) { go(Screen.Home(route.studyFolder, sharedImage = uri)) } }
+            route.sharedImage?.let { image ->
+                SharedImage(image.uri) { go(Screen.Home(route.studyFolder, sharedImage = ImageToPlace(image.uri))) }
+            }
         }
     val context =
         PaneContext(
