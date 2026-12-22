@@ -9,17 +9,17 @@ Finding, renaming, reordering and removing pages from the sidebar are not part o
 
 **Blocked by:** 65 and 70 (page jump and the zoom lock)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-viewer, app-panes, app-toolbar, core-outline
 
 **Effort:** medium
 
-- [ ] A two-level Outline is read, folds and unfolds; a heading and a thumbnail each lead to the right page with Inserted pages counted (tested)
-- [ ] A broken Outline gives no Outline tab and a log line, and one dead link doesn't lose the other headings (tested)
-- [ ] On a 100-page PDF only the thumbnails in view are drawn, and a page on screen is drawn before any thumbnail waiting (tested)
-- [ ] On the emulator, in `y1s1/circuit`: open the sidebar, tap a page, fold it by the button and by a swipe, in landscape, portrait and a split with it open in one Pane
-- [ ] On the emulator: a stroke shows in its thumbnail; an Inserted page comes and goes; a Notebook with two Chapters shows the pages of the Chapter in view
-- [ ] On the emulator: a PDF with an Outline and one without; 100 thumbnails scrolled fast; pen, scrolling, zoom and the zoom lock still work beside the sidebar; turning the screen, and closing and reopening
+- [x] A two-level Outline is read, folds and unfolds; a heading and a thumbnail each lead to the right page with Inserted pages counted (tested)
+- [x] A broken Outline gives no Outline tab and a log line, and one dead link doesn't lose the other headings (tested)
+- [x] On a 100-page PDF only the thumbnails in view are drawn, and a page on screen is drawn before any thumbnail waiting (tested)
+- [x] On the emulator, in `y1s1/circuit`: open the sidebar, tap a page, fold it by the button and by a swipe, in landscape, portrait and a split with it open in one Pane
+- [x] On the emulator: a stroke shows in its thumbnail; an Inserted page comes and goes; a Notebook with two Chapters shows the pages of the Chapter in view
+- [x] On the emulator: a PDF with an Outline and one without; 100 thumbnails scrolled fast; pen, scrolling, zoom and the zoom lock still work beside the sidebar; turning the screen, and closing and reopening
 
 **Owner steps:** none: covered on the emulator.
