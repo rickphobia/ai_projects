@@ -10,7 +10,7 @@ Spec: `docs/spec.md`, stories 19 and 29.
 
 **Blocked by:** 61
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-touch, app-ink
 
@@ -20,7 +20,7 @@ Spec: `docs/spec.md`, stories 19 and 29.
 - [x] The same holds when the cancelled gesture had a second finger, a rejected palm or a Finger erase in it (tested)
 - [x] On a Document page and the Redo pad: a palm that lands after the pen and is cancelled leaves no ink and the pen writes on, and a pen cancelled beside a palm leaves none (device test through a real Compose window)
 - [x] On both: when a palm that landed first lifts mid-stroke, what was written stays as its own stroke and the next one is separate (same device test). The rest of that stroke is still lost, as it was before this ticket: ticket 77
-- [ ] A real cancel straight after a palm that landed later lifts is not taken for that: Eraser erases nothing, Lasso selects nothing, a drawn stroke is dropped (same device test)
+- [x] A real cancel straight after a palm that landed later lifts is not taken for that: Eraser erases nothing, Lasso selects nothing, a drawn stroke is dropped (same device test)
 - [x] On the emulator, cancel a stroke then write another, with Pen and Highlighter: the Ink file gains only the second stroke, one Undo removes it, and closing and reopening shows the same ink
 - [x] On the emulator, a cancelled Eraser gesture erases nothing and a cancelled Lasso selects nothing, and the next gesture with each works
 - [x] On the emulator, a cancelled finger scroll leaves the next scroll working
