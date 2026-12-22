@@ -1,0 +1,67 @@
+package com.rickphobia.ricknotes.viewer
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.home.LocalNewNotebook
+import com.rickphobia.ricknotes.home.NotebookButton
+import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.toolbar.BackButton
+import com.rickphobia.ricknotes.toolbar.SidebarButton
+import com.rickphobia.ricknotes.toolbar.SplitButton
+import com.rickphobia.ricknotes.toolbar.TreeButton
+import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
+
+/** Back, the tree drawer, the [sidebar] and split, then [tools] at the end; the tab bar above names the Document. */
+@Composable
+internal fun DocumentTopBar(
+    navigation: DocumentNavigation,
+    sidebar: MutableState<Boolean>?,
+    tools: @Composable () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        BackButton(navigation.onBack)
+        TreeButton(navigation.toggleTree)
+        SidebarButton(sidebar)
+        SplitButton(navigation.split)
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NotebookButton(LocalNewNotebook.current)
+            tools()
+        }
+    }
+}
+
+/** The Red ink badge, undo and redo, and "Not saved" while the ink isn't. */
+@Composable
+internal fun InkControls(
+    ink: DocumentInk,
+    redInk: RedInk?,
+) {
+    redInk?.let { RedInkBadge(it) }
+    UndoRedoButtons(ink.canUndo, ink.canRedo, ink::undo, ink::redo)
+    if (ink.saveStatus == SaveStatus.FAILED) {
+        Text(
+            text = stringResource(R.string.not_saved),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+}

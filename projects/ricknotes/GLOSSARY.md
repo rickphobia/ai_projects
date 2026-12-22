@@ -179,6 +179,14 @@ _Avoid_: active pane, current pane
 **Tab**:
 One open Document inside a Pane.
 
+**Page sidebar**:
+The panel at the left of a Pane with the Document's pages as thumbnails, and its Outline if it has one. It belongs to one Tab, and isn't saved.
+_Avoid_: navigator, page panel, tree drawer (that one shows files)
+
+**Outline**:
+The headings a PDF brings with it, each leading to a page. Chapters are the app's own, and only in Notebooks.
+_Avoid_: table of contents, bookmarks, chapter list
+
 **Layout**:
 The Panes, their Tabs with each Tab's page and zoom, and which Tab each Pane shows. Saved so it comes back after a restart.
 _Avoid_: workspace, session

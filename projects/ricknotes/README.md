@@ -27,6 +27,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Course folders two levels in** (ticket 67) — `y1s1/circuit` is a Course folder without marking it, and home opens on the semester. Marks made by hand and existing Revision logs keep working.
   - **Add PDF** (ticket 68) — Tap **Add PDF** on the home screen, pick a PDF, then its folder. It starts on the course you last read. The copy opens, and a name already there gets `(2)`.
   - **Zoom out and lock** (ticket 70) — Pinch out to half size to see more pages at once. Tap the padlock in the toolbar to keep the zoom as it is: two fingers then only scroll. Tap it again to unlock. The lock is for that Tab only, and goes when you close the Tab or go home.
+  - **Page sidebar** (ticket 72) — Tap **Page sidebar** in the toolbar to see the pages as thumbnails with their ink, and tap one to go there. A PDF with its own Outline has a second tab with its headings; the arrow unfolds one. Tap the button again, or swipe the sidebar left, to fold it away.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.
