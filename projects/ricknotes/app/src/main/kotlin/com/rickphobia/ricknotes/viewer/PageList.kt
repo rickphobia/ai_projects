@@ -152,9 +152,10 @@ internal fun PageColumn(
         val listView = PageListView(position, screen, gapPx) { pagesState.value }
         PictureDropArea(document, listView::placements)
         TouchLayer(document, listView)
-        LassoMenu(ink, listView::placements, lassoActions(ink, document.revisionLog))
         RevisionLogNoteBar(document.revisionLog, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         PageControls(document, pages, current, position, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        // Over the page controls, which would otherwise take the taps on its last colours.
+        LassoMenu(ink, listView::placements, lassoActions(ink, document.revisionLog))
     }
 }
 
