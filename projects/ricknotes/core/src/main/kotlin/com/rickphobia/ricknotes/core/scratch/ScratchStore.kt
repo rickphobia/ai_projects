@@ -24,6 +24,7 @@ class ScratchStore(
     private val pdf: Path,
 ) {
     internal val folder = pdf.resolveSibling("${pdf.fileName}$SUFFIX")
+    private val links = AskedLinks(folder)
 
     /** Only numbered files are Questions. Ignore temporary files, Versions and sync copies. */
     fun questions(): List<Question> {
@@ -48,6 +49,8 @@ class ScratchStore(
         checkDocument()
         Files.createDirectories(folder)
         val file = folder.resolve("${question.id}.json")
+        // Before the Question: ink whose question is unknown would be worse than a link nothing uses.
+        links.save(question.id, question.asked, isNew = Files.notExists(file, NOFOLLOW_LINKS))
         if (!Files.notExists(file, NOFOLLOW_LINKS)) {
             val previous = read(question.id, file)
             if (previous == question) return
@@ -83,7 +86,8 @@ class ScratchStore(
         val marker = markerFile(question.id, nowMs)
         Files.createDirectories(marker.parent)
         if (!Files.notExists(marker, NOFOLLOW_LINKS)) throw FileAlreadyExistsException(marker.fileName.toString())
-        val record = SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence)
+        val askedId = question.asked?.askedId
+        val record = SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence, askedId)
         refuseLink(temporaryFileFor(marker))
         writeSafely(marker, markerJson.encodeToString(record).encodeToByteArray())
     }
@@ -119,7 +123,7 @@ class ScratchStore(
     private fun read(
         id: Int,
         file: Path,
-    ): Question = decodeQuestion(id, readText(file), file.fileName.toString())
+    ): Question = decodeQuestion(id, readText(file), file.fileName.toString()).copy(asked = links.read(id))
 
     private fun readText(file: Path): String {
         if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a regular file: ${file.fileName}")
@@ -150,6 +154,7 @@ private data class SendMarker(
     val timestamp: Long,
     val kind: String = "done",
     val confidence: Int? = null,
+    val askedId: Long? = null,
 )
 
 private val markerJson =
