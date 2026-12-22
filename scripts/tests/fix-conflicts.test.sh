@@ -70,7 +70,7 @@ export ALLOWED_PR_AUTHORS=owner-login PATH="$work/bin:$PATH" PRS="$work/prs.json
 
 out="$(CLAUDE_CODE_EFFORT_LEVEL=high "$script" alpha)"
 log="$(cat "$work/log")"
-check "a conflicting ticket PR gets a session under the ticket's name" "start effort-env: --bg --name alpha-03 --model claude-opus-5-5 --effort medium --permission-mode auto" "$log"
+check "a conflicting ticket PR gets a session under the ticket's name" "start effort-env: --bg --name alpha-03 --model claude-opus-5-6 --effort medium --permission-mode auto" "$log"
 check "the session is told to merge main into the PR's branch" "PR #1 (branch alpha/03-free" "$log"
 check "conflict fixes return to draft before pushing" "gh pr ready 1 --undo" "$log"
 refute "a fork draft cannot start a fix" "--name alpha-10 " "$log"

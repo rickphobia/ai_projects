@@ -99,6 +99,12 @@
   <string name="highlighter">Highlighter</string>
   <string name="eraser">Eraser</string>
   <string name="lasso">Lasso</string>
+  <string name="page_sidebar">Page sidebar</string>
+  <string name="pages_tab">Pages</string>
+  <string name="outline_tab">Outline</string>
+  <string name="thumbnail">Go to page %1$d</string>
+  <string name="fold_heading">Fold %1$s</string>
+  <string name="unfold_heading">Unfold %1$s</string>
   <string name="lock_zoom">Lock zoom</string>
   <string name="unlock_zoom">Unlock zoom</string>
   <string name="delete_selection">Delete</string>

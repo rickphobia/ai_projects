@@ -123,6 +123,17 @@ fun TreeButton(onToggle: () -> Unit) {
     ToolIcon(R.drawable.ic_tree, stringResource(R.string.tree_drawer), onToggle)
 }
 
+/** Opens or folds the Page sidebar; greyed out while [open] is null, with no pages to show yet. */
+@Composable
+fun SidebarButton(open: MutableState<Boolean>?) {
+    ToolIcon(
+        icon = R.drawable.ic_sidebar,
+        label = stringResource(R.string.page_sidebar),
+        selected = open?.value == true,
+        onClick = open?.let { { it.value = !it.value } },
+    )
+}
+
 /** Opens the Document in the other Pane. */
 @Composable
 fun SplitButton(onSplit: () -> Unit) {

@@ -1,49 +1,36 @@
 package com.rickphobia.ricknotes.viewer
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.InkTool
-import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.files.PdfEntry
-import com.rickphobia.ricknotes.home.LocalNewNotebook
-import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.sendto.ExportSource
 import com.rickphobia.ricknotes.sendto.SendToButton
-import com.rickphobia.ricknotes.toolbar.BackButton
 import com.rickphobia.ricknotes.toolbar.PenKind
 import com.rickphobia.ricknotes.toolbar.PenToolbar
-import com.rickphobia.ricknotes.toolbar.SplitButton
-import com.rickphobia.ricknotes.toolbar.TreeButton
-import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import com.rickphobia.ricknotes.toolbar.ZoomLockButton
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -69,15 +56,15 @@ private sealed interface Opening {
 
 /**
  * The Document a Tab of [pane] shows, where the Tab keeps its reading position, [scratchSends] for
- * the number keys, [zoomLocked] while pinches leave its zoom alone, and [otherPane]: the PDF the
- * other Pane shows when Send to can send Both Panes, or null.
+ * the number keys, what is on in it ([switches]), and [otherPane]: the PDF the other Pane shows when
+ * Send to can send Both Panes, or null.
  */
 internal class DocumentTab(
     val pdf: PdfEntry,
     val positions: ReadingPositions,
     val pane: Int,
     val scratchSends: ScratchSends,
-    val zoomLocked: MutableState<Boolean>,
+    val switches: TabSwitches,
     val otherPane: () -> File?,
 ) {
     val chapters = ChapterNavigation()
@@ -129,14 +116,14 @@ internal fun DocumentScreen(
     if (!shown) return
 
     Column(modifier = Modifier.fillMaxSize()) {
-        DocumentTopBar(navigation) {
+        DocumentTopBar(navigation, tab.switches.sidebarOpen.takeIf { opening is Opening.Ready }) {
             (opening as? Opening.Ready)?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
             if (opening is Opening.Ready) scratch.Button()
             PenToolbar(tool, kind, settings.favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk) }
             // Last, so on a narrow screen it is this that needs a swipe to reach, not undo.
-            ZoomLockButton(tab.zoomLocked)
+            ZoomLockButton(tab.switches.zoomLocked)
         }
         when (val current = opening) {
             Opening.InProgress -> {
@@ -168,7 +155,7 @@ internal fun DocumentScreen(
                         openDropped = { copy -> navigation.openPdf(PdfEntry(copy.path, pdf.folder, copy.name)) },
                         sharedImage = shared?.placement,
                         redInk = checkNotNull(redInk),
-                        zoomLocked = tab.zoomLocked,
+                        switches = tab.switches,
                     ) { kind.value.mode(tool.value) },
                 )
             }
@@ -207,45 +194,6 @@ private fun rememberOpening(
             value = Opening.Failed(e)
         }
     }
-
-/** Back, the tree drawer and split, then [tools] at the end; the tab bar above names the Document. */
-@Composable
-private fun DocumentTopBar(
-    navigation: DocumentNavigation,
-    tools: @Composable () -> Unit,
-) {
-    Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        BackButton(navigation.onBack)
-        TreeButton(navigation.toggleTree)
-        SplitButton(navigation.split)
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NotebookButton(LocalNewNotebook.current)
-            tools()
-        }
-    }
-}
-
-/** The Red ink badge, undo and redo, and "Not saved" while the ink isn't. */
-@Composable
-private fun InkControls(
-    ink: DocumentInk,
-    redInk: RedInk?,
-) {
-    redInk?.let { RedInkBadge(it) }
-    UndoRedoButtons(ink.canUndo, ink.canRedo, ink::undo, ink::redo)
-    if (ink.saveStatus == SaveStatus.FAILED) {
-        Text(
-            text = stringResource(R.string.not_saved),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
-}
 
 /** Keeps an open Document's ink saved, and drawing what its other Tabs change, even while hidden. */
 @Composable
