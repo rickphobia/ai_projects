@@ -1,102 +1,12 @@
 package com.rickphobia.ricknotes.viewer
 
-import com.rickphobia.ricknotes.core.ink.InkTool
-import com.rickphobia.ricknotes.core.ink.PenColour
-import com.rickphobia.ricknotes.core.ink.StrokePoint
-import com.rickphobia.ricknotes.core.scratch.AskedQuestions
-import com.rickphobia.ricknotes.core.scratch.AskedQueue
-import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
-import com.rickphobia.ricknotes.core.session.Clock
-import com.rickphobia.ricknotes.core.session.Scheduled
-import com.rickphobia.ricknotes.core.session.SharedSessions
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 
-class AskedStateTest {
-    @get:Rule val temp = TemporaryFolder()
-    private val pdf by lazy { temp.newFile("Week 1.pdf") }
-    private val asked by lazy { temp.newFolder("Week 1.pdf.scratch", "asked") }
-
-    // Sends run at once. Delayed saves never come: only an explicit save writes.
-    private val clock =
-        object : Clock {
-            override fun nowMs() = NOW
-
-            override fun schedule(
-                delayMs: Long,
-                task: () -> Unit,
-            ) = Scheduled {}.also { if (delayMs == 0L) task() }
-        }
-    private val views =
-        object : ScratchViews {
-            override fun load(
-                documentPath: String,
-                pane: Int,
-            ) = null
-
-            override fun save(
-                documentPath: String,
-                pane: Int,
-                view: ScratchView,
-            ) = Unit
-        }
-    private var queue = AskedQueue { NOW }
-    private var penIsBusy = false
-    private var height = 100f
-    private var whileMeasuring = {}
-
-    private class Opened(
-        val panel: ScratchPanelState,
-        val state: AskedState,
-    ) {
-        val pad: ScratchPad get() = checkNotNull(panel.held).pad
-
-        fun askedOn(id: Int) = pad.question(id).asked?.askedId
-
-        fun waiting() = state.waiting().map { it.id }
-    }
-
-    /** Opens the panel as after a restart, or a turned screen if [turned], runs [use] and closes it again. */
-    private fun open(
-        turned: Boolean = false,
-        use: suspend Opened.() -> Unit,
-    ) = runBlocking {
-        if (!turned) queue = AskedQueue { NOW }
-        val pads = SharedSessions<OpenPad>({ it.pad }, { save -> save() })
-        val panel = ScratchPanelState(pdf.path, 0, pads, clock, views) { _, _ -> }
-        val received = ReceivedItems(temp.root.toPath().resolve("private"), pdf.toPath())
-        val measure: suspend (Any) -> Float = {
-            whileMeasuring()
-            height
-        }
-        val folder = AskedQuestions(pdf.toPath(), received.asked)
-        val state = AskedState(panel, folder, queue, { penIsBusy }, measure) { _, _ -> }
-        val tab = launch(start = CoroutineStart.UNDISPATCHED) { panel.hold() }
-        withTimeout(WAIT_MS) { while (panel.held == null) yield() }
-        Opened(panel, state).use()
-        tab.cancelAndJoin()
-    }
-
-    private fun arrive(id: Long) = File(asked, "$id.md").writeText("Find V.")
-
-    private fun ScratchPad.write(id: Int) =
-        QuestionStroke(this, id).run {
-            sample(StrokePoint(10f, 300f, 1f, 0))
-            keep(InkTool.Pen(PenColour.BLACK), 1L)
-        }
-
+internal class AskedStateTest : AskedStateSetup() {
     @Test
     fun `a question opens by itself on a blank page, with room to write below it`() =
         open {
@@ -300,11 +210,4 @@ class AskedStateTest {
             state.fits(FIRST, 400f)
             assertEquals(250f, panel.link?.headPt)
         }
-
-    private companion object {
-        const val WAIT_MS = 5_000L
-        const val NOW = 1_766_400_100_000
-        const val FIRST = NOW - 20_000
-        const val SECOND = NOW - 10_000
-    }
 }
