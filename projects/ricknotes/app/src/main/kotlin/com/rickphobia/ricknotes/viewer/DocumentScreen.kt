@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import com.rickphobia.ricknotes.toolbar.PenToolbar
 import com.rickphobia.ricknotes.toolbar.SplitButton
 import com.rickphobia.ricknotes.toolbar.TreeButton
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
+import com.rickphobia.ricknotes.toolbar.ZoomLockButton
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
@@ -67,16 +69,19 @@ private sealed interface Opening {
 
 /**
  * The Document a Tab of [pane] shows, where the Tab keeps its reading position, [scratchSends] for
- * the number keys, and [otherPane]: the PDF the other Pane shows when Send to can send Both Panes, or null.
+ * the number keys, [zoomLocked] while pinches leave its zoom alone, and [otherPane]: the PDF the
+ * other Pane shows when Send to can send Both Panes, or null.
  */
 internal class DocumentTab(
     val pdf: PdfEntry,
     val positions: ReadingPositions,
     val pane: Int,
     val scratchSends: ScratchSends,
-    val chapters: ChapterNavigation = ChapterNavigation(),
+    val zoomLocked: MutableState<Boolean>,
     val otherPane: () -> File?,
-)
+) {
+    val chapters = ChapterNavigation()
+}
 
 /**
  * Where a Document's Tab leads: a PDF dropped onto a page opens with [openPdf], and [split] opens
@@ -109,9 +114,8 @@ internal fun DocumentScreen(
     val pdf = tab.pdf
     val scratch = rememberScratchPanel(tab)
     BackHandler(enabled = shown, onBack = navigation.onBack)
-    val favouritePens = settings.favouritePens
     // Each Document opens with the first Favourite pen.
-    val tool = remember(pdf.path) { mutableStateOf<InkTool>(InkTool.Pen(favouritePens.colours.first())) }
+    val tool = remember(pdf.path) { mutableStateOf<InkTool>(InkTool.Pen(settings.favouritePens.colours.first())) }
     val kind = remember(pdf.path) { mutableStateOf(PenKind.INK) }
     val pages = remember(pdf.path) { PdfPages(File(pdf.path)) }
     val shared =
@@ -129,8 +133,10 @@ internal fun DocumentScreen(
             (opening as? Opening.Ready)?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
             if (opening is Opening.Ready) scratch.Button()
-            PenToolbar(tool, kind, favouritePens)
+            PenToolbar(tool, kind, settings.favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk) }
+            // Last, so on a narrow screen it is this that needs a swipe to reach, not undo.
+            ZoomLockButton(tab.zoomLocked)
         }
         when (val current = opening) {
             Opening.InProgress -> {
@@ -159,10 +165,10 @@ internal fun DocumentScreen(
                         tab.chapters,
                         current.ink,
                         settings.fingerGestures,
-                        checkNotNull(redInk).adder,
                         openDropped = { copy -> navigation.openPdf(PdfEntry(copy.path, pdf.folder, copy.name)) },
                         sharedImage = shared?.placement,
                         redInk = checkNotNull(redInk),
+                        zoomLocked = tab.zoomLocked,
                     ) { kind.value.mode(tool.value) },
                 )
             }

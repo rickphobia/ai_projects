@@ -65,6 +65,15 @@ class ChapterPlacesTest {
     }
 
     @Test
+    fun `the page reopened to is the one gone to until the pages move`() {
+        open(page = 3)
+        val position = show().position
+        assertEquals(PageId("inserted-2b"), position.wentTo)
+        position.moved()
+        assertNull(position.wentTo)
+    }
+
+    @Test
     fun `each Chapter keeps the place it was left at`() {
         open(page = 1)
         val left = show().position

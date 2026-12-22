@@ -11,11 +11,13 @@ Two Gradle modules:
 
 A Document is drawn by `viewer/PdfPages`, the `PdfRenderer` adapter. `PdfRenderer` isn't safe to share between threads, so each open Document gets its own render thread and every renderer call runs there. The PDF is opened with `MODE_READ_ONLY` and nothing writes to it. Drawn pages are kept in an `LruCache` limited to a quarter of the app's heap limit; a page that scrolls away before its turn on the render thread is never drawn. `viewer/PageList` lays the pages out in a `LazyColumn`, each box sized to its page's shape before the page arrives, so the list never jumps.
 
-Zoom (`viewer/ZoomView`, 1x is the page filling the screen's width, up to 5x) makes the list wider than the screen and slides it sideways; one finger scrolls up and down (and sideways when zoomed), two fingers pinch about the point between them and pan. Whole pages are only ever drawn at the screen's width, because a whole page at 5x would be hundreds of MB; while zooming they are stretched.
+Zoom (`viewer/ZoomView`, 1x is the page filling the screen's width, from 0.5x to 5x) makes the list wider than the screen and slides it sideways, or below 1x narrower than the screen and centred; one finger scrolls up and down (and sideways when zoomed), two fingers pinch about the point between them and pan.
+Whole pages are only ever drawn at the screen's width, because a whole page at 5x would be hundreds of MB; while zooming they are stretched, and below 1x shrunk. The toolbar's zoom lock (one per Tab, not saved) makes a pinch only scroll and pan.
 
 Once the view has been still for 250 ms, each zoomed page on screen gets a second, sharp image of just the part that shows, plus an eighth of the screen to spare (`viewer/PageDetail` decides, `PdfPages.renderPart` draws it with a transform). It is drawn over the stretched page, kept while scrolls stay inside it, and redrawn when they leave it or the zoom changes.
 
-The page filling most of the screen (the earlier one on a tie, so a page jumped or reopened to at the top stays current) is the current page, shown by `viewer/PageJump`'s indicator, and saved with the zoom half a second after either changes and again when the Document closes.
+The page filling most of the screen (the earlier one on a tie) is the current page, except that a page jumped or reopened to stays current until the pages move (`ChapterPosition.wentTo`), since near the end it can't reach the top of the screen.
+It is shown by `viewer/PageJump`'s indicator, and saved with the zoom half a second after either changes and again when the Document closes.
 
 A page jump counts as the indicator does: in a Notebook with Chapters, within the Chapter shown. A saved page past the end opens a Notebook at its first page and any other PDF at its last.
 
