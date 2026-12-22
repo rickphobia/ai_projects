@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import com.rickphobia.ricknotes.ink.SteadyTouch
 
 private val HOVER_ACTIONS =
     setOf(MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT)
@@ -30,7 +31,7 @@ class PenEventView(
 
     @SuppressLint("ClickableViewAccessibility") // a diagnostics surface with nothing to click
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        reportMotion(event)
+        SteadyTouch.read(event, ::reportMotion)
         return true
     }
 

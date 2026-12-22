@@ -6,6 +6,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +19,7 @@ import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSourc
 import com.rickphobia.ricknotes.files.TreeDocumentPaths
 import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
+import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import java.io.File
@@ -70,6 +72,9 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        SteadyTouch.dispatch(event) { super.dispatchTouchEvent(it) }
 
     override fun onKeyShortcut(
         keyCode: Int,
