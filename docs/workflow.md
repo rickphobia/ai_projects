@@ -95,6 +95,8 @@ Known limit: the gate reads the earliest check suite GitHub made for the head SH
 
 The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for you to review, including PRs with 100 or more files (`gh` lists at most 100).
 
+One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, another project's, or a file it can't read waits for you, and the log says why.
+
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
 Conflict sessions run only for projects with auto-merge on and use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. Deployments still wait for you to run `deploy/update-site.sh`.
