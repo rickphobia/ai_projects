@@ -1,6 +1,8 @@
 # 68: Add PDF button on the home screen
 
-**What to build:** A PDF comes into the Study folder only by drag and drop (ticket 26) or Share → RickNotes (ticket 27). An Add PDF button beside + Notebook and New folder on the home screen opens Android's file picker for PDFs, then asks for the folder, starting on the Course folder of the newest Recent Document (the top of the Study folder when there is none). The folder is shown and can be changed before anything is copied. The PDF is then copied in with the same code as Share → RickNotes, and opened.
+**What to build:** A PDF comes into the Study folder only by drag and drop (ticket 26) or Share → RickNotes (ticket 27).
+An Add PDF button beside + Notebook and New folder on the home screen opens Android's file picker for PDFs, then asks for the folder, starting on the Course folder of the newest Recent Document (the top of the Study folder when there is none).
+The folder is shown and can be changed before anything is copied. The PDF is then copied in with the same code as Share → RickNotes, and opened.
 Not in this ticket: a button inside a Document, several files at once, anything but PDFs.
 
 **Blocked by:** 67 (Course folders are two levels in)
