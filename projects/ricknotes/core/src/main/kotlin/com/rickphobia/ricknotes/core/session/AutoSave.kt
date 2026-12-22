@@ -60,8 +60,8 @@ interface SavingSession {
 
 /**
  * Keeps one file saved for the session that owns it (a Document session's Ink file, a Revision
- * log's `revision_log.json`). It saves [SAVE_DELAY_MS] after the last change or at once on
- * [saveNow], tries a failed save again every [RETRY_DELAY_MS] until it works, and writes through
+ * log's `revision_log.json`). It saves when its [SaveSchedule] says (after a pause, or while changes
+ * keep coming) or at once on [saveNow], tries a failed save again until it works, and writes through
  * [writeSafely] so a failed save leaves the old file whole. Just before a save overwrites the file,
  * it takes a Version of it if the last one is at least [VERSION_INTERVAL_MS] old. It never writes
  * over a file that changed on disk since the owner read it ([seen]) or since its own last write:
@@ -90,7 +90,9 @@ internal class AutoSave<T>(
     private val writing = Any()
     private var revision = 0L
     private var savedRevision = 0L
-    private var pendingSave: Scheduled? = null
+
+    // Guarded by [lock].
+    private val schedule = SaveSchedule(clock, ::save)
     private var currentStatus = SaveStatus.SAVED
 
     // Starts at open, whether or not there was a file to take a Version of. Guarded by [writing].
@@ -128,23 +130,21 @@ internal class AutoSave<T>(
     /** Call with [lock] held, after the owner's contents changed: schedules a save. */
     fun changed() {
         revision++
-        scheduleSave(SAVE_DELAY_MS)
+        schedule.changed()
         if (currentStatus != SaveStatus.FAILED) setStatus(SaveStatus.PENDING)
     }
 
     /** Saves any changes now, for when the app goes to the background or the file closes. */
-    fun saveNow() {
-        synchronized(lock) {
-            pendingSave?.cancel()
-            pendingSave = null
-        }
-        save()
-    }
+    fun saveNow() = save()
 
     private fun save() {
         val disk = disk ?: return
         synchronized(writing) {
-            val changes = synchronized(lock) { (snapshot() to revision).takeIf { revision != savedRevision } }
+            val changes =
+                synchronized(lock) {
+                    schedule.started()
+                    if (revision == savedRevision) null else snapshot() to revision
+                }
             changes?.let { (contents, savingRevision) -> write(contents, savingRevision, disk) }
         }
     }
@@ -170,7 +170,7 @@ internal class AutoSave<T>(
                 encoded
             } catch (e: Throwable) {
                 synchronized(lock) {
-                    scheduleSave(RETRY_DELAY_MS)
+                    schedule.failed()
                     setStatus(SaveStatus.FAILED)
                 }
                 listener.saveFailed(InkSaveFailed(fileName, e))
@@ -198,12 +198,6 @@ internal class AutoSave<T>(
         }
 
     // Call with [lock] held.
-    private fun scheduleSave(delayMs: Long) {
-        pendingSave?.cancel()
-        pendingSave = clock.schedule(delayMs) { save() }
-    }
-
-    // Call with [lock] held.
     private fun setStatus(status: SaveStatus) {
         if (status == currentStatus) return
         currentStatus = status
@@ -211,11 +205,8 @@ internal class AutoSave<T>(
     }
 
     companion object {
-        /** A save happens this long after the last change: soon enough that a force-close loses little. */
-        const val SAVE_DELAY_MS = 2_000L
-
-        /** A failed save is tried again this often until it works. */
-        const val RETRY_DELAY_MS = 5_000L
+        const val SAVE_DELAY_MS = SaveSchedule.SAVE_DELAY_MS
+        const val RETRY_DELAY_MS = SaveSchedule.RETRY_DELAY_MS
 
         /** While changing, a Version is taken at most this often. */
         const val VERSION_INTERVAL_MS = 15 * 60_000L

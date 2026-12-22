@@ -118,7 +118,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 
 ### Notes that never get lost (milestone 2, and every milestone after)
 
-42. As a student, I want my ink saved within 2 seconds of my last stroke, so that a crash loses at most a couple of strokes.
+42. As a student, I want my ink saved within 2 seconds of my last stroke, and at least every 10 seconds while I keep writing, so that a crash loses at most the last few strokes.
 43. As a student, I want my ink saved whenever the app goes to the background, so that switching to Gemini never risks my notes.
 44. As a student, I want saves to write a temporary file and then swap it in, so that a crash mid-save leaves the old Ink file whole.
 45. As a student, I want the PDF itself never to be written to, so that a bug can never damage a lecture.
@@ -230,7 +230,7 @@ The main test seam. One session per open Document; the UI talks only to it.
 
 - Opened with a Document path, a clock and the settings it needs. On open it reads the Ink file (or starts empty), takes a Version if an Ink file exists, and reports warnings: page-count mismatch, damaged Ink file, Conflict copy (milestone 3).
 - Operations: add stroke, erase strokes, move, recolour, resize or delete a Lasso selection, insert or remove a blank page (milestone 3), undo, redo. Each operation is one undo step; undo history is in memory only and ends when the Tab closes.
-- Saving: a save is scheduled 2 seconds after the last change and forced when the app goes to the background. It writes a hidden temporary file in the same folder, flushes it to disk, then renames it over the Ink file in one atomic step. A failed save leaves the old file in place, keeps the changes in memory, retries, and shows "Not saved" until it succeeds.
+- Saving: a save is scheduled 2 seconds after the last change, but at most 10 seconds after the oldest unsaved one, and forced when the app goes to the background. It writes a hidden temporary file in the same folder, flushes it to disk, then renames it over the Ink file in one atomic step. A failed save leaves the old file in place, keeps the changes in memory, retries, and shows "Not saved" until it succeeds.
 - Versions: a copy of the Ink file goes into a hidden `.versions` folder beside the Document when the session opens (before the first change) and at most every 15 minutes of writing after that. The newest 10 per Document are kept.
 - A damaged Ink file is never overwritten. The session opens read-only and offers the Versions. *(Superseded by `docs/specs/export-with-ink.md`: opens read-only and points to "Getting old ink back" in the README; no restore screen.)*
 - Failures use the project's own error types (for example, Ink file damaged, save failed, PDF missing), so the UI can tell them apart and show the right message.
@@ -331,6 +331,6 @@ Starting prompts, to be edited in the Presets file:
 
 ## Further Notes
 
-- **Rules that protect notes**, which every ticket follows: never change an existing PDF; save within 2 seconds and on going to the background; always save via temporary file and swap; keep Versions and a restore screen *(restore screen dropped by `docs/specs/export-with-ink.md`; Getting old ink back uses Drive's Manage versions first, `.versions` last resort)*; warn about Conflict copies, never merge; test in the Preview app on a copy of the Study folder; keep Nebo or Xodo installed for the first 2 weeks of the semester.
+- **Rules that protect notes**, which every ticket follows: never change an existing PDF; save within 2 seconds of a pause, or 10 while writing, and on leaving the app; always save via temporary file and swap; keep Versions and a restore screen *(restore screen dropped by `docs/specs/export-with-ink.md`; Getting old ink back uses Drive's Manage versions first, `.versions` last resort)*; warn about Conflict copies, never merge; test in the Preview app on a copy of the Study folder; keep Nebo or Xodo installed for the first 2 weeks of the semester.
 - **To check before or during the relevant ticket, not assumed:** current Jetpack Ink and AndroidX versions; Obtainium's release-name filter; FolderSync's Conflict copy naming; whether adb over Tailscale connects to the tablet; how the Gemini and Claude apps accept shared files plus text.
 - The tablet is at the dorm and the home server at home. Anything that has to work day to day must work with only GitHub and the tablet; the home server is for development sessions (reachable over Tailscale and code-server).

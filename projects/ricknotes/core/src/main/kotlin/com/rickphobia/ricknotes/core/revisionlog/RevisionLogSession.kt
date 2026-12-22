@@ -25,7 +25,7 @@ import java.util.UUID
  * One Course folder's Revision log: the seam the screens talk to (spec, "Revision log seam"). It
  * lives in the hidden [FOLDER] inside the Course folder: [LOG_FILE], the source of truth, and two
  * Snips per Entry. The log is saved like an Ink file, through an [AutoSave]: safely,
- * [SAVE_DELAY_MS] after the last change or at once on [saveNow], with a Version on open and at
+ * [SAVE_DELAY_MS] after the last change, or sooner while more keep coming, with a Version on open and at
  * most every [VERSION_INTERVAL_MS] while changing (decision 0007). It may be called from any
  * thread; the app keeps one per Course folder while a screen uses it, so the log is read again
  * after the sync app had a chance to bring down a newer one. A save that finds the log changed on
