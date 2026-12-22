@@ -100,18 +100,21 @@ internal class ChapterNavigation {
             document.positions.save(document.path, places.positionOf(index, lookup))
             select(ink, index)
         }
-        Column {
-            if (shown.hasBar) {
-                val style = MaterialTheme.typography.headlineMedium
-                Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-                    TextButton({ switchTo(shown.index - 1) }, enabled = shown.hasPrevious) {
-                        Text("‹", style = style)
+        val shownPages = pages.slice(shown.pages)
+        BesidePageSidebar(document, shownPages, shown.position) {
+            Column {
+                if (shown.hasBar) {
+                    val style = MaterialTheme.typography.headlineMedium
+                    Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+                        TextButton({ switchTo(shown.index - 1) }, enabled = shown.hasPrevious) {
+                            Text("‹", style = style)
+                        }
+                        ChapterName(chapters[shown.index], ink, Modifier.weight(1f, fill = false))
+                        TextButton({ switchTo(shown.index + 1) }, enabled = shown.hasNext) { Text("›", style = style) }
                     }
-                    ChapterName(chapters[shown.index], ink, Modifier.weight(1f, fill = false))
-                    TextButton({ switchTo(shown.index + 1) }, enabled = shown.hasNext) { Text("›", style = style) }
                 }
+                key(shown.index) { PageColumn(document, shownPages, start, shown.position) }
             }
-            key(shown.index) { PageColumn(document, pages.slice(shown.pages), start, shown.position) }
         }
     }
 }

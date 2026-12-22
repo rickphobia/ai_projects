@@ -21,6 +21,12 @@ It is shown by `viewer/PageJump`'s indicator, and saved with the zoom half a sec
 
 A page jump counts as the indicator does: in a Notebook with Chapters, within the Chapter shown. A saved page past the end opens a Notebook at its first page and any other PDF at its last.
 
+The Page sidebar (`viewer/PageSidebar`) sits beside the pages of the Chapter shown and takes some of their width, so it never covers ink. Whether it is open is kept with the zoom lock in `panes/OpenTabSwitches`, above the Panes, so turning the tablet keeps it. A tap goes through the page counter's jump (`ChapterNavigation.jumpTo`).
+
+Its thumbnails (`viewer/Thumbnails`) are drawn only for rows in view, on the Document's one render thread, where `viewer/RenderQueue` lets every waiting page go first. They have their own 16 MB cache, so they never push a page out of the pages' cache. Ink and Pictures are drawn over a thumbnail in the background, half a second after the pen pauses.
+
+The Outline is read with PdfBox (`viewer/PdfOutline`) when the sidebar first opens, not when the PDF does. One that can't be read is logged and gives no Outline tab.
+
 Every touch on the pages goes to the ink layer over them (`ink/InkLayer`), an Android View because low-latency ink needs the raw `MotionEvent`s. It turns each one, and the pen's hover events, into plain events (`ink/RawPointer`, with the contact's width from `getTouchMajor`) for `core`'s `TouchInterpreter`, which says what it means: the pen draws (only a stylus counts as a pen), one finger scrolls (or erases, with Finger erase on, and a second finger landing calls that erase off), two fingers pinch, and two- and three-finger taps undo and redo when switched on.
 
 `core`'s `HandRejection` keeps a resting hand out: a finger that lands while the pen hovers or touches, or within `penLockoutMs` after, is ignored until it lifts, and so is one whose contact is ever wider than `maxFingertipMm`. A finger already down when the pen comes near does nothing until the pen has gone, and an erase it was making is called off. A palm the screen itself detects arrives as a pointer Android cancels, which is dropped too, while the pen writes on. When Android cancels the whole gesture, every touch ends and nothing is saved for it, whatever pointer the event names: Compose's own cancel names only a pointer 0 of unknown tool type. Compose also sends one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps what was written up to there.
