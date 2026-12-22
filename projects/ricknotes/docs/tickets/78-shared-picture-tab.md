@@ -6,16 +6,16 @@ Sharing with no Document open is unchanged.
 
 **Blocked by:** 72 (the page sidebar, which also changes `PaneScreen`)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-panes, app-viewer, app-main, core-layout
 
 **Effort:** low
 
-- [ ] With a second Tab opened, after switching Tabs, in a split and after closing the first Tab, a shared picture lands in the Document in view (tested)
-- [ ] It is placed once: not again after its Tab is closed and reopened, or in the other Pane (tested)
-- [ ] Sharing the same picture twice places it twice
-- [ ] Tabs closed before the picture is placed: a message says it wasn't added
-- [ ] On the emulator, in `y1s1/circuit`: each case above, plus a turned screen and a killed app
+- [x] With a second Tab opened, after switching Tabs, in a split and after closing the first Tab, a shared picture lands in the Document in view (tested)
+- [x] It is placed once: not again after its Tab is closed and reopened, or in the other Pane (tested)
+- [x] Sharing the same picture twice places it twice
+- [x] Tabs closed before the picture is placed: a message says it wasn't added
+- [x] On the emulator, in `y1s1/circuit`: each case above, plus a turned screen and a killed app
 
 **Owner steps:** none: covered on the emulator.
