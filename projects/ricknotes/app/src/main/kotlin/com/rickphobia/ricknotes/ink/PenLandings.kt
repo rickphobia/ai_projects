@@ -21,7 +21,7 @@ import com.rickphobia.ricknotes.core.touch.TouchPhase
  *
  * Compose sends an Android View a whole gesture or nothing of it, going by where its first touch landed:
  * - It landed on this view: the view gets every event whole, also for a pen that taps the toolbar, the
- *   Lasso menu or the other Pane. [touchesIn] leaves that pen's landing out.
+ *   Lasso menu or the other Pane. [touchesIn] makes that pen's landing a mere move.
  * - It landed on something else: the view gets nothing dependable, so a pen that lands here is handed
  *   to it by [onPen] from the real event, and [touchesIn] keeps the two ways apart.
  *
@@ -47,13 +47,17 @@ internal class PenLandings {
     private var handingOver = false
 
     /** What [event] means for the view: only the touches that are its to follow, each of them once. */
-    fun touchesIn(event: MotionEvent): List<TouchEvent> = event.toTouchEvents().filter(::follows)
+    fun touchesIn(event: MotionEvent): List<TouchEvent> =
+        event.toTouchEvents().filter(::follows).map { if (landsElsewhere(it)) it.copy(phase = TouchPhase.MOVE) else it }
+
+    // The view must hear at once that a pen is near, to hold a resting finger still, but not that it is the pen's page.
+    private fun landsElsewhere(touch: TouchEvent) =
+        touch.phase == TouchPhase.DOWN && touch.kind == PointerKind.PEN && !landedHere
 
     private fun follows(touch: TouchEvent): Boolean =
         when {
             touch.phase == TouchPhase.CANCEL_ALL -> true
             handingOver -> touch.pointerId == pen?.pointerId
-            touch.phase == TouchPhase.DOWN && touch.kind == PointerKind.PEN && !landedHere -> false
             else -> touch.pointerId != pen?.pointerId
         }
 
