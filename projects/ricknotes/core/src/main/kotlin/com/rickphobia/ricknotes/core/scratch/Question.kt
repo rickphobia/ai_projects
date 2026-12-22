@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
 import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
@@ -23,6 +24,9 @@ data class Question(
         require(heightPt.isFinite() && heightPt > 0)
         require(strokes.all { it.pageId == PageId.ofPdfPage(0) })
     }
+
+    /** The strokes in the order they are drawn: highlighter under the pen. */
+    fun drawingOrder(): List<Stroke> = strokes.sortedBy { it.tool != Tool.HIGHLIGHTER }
 }
 
 // Keep the stroke file readable by InkFileCodec itself. Only the Question's metadata is extra.

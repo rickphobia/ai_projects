@@ -113,6 +113,14 @@ _Avoid_: scratch page, problem
 A small file a Question leaves in its pad's `sent/` folder when Done or Stuck is pressed, written only after the Question saves. It records which button was pressed and, for Done, the Confidence. A Claude chat reads the newest one with `~/ee`'s `ink_view.py`.
 _Avoid_: signal, ping, notification
 
+**Instant Send**:
+A Send that also goes straight to a receiver, once its Send marker is written. It is off until a receiver's address is set.
+_Avoid_: push, upload
+
+**Receiver**:
+A program the owner runs on their own computer that takes instant Sends. RickNotes only knows its address.
+_Avoid_: server, backend
+
 **Done / Stuck**:
 The two send buttons on a Question. Done means "check my working", and asks for a Confidence first. Stuck means "give me a hint".
 

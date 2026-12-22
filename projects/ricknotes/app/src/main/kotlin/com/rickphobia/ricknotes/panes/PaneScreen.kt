@@ -81,19 +81,12 @@ internal class PaneControls(
     val switches: OpenTabSwitches,
 )
 
-/** A shared image, and the path of the Tab it goes onto. */
-private class SharedTo(
-    val image: SharedImage,
-    val path: String?,
-)
-
 /**
  * The Document screen: one or two Panes of Tabs, side by side when the screen is wider than tall
  * and stacked otherwise, so turning the tablet never changes the Layout. The divider between them
  * drags to resize them and a double-tap makes them equal; a Tab long-pressed and dragged onto the
  * other Pane moves there. The toolbar's tree button opens the tree drawer over the Panes. A
- * [sharedImage] goes onto the Tab selected in the Focused Pane when the screen opened. Closing the
- * last Tab goes home.
+ * [sharedImage] goes onto the Tab in view in the Focused Pane. Closing the last Tab goes home.
  */
 @Composable
 internal fun PaneScreen(
@@ -101,6 +94,8 @@ internal fun PaneScreen(
     sharedImage: SharedImage?,
 ) {
     val layout = context.layout
+    sharedImage?.TellIfNeverPlaced()
+    sharedImage?.tab?.follow(layout.layout)
     val paneCount = layout.layout.panes.size
     PaneShortcuts(context)
     MissingDocumentCheck(context.studyFolder, layout)
@@ -108,7 +103,6 @@ internal fun PaneScreen(
         LaunchedEffect(Unit) { context.navigation.home() }
         return
     }
-    val sharedTo = remember { layout.layout.focused to layout.layout.selectedTab?.path }
     val dragging = remember(context) { TabDragging(context) }
     var treeOpen by remember { mutableStateOf(false) }
     val switches = rememberSaveable(saver = OpenTabSwitches.Saver) { OpenTabSwitches() }
@@ -117,8 +111,7 @@ internal fun PaneScreen(
     val pane: @Composable (Int, Modifier) -> Unit = { index, modifier ->
         // Keyed by place: when the first Pane closes, the second's Tabs move into the first's place.
         key(index) {
-            val shared = sharedImage?.takeIf { sharedTo.first == index }?.let { SharedTo(it, sharedTo.second) }
-            OnePane(context, index, shared, controls, modifier)
+            OnePane(context, index, sharedImage, controls, modifier)
         }
     }
     // Follows the finger while the divider is dragged; the Layout is changed (and saved) when it lets go.
@@ -196,7 +189,7 @@ private fun TreeDrawerOver(
 private fun OnePane(
     context: PaneContext,
     index: Int,
-    shared: SharedTo?,
+    shared: SharedImage?,
     controls: PaneControls,
     modifier: Modifier,
 ) {
@@ -241,7 +234,7 @@ private fun OnePane(
 private fun PaneTabs(
     context: PaneContext,
     index: Int,
-    shared: SharedTo?,
+    shared: SharedImage?,
     controls: PaneControls,
     modifier: Modifier,
 ) {
@@ -277,7 +270,7 @@ private fun PaneTabs(
                     DocumentScreen(
                         document,
                         context.sources.settings(document.pdf),
-                        shared?.image?.takeIf { tab.path == shared.path },
+                        shared?.takeIf { it.tab.isAt(index, tab.path) },
                         navigation,
                         shown = tab.path == selected,
                     )

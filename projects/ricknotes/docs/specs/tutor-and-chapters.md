@@ -14,8 +14,9 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 ## Solution
 
 - **Finish the scratch pad (ticket 53).** A side panel on the Document screen holds the Document's numbered **Questions**: one page each that grows downward as I write. Ticket 53 Part 1 already saves them beside the Document.
-- **Two send buttons on a Question: Done and Stuck.** **Done** asks how sure I am (Guess 25% · Unsure 50% · Fairly sure 75% · Sure 100% · skip). **Stuck** asks nothing. Each leaves a **Send marker** recording which button, and the **Confidence** for Done. Then I type "look" (or "Q3") in the chat, and Claude reads the newest sent Question with `ink_view.py`:
-  Done is graded, including my reasoning on a right answer, and Stuck gets one hint. No watcher wakes the chat.
+- **Two send buttons on a Question: Done and Stuck.** **Done** asks how sure I am (Guess 25% · Unsure 50% · Fairly sure 75% · Sure 100% · skip). **Stuck** asks nothing. Each leaves a **Send marker** recording which button, and the **Confidence** for Done.
+  With a receiver set, the Send also goes straight there (**Instant Send**). Otherwise I type "look" (or "Q3") in the chat, and Claude reads the newest sent Question with `ink_view.py`:
+  Done is graded, including my reasoning on a right answer, and Stuck gets one hint.
 - **Keyboard and mouse.** With the scratch panel open and no text box focused, keys 1–4 send Done at 100, 75, 50 and 25%, and key 5 sends Stuck. The mouse wheel scrolls the Document's pages and the scratch page.
 - **Chapters in a Notebook.** A Notebook can be split into **Chapters**: named runs of its pages. The Document screen shows one Chapter at a time, scrolling down through its pages, with ‹ › and the Chapter's name at the top. **+ Chapter** adds one at the end. Export with ink and everything else still see one continuous list of pages, in order.
 - **A + Notebook button** on the home screen and in the Document toolbar makes a Notebook in the current course.
@@ -36,6 +37,12 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 9. As a student, I want keys 1, 2, 3 and 4 to send Done at 100, 75, 50 and 25%, and 5 to send Stuck, while the scratch panel is open, so that I send without reaching for the screen.
 10. As a student, I want number keys to do nothing while a text box (a name, a "why" line) has focus, so that typing never sends a Question by accident.
 11. As a student, I want the mouse wheel to scroll a Document's pages and the scratch page, so that a mouse works like on a laptop.
+
+### Instant Send
+
+24. As a student, I want Done and Stuck to also go straight to a receiver I run on my computer, so that my study chat sees them at once and I don't type "look".
+25. As a student, I want a Send that can't get there to go by the sync, with a note saying so, so that nothing is lost and I'm not left guessing.
+26. As a student, I want to type the receiver's address in Settings and be told at once if it can't be used, so that instant Send is off until I choose it.
 
 ### Chapters in a Notebook
 
@@ -63,7 +70,8 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 - Ticket 53 Part 1 stays as merged: one Question per file in `<name>.pdf.scratch/`, Versions inside the pad, carried on rename and move, hidden in the tree, never exported.
 - **The Send marker gains two fields**: `kind` (`"done"` or `"stuck"`) and, for Done with a pick, `confidence` (25, 50, 75 or 100). Skip leaves `confidence` out. A Stuck marker never has one. The rest is unchanged (`questionId`, `heightPt`, `timestamp`). Readers treat a marker without `kind` (written by Part 1's code) as Done with no Confidence.
 - The marker is still written only after the Question saves, and is never replaced.
-- **No watcher.** The marker reaches Drive with FolderSync like any file. The owner tells the chat to look. Ticket 53's planned watcher is dropped (owner, 19 Dec 2026).
+- **The marker reaches Drive with FolderSync like any file.** This repo has no watcher for it.
+- **Instant Send (ticket 71)** posts each Send to a receiver after its marker is written: once, off the pen and save threads, for 5 seconds at most. The request is in `docs/how-it-works.md`, "Instant Send", and why it takes only `https` in decision 0013. What a receiver does with a Send isn't this repo's.
 - **The `~/ee` side** (not this repo): `ink_view.py` gets a way to render the newest sent Question of a paired course with its kind and Confidence. It is asked for in `~/ee`, and the revise quiz rule there already grades with Confidence.
 
 ### Keys and mouse
@@ -96,7 +104,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 
 ## Out of Scope
 
-- A watcher that wakes the Claude chat when a Question is sent.
+- The receiver, and how it wakes the Claude chat.
 - Confidence on anything but a Done send (Mistakes, Review cards).
 - Chapters in a lecture PDF or any Document that isn't a Notebook; moving pages between Chapters; reordering or deleting Chapters; PDF bookmarks per Chapter in the export.
 - The concept graph view (waits on `~/ee`, above).

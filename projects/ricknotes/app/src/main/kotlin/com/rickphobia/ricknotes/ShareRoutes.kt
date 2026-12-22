@@ -65,11 +65,11 @@ internal fun TakeShare(
 
             is ShareRoute.OpenDocument -> {
                 open(pdfAt(studyFolder, route.path))
-                go(Screen.Document(studyFolder, sharedImage = uri))
+                go(Screen.Document(studyFolder, sharedImage = ImageToPlace(checkNotNull(uri))))
             }
 
             ShareRoute.ChooseDocument -> {
-                go(Screen.Home(studyFolder, sharedImage = uri))
+                go(Screen.Home(studyFolder, sharedImage = ImageToPlace(checkNotNull(uri))))
             }
         }
     }

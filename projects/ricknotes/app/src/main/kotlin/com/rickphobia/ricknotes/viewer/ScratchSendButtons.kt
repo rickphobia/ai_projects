@@ -1,7 +1,5 @@
 package com.rickphobia.ricknotes.viewer
 
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -12,13 +10,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.SendMarkerFailed
-import com.rickphobia.ricknotes.logging.AppLog
 
 /** What Done offers, in the order shown. Stuck asks nothing. */
 internal val confidenceLabels =
@@ -34,8 +30,8 @@ internal val confidenceLabels =
 internal fun ScratchSendButtons(
     pad: ScratchPad,
     id: Int,
+    sender: QuestionSender,
 ) {
-    val context = LocalContext.current.applicationContext
     var choosing by remember(pad, id) { mutableStateOf(false) }
     Box {
         TextButton(onClick = { choosing = true }) { Text(stringResource(R.string.scratch_done)) }
@@ -48,33 +44,14 @@ internal fun ScratchSendButtons(
                     },
                     onClick = {
                         choosing = false
-                        sendQuestion(context, pad, id, choice)
+                        sender.send(pad, id, choice)
                     },
                 )
             }
         }
     }
-    TextButton(onClick = { sendQuestion(context, pad, id, ScratchSend.STUCK) }) {
+    TextButton(onClick = { sender.send(pad, id, ScratchSend.STUCK) }) {
         Text(stringResource(R.string.scratch_stuck))
-    }
-}
-
-internal fun sendQuestion(
-    context: Context,
-    pad: ScratchPad,
-    id: Int,
-    choice: ScratchSend,
-) {
-    pad.send(id, choice) { result ->
-        val error = result.exceptionOrNull()
-        if (error == null) {
-            AppLog.i("sent scratch Q$id (${choice.kind})")
-        } else {
-            AppLog.e("couldn’t send scratch Q$id", error)
-        }
-        @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
-        val message = sendNote(id, choice, error) { text, args -> context.getString(text, *args) }
-        context.mainExecutor.execute { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 }
 
@@ -87,9 +64,7 @@ internal fun sendNote(
 ): String =
     when (error) {
         null -> {
-            val action = if (choice == ScratchSend.STUCK) R.string.scratch_stuck else R.string.scratch_done
-            val percent = choice.confidence?.let { " $it%" }.orEmpty()
-            text(R.string.scratch_sent, arrayOf(id, text(action, emptyArray()) + percent))
+            choiceNote(R.string.scratch_sent, id, choice, text)
         }
 
         is SendMarkerFailed -> {
@@ -100,3 +75,15 @@ internal fun sendNote(
             text(R.string.scratch_send_failed, arrayOf(id))
         }
     }
+
+/** [note] about the Question, naming the button pressed and the Confidence. */
+internal fun choiceNote(
+    note: Int,
+    id: Int,
+    choice: ScratchSend,
+    text: (Int, Array<Any>) -> String,
+): String {
+    val action = if (choice == ScratchSend.STUCK) R.string.scratch_stuck else R.string.scratch_done
+    val percent = choice.confidence?.let { " $it%" }.orEmpty()
+    return text(note, arrayOf(id, text(action, emptyArray()) + percent))
+}
