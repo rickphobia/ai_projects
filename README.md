@@ -15,6 +15,7 @@ ai_projects/
 ├── .claude/agents/      # fact-finder: cheap read-only lookups on Haiku, used by /grilling
 ├── .claude/settings.json  # guardrails (permission rules, guard hook); each project links to it
 ├── .codex/hooks.json    # Codex PreToolUse hook wiring to .claude/hooks/guard-adapter.sh
+├── .githooks/           # pre-push: CI's fast checks before each push (turned on below)
 ├── .github/             # ci.yml: one CI workflow; its last job, ci-gate, is the check main requires
 ├── scripts/             # next-tickets.sh: start ticket sessions; after-merge.sh: the ticket loop's timer
 ├── docs/                # how we work (workflow.md), new projects (new-project.md), tools (tooling.md)
@@ -38,6 +39,8 @@ ai_projects/
 6. **Add the project to the index below** when you create it.
 
 ## Working on a project
+
+Once per clone, run `git config core.hooksPath .githooks`: a push that would fail CI's lint ratchet or shellcheck is then refused with the reason. It needs `python3` and [`uvx`](https://docs.astral.sh/uv/).
 
 Start Claude Code at the repo root, locally or in the cloud (claude.ai/code, which always starts there), and name the project in your first message, e.g. "work on `projects/my-project`". `scripts/next-tickets.sh` starts its sessions from the root too.
 
