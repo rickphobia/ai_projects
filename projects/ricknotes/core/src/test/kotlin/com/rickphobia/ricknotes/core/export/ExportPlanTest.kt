@@ -111,7 +111,7 @@ class ExportPlanTest {
     @Test
     fun `Inserted pages come out in their place as A4 pages with their strokes`() {
         val session = open()
-        val inserted = session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED)
+        val inserted = checkNotNull(session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED))
         val onIt = stroke("working", inserted.id)
         session.addStroke(onIt)
 
@@ -171,7 +171,7 @@ class ExportPlanTest {
     @Test
     fun `a Picture on an Inserted page comes out on that page`() {
         val session = open()
-        val inserted = session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.GRID)
+        val inserted = checkNotNull(session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.GRID))
         val picture = placePicture(session, inserted.id)
 
         val plan = withInk(session)

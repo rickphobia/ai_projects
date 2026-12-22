@@ -9,7 +9,10 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.Tool
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 
 /** Turns an [InkFile] into the JSON text saved beside the PDF, and back. */
 object InkFileCodec {
@@ -38,11 +41,20 @@ object InkFileCodec {
                 pictures = file.pictures.map { it.toJson() },
                 notebook = file.notebook?.name?.lowercase(),
                 hiddenStrokes = file.hiddenStrokes.map { it.value },
-                chapters = file.chapters.map { ChapterJson(it.name, it.firstPage.value) },
+                chapters =
+                    json.encodeToJsonElement(
+                        chapterList,
+                        file.chapters.map { ChapterJson(it.name, it.firstPage.value) },
+                    ),
             ),
         )
 
-    /** @throws InkFileDamaged if [text] isn't an Ink file this version of the app can read. */
+    /**
+     * Chapters that can't be used are left out ([InkFile.chaptersIgnored]): the field is optional, so
+     * it must never cost the student their ink.
+     *
+     * @throws InkFileDamaged if [text] isn't an Ink file this version of the app can read.
+     */
     fun decode(
         text: String,
         fileName: String,
@@ -82,16 +94,28 @@ object InkFileCodec {
             }
         val notebookValue = notebook?.let { backgroundNamed(it) { "the Notebook has an unknown background \"$it\"" } }
         val hidden = hiddenStrokes.map(::StrokeId).toSet()
-        if (chapters.isNotEmpty()) {
-            require(notebook != null) { "only a Notebook can have Chapters" }
-            val indices = inkPages.mapIndexed { index, page -> page.id.value to index }.toMap()
-            val boundaries = chapters.map { indices[it.firstPage] ?: -1 }
-            require(boundaries.first() == 0 && boundaries.zipWithNext().all { (a, b) -> a < b }) {
-                "Chapters must start on the first page and follow page order"
-            }
+        val ink = InkFile(pdfPageCount, inkPages, inkStrokes, inkPictures, notebookValue, hidden)
+        return try {
+            ink.copy(chapters = chaptersOf(ink))
+        } catch (e: IllegalArgumentException) {
+            // Also a SerializationException, which quotes the file after its first line: keep that out of the log.
+            ink.copy(chaptersIgnored = e.message.orEmpty().substringBefore('\n'))
         }
-        val starts = chapters.map { Chapter(it.name, PageId(it.firstPage)) }
-        return InkFile(pdfPageCount, inkPages, inkStrokes, inkPictures, notebookValue, hidden, starts)
+    }
+
+    private fun InkFileJson.chaptersOf(ink: InkFile): List<Chapter> {
+        val starts = json.decodeFromJsonElement(chapterList, chapters).map { Chapter(it.name, PageId(it.firstPage)) }
+        if (starts.isEmpty()) return starts
+        require(ink.notebook != null) { "only a Notebook can have Chapters" }
+        val indices = ink.pages.withIndex().associate { it.value.id to it.index }
+        val boundaries =
+            starts.map { chapter ->
+                requireNotNull(indices[chapter.firstPage]) { "a Chapter starts on an unknown page" }
+            }
+        require(boundaries.first() == 0 && boundaries.zipWithNext().all { (a, b) -> a < b }) {
+            "Chapters must start on the first page and follow page order"
+        }
+        return starts
     }
 
     private fun PageJson.toPage(): InkPage {
@@ -134,6 +158,7 @@ object InkFileCodec {
         )
     }
 
+    private val chapterList = ListSerializer(ChapterJson.serializer())
     private val COLOUR = Regex("#[0-9A-Fa-f]{8}")
     private const val HEX = 16
 }
@@ -150,7 +175,8 @@ private data class InkFileJson(
     val notebook: String? = null,
     // Only once a red stroke is hidden as not a mistake; an older app ignores it too.
     val hiddenStrokes: List<String> = emptyList(),
-    val chapters: List<ChapterJson> = emptyList(),
+    // A list of [ChapterJson], read on its own so that a bad one doesn't make the whole file unreadable.
+    val chapters: JsonElement = JsonArray(emptyList()),
 )
 
 // [background] is set only on an Inserted page, and absent before format version 3.

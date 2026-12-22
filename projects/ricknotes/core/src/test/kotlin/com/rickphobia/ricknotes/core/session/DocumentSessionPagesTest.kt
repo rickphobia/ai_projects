@@ -60,7 +60,7 @@ class DocumentSessionPagesTest {
     fun `inserting a page puts it right after the chosen page, with its background, as one undo step`() {
         val session = open()
 
-        val lined = session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED)
+        val lined = checkNotNull(session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED))
 
         assertEquals(PageBackground.LINED, lined.background)
         assertEquals(listOf(pdfPages[0], lined, pdfPages[1], pdfPages[2]), session.pages)
@@ -74,8 +74,8 @@ class DocumentSessionPagesTest {
     fun `each Inserted page has an ID of its own, so the PDF's pages keep theirs`() {
         val session = open()
 
-        val first = session.insertPageAfter(PageId.ofPdfPage(2), PageBackground.GRID)
-        val second = session.insertPageAfter(first.id, PageBackground.DOTTED)
+        val first = checkNotNull(session.insertPageAfter(PageId.ofPdfPage(2), PageBackground.GRID))
+        val second = checkNotNull(session.insertPageAfter(first.id, PageBackground.DOTTED))
 
         assertNotEquals(first.id, second.id)
         assertEquals(pdfPages + listOf(first, second), session.pages)
@@ -85,7 +85,7 @@ class DocumentSessionPagesTest {
     fun `Inserted pages and their ink are there on reopening, and the PDF is unchanged`() {
         val page =
             open().run {
-                val page = insertPageAfter(PageId.ofPdfPage(1), PageBackground.GRID)
+                val page = checkNotNull(insertPageAfter(PageId.ofPdfPage(1), PageBackground.GRID))
                 addStroke(stroke("a", page.id))
                 saveNow()
                 page
@@ -101,7 +101,7 @@ class DocumentSessionPagesTest {
     @Test
     fun `removing an Inserted page takes its ink with it, and undo brings the page and ink back in place`() {
         val session = open()
-        val page = session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED)
+        val page = checkNotNull(session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED))
         session.addStroke(stroke("before", PageId.ofPdfPage(0)))
         session.addStroke(stroke("on it", page.id))
         session.addStroke(stroke("after", PageId.ofPdfPage(1)))
@@ -121,7 +121,7 @@ class DocumentSessionPagesTest {
     @Test
     fun `a removed page stays removed after a save and reopen`() {
         open().run {
-            val page = insertPageAfter(PageId.ofPdfPage(0), PageBackground.BLANK)
+            val page = checkNotNull(insertPageAfter(PageId.ofPdfPage(0), PageBackground.BLANK))
             addStroke(stroke("on it", page.id))
             removePage(page.id)
             saveNow()
@@ -153,9 +153,9 @@ class DocumentSessionPagesTest {
     @Test
     fun `a page has ink when it has a stroke or a Picture on it`() {
         val session = open()
-        val written = session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED)
-        val pictured = session.insertPageAfter(written.id, PageBackground.LINED)
-        val empty = session.insertPageAfter(pictured.id, PageBackground.LINED)
+        val written = checkNotNull(session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.LINED))
+        val pictured = checkNotNull(session.insertPageAfter(written.id, PageBackground.LINED))
+        val empty = checkNotNull(session.insertPageAfter(pictured.id, PageBackground.LINED))
         session.addStroke(stroke("a", written.id))
         session.placePicture(image(), "png", pictured.id, PictureFrame(10f, 10f, 100f, 50f))
 
@@ -167,7 +167,7 @@ class DocumentSessionPagesTest {
     @Test
     fun `an Inserted page takes Pictures like any page`() {
         val session = open()
-        val page = session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.DOTTED)
+        val page = checkNotNull(session.insertPageAfter(PageId.ofPdfPage(0), PageBackground.DOTTED))
 
         val picture = session.placePicture(image(), "png", page.id, PictureFrame(10f, 10f, 100f, 50f))
 
@@ -190,7 +190,7 @@ class DocumentSessionPagesTest {
     fun `an Inserted page is kept even if the PDF loses pages`() {
         val page =
             open().run {
-                insertPageAfter(PageId.ofPdfPage(2), PageBackground.LINED).also { saveNow() }
+                checkNotNull(insertPageAfter(PageId.ofPdfPage(2), PageBackground.LINED)).also { saveNow() }
             }
 
         val pages = DocumentSession.open(pdf, 2, clock).pages

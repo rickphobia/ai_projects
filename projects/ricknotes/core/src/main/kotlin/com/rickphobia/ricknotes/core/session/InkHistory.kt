@@ -49,25 +49,13 @@ internal class InkHistory(
 
     fun add(stroke: Stroke): Boolean = make(Change.Added(stroke))
 
-    /** Puts [page] right after the page [after], which must be here. */
+    /** Puts [page] right after the last of [after]; false, and no undo step, if none of them is here. */
     fun insertPage(
         page: InkPage,
-        after: PageId,
+        after: Set<PageId>,
     ): Boolean {
-        val index = content.pages.indexOfFirst { it.id == after }
-        require(index >= 0) { "page ${after.value} is not here" }
-        return make(Change.PageInserted(IndexedValue(index + 1, page)))
-    }
-
-    fun appendTo(
-        firstPage: PageId,
-        page: InkPage,
-    ): Boolean {
-        val chapter = chapters.indexOfFirst { it.firstPage == firstPage }
-        require(chapter >= 0) { "no Chapter starts on ${firstPage.value}" }
-        val next = chapters.getOrNull(chapter + 1)
-        val index = if (next == null) content.pages.size else content.pages.indexOfFirst { it.id == next.firstPage }
-        return make(Change.PageInserted(IndexedValue(index, page)))
+        val index = content.pages.indexOfLast { it.id in after }
+        return index >= 0 && make(Change.PageInserted(IndexedValue(index + 1, page)))
     }
 
     fun addChapter(page: InkPage): Boolean {

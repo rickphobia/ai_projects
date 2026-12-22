@@ -23,6 +23,8 @@ data class InkPage(
  * background printed into the PDF when the app made it as a Notebook, so Add page can match it;
  * null for every other Document. [hiddenStrokes] are the red strokes the student said are not a
  * mistake, so no Red mark offers them again; an ID may outlive its erased stroke.
+ * [chaptersIgnored] isn't in the file: it says why the file's Chapters couldn't be used, so the
+ * Notebook reads as one Chapter; null when they could.
  */
 data class InkFile(
     val pdfPageCount: Int,
@@ -32,6 +34,7 @@ data class InkFile(
     val notebook: PageBackground? = null,
     val hiddenStrokes: Set<StrokeId> = emptySet(),
     val chapters: List<Chapter> = emptyList(),
+    val chaptersIgnored: String? = null,
 ) {
     companion object {
         /** A Document nobody has written on yet: one page per PDF page, no strokes and no Pictures. */
