@@ -71,7 +71,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 - **The Send marker gains two fields**: `kind` (`"done"` or `"stuck"`) and, for Done with a pick, `confidence` (25, 50, 75 or 100). Skip leaves `confidence` out. A Stuck marker never has one. The rest is unchanged (`questionId`, `heightPt`, `timestamp`). Readers treat a marker without `kind` (written by Part 1's code) as Done with no Confidence.
 - The marker is still written only after the Question saves, and is never replaced.
 - **The marker reaches Drive with FolderSync like any file.** This repo has no watcher for it.
-- **Instant Send (ticket 71)** posts each Send to a receiver after its marker is written: once, off the pen and save threads, for 5 seconds at most. The request is in `docs/how-it-works.md`, "Instant Send", and why it takes only `https` in decision 0012. What a receiver does with a Send isn't this repo's.
+- **Instant Send (ticket 71)** posts each Send to a receiver after its marker is written: once, off the pen and save threads, for 5 seconds at most. The request is in `docs/how-it-works.md`, "Instant Send", and why it takes only `https` in decision 0013. What a receiver does with a Send isn't this repo's.
 - **The `~/ee` side** (not this repo): `ink_view.py` gets a way to render the newest sent Question of a paired course with its kind and Confidence. It is asked for in `~/ee`, and the revise quiz rule there already grades with Confidence.
 
 ### Keys and mouse

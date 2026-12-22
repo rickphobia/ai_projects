@@ -4,7 +4,7 @@
 After the Question is saved and its Send marker written, as today, the app also posts the Question's page as a PNG, with the marker's fields, to a receiver's address from Settings.
 The address is empty by default, which means off: no request at all.
 If the receiver can't be reached, refuses, or takes longer than 5 seconds, the marker alone stands and the note says the Send went by sync.
-Spec: `docs/specs/tutor-and-chapters.md`, stories 24–26. What is sent: `docs/how-it-works.md`, "Instant Send". Why `https` only: decision `0012`.
+Spec: `docs/specs/tutor-and-chapters.md`, stories 24–26. What is sent: `docs/how-it-works.md`, "Instant Send". Why `https` only: decision `0013`.
 
 **Blocked by:** 55, 61, 63 and 66 (the same scratch files)
 

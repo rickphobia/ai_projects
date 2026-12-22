@@ -225,7 +225,7 @@ So a receiver can get the same Send twice, by POST and later by sync, and tells 
 A request over 10 MB, or a Question over about 20 A4 pages tall, isn't sent, and the note says so.
 
 The log has one line per try: the Question's number and the HTTP status or the kind of error. It never has the address or the picture.
-Only `https` works, with a certificate Android trusts: decision [0012](decisions/0012-instant-send-over-https-only.md).
+Only `https` works, with a certificate Android trusts: decision [0013](decisions/0013-instant-send-over-https-only.md).
 
 ## Folder layout
 

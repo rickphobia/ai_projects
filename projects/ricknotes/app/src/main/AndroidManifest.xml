@@ -7,7 +7,7 @@
     android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
     tools:ignore="ScopedStorage" />
 
-  <!-- Only for instant Send, which is off until the owner sets a receiver's address: decision 0012. -->
+  <!-- Only for instant Send, which is off until the owner sets a receiver's address: decision 0013. -->
   <uses-permission android:name="android.permission.INTERNET" />
 
   <!-- Send to checks whether the Gemini or Claude app takes a shared PDF (sendto/SendTarget.kt). -->

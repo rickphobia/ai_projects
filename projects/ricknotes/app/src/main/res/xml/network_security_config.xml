@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only https leaves the app, with a certificate the tablet's system trusts: decision 0012. -->
+<!-- Only https leaves the app, with a certificate the tablet's system trusts: decision 0013. -->
 <network-security-config>
   <base-config cleartextTrafficPermitted="false" />
   <!-- Debug builds also trust a certificate added on the emulator, to test against a stand-in receiver. -->
