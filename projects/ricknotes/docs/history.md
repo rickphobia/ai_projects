@@ -77,6 +77,12 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ## docs/specs/tutor-and-chapters.md
 
+### Instant Send (stories 24–26)
+
+- **2026-12-22 (ticket 71): a Send can go straight to a receiver.** Was "No watcher wakes the chat": the marker only
+  went with the sync, and the owner typed "look" in the chat. Why: the owner asked for Sends to reach the study chat
+  running at home at once, without typing.
+
 ### Story 18 and "The viewer shows one Chapter"
 
 - **2026-12-22 (ticket 65): a page jump counts within the Chapter shown.** Was a number from the whole Notebook, which then

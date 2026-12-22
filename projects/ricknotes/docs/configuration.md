@@ -6,6 +6,8 @@ App settings live in the app's private `settings` SharedPreferences file (`adapt
 
 - `core/.../settings/SettingsLoader.kt`: Study folder (`study_folder`), Favourite pens (`favourite_pens`), and the Finger erase, two-finger tap and three-finger tap switches (`finger_erase`, `two_finger_tap_undo`, `three_finger_tap_redo`), validated strictly.
 - `core/.../settings/CourseFoldersLoader.kt`: manual Course folder marks and unmarks (`course_marks`, `course_unmarks`), validated strictly, and `course_three_levels_kept`, set once the Course folders of the old three-level default that hold a Revision log have been marked (decision [0011](decisions/0011-course-folders-two-levels-in.md)).
+- `core/.../settings/ReceiverAddress.kt`: where instant Send posts to (`receiver_address`), such as `https://example.test`. Missing or empty means off, and an unusable value turns it off with a warning.
+  It must start with `https://` and have no user name, `?` or `#` part. It may have a port and a path; `/send` is added to it. The address is never logged.
 - `core/.../layout/LayoutLoader.kt`: open Panes, Tabs, Focused Pane and divider as JSON (`layout`); an unreadable value starts empty with a warning in the log.
 - `core/.../studyfolder/RecentDocuments.kt`: the last 8 Documents opened (`recent_documents`), read leniently.
 - `core/.../studyfolder/UnnamedNotebook.kt`: a new Notebook whose name dialog is still open (`unnamed_notebook`), so a rotation or restart can show it again.
