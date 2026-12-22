@@ -13,6 +13,12 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 
+/** The Question is saved, but the file that tells Claude about it isn't. */
+class SendMarkerFailed(
+    questionId: Int,
+    cause: IOException,
+) : IOException("couldn't write the Send marker of Q$questionId: ${cause.message}", cause)
+
 /** One pad per Document. Run its reads, saves and sends serially off the UI thread. */
 class ScratchStore(
     private val pdf: Path,
@@ -52,13 +58,28 @@ class ScratchStore(
         writeSafely(file, question.record().toString().encodeToByteArray())
     }
 
-    /** Publish the signal last. A second send in the same millisecond cannot replace it. */
+    /**
+     * Publish the signal last. A second send with the same [nowMs] cannot replace it. Throws
+     * [SendMarkerFailed] when the Question saved and only the marker didn't.
+     */
     fun send(
         question: Question,
         nowMs: Long,
-        choice: ScratchSend = ScratchSend.SKIP,
+        choice: ScratchSend,
     ) {
         save(question, nowMs)
+        try {
+            writeMarker(question, nowMs, choice)
+        } catch (e: IOException) {
+            throw SendMarkerFailed(question.id, e)
+        }
+    }
+
+    private fun writeMarker(
+        question: Question,
+        nowMs: Long,
+        choice: ScratchSend,
+    ) {
         val marker = markerFile(question.id, nowMs)
         Files.createDirectories(marker.parent)
         if (!Files.notExists(marker, NOFOLLOW_LINKS)) throw FileAlreadyExistsException(marker.fileName.toString())

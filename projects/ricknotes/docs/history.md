@@ -50,6 +50,11 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   marked as a Course folder by long-pressing it in the tree, once." Why: the tablet holds short `semester/course`
   folders (`y1s1/circuit`), so every course had to be marked by hand; decision 0011.
 
+### Scratch pad
+
+- **2026-12-22: a Question grows when a stroke ends near its bottom, and is saved from its first stroke on.** Was "grows downward as the pen nears its bottom".
+  Why: growing under a moving pen left the page taller after a cancelled stroke, and opening the panel saved an empty Question (ticket 61).
+
 ## docs/decisions/0009-study-folder-mirrors-usm.md
 
 ### Superseded deletions-off wording

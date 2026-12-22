@@ -47,21 +47,21 @@ class ScratchPad private constructor(
 
     fun question(id: Int): Question = open.getValue(id).question
 
-    /** Capture the Question at the tap. Completion runs on the save thread. */
+    /** Capture the Question at the tap. Completion runs on the save thread, never for a double tap. */
     fun send(
         id: Int,
         choice: ScratchSend,
         complete: (Result<Unit>) -> Unit,
     ) = saves.send(question(id), choice, complete)
 
+    /** Kept only in memory until its first stroke or send. */
     fun newQuestion(): Int {
         val id = (open.keys.lastOrNull() ?: 0) + 1
-        val question = Question(id, START_HEIGHT_PT, emptyList())
-        open[id] = OpenQuestion(question)
-        saves.changed(question)
+        open[id] = OpenQuestion(Question(id, START_HEIGHT_PT, emptyList()))
         return id
     }
 
+    /** Only a kept stroke grows the page. Growing isn't an undo step. */
     fun add(
         id: Int,
         stroke: Stroke,
@@ -91,22 +91,15 @@ class ScratchPad private constructor(
         return QuestionHistoryState(history.canUndo, history.canRedo)
     }
 
-    // Growing isn't an undo step. A finished stroke can also carry samples past the last move.
-    fun reach(
-        id: Int,
-        yPt: Float,
-    ): Boolean {
-        val current = question(id).heightPt
-        val height = grownHeight(current, yPt)
-        return height > current && open.getValue(id).edit(height) { true }
-    }
-
     companion object {
         const val START_HEIGHT_PT = Paper.HEIGHT_PT.toFloat()
         const val GROW_BY_PT = START_HEIGHT_PT / 2
         const val SAVE_DELAY_MS = AutoSave.SAVE_DELAY_MS
         const val RETRY_DELAY_MS = AutoSave.RETRY_DELAY_MS
         private const val GROW_WITHIN_PT = 150f
+
+        /** The same send of an unchanged Question within this long is a double tap. */
+        const val DOUBLE_TAP_MS = 1_000L
 
         fun grownHeight(
             heightPt: Float,
@@ -129,6 +122,20 @@ class ScratchPad private constructor(
     }
 }
 
+/** The empty Question to go on to from [id]: itself or the last one if either is empty, or a new one. */
+fun ScratchPad.emptyQuestion(id: Int): Int =
+    listOf(id, ids.last()).firstOrNull { question(it).strokes.isEmpty() } ?: newQuestion()
+
+/** The Question a panel left at [id] shows again. An empty one was never saved, so it is made again. */
+fun ScratchPad.reopen(id: Int): Int {
+    val last = ids.lastOrNull()
+    return when {
+        id in ids -> id
+        last == null || id == last + 1 -> newQuestion()
+        else -> last
+    }
+}
+
 data class QuestionHistoryState(
     val canUndo: Boolean,
     val canRedo: Boolean,
@@ -147,7 +154,21 @@ private class ScratchSaves(
     private val unsaved = mutableMapOf<Int, Question>()
     private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
+    private var lastSend: Sent? = null
     private var pending: Scheduled? = null
+
+    private class Sent(
+        val question: Question,
+        val choice: ScratchSend,
+        val tappedMs: Long,
+        val timestamp: Long,
+    ) {
+        var failed = false
+
+        fun isDoubleTap(next: Sent): Boolean =
+            !failed && next.question === question && next.choice == choice &&
+                next.tappedMs - tappedMs in 0 until ScratchPad.DOUBLE_TAP_MS
+    }
 
     @Volatile
     override var status = SaveStatus.SAVED
@@ -170,11 +191,31 @@ private class ScratchSaves(
         choice: ScratchSend,
         complete: (Result<Unit>) -> Unit,
     ) {
-        val timestamp = clock.nowMs()
+        val now = clock.nowMs()
         synchronized(unsaved) {
-            sends.add { complete(runCatching { store.send(question, timestamp, choice) }) }
+            val last = lastSend
+            // The timestamp names the marker, so two sends in one millisecond need two.
+            val sent = Sent(question, choice, now, maxOf(now, (last?.timestamp ?: -1) + 1))
+            if (last?.isDoubleTap(sent) == true) return
+            lastSend = sent
+            sends.add { publish(sent, complete) }
         }
         clock.schedule(0, ::sendNow)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
+    private fun publish(
+        sent: Sent,
+        complete: (Result<Unit>) -> Unit,
+    ) {
+        val result = runCatching { store.send(sent.question, sent.timestamp, sent.choice) }
+        if (result.isFailure) synchronized(unsaved) { sent.failed = true }
+        try {
+            complete(result)
+        } catch (e: Throwable) {
+            // As a task of its own it reaches the clock's error report without stopping the saves.
+            clock.schedule(0) { throw e }
+        }
     }
 
     @Synchronized

@@ -96,7 +96,7 @@ class ScratchStoreTest {
     @Test
     fun `send saves changes and writes exactly one marker with id height and time`() {
         pad.save(second.copy(heightPt = 800f, strokes = emptyList()), 5)
-        pad.send(second, 123)
+        pad.send(second, 123, ScratchSend.SKIP)
         assertEquals(listOf(second), ScratchStore(pdf).questions())
         val marker = sent.listFiles()!!.single()
         assertEquals("2-123.json", marker.name)
@@ -104,7 +104,7 @@ class ScratchStoreTest {
             Json.parseToJsonElement("""{"questionId":2,"heightPt":2400.0,"timestamp":123,"kind":"done"}"""),
             Json.parseToJsonElement(marker.readText()),
         )
-        assertThrows(IOException::class.java) { pad.send(second, 123) }
+        assertThrows(IOException::class.java) { pad.send(second, 123, ScratchSend.SKIP) }
         assertEquals(listOf(marker), sent.listFiles()!!.toList())
     }
 
@@ -112,7 +112,11 @@ class ScratchStoreTest {
     fun `failed stroke write leaves no sent file and preserves previous Question`() {
         pad.save(first, 1)
         assertTrue(folder.resolve(".1.json.tmp").mkdir())
-        assertThrows(IOException::class.java) { pad.send(first.copy(strokes = emptyList()), 2) }
+        val failure =
+            assertThrows(IOException::class.java) {
+                pad.send(first.copy(strokes = emptyList()), 2, ScratchSend.SKIP)
+            }
+        assertFalse("a failed save isn't a failed marker", failure is SendMarkerFailed)
         assertFalse(sent.exists())
         assertEquals(listOf(first), pad.questions())
     }
@@ -125,7 +129,7 @@ class ScratchStoreTest {
         val before = folder.resolve("1.json").readText()
         sent.createNewFile()
         val changed = first.copy(heightPt = 1500f)
-        assertThrows(IOException::class.java) { pad.send(changed, 3) }
+        assertThrows(SendMarkerFailed::class.java) { pad.send(changed, 3, ScratchSend.SKIP) }
         assertEquals(listOf(changed), pad.questions())
         assertEquals(before, folder.resolve(".versions/1.json.3.version").readText())
     }
@@ -138,7 +142,7 @@ class ScratchStoreTest {
         for (bad in listOf("", "   ", "{", "{}", good.replace("800.0", "-1"), second.record().toString())) {
             file.writeText(bad)
             assertThrows(InkFileDamaged::class.java) { pad.questions() }
-            assertThrows(InkFileDamaged::class.java) { pad.send(first, 2) }
+            assertThrows(InkFileDamaged::class.java) { pad.send(first, 2, ScratchSend.SKIP) }
             assertEquals(bad, file.readText())
             assertFalse(sent.exists())
         }
@@ -152,7 +156,7 @@ class ScratchStoreTest {
         }
         val wrong = first.strokes.single().copy(pageId = PageId.ofPdfPage(1))
         assertThrows(IllegalArgumentException::class.java) { first.copy(strokes = listOf(wrong)) }
-        assertThrows(IllegalArgumentException::class.java) { pad.send(first, -1) }
+        assertThrows(IllegalArgumentException::class.java) { pad.send(first, -1, ScratchSend.SKIP) }
         assertFalse(folder.exists())
     }
 
@@ -162,7 +166,7 @@ class ScratchStoreTest {
         assertThrows(IOException::class.java) { missing.save(first, 1) }
         val other = temp.newFolder("other")
         Files.createSymbolicLink(folder.toPath(), other.toPath())
-        assertThrows(IOException::class.java) { pad.send(first, 1) }
+        assertThrows(IOException::class.java) { pad.send(first, 1, ScratchSend.SKIP) }
         assertTrue(other.listFiles()!!.isEmpty())
     }
 
@@ -171,11 +175,11 @@ class ScratchStoreTest {
         val other = temp.newFile("other").toPath()
         pad.save(first, 1)
         Files.createSymbolicLink(folder.resolve(".1.json.tmp").toPath(), other)
-        assertThrows(IOException::class.java) { pad.send(first.copy(heightPt = 900f), 2) }
+        assertThrows(IOException::class.java) { pad.send(first.copy(heightPt = 900f), 2, ScratchSend.SKIP) }
         Files.createSymbolicLink(folder.resolve("2.json").toPath(), other)
-        assertThrows(IOException::class.java) { pad.send(second, 3) }
+        assertThrows(IOException::class.java) { pad.send(second, 3, ScratchSend.SKIP) }
         Files.createSymbolicLink(sent.toPath(), temp.newFolder("outside").toPath())
-        assertThrows(IOException::class.java) { pad.send(first, 4) }
+        assertThrows(IOException::class.java) { pad.send(first, 4, ScratchSend.SKIP) }
         assertEquals(0L, Files.size(other))
         assertTrue(sent.listFiles()!!.isEmpty())
     }
@@ -189,7 +193,7 @@ class ScratchStoreTest {
         }
         val before = ExportPlan.of(open().snapshot(), true) as ExportPlan.WithInk
         assertEquals(3, before.pages.size)
-        pad.send(second, 10)
+        pad.send(second, 10, ScratchSend.SKIP)
         assertEquals(before, ExportPlan.of(open().snapshot(), true))
     }
 }
