@@ -55,6 +55,12 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-22: a Question grows when a stroke ends near its bottom, and is saved from its first stroke on.** Was "grows downward as the pen nears its bottom".
   Why: growing under a moving pen left the page taller after a cancelled stroke, and opening the panel saved an empty Question (ticket 61).
 
+## docs/spec.md
+
+### Testing Decisions: the on-tablet check
+
+- **2026-12-22: the emulator check covers what isn't unit-tested.** Before, every ticket listed a short on-tablet check for the owner. He was being asked to repeat what the emulator had already shown, so now a ticket asks him only for what an emulator can't show.
+
 ## docs/decisions/0009-study-folder-mirrors-usm.md
 
 ### Superseded deletions-off wording
