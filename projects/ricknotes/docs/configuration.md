@@ -66,7 +66,7 @@ Direct versions in `gradle/libs.versions.toml` and `settings.gradle.kts` are exa
 Because the build holds the release signing key, every Gradle configuration (settings, build scripts, root, `core`, and `app`) has dependency locking enabled
 (`settings-gradle.lockfile`, `buildscript-gradle.lockfile`, `gradle.lockfile`, and each module's `buildscript-gradle.lockfile` and `gradle.lockfile`), and `gradle/verification-metadata.xml` pins the SHA-256 checksum of every resolved artifact and metadata file.
 
-CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, and then either `assembleRelease` (on `main`) or `assemblePreview` (on pull requests).
+CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, `assembleDebugAndroidTest` (compiles the device tests without running them), and then either `assembleRelease` (on `main`) or `assemblePreview` (on pull requests).
 The regeneration must run every one of those tasks, so all configurations are in the lock files and all artifacts have checksums.
 They can run in one command or, on a machine short of memory, in several commands one after another: a later run adds its entries and keeps the ones already written.
 
@@ -77,7 +77,7 @@ export GRADLE_USER_HOME="$(mktemp -d)"
 rm -f gradle/verification-metadata.xml
 ./gradlew --write-locks --write-verification-metadata sha256 \
   --no-configuration-cache --rerun-tasks \
-  lintAll test assembleDebug assembleRelease assemblePreview
+  lintAll test assembleDebug assembleDebugAndroidTest assembleRelease assemblePreview
 ```
 
 The empty `GRADLE_USER_HOME` makes Gradle download and read every file, as CI's fresh runner does.
@@ -89,8 +89,8 @@ Without the four `RICKNOTES_KEY*` signing variables exported, `assembleRelease` 
 Then verify the build passes offline with the new files, and online from a second empty Gradle home, as CI runs it:
 
 ```bash
-./gradlew lintAll test assembleDebug --offline
-GRADLE_USER_HOME="$(mktemp -d)" ./gradlew lintAll test assembleDebug
+./gradlew lintAll test assembleDebug assembleDebugAndroidTest --offline
+GRADLE_USER_HOME="$(mktemp -d)" ./gradlew lintAll test assembleDebug assembleDebugAndroidTest
 ```
 
 Review the diff in the `*.lockfile` files and `gradle/verification-metadata.xml` and commit them with the version change.

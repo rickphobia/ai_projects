@@ -164,7 +164,9 @@ jobs:
       - run: echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
       - run: scripts/setup-android-sdk.sh
       # Gradle downloads plugins live: retry once on a download blip, never on a real failure.
-      - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug
+      # assembleDebugAndroidTest only compiles the device tests: no emulator runs here, and without
+      # it a merge can break them unseen.
+      - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug assembleDebugAndroidTest
       # main builds RickNotes, a pull request builds RickNotes Preview. Pull requests from forks
       # and Dependabot stop here: GitHub gives their runs no repository secrets.
       - id: signed
