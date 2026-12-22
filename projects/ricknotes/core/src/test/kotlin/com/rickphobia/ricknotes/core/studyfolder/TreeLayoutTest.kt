@@ -41,16 +41,23 @@ class TreeLayoutTest {
 
     @Test
     fun `skips a recent Document that is no longer in the tree`() {
-        val expanded = TreeLayout.initiallyExpanded(semesters, listOf("y9s1/gone/gone.pdf", "y1s2/signals/lec1.pdf"))
+        val expanded = TreeLayout.initiallyExpanded(semesters, listOf("y9s1/gone/gone.pdf", "y1s1/circuit/lec1.pdf"))
 
-        assertEquals(setOf("y1s2"), expanded)
+        assertEquals(setOf("y1s1"), expanded)
+    }
+
+    @Test
+    fun `skips a deleted recent Document though its semester is still there`() {
+        val expanded = TreeLayout.initiallyExpanded(semesters, listOf("y1s2/signals/gone.pdf", "y1s1/circuit/lec1.pdf"))
+
+        assertEquals(setOf("y1s1"), expanded)
     }
 
     @Test
     fun `skips a recent Document that isn't inside a semester`() {
-        val expanded = TreeLayout.initiallyExpanded(semesters, listOf("top.pdf", "y1s2/signals/lec1.pdf"))
+        val expanded = TreeLayout.initiallyExpanded(semesters, listOf("top.pdf", "y1s1/circuit/lec1.pdf"))
 
-        assertEquals(setOf("y1s2"), expanded)
+        assertEquals(setOf("y1s1"), expanded)
     }
 
     @Test

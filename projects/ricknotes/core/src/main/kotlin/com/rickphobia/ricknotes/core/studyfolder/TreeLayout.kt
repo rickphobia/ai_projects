@@ -19,13 +19,12 @@ object TreeLayout {
         tree: TreeNode.Folder,
         recentPaths: List<String>,
     ): Set<String> {
-        val folders = folderPaths(tree)
         val recentSemester =
-            recentPaths
-                .map { it.split('/') }
-                .filter { it.size > SEMESTER_DEPTH }
-                .map { it.take(SEMESTER_DEPTH).joinToString("/") }
-                .firstOrNull { it in folders }
+            documents(tree, recentPaths)
+                .map { it.path.split('/') }
+                .firstOrNull { it.size > SEMESTER_DEPTH }
+                ?.take(SEMESTER_DEPTH)
+                ?.joinToString("/")
         val lastSemester =
             tree.children
                 .filterIsInstance<TreeNode.Folder>()
@@ -68,9 +67,6 @@ object TreeLayout {
         val byPath = allNodes(tree).filterIsInstance<TreeNode.Document>().associateBy { it.path }
         return paths.mapNotNull { byPath[it] }
     }
-
-    private fun folderPaths(tree: TreeNode.Folder): Set<String> =
-        allNodes(tree).filterIsInstance<TreeNode.Folder>().map { it.path }.toSet()
 
     private fun allNodes(folder: TreeNode.Folder): Sequence<TreeNode> =
         folder.children.asSequence().flatMap { child ->
