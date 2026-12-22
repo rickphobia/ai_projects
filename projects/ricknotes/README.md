@@ -29,6 +29,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Zoom out and lock** (ticket 70) — Pinch out to half size to see more pages at once. Tap the padlock in the toolbar to keep the zoom as it is: two fingers then only scroll. Tap it again to unlock. The lock is for that Tab only, and goes when you close the Tab or go home.
   - **Page sidebar** (ticket 72) — Tap **Page sidebar** in the toolbar to see the pages as thumbnails with their ink, and tap one to go there. A PDF with its own Outline has a second tab with its headings; the arrow unfolds one. Tap the button again, or swipe the sidebar left, to fold it away.
   - **Lasso colour and size** (ticket 73) — Loop some strokes, then tap a colour in the menu to recolour them, or drag the box's bottom-right corner to resize them. Each is one **Undo**. Ink made red this way isn't offered in the Red ink list. There is a grey pen too. On a Question the Lasso recolours but doesn't resize.
+  - **Replies from the study chat** (ticket 76) — The answer to a Question shows below it in the scratch pad, newest last, soon after the sync brings it. Tap **Claude’s replies** to fold it away. An answer whose Question is gone is under **Loose replies**.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.

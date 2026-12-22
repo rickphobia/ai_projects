@@ -142,7 +142,9 @@ class SharedPictureTabTest : InstrumentationTestCase() {
             shortcuts = KeyShortcuts(),
             sources =
                 PaneSources(
-                    settings = { DocumentSettings(FavouritePens.DEFAULT, FingerGestures(), null, folder.path) },
+                    settings = {
+                        DocumentSettings(FavouritePens.DEFAULT, FingerGestures(), null, folder.path, receiver = null)
+                    },
                     tree = TreeSource({ emptyList() }, courses) { 0 },
                 ),
             navigation = PaneNavigation(back = {}, home = {}),
