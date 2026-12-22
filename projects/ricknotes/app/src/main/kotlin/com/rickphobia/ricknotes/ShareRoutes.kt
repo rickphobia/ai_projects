@@ -76,7 +76,7 @@ internal fun TakeShare(
 }
 
 /** The Study folder of a screen, or null before one is picked. */
-private val Screen.studyFolder: String?
+internal val Screen.studyFolder: String?
     get() =
         when (this) {
             is Screen.PickFolder -> null

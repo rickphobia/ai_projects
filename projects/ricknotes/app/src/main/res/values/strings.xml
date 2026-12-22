@@ -28,6 +28,10 @@
   <string name="create">Create</string>
   <string name="new_notebook">New Notebook</string>
   <string name="add_notebook">+ Notebook</string>
+  <string name="add_pdf">Add PDF</string>
+  <string name="adding_pdf">Adding PDF…</string>
+  <string name="add_pdf_to">Add PDF to</string>
+  <string name="add_pdf_here">Add here</string>
   <string name="new_notebook_in">New Notebook in %1$s</string>
   <string name="notebook_made">Notebook made: name it</string>
   <string name="open">Open</string>
@@ -183,7 +187,7 @@
   <string name="picture_drop_not_saved">Couldn\'t save the image beside the Document, so it wasn\'t added.</string>
   <string name="picture_drop_read_only">This Document is read-only, so nothing can be added to it.</string>
   <string name="picture_drop_no_page">Drop it onto a page.</string>
-  <string name="pdf_drop_not_pdf">Only PDFs can be dropped onto a folder.</string>
+  <string name="pdf_drop_not_pdf">Only PDFs can be added to a folder.</string>
   <string name="pdf_drop_unreadable">Couldn\'t read that PDF, so nothing was added.</string>
   <string name="share_not_supported">RickNotes can only take PNG, JPEG and WebP images and PDFs.</string>
   <string name="share_no_study_folder">Pick a Study folder first, then share it again.</string>

@@ -33,13 +33,15 @@ import java.nio.file.Path
 /**
  * What the home screen reads: the Recent Documents and the Course folder marks from settings, and
  * [dueCount], how many Entries Review has today (slow: it is called off the main thread). [edits]
- * is what a new folder, rename or move needs beside the files.
+ * is what a new folder, rename or move needs beside the files. [addPdf] opens Android's file picker
+ * for a PDF to add; it is null while one is being copied in.
  */
 class HomeLibrary(
     val recentPaths: () -> List<String>,
     val courses: CourseFolderActions,
     val dueCount: () -> Int,
     val edits: TreeEditHooks,
+    val addPdf: (() -> Unit)?,
 )
 
 /** Where the home screen leads. [openRevisionLog] takes a Course folder relative to the Study folder. */
@@ -99,7 +101,7 @@ fun HomeScreen(
             Text(text = stringResource(R.string.version, versionName), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = navigation.openSettings) { Text(stringResource(R.string.settings)) }
         }
-        HomeActions(dueCount, navigation.openReview, editing, listing as? Listing.Ready)
+        HomeActions(dueCount, navigation.openReview, editing, library.addPdf, listing as? Listing.Ready)
         when (val current = listing) {
             Listing.Loading -> {
                 Text(stringResource(R.string.listing_pdfs), modifier = Modifier.padding(top = 24.dp))
@@ -121,12 +123,13 @@ fun HomeScreen(
     }
 }
 
-/** Review and, once the Study folder is listed, the two creation shortcuts. */
+/** Review and, once the Study folder is listed, the three ways to add to it. */
 @Composable
 private fun HomeActions(
     dueCount: Int?,
     openReview: () -> Unit,
     editing: TreeEditState,
+    addPdf: (() -> Unit)?,
     listing: Listing.Ready?,
 ) {
     Row(modifier = Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -137,6 +140,13 @@ private fun HomeActions(
         }
         if (listing != null) {
             NotebookButton { editing.newNotebook(recent = listing.recent) }
+            TextButton(
+                onClick = { addPdf?.invoke() },
+                enabled = addPdf != null,
+                modifier = Modifier.padding(start = 8.dp),
+            ) {
+                Text(stringResource(if (addPdf != null) R.string.add_pdf else R.string.adding_pdf))
+            }
             TextButton(onClick = { editing.menu.newFolder("") }, modifier = Modifier.padding(start = 8.dp)) {
                 Text(stringResource(R.string.new_folder))
             }

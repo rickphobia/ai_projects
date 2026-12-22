@@ -312,7 +312,8 @@ Starting prompts, to be edited in the Presets file:
   - stable stroke and page IDs
   - the Ink file round-trips exactly, including packed points
 - **Touch interpreter tests** feed invented event sequences. Examples: a palm landing 200 ms after the pen lifts; a large contact; one finger with Finger erase on and off; two-finger scroll; two- and three-finger taps; a pen and a finger at once.
-- **Not unit-tested:** rendering, Jetpack Ink drawing and Compose screens. Each ticket lists a short on-tablet check, run in the Preview app on a copy of the Study folder. Each milestone's "done when" test is the gate.
+- **Not unit-tested:** rendering, Jetpack Ink drawing and Compose screens. Each ticket's builder checks them on the emulator, driving the change the way the owner would use it.
+  A ticket lists an on-tablet check, run in the Preview app on a copy of the Study folder, only for what an emulator can't show: how the pen feels, hover and its side button, palm touches, sync with Drive, and apps only the tablet has. Each milestone's "done when" test is the gate.
 - **Prior art:** none in this repo (the other projects are Godot and web). Ticket 01 sets the conventions: JUnit tests in `core` mirroring its packages, run with one Gradle command named in the README and in CI.
 - Rule 6 from the original spec (test every build on a copy of the Study folder) is enforced by the Preview app, not by discipline.
 

@@ -24,6 +24,7 @@ import com.rickphobia.ricknotes.home.HomeLibrary
 import com.rickphobia.ricknotes.home.HomeNavigation
 import com.rickphobia.ricknotes.home.HomeScreen
 import com.rickphobia.ricknotes.home.TreeEditHooks
+import com.rickphobia.ricknotes.imports.AddPdf
 import com.rickphobia.ricknotes.imports.IncomingShare
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
@@ -106,10 +107,11 @@ private fun homeLibrary(
     recentPaths: () -> List<String>,
     courseFolders: CourseFolderActions,
     edits: TreeEditHooks,
+    addPdf: (() -> Unit)?,
 ): HomeLibrary {
     // Walks the Study folder; the home screen calls it off the main thread.
     val dueCount = { RevisionLogSessions.countDue(File(studyFolder)) }
-    return HomeLibrary(recentPaths, courseFolders, dueCount, edits)
+    return HomeLibrary(recentPaths, courseFolders, dueCount, edits, addPdf)
 }
 
 /** The home screen of [route], or the Document a shared image goes on; [open] opens a Document in a Tab. */
@@ -157,6 +159,19 @@ private fun entryDocument(
     return null
 }
 
+/** What the Settings screen [route] can do, going to other screens with [go]. */
+private fun settingsActions(
+    route: Screen.Settings,
+    changeFolder: () -> Unit,
+    shareLog: () -> Unit,
+    go: (Screen) -> Unit,
+) = SettingsActions(
+    changeFolder = changeFolder,
+    openPenTest = { go(Screen.PenTest(route.studyFolder)) },
+    shareLog = shareLog,
+    back = { go(Screen.Home(route.studyFolder)) },
+)
+
 /** The Settings screen of [route], editing [favouritePens] and [fingerGestures] in place. */
 @Composable
 private fun SettingsRoute(
@@ -173,12 +188,16 @@ private fun SettingsRoute(
     )
 }
 
-/** What the screens ask Android to do, and the keyboard shortcuts it hands them, provided by `MainActivity`. */
+/**
+ * What the screens ask Android to do, and the keyboard shortcuts and the picked PDF ([addPdf]) it
+ * hands them, provided by `MainActivity`.
+ */
 class SystemActions(
     val openAllFilesAccessSetting: () -> Unit,
     val pickedFolderPath: (Uri) -> String?,
     val shareLog: () -> Unit,
     val shortcuts: KeyShortcuts,
+    val addPdf: AddPdf<*>,
 )
 
 @Composable
@@ -196,6 +215,7 @@ fun <S> RickNotesApp(
     val recentDocuments = storage.recentDocuments
 
     val pickFolder = rememberFolderPicker(system, storage.settings, courseFolders) { screen = it }
+    val pickPdf = rememberPdfPicker(system.addPdf)
     if (hasAllFilesAccess) TakeShare(share, { screen }, recentDocuments::paths, storage::open) { screen = it }
 
     RickNotesTheme {
@@ -204,6 +224,7 @@ fun <S> RickNotesApp(
                 AllFilesAccessScreen(onOpenSetting = system.openAllFilesAccessSetting)
                 return@Surface
             }
+            AddPdfRoute(system.addPdf, screen, storage, courseFolders) { screen = it }
             when (val current = screen) {
                 is Screen.PickFolder -> {
                     PickFolderScreen(problem = current.problem, onPick = pickFolder)
@@ -211,7 +232,8 @@ fun <S> RickNotesApp(
 
                 is Screen.Home -> {
                     val edits = treeEditHooks(current.studyFolder, storage, courseFolders)
-                    val library = homeLibrary(current.studyFolder, recentDocuments::paths, courseFolders, edits)
+                    val library =
+                        homeLibrary(current.studyFolder, recentDocuments::paths, courseFolders, edits, pickPdf)
                     HomeRoute(current, versionName, library, storage::open) { screen = it }
                 }
 
@@ -228,13 +250,7 @@ fun <S> RickNotesApp(
                 }
 
                 is Screen.Settings -> {
-                    val actions =
-                        SettingsActions(
-                            changeFolder = pickFolder,
-                            openPenTest = { screen = Screen.PenTest(current.studyFolder) },
-                            shareLog = system.shareLog,
-                            back = { screen = Screen.Home(current.studyFolder) },
-                        )
+                    val actions = settingsActions(current, pickFolder, system.shareLog) { screen = it }
                     SettingsRoute(current, favouritePens, fingerGestures, actions)
                 }
 
