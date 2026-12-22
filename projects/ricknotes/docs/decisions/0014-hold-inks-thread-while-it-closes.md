@@ -18,7 +18,8 @@ two views opened together in a split can't be mixed up.
 - *One ink view kept for all Questions:* Tabs, Documents and leaving the app would still crash.
 - *A delay before the view goes:* hides the crash and doesn't remove it.
 - *Ending Ink's thread too*, which 1.0.0 leaves behind for every view: Ink throws if anything still asks it to draw, a new
-  way to crash. An idle thread costs little.
+  way to crash. The threads pile up as before, and closed pages stay in memory: 40 switches between two Questions of 300
+  strokes add about 85 MB with this change and 97 MB without it. That is a fault of its own, not fixed here.
 
 **Trade-offs:** the UI thread waits for the draw being made: 6 ms on average and 328 ms at most in 669 closes on an
 emulator without a graphics chip. After 1 s it stops waiting and logs "closed an Ink page in the middle of a draw", and the
