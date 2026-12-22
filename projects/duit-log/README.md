@@ -57,7 +57,7 @@ scripts/tests/pr-try-link.test.sh   # the script CI uses to put the Preview link
 CI (`.github/workflows/duit-log.yml`) runs shellcheck, the script tests and `./gradlew checkAll assembleDebug` on every push that changes this folder. When the checks pass, it also publishes:
 
 - **On `main`:** a signed duit-log APK as the GitHub Release `duit-log-v<version name>`, marked latest, but only when that release doesn't exist yet. The version name is `duitlog.versionName` in `gradle.properties`: raise it (`0.1.0` → `0.2.0`) in the PR that should reach users. A merge that doesn't raise it is checked and built but not released (the run says so in a notice).
-- **On a pull request:** a signed Preview APK as the prerelease `duit-log-pr-<PR>`, replaced on every green run, and a "▶ Try this version" link to the APK on the PR body's second line. Closing or merging the PR deletes the prerelease and its tag. PRs from forks get no secrets, so they get no Preview.
+- **On a pull request:** a signed Preview APK as the prerelease `duit-log-pr-<PR>`, replaced on every green run, and a "▶ Try this version" link to the APK on the PR body's second line. Closing or merging the PR deletes the prerelease and its tag. PRs from forks and Dependabot get no secrets, so they get no Preview.
 
 The `versionCode` is CI's run number (`DUITLOG_BUILD_NUMBER`, 1 for a local build), so every build installs over the one before. The ⋮ menu on the Daily tab shows both: "Version 0.1.0 (build 42)". A Preview's version name ends in `-preview.<build>`.
 
