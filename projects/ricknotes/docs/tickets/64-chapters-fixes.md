@@ -11,20 +11,20 @@ Red ink jumps and renaming are ticket 58's, not this one. Start each fix from th
 
 **Blocked by:** 58 (Rename a Chapter; links open in its Chapter)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-ink, app-viewer
 
 **Effort:** medium
 
-- [ ] An Ink file whose `chapters` boundaries are bad (unknown page ID, out of order, not starting at the first page) opens as one Chapter with a logged warning, never as a damaged file; its ink stays editable (tested)
-- [ ] Add page and Insert page after never throw from a click; with a missing boundary they add inside the Chapter shown, not after Chapter 1 (tested)
-- [ ] Undo then redo of + Chapter starts the re-created Chapter at its first page and the current zoom (tested)
-- [ ] The open Chapter is saved with the Layout when it changes, so a kill right after switching reopens it
-- [ ] Hidden-Tab position tracking uses the Chapter's own page list, the one the viewer shows (tested)
-- [ ] A test of the Export plan that fails if Chapters change the page order (ticket 57's Export test builds both plans from one list, so it can't fail)
-- [ ] The viewer's Chapter logic (‹ › only with 2+ Chapters, each Chapter's scroll place, the open Chapter restored) moves out of the Composables into code with a unit test (ticket 57's viewer criterion was ticked with no test)
-- [ ] A newly visited Chapter starts at the current zoom; `DocumentInk.chapters` has a declared type
-- [ ] On the emulator: a Notebook with a hand-damaged `chapters` field opens; + Chapter, undo, redo; switch Chapters and kill the app at once: it reopens on that Chapter
+- [x] An Ink file whose `chapters` boundaries are bad (unknown page ID, out of order, not starting at the first page) opens as one Chapter with a logged warning, never as a damaged file; its ink stays editable (tested)
+- [x] Add page and Insert page after never throw from a click; with a missing boundary they add inside the Chapter shown, not after Chapter 1 (tested)
+- [x] Undo then redo of + Chapter starts the re-created Chapter at its first page and the current zoom (tested)
+- [x] The open Chapter is saved with the Layout when it changes, so a kill right after switching reopens it
+- [x] Hidden-Tab position tracking uses the Chapter's own page list, the one the viewer shows (tested)
+- [x] A test of the Export plan that fails if Chapters change the page order (ticket 57's Export test builds both plans from one list, so it can't fail)
+- [x] The viewer's Chapter logic (‹ › only with 2+ Chapters, each Chapter's scroll place, the open Chapter restored) moves out of the Composables into code with a unit test (ticket 57's viewer criterion was ticked with no test)
+- [x] A newly visited Chapter starts at the current zoom; `DocumentInk.chapters` has a declared type
+- [x] On the emulator: a Notebook with a hand-damaged `chapters` field opens; + Chapter, undo, redo; switch Chapters and kill the app at once: it reopens on that Chapter
 
-**Owner steps:** the on-tablet check (in the PR body): switch Chapters, close the app at once, reopen.
+**Owner steps:** none: covered on the emulator.

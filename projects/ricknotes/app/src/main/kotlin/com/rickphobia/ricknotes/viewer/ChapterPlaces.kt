@@ -47,6 +47,16 @@ internal class ChapterPlaces {
     /** Picks Chapter [index]; false if it was picked already. */
     fun select(index: Int): Boolean = (selected != index).also { selected = index }
 
+    /** Where Chapter [index] opens in the whole Document: where it was left, or its first page. */
+    fun positionOf(
+        index: Int,
+        chapters: ChapterIndex,
+    ): ReadingPosition {
+        val place = places[index]
+        val page = chapters.starts[index] + (place?.list?.firstVisibleItemIndex ?: 0)
+        return ReadingPosition(page, (place ?: current)?.view?.value?.zoom ?: ZoomLimits.MIN)
+    }
+
     /** Opens the Chapter holding page [ReadingPosition.pageIndex] of [pages], at [restored]; its number. */
     fun reopen(
         restored: ReadingPosition,

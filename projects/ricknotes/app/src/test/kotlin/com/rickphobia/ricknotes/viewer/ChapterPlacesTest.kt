@@ -84,6 +84,16 @@ class ChapterPlacesTest {
     }
 
     @Test
+    fun `the position saved in the tap is the page and zoom the Chapter then opens at`() {
+        open(page = 3, zoom = 2f)
+        show()
+        assertEquals(ReadingPosition(4, 2f), places.positionOf(2, three))
+        places.select(2)
+        show().position.view.value = ZoomView(3f, panX = 0f)
+        assertEquals(ReadingPosition(3, 2f), places.positionOf(1, three))
+    }
+
+    @Test
     fun `undo then redo of a new Chapter starts it at its first page and the current zoom`() {
         open(page = 3)
         places.select(2)
@@ -118,14 +128,15 @@ class ChapterPlacesTest {
 
     @Test
     fun `a hidden Tab stays on its page when the Ink file lists a page the PDF lost`() {
-        // The viewer leaves the lost page out, so its page 2 is the Ink file's fourth.
+        // The viewer leaves the lost page out, so its index 2 is page b. The Ink file's index 2 is page a,
+        // which the new page after it doesn't move.
         val listed = InkFile.pdfPages(2) + listOf(inserted("a"), inserted("b"))
         val before = documentPages(listed, listOf(a4))
         val chapters = index(before, "pdf-1")
         places.hide(ReadingPosition(2, 1.5f), before)
         assertNull(places.follow(before, chapters))
 
-        val after = documentPages(listed.take(2) + inserted("new") + listed.drop(2), listOf(a4))
+        val after = documentPages(listed.take(3) + inserted("new") + listed.drop(3), listOf(a4))
         assertEquals(ReadingPosition(3, 1.5f), places.follow(after, index(after, "pdf-1")))
         assertEquals("inserted-b", after[3].id.value)
         assertNull(places.follow(after, index(after, "pdf-1")))

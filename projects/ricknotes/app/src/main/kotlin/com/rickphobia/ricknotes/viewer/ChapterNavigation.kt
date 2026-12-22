@@ -70,6 +70,8 @@ internal class ChapterNavigation {
     ) {
         ink.lasso.clear()
         places.select(index)
+        // The Layout is saved on this Chapter at once, so a Chapter just added must be in the Ink file too.
+        ink.saveInBackground()
     }
 
     @Composable
@@ -93,15 +95,20 @@ internal class ChapterNavigation {
                 requestedPage = null
             }
         }
+        // Saved in the tap, not once the Chapter is drawn: the app may be closed before that.
+        val switchTo = { index: Int ->
+            document.positions.save(document.path, places.positionOf(index, lookup))
+            select(ink, index)
+        }
         Column {
             if (shown.hasBar) {
                 val style = MaterialTheme.typography.headlineMedium
                 Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-                    TextButton({ select(ink, shown.index - 1) }, enabled = shown.hasPrevious) {
+                    TextButton({ switchTo(shown.index - 1) }, enabled = shown.hasPrevious) {
                         Text("‹", style = style)
                     }
                     ChapterName(chapters[shown.index], ink, Modifier.weight(1f, fill = false))
-                    TextButton({ select(ink, shown.index + 1) }, enabled = shown.hasNext) { Text("›", style = style) }
+                    TextButton({ switchTo(shown.index + 1) }, enabled = shown.hasNext) { Text("›", style = style) }
                 }
             }
             key(shown.index) { PageColumn(document, pages.slice(shown.pages), start, shown.position) }
