@@ -4,7 +4,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
 
 ## Status
 
-`in progress` — tickets `01`–`51` are `done`, with the tablet check for [52](docs/tickets/52-save-a-copy-with-ink.md) pending. Every merge to `main` publishes a signed APK for Obtainium, and every green pull request publishes a signed Preview app. Earlier full status prose is archived in [`docs/history.md`](docs/history.md).
+`in progress` — tickets `01`–`52` are `done`. Every merge to `main` publishes a signed APK for Obtainium, and every green pull request publishes a signed Preview app. Earlier full status prose is archived in [`docs/history.md`](docs/history.md).
 
 - **Milestones done:**
   - **Milestone 1** (tickets 01–06): Study folder picker, continuous PDF scroll, pinch-zoom, page jump, resume position, hidden pen test screen, Obtainium release and PR Preview pipeline.
