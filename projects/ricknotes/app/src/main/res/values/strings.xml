@@ -204,6 +204,7 @@
   <string name="share_save_here">Save here</string>
   <string name="share_up">Up</string>
   <string name="share_choose_document">Tap the Document the shared picture goes on</string>
+  <string name="share_picture_not_added">The shared picture wasn\'t added. Share it again.</string>
   <string name="share_picture_added">Picture added. Drag it with the pen to move it.</string>
   <string name="share_different_document">Different Document…</string>
   <string name="share_done">Done</string>

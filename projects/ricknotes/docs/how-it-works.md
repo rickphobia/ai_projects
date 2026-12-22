@@ -139,6 +139,9 @@ The Ink file (format version 2) lists each Picture's page, image name, position 
 
 `imports/IncomingShare` reads the intent and `imports/ShareRoute` decides where it goes from the Recent Documents (skipping ones that were moved): a PDF to the folder picker (`imports/ShareFolderPicker`) at the last Document's folder, then `PdfCopyIn` as for a drop; an image to the last Document, where `viewer/PictureDrop` places it in the middle of the page view, once the pages are laid out, and selects it with the Lasso.
 
+With Documents open, the image goes to the Tab in view in the Focused Pane (ticket 78). `core`'s `layout/PictureTab` follows the Layout until the image has been read, so a Tab closed or switched before then doesn't take it along, and then stays with that Tab, so it is placed once.
+If the Tabs close before it is placed, or another image is shared first, a message says it wasn't added. Sharing the same picture again places it again.
+
 "Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. A share before a Study folder is picked, or of another type, shows a message.
 
 **Add PDF** (ticket 68): the home screen's button opens Android's file picker, then `home/AddPdfDialog` asks for the folder, starting on the newest Recent Document's Course folder, and `PdfCopyIn` copies it in as for a drop.
