@@ -4,11 +4,11 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** An image that couldn't be copied into the Document's `.assets` folder, so no Picture was placed. */
+/** An image that couldn't be put in [target], the Document's `.assets` folder or Ink file, so no Picture was placed. */
 class PictureNotPlaced(
-    val folderName: String,
+    val target: String,
     cause: Exception,
-) : Exception("couldn't copy the image into $folderName: ${cause.message}", cause)
+) : Exception("couldn't put the image in $target: ${cause.message}", cause)
 
 /**
  * The folder beside a Document that holds its Pictures' images: `<pdf name>.assets`. Images are

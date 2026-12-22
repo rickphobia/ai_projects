@@ -1,7 +1,9 @@
 package com.rickphobia.ricknotes.ink
 
+import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PictureFrame
+import com.rickphobia.ricknotes.core.session.PictureNotPlaced
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -60,6 +62,27 @@ class SlowPlacingTest {
         assertFalse("open after placing", InkSessions.isOpen(pdf))
         val reopened = DocumentInk.open(pdf, 1)
         assertEquals("Pictures", 1, reopened.picturesOn(page).size)
+        reopened.close()
+    }
+
+    @Test
+    fun `a page removed meanwhile takes the Picture with it, and the Ink file still opens`() {
+        val ink = DocumentInk.open(pdf, 1)
+        val inserted = checkNotNull(ink.insertPageAfter(page, PageBackground.LINED))
+        runBlocking {
+            val placing = async(Dispatchers.Default) { runCatching { ink.place(image, "png", inserted.id, frame) } }
+            image.outputStream().use { slow ->
+                ink.removePage(inserted.id)
+                slow.write(byteArrayOf(1, 2, 3))
+            }
+            assertTrue("told", placing.await().exceptionOrNull() is PictureNotPlaced)
+        }
+        ink.close()
+        waitForSaves()
+
+        val reopened = DocumentInk.open(pdf, 1)
+        assertEquals("warnings", emptyList<Any>(), reopened.warnings)
+        assertFalse("read-only", reopened.readOnly)
         reopened.close()
     }
 
