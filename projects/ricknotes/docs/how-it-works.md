@@ -123,7 +123,9 @@ The Ink file (format version 2) lists each Picture's page, image name, position 
 
 "Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. A share before a Study folder is picked, or of another type, shows a message.
 
-**Add PDF** (ticket 68): the home screen's button opens Android's file picker, then `home/AddPdfDialog` asks for the folder, starting on the newest Recent Document's Course folder, and `PdfCopyIn` copies it in as for a drop. `imports/AddPdf` holds the pick. It is kept in the settings until the copy ends, so an app killed under the file picker or the dialog asks again. `imports/AddPdfModel` keeps the copy running through a rotation, so it is never made twice. A pick left when the app was closed is dropped, because Android's leave to read it ended.
+**Add PDF** (ticket 68): the home screen's button opens Android's file picker, then `home/AddPdfDialog` asks for the folder, starting on the newest Recent Document's Course folder, and `PdfCopyIn` copies it in as for a drop.
+`imports/AddPdf` holds the pick. It is kept in the settings until the copy ends, so an app killed under the file picker or the dialog asks again.
+`imports/AddPdfModel` keeps the copy running through a rotation, so it is never made twice. A pick left when the app was closed is dropped, because Android's leave to read it ended.
 
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 
