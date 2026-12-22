@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
@@ -36,6 +37,23 @@ import kotlin.math.roundToInt
 private const val DASH_PT = 5f
 private val PAGE = PageId.ofPdfPage(0)
 
+/**
+ * The point a pen down at [point] drags [selected] from, or null when it starts a new loop. With Move
+ * on ([placing]) that is the selection's centre, even for a pen down inside it, so the centre lands on
+ * the pen.
+ */
+internal fun lassoDragStart(
+    selected: LassoSelection?,
+    placing: Boolean,
+    point: PagePoint,
+): PagePoint? =
+    when {
+        selected == null -> null
+        placing -> selected.bounds.run { PagePoint((left + right) / 2, (top + bottom) / 2) }
+        selected.grabbedAt(PAGE, point) -> point
+        else -> null
+    }
+
 /** A selection belongs to this view. Only completed edits go to the shared Question. */
 internal class QuestionLasso(
     private val current: OpenPad,
@@ -48,6 +66,7 @@ internal class QuestionLasso(
     private val line =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
+            color = Color.BLUE
             strokeWidth = 2f
             pathEffect = DashPathEffect(floatArrayOf(DASH_PT, DASH_PT), 0f)
         }
@@ -80,14 +99,7 @@ internal class QuestionLasso(
     }
 
     fun down(point: PagePoint) {
-        val selected = selection
-        anchor =
-            when {
-                selected == null -> null
-                placing -> selected.bounds.run { PagePoint((left + right) / 2, (top + bottom) / 2) }
-                selected.grabbedAt(PAGE, point) -> point
-                else -> null
-            }
+        anchor = lassoDragStart(selection, placing, point)
         placing = false
         if (anchor == null) {
             selection = null
@@ -125,7 +137,6 @@ internal class QuestionLasso(
     }
 
     fun draw(canvas: Canvas) {
-        line.color = android.graphics.Color.BLUE
         canvas.drawPath(path, line)
         selection?.box?.let { canvas.drawRect(it.left, it.top, it.right, it.bottom, line) }
     }
