@@ -31,6 +31,9 @@ class RepliesTest {
 
     private fun saved(id: Int) = File(pad.apply { mkdirs() }, "$id.json").writeText("a Question")
 
+    // A new reader: a test writes again within the same millisecond, which looks unchanged.
+    private fun reread() = Replies(pdf).look().replies.single()
+
     private fun List<Reply>.names() = map { "${it.questionId}-${it.number}" }
 
     private fun stroke(id: String) =
@@ -59,7 +62,7 @@ class RepliesTest {
     @Test
     fun `a picture, a text, or both make one Reply`() {
         listOf("1-1.png", "1-2.md", "1-3.png", "1-3.md").forEach(::put)
-        val shapes = replies.look().replies.map { (it.picture != null) to (it.text != null) }
+        val shapes = replies.look().replies.map { (it.picture != null) to (it.words != null) }
         assertEquals(listOf(true to false, false to true, true to true), shapes)
         val both = replies.look().replies.last()
         assertEquals(
@@ -71,10 +74,7 @@ class RepliesTest {
         )
         assertEquals(
             "1-3.md",
-            both.text
-                ?.path
-                ?.fileName
-                .toString(),
+            both.words,
         )
     }
 
@@ -132,6 +132,17 @@ class RepliesTest {
     }
 
     @Test
+    fun `an unchanged file is not read again, and an unreadable one is told once and hides no other`() {
+        val told = mutableListOf<String>()
+        val replies = Replies(pdf) { file, _ -> told += file.path.fileName.toString() }
+        val hidden = put("1-1.md", "words")
+        put("1-2.md", "more")
+        assertTrue(hidden.setReadable(false))
+        repeat(2) { assertEquals(listOf(null, "more"), replies.look().replies.map { it.words }) }
+        assertEquals(listOf("1-1.md"), told)
+    }
+
+    @Test
     fun `writing, sending, renaming and moving never change a Reply`() {
         val clock = FakeClock()
         listOf("1-1.png", "1-1.md", "7-1.png", "odd name").forEach(::put)
@@ -162,12 +173,7 @@ class RepliesTest {
     fun `text is read whole, cut when very long, and null when empty`() {
         fun words(content: String) =
             put("1-1.md", content).let {
-                replies
-                    .look()
-                    .replies
-                    .single()
-                    .text
-                    ?.words()
+                reread().words
             }
         assertEquals("Try V = IR.\nThen Ω.", words("Try V = IR.\nThen Ω.\n"))
         assertNull(words(" \n"))
@@ -177,12 +183,7 @@ class RepliesTest {
         folder.resolve("1-1.md").writeBytes(byteArrayOf('o'.code.toByte(), 'k'.code.toByte(), -1))
         assertEquals(
             "ok\uFFFD",
-            replies
-                .look()
-                .replies
-                .single()
-                .text
-                ?.words(),
+            reread().words,
         )
     }
 
@@ -190,12 +191,7 @@ class RepliesTest {
     fun `a PNG's size comes from its header, and a broken one has none`() {
         fun size(content: ByteArray): PngSize? {
             put("1-1.png").writeBytes(content)
-            return replies
-                .look()
-                .replies
-                .single()
-                .picture
-                ?.pngSize()
+            return reread().size
         }
         val header = png(1190, 1684)
         assertEquals(PngSize(1190, 1684), size(header))

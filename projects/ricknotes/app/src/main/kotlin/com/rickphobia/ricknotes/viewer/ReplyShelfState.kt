@@ -23,7 +23,8 @@ internal class ReplyShelfState(
     private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.w(text, e) },
 ) {
     private val name = File(path).name
-    private val folder = Replies(File(path).toPath())
+    private val folder =
+        Replies(File(path).toPath()) { file, e -> log("couldn't read Reply ${file.path.fileName}", e) }
     var seen by mutableStateOf(RepliesSeen())
         private set
     var open by mutableStateOf<ReplyRow?>(ReplyRow.QUESTION)

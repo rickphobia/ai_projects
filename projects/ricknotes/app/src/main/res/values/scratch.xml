@@ -22,7 +22,6 @@
   <string name="replies">Claude’s replies · %1$d</string>
   <string name="loose_replies">Loose replies · %1$d</string>
   <string name="reply">Q%1$d · reply %2$d</string>
-  <string name="reply_loading">Opening…</string>
   <string name="reply_too_big">This picture is too big to show here.</string>
   <string name="reply_unreadable">Can’t show this reply. It may still be syncing.</string>
 </resources>

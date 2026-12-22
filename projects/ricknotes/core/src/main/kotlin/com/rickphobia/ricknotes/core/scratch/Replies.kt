@@ -14,12 +14,16 @@ data class ReplyFile(
     val modifiedMs: Long,
 )
 
-/** The study chat's [number]th answer to a Question: a [picture], its [text], or both. */
+/**
+ * The study chat's [number]th answer to a Question: a [picture], its [words], or both. [size] is null
+ * while the picture has no readable header, and [words] while there is no text.
+ */
 data class Reply(
     val questionId: Int,
     val number: Int,
     val picture: ReplyFile?,
-    val text: ReplyFile?,
+    val size: PngSize?,
+    val words: String?,
 )
 
 /** The [replies], oldest first in each Question, and which of their Questions [savedQuestions] has on disk. */
@@ -46,23 +50,33 @@ data class RepliesSeen(
 /**
  * The `replies` folder in a Document's scratch pad. Only the study chat writes there, so this only
  * ever reads. Files named any other way, such as a sync app's temporary or conflicting copies, and
- * links are passed over.
+ * links are passed over. A file that can't be read goes to [unreadable], once until it changes.
  */
 class Replies(
     pdf: Path,
+    private val unreadable: (ReplyFile, IOException) -> Unit = { _, _ -> },
 ) {
     private val pad = ScratchStore(pdf).folder
     private val folder = pad.resolve(FOLDER)
 
-    /** Lists the folder. Slow storage: call it off the main thread. */
+    // What the last look read, so a file is only opened again once it changed.
+    private var sizes = emptyMap<ReplyFile, PngSize?>()
+    private var texts = emptyMap<ReplyFile, String?>()
+
+    /** Lists the folder, and reads what is new in it but the pictures themselves. Call it off the main thread. */
+    @Synchronized
     @Throws(IOException::class)
     fun look(): RepliesSeen {
+        val found = files().mapNotNull(::named)
+        val (pictures, words) = found.map { it.second }.partition { it.path.toString().endsWith(PICTURE) }
+        sizes = pictures.associateWith { if (it in sizes) sizes[it] else read(it, ReplyFile::pngSize) }
+        texts = words.associateWith { if (it in texts) texts[it] else read(it, ReplyFile::words) }
         val replies =
-            files()
-                .mapNotNull(::named)
+            found
                 .groupBy({ it.first }, { it.second })
-                .map { (key, found) ->
-                    Reply(key.first, key.second, found.withSuffix(PICTURE), found.withSuffix(TEXT))
+                .map { (key, files) ->
+                    val picture = files.firstOrNull { it in sizes }
+                    Reply(key.first, key.second, picture, sizes[picture], files.firstNotNullOfOrNull(texts::get))
                 }.sortedWith(compareBy({ it.questionId }, { it.number }))
         val saved =
             replies.mapTo(mutableSetOf()) { it.questionId }.filterTo(mutableSetOf()) {
@@ -70,6 +84,17 @@ class Replies(
             }
         return RepliesSeen(replies, saved)
     }
+
+    private fun <T : Any> read(
+        file: ReplyFile,
+        content: (ReplyFile) -> T?,
+    ): T? =
+        try {
+            content(file)
+        } catch (e: IOException) {
+            unreadable(file, e)
+            null
+        }
 
     private fun files(): List<Path> =
         try {
@@ -96,12 +121,9 @@ class Replies(
             null // The sync replaced or removed it since the listing.
         }
 
-    private fun List<ReplyFile>.withSuffix(suffix: String) = firstOrNull { it.path.toString().endsWith(suffix) }
-
     private companion object {
         const val FOLDER = "replies"
         const val PICTURE = ".png"
-        const val TEXT = ".md"
 
         // Nine digits always fit an Int. No leading zeros, so no two names mean the same Reply.
         val NAME = Regex("""([1-9]\d{0,8})-(0|[1-9]\d{0,8})\.(?:png|md)""")
