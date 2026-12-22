@@ -10,11 +10,11 @@ import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
-import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.Scheduled
+import com.rickphobia.ricknotes.core.session.StrokeEdit
 import java.nio.file.Path
 import kotlin.math.ceil
 
@@ -79,11 +79,11 @@ class ScratchPad private constructor(
         strokeIds: Set<StrokeId>,
     ) = open.getValue(id).edit { it.erase(strokeIds) }
 
-    fun move(
+    fun edit(
         id: Int,
         strokeIds: Set<StrokeId>,
-        offset: PageOffset,
-    ) = open.getValue(id).edit { it.move(strokeIds, offset) }
+        edit: StrokeEdit,
+    ) = open.getValue(id).edit { it.edit(strokeIds, edit) }
 
     fun undo(id: Int) = open.getValue(id).edit { it.undo() }
 

@@ -95,6 +95,7 @@
   <string name="pen_blue">Blue pen</string>
   <string name="pen_red">Red pen</string>
   <string name="pen_green">Green pen</string>
+  <string name="pen_grey">Grey pen</string>
   <string name="highlighter">Highlighter</string>
   <string name="eraser">Eraser</string>
   <string name="lasso">Lasso</string>
@@ -107,6 +108,7 @@
   <string name="lock_zoom">Lock zoom</string>
   <string name="unlock_zoom">Unlock zoom</string>
   <string name="delete_selection">Delete</string>
+  <string name="recolour">Recolour with %1$s</string>
   <string name="add_mistake">Add mistake</string>
   <string name="add_key_point">Add key point</string>
   <string name="red_ink">Red ink</string>

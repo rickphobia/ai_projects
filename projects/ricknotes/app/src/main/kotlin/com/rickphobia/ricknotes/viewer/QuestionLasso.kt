@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -24,9 +25,12 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Paper
+import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.session.PageOffset
+import com.rickphobia.ricknotes.core.session.StrokeEdit
 import com.rickphobia.ricknotes.core.session.boundsOf
 import com.rickphobia.ricknotes.core.session.strokesInLoop
+import com.rickphobia.ricknotes.ink.ColourRow
 import com.rickphobia.ricknotes.ink.LassoSelection
 import com.rickphobia.ricknotes.ink.ScreenBox
 import com.rickphobia.ricknotes.ink.ScreenSize
@@ -127,7 +131,7 @@ internal class QuestionLasso(
             AppLog.d("Q$number Lasso selected ${inside.size} strokes")
         } else {
             val selected = checkNotNull(selection)
-            if (pad.move(number, selected.ids, selected.drag)) {
+            if (pad.edit(number, selected.ids, StrokeEdit.Move(selected.drag))) {
                 snapshot = pad.question(number)
                 selection = selected.copy(bounds = selected.shown)
                 AppLog.d("Q$number Lasso moved ${selected.ids.size} strokes by ${selected.drag}")
@@ -139,6 +143,16 @@ internal class QuestionLasso(
     fun draw(canvas: Canvas) {
         canvas.drawPath(path, line)
         selection?.box?.let { canvas.drawRect(it.left, it.top, it.right, it.bottom, line) }
+    }
+
+    private fun recolour(colour: PenColour) {
+        val selected = selection ?: return
+        if (pad.edit(number, selected.ids, StrokeEdit.Recolour(colour))) {
+            // The strokes are the same ones, so they stay selected.
+            snapshot = pad.question(number)
+            AppLog.d("Q$number Lasso made ${selected.ids.size} strokes $colour")
+            current.revision++
+        }
     }
 
     private fun delete() {
@@ -182,9 +196,12 @@ internal class QuestionLasso(
                     }
                 },
         ) {
-            Row {
-                FilterChip(placing, { placing = !placing }, { Text(stringResource(R.string.scratch_move)) })
-                TextButton(onClick = ::delete) { Text(stringResource(R.string.delete_selection)) }
+            Column {
+                Row {
+                    FilterChip(placing, { placing = !placing }, { Text(stringResource(R.string.scratch_move)) })
+                    TextButton(onClick = ::delete) { Text(stringResource(R.string.delete_selection)) }
+                }
+                ColourRow(::recolour)
             }
         }
     }

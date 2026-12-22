@@ -9,16 +9,18 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkPage
+import com.rickphobia.ricknotes.core.redink.RedMarks
 
 /**
- * What the changes in an [InkHistory] change: a Document's pages in order, and its strokes and
- * Pictures in drawing order.
+ * What the changes in an [InkHistory] change: a Document's pages in order, its strokes and Pictures
+ * in drawing order, and the red strokes no Red mark offers.
  */
 internal class InkContent(
     pages: List<InkPage>,
     strokes: List<Stroke>,
     pictures: List<Picture>,
     var chapters: List<Chapter> = emptyList(),
+    var hiddenStrokes: Set<StrokeId> = emptySet(),
 ) {
     val pages = pages.toMutableList()
     val strokes = strokes.toMutableList()
@@ -44,6 +46,7 @@ internal class InkHistory(
     val pages: List<InkPage> get() = content.pages.toList()
     val strokes: List<Stroke> get() = strokeList.toList()
     val pictures: List<Picture> get() = content.pictures.toList()
+    val hiddenStrokes: Set<StrokeId> get() = content.hiddenStrokes
     val canUndo: Boolean get() = undoSteps.isNotEmpty()
     val canRedo: Boolean get() = redoSteps.isNotEmpty()
 
@@ -129,13 +132,25 @@ internal class InkHistory(
         return erased.isNotEmpty() && make(Change.Erased(erased))
     }
 
-    /** False, and no undo step, if none of [ids] is here or [offset] is zero. */
-    fun move(
+    /**
+     * False, and no undo step, if none of [ids] is here or [edit] changes nothing. A stroke made red
+     * wasn't written as a mistake, so it is hidden from the Red marks.
+     */
+    fun edit(
         ids: Set<StrokeId>,
-        offset: PageOffset,
+        edit: StrokeEdit,
     ): Boolean {
-        val moving = strokeList.filter { it.id in ids }
-        return moving.isNotEmpty() && !offset.isZero && make(Change.Moved(moving, offset))
+        val before = strokeList.filter { it.id in ids }
+        val after = before.map(edit::applyTo)
+        val madeRed = RedMarks.redInk(after) - RedMarks.redInk(before).toSet() - hiddenStrokes
+        return after != before && make(Change.Edited(before, after, madeRed.toSet()))
+    }
+
+    /** Not an undo step. False if [ids] are all hidden already. */
+    fun hide(ids: Set<StrokeId>): Boolean {
+        if (hiddenStrokes.containsAll(ids)) return false
+        content.hiddenStrokes += ids
+        return true
     }
 
     fun undo(): Boolean {
@@ -165,7 +180,7 @@ internal fun InkFile.history(pageCount: Int): InkHistory {
     val all = pages + InkFile.pdfPages(pageCount).filter { it !in pages }
     val unsplit = notebook != null && all.isNotEmpty() && chapters.isEmpty()
     val starts = if (unsplit) listOf(Chapter("Chapter 1", all.first().id)) else chapters
-    return InkHistory(InkContent(all, strokes, pictures, starts))
+    return InkHistory(InkContent(all, strokes, pictures, starts, hiddenStrokes))
 }
 
 /** Leave the field absent on an unsplit Notebook, including after undoing its first split. */
@@ -178,5 +193,6 @@ internal fun InkHistory.saved(
         pages = pages,
         strokes = strokes,
         pictures = pictures,
+        hiddenStrokes = hiddenStrokes,
         chapters = if (chapters.size == 1 && original.chapters.isEmpty()) emptyList() else chapters,
     )

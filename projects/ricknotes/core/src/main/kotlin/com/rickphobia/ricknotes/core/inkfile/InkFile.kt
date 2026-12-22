@@ -22,7 +22,7 @@ data class InkPage(
  * and the Pictures. The PDF itself is never written to (decision 0003). [notebook] is the
  * background printed into the PDF when the app made it as a Notebook, so Add page can match it;
  * null for every other Document. [hiddenStrokes] are the red strokes the student said are not a
- * mistake, so no Red mark offers them again; an ID may outlive its erased stroke.
+ * mistake, or made red with the Lasso, so no Red mark offers them; an ID may outlive its erased stroke.
  * [chaptersIgnored] isn't in the file: it says why the file's Chapters couldn't be used, so the
  * Notebook reads as one Chapter; null when they could.
  */
