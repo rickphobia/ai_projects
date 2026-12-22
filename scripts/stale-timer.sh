@@ -5,19 +5,19 @@
 #
 # When an installed file differs from the one at the tag, it logs one warning and sends one phone
 # alert per tag commit. The installed copy keeps running. An alert that can't be sent is tried
-# again on the next pass.
+# again on the next pass, without a second warning.
 #
 # Usage: stale-timer.sh <checkout> <state folder> <tag name> <folder holding pr-alerts.sh>
 set -euo pipefail
 
 [[ $# -eq 4 ]] || { echo "Usage: stale-timer.sh <checkout> <state folder> <tag name> <pr-alerts.sh folder>" >&2; exit 1; }
 repo=$1 state=$2 tag=$3 scripts=$4
-warned_file="$state/stale-timer-warned"
+warned_file="$state/stale-timer-warned" alerted_file="$state/stale-timer-alerted"
 
 # The commit whose scripts this pass runs. When the tag can't be read there is no newer copy to
 # compare with, and after-merge.sh has already said so.
 commit=$(cat "$state/scripts-commit" 2>/dev/null) || exit 0
-[[ $(cat "$warned_file" 2>/dev/null) != "$commit" ]] || exit 0
+[[ $(cat "$alerted_file" 2>/dev/null) != "$commit" ]] || exit 0
 
 changed=()
 for file in after-merge.sh ci-jobs.py stale-timer.sh; do
@@ -29,6 +29,9 @@ done
 ((${#changed[@]} > 0)) || exit 0
 
 message="${changed[*]} changed at $tag (${commit:0:7}): run scripts/after-merge.sh install"
-echo "after-merge: warning: $message" >&2
+if [[ $(cat "$warned_file" 2>/dev/null) != "$commit" ]]; then
+  echo "after-merge: warning: $message" >&2
+  echo "$commit" >"$warned_file"
+fi
 "$scripts/pr-alerts.sh" send "The after-merge timer is out of date" "$message" "https://github.com"
-echo "$commit" >"$warned_file"
+echo "$commit" >"$alerted_file"

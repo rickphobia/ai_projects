@@ -275,7 +275,7 @@ cmd_uninstall() {
   rm -f "$units/$timer.service" "$units/$timer.timer"
   ctl daemon-reload
   rm -rf "$state/scripts"
-  rm -f "$state/"{after-merge.sh,ci-jobs.py,stale-timer.sh,stale-timer-warned,scripts-commit,lock} "$projects_file" "$automerge_file"
+  rm -f "$state/"{after-merge.sh,ci-jobs.py,stale-timer.sh,stale-timer-warned,stale-timer-alerted,scripts-commit,lock} "$projects_file" "$automerge_file"
   if [[ ${1:-} == --purge ]]; then rm -f "$projects_file.off" "$automerge_file.off"; fi
   echo "Uninstalled: the timer is off. Run stop-merged.sh and next-tickets.sh by hand again."
 }

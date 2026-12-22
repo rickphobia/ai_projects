@@ -86,11 +86,15 @@ count "a new tag commit alerts once more" 1 "send" "$alerts"
 move_tag v4
 touch "$HOME/offline"
 run_pass
+count "an alert that can't be sent still logs the warning" 1 "$warning" "$out"
 count "an alert that can't be sent fails the pass" 1 "the pass failed" "$out"
 count "the pass still does its other work" 1 "stop-merged.sh" "$(<"$LOG")"
 mv "$HOME/offline" "$HOME/online"
 run_pass
 count "the next pass sends that alert" 1 "send" "$alerts"
+count "the next pass doesn't log that warning again" 0 "$warning" "$out"
+run_pass
+count "the alert, once sent, isn't sent again" 0 "send" "$alerts"
 
 git -C "$work/origin.git" tag -d server-scripts >/dev/null
 run_pass
