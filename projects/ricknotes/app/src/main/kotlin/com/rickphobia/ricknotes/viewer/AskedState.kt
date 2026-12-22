@@ -23,16 +23,15 @@ private const val LOOK_INTERVAL_MS = 2_000L
 internal class AskedState(
     private val panel: ScratchPanelState,
     private val folder: AskedQuestions,
+    private val queue: AskedQueue,
     private val penIsBusy: () -> Boolean,
     private val heightOf: suspend (Asked) -> Float,
-    nowMs: () -> Long = System::currentTimeMillis,
     private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.w(text, e) },
 ) {
-    private val queue = AskedQueue(nowMs)
     private var failed = false
 
     /** The question that opens by itself as soon as the pen is away. */
-    private var arriving: Long? = null
+    private var arriving: Long? = queue.showing
 
     /** Every asked question there is, answered ones too. Null until the first look. */
     var seen by mutableStateOf<List<Asked>?>(null)
@@ -65,6 +64,7 @@ internal class AskedState(
         // Once there is something unsent on the page, the badge has it for good.
         if (next == null || !panel.hasNothingUnsent) arriving = null
         if (next != null && mayOpen()) show(next) { mayOpen() }
+        queue.showing = panel.link?.askedId ?: arriving
     }
 
     private suspend fun read(): Boolean {

@@ -4,6 +4,7 @@ import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.scratch.AskedQuestions
+import com.rickphobia.ricknotes.core.scratch.AskedQueue
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
@@ -51,6 +52,7 @@ class AskedStateTest {
                 view: ScratchView,
             ) = Unit
         }
+    private var queue = AskedQueue { NOW }
     private var penIsBusy = false
     private var height = 100f
     private var whileMeasuring = {}
@@ -66,23 +68,26 @@ class AskedStateTest {
         fun waiting() = state.waiting().map { it.id }
     }
 
-    /** Opens the panel as after a restart, runs [use] and closes it again. */
-    private fun open(use: suspend Opened.() -> Unit) =
-        runBlocking {
-            val pads = SharedSessions<OpenPad>({ it.pad }, { save -> save() })
-            val panel = ScratchPanelState(pdf.path, 0, pads, clock, views) { _, _ -> }
-            val received = ReceivedItems(temp.root.toPath().resolve("private"), pdf.toPath())
-            val measure: suspend (Any) -> Float = {
-                whileMeasuring()
-                height
-            }
-            val folder = AskedQuestions(pdf.toPath(), received.asked)
-            val state = AskedState(panel, folder, { penIsBusy }, measure, { NOW }) { _, _ -> }
-            val tab = launch(start = CoroutineStart.UNDISPATCHED) { panel.hold() }
-            withTimeout(WAIT_MS) { while (panel.held == null) yield() }
-            Opened(panel, state).use()
-            tab.cancelAndJoin()
+    /** Opens the panel as after a restart, or a turned screen if [turned], runs [use] and closes it again. */
+    private fun open(
+        turned: Boolean = false,
+        use: suspend Opened.() -> Unit,
+    ) = runBlocking {
+        if (!turned) queue = AskedQueue { NOW }
+        val pads = SharedSessions<OpenPad>({ it.pad }, { save -> save() })
+        val panel = ScratchPanelState(pdf.path, 0, pads, clock, views) { _, _ -> }
+        val received = ReceivedItems(temp.root.toPath().resolve("private"), pdf.toPath())
+        val measure: suspend (Any) -> Float = {
+            whileMeasuring()
+            height
         }
+        val folder = AskedQuestions(pdf.toPath(), received.asked)
+        val state = AskedState(panel, folder, queue, { penIsBusy }, measure) { _, _ -> }
+        val tab = launch(start = CoroutineStart.UNDISPATCHED) { panel.hold() }
+        withTimeout(WAIT_MS) { while (panel.held == null) yield() }
+        Opened(panel, state).use()
+        tab.cancelAndJoin()
+    }
 
     private fun arrive(id: Long) = File(asked, "$id.md").writeText("Find V.")
 
@@ -245,6 +250,42 @@ class AskedStateTest {
                 state.look()
                 assertEquals(listOf(1) to FIRST, pad.ids to askedOn(1))
             }
+        }
+    }
+
+    @Test
+    fun `turning the screen keeps the question that was open, not the oldest one`() {
+        open {
+            arrive(FIRST)
+            arrive(SECOND)
+            state.look()
+            state.openNext()
+            assertEquals(SECOND, askedOn(1))
+            state.look()
+        }
+        open(turned = true) {
+            state.look()
+            assertEquals(SECOND, askedOn(1))
+            assertEquals(listOf(FIRST), waiting())
+        }
+    }
+
+    @Test
+    fun `turning the screen on a sent page doesn't jump to a question that waits`() {
+        open {
+            arrive(FIRST)
+            arrive(SECOND)
+            state.look()
+            pad.write(1)
+            pad.send(1, ScratchSend.SURE) {}
+            state.look()
+            pad.saveNow()
+        }
+        open(turned = true) {
+            panel.selected = 1
+            state.look()
+            assertEquals(1, panel.selected)
+            assertEquals(listOf(SECOND), waiting())
         }
     }
 

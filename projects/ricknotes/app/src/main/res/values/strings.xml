@@ -188,7 +188,7 @@
   <string name="asked_waiting">New question</string>
   <string name="asked_waiting_many">New questions (%1$d)</string>
   <string name="asked_unreadable">This question can’t be shown. It may still be on its way.</string>
-  <string name="instant_send_help">Done and Stuck in the scratch pad always go with the folder sync. With the address of a receiver you run, they also go straight there.</string>
+  <string name="instant_send_help">Done and Stuck in the scratch pad always go with the folder sync. With the address of a receiver you run, they also go straight there, and new questions and replies come straight back.</string>
   <string name="receiver_address">Receiver address</string>
   <string name="receiver_example">https://example.test</string>
   <string name="receiver_problem">This address %1$s.</string>

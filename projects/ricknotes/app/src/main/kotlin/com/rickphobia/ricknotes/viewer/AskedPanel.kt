@@ -17,11 +17,11 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.receiver.HttpNewItems
 import com.rickphobia.ricknotes.core.scratch.Asked
 import com.rickphobia.ricknotes.core.scratch.AskedQuestions
+import com.rickphobia.ricknotes.core.scratch.AskedQueue
 import com.rickphobia.ricknotes.core.scratch.NewItemsPoll
 import com.rickphobia.ricknotes.core.scratch.PollPace
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
-import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -105,13 +105,17 @@ internal class AskedPanel private constructor(
     fun find(askedId: Long): Asked? = folder().look().firstOrNull { it.id == askedId }
 
     companion object {
+        // By Pane and Document, while the app runs. Touched only on the main thread.
+        private val queues = mutableMapOf<Pair<Int, String>, AskedQueue>()
+
         fun of(
             context: Context,
-            pdf: PdfEntry,
+            tab: DocumentTab,
             panel: ScratchPanelState,
             receiver: ReceiverAddress?,
             received: ReceivedItems,
         ): AskedPanel {
+            val pdf = tab.pdf
             val path = File(pdf.path).toPath()
             val folder = {
                 AskedQuestions(path, received.asked) { file, e ->
@@ -122,7 +126,8 @@ internal class AskedPanel private constructor(
             val unreadable = context.getString(R.string.asked_unreadable)
             val poll = NewItemsPoll(pdf.treePath, received, HttpNewItems(sendThreads), AppLog::i)
             val height: suspend (Asked) -> Float = { AskedHead.load(it, unreadable).heightPt }
-            val state = AskedState(panel, folder(), pen::isBusy, height)
+            val queue = queues.getOrPut(tab.pane to pdf.path) { AskedQueue(System::currentTimeMillis) }
+            val state = AskedState(panel, folder(), queue, pen::isBusy, height)
             return AskedPanel(state, receiver, poll, pen, unreadable, folder)
         }
     }

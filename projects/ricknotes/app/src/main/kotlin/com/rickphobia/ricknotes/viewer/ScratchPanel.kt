@@ -16,6 +16,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -60,7 +62,7 @@ internal fun rememberScratchPanel(
         val views = SharedPreferencesScratchViews.open(context)
         val state = ScratchPanelState(path, pane, pads, SaveThread, views)
         val received = ReceivedItems(receivedFolder(context).toPath(), File(path).toPath())
-        val asked = AskedPanel.of(context, tab.pdf, state, receiver, received)
+        val asked = AskedPanel.of(context, tab, state, receiver, received)
         val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, asked::find)
         ScratchPanel(state, ReplyShelfState(path, received.replies), asked, pane, tab.scratchSends, sender)
     }
@@ -143,7 +145,9 @@ internal class ScratchPanel(
         val list = rememberLazyListState()
         TakeNumberKeys(pad)
         asked.Watch()
-        LaunchedEffect(id) { list.scrollToItem(ids.indexOf(id)) }
+        // Again when the row gets narrower, as the badge shows or the screen turns: it could hide this number.
+        val width by remember { derivedStateOf { list.layoutInfo.viewportSize.width } }
+        LaunchedEffect(id, width) { list.scrollToItem(ids.indexOf(id)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             LazyRow(Modifier.weight(1f), state = list) {
                 items(ids) { number ->
