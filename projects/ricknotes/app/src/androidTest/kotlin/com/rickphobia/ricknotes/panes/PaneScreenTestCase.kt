@@ -9,6 +9,13 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import com.rickphobia.ricknotes.MainActivity
 import com.rickphobia.ricknotes.core.ink.FavouritePens
+import com.rickphobia.ricknotes.core.ink.InkTool
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PenColour
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.ink.StrokePoint
+import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.layout.Layout
 import com.rickphobia.ricknotes.core.layout.TabPosition
 import com.rickphobia.ricknotes.core.settings.SettingsSource
@@ -25,14 +32,15 @@ import java.io.File
 // The Document screen on a Study folder of its own, driven by changing the Layout as a tap would.
 abstract class PaneScreenTestCase : InstrumentationTestCase() {
     protected lateinit var folder: File
-    private lateinit var layout: LayoutSetting<*>
+    internal lateinit var layout: LayoutSetting<*>
     internal val shared = mutableStateOf<SharedImage?>(null)
 
     override fun setUp() {
         super.setUp()
         folder = File(instrumentation.targetContext.cacheDir, "panes-${SystemClock.uptimeMillis()}")
         assertTrue(folder.mkdirs())
-        listOf(FIRST, SECOND, THIRD).forEach(::writePdf)
+        listOf(FIRST, SECOND, THIRD).forEach { writePdf(it, pages = 1) }
+        writePdf(LONG, pages = 8)
         layout = LayoutSetting(MemorySettings())
     }
 
@@ -41,11 +49,14 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         super.tearDown()
     }
 
-    // The Document screen with [FIRST] open.
-    protected fun onPanes(test: () -> Unit) {
+    // The Document screen on [opened], which is [FIRST] in one Pane unless named.
+    protected fun onPanes(
+        opened: Layout.() -> Layout = { open(FIRST, TOP) },
+        test: () -> Unit,
+    ) {
         val activity = launchActivity(instrumentation.targetContext.packageName, MainActivity::class.java, null)
         try {
-            layout.change { open(FIRST, TOP) }
+            layout.change(opened)
             val context = context()
             instrumentation.runOnMainSync { activity.setContent { PaneScreen(context, shared.value) } }
             SystemClock.sleep(SETTLE_MS)
@@ -79,17 +90,32 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         )
     }
 
-    private fun writePdf(name: String) {
+    private fun writePdf(
+        name: String,
+        pages: Int,
+    ) {
         val pdf = PdfDocument()
-        pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create()))
+        repeat(pages) { pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, it + 1).create())) }
         File(folder, name).outputStream().use(pdf::writeTo)
         pdf.close()
     }
+
+    protected val testStroke =
+        Stroke(
+            StrokeId("s1"),
+            PageId.ofPdfPage(0),
+            Tool.PEN,
+            PenColour.BLACK.argb,
+            InkTool.Pen(PenColour.BLACK).widthPt,
+            drawnAtMs = 1_760_000_000_000,
+            points = listOf(StrokePoint(10f, 20f, 0.5f, 0), StrokePoint(11f, 22f, 0.75f, 9)),
+        )
 
     protected companion object {
         const val FIRST = "first.pdf"
         const val SECOND = "second.pdf"
         const val THIRD = "third.pdf"
+        const val LONG = "long.pdf"
         const val SETTLE_MS = 1_500L
         val TOP = TabPosition(pageIndex = 0, zoom = 1f)
     }

@@ -14,6 +14,21 @@ import com.rickphobia.ricknotes.viewer.TabSwitches
 internal class OpenTabSwitches(
     private val tabs: MutableMap<String, TabSwitches> = mutableMapOf(),
 ) {
+    // The Tabs that opened their Document on this screen: one restored with the Layout does when first selected.
+    private val opened = mutableSetOf<String>()
+
+    fun opened(
+        place: Int,
+        path: String,
+    ) {
+        opened.add(key(place, path))
+    }
+
+    fun hasOpened(
+        place: Int,
+        path: String,
+    ): Boolean = key(place, path) in opened
+
     /** The switches of the Tab of [path] in the Pane at [place], all off unless switched on before. */
     fun of(
         place: Int,
@@ -24,6 +39,7 @@ internal class OpenTabSwitches(
     fun keepOpenTabs(layout: Layout) {
         val open = layout.panes.flatMapIndexed { index, pane -> pane.tabs.map { key(layout.placeOf(index), it.path) } }
         tabs.keys.retainAll(open.toSet())
+        opened.retainAll(open.toSet())
     }
 
     companion object {

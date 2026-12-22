@@ -40,14 +40,13 @@ internal fun PaneTabs(
             toggleTree = controls.toggleTree,
         )
     // Not Compose state: it only grows while the selected Tab is drawn, so nothing reads it stale.
-    val selectedOnce = remember { mutableSetOf<String>() }
-    selectedOnce.add(selected)
+    controls.switches.opened(place, selected)
     Box(modifier = modifier) {
         pane.tabs.forEachIndexed { tabIndex, tab ->
             key(tab.path) {
                 if (tab.missing) {
                     if (tab.path == selected) MissingDocument { layout.change { close(index, tabIndex) } }
-                } else if (tab.path in selectedOnce) {
+                } else if (controls.switches.hasOpened(place, tab.path)) {
                     val document = remember { documentTab(context, place, tab.path, controls.switches) }
                     DocumentScreen(
                         document,

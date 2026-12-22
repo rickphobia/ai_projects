@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -111,6 +112,7 @@ internal fun PageColumn(
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val pageWidthPx = zoomedListWidth(screen, view.value) - gapPx * 2
+        SideEffect { position.showOn(screen, pages) { zoomedListWidth(it, view.value) - gapPx * 2 } }
         val pageLayout = { page: DocumentPage, number: Int ->
             PageLayout(checkNotNull(page.pdfIndex), number, page.size, screen.width - gapPx * 2, sharpMargin(screen))
         }

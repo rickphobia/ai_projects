@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.rickphobia.ricknotes.core.layout.MAX_PANES
 import com.rickphobia.ricknotes.core.layout.moveToOtherPane
+import com.rickphobia.ricknotes.core.layout.placeOf
 import com.rickphobia.ricknotes.core.studyfolder.TreeNode
 import com.rickphobia.ricknotes.ink.InkSessions
 import java.io.File
@@ -18,6 +19,7 @@ import java.io.File
  */
 internal class TabDragging(
     private val context: PaneContext,
+    private val switches: OpenTabSwitches,
 ) {
     val paneBounds = mutableStateMapOf<Int, Rect>()
     var drawerBounds by mutableStateOf<Rect?>(null)
@@ -65,8 +67,11 @@ internal class TabDragging(
                 .getOrNull(from)
                 ?.tabs
                 ?.getOrNull(tab) ?: return
-        val other = layout.panes.getOrNull((from + 1) % MAX_PANES) ?: return
-        if (other.tabs.none { it.path == moving.path }) InkSessions.handOver(File(context.studyFolder, moving.path))
+        val other = (from + 1) % MAX_PANES
+        if (other !in layout.panes.indices) return
+        // A Tab of it over there may only be in the restored Layout: then the move is what opens it.
+        val opens = !switches.hasOpened(layout.placeOf(other), moving.path)
+        if (opens) InkSessions.handOver(File(context.studyFolder, moving.path))
         context.layout.change { moveToOtherPane(from, tab) }
     }
 }

@@ -1,5 +1,8 @@
 package com.rickphobia.ricknotes.panes
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.layout.Layout
 import com.rickphobia.ricknotes.core.layout.TabPosition
 import com.rickphobia.ricknotes.core.layout.paneAt
@@ -42,7 +45,14 @@ internal class TabPositions(
     private val path: String,
     private val documents: ReadingPositions,
 ) : ReadingPositions {
-    override fun load(documentPath: String): ReadingPosition? =
+    // What the Tab's viewer last loaded or saved.
+    private var known by mutableStateOf<ReadingPosition?>(null)
+
+    override fun load(documentPath: String): ReadingPosition? = inLayout().also { known = it }
+
+    override fun movedTo(documentPath: String): ReadingPosition? = inLayout()?.takeIf { it != known }
+
+    private fun inLayout(): ReadingPosition? =
         layout.layout.run {
             val (pane, tab) = find() ?: return null
             val position = panes[pane].tabs[tab].position
@@ -53,6 +63,7 @@ internal class TabPositions(
         documentPath: String,
         position: ReadingPosition,
     ) {
+        known = position
         documents.save(documentPath, position)
         // A closed Tab saves its position as it goes: then only the Document keeps it.
         layout.change {

@@ -50,6 +50,7 @@ Ink is saved by `core`'s Document session (`session/DocumentSession`), which `in
 A save runs 2 seconds after the last stroke, and at once when the app goes to the background or the Document closes, on the app's one save thread (`ink/SaveThread`). It writes the hidden `.Week 1.pdf.ink.json.tmp`, flushes it to disk, and renames it over the Ink file in one step, so a crash mid-save leaves the old file whole; a temporary file left behind is ignored on open and written over by the next save.
 
 A Picture still being copied when its Document's last Tab closes keeps the session open until it is placed (`InkSessions.keepOpen`, ticket 80). Otherwise the ended session would save later, over what the Document opened again had written.
+If its page was removed meanwhile, nothing is placed and a message says so: a Picture on a missing page would make the whole Ink file unreadable.
 
 A failed save keeps the strokes in memory, shows "Not saved" and retries every 5 seconds. Closing a Document saves it; if that save fails, its session stays in `InkSessions` and keeps retrying, and reopening the Document gets that same session back, so no newer ink is replaced by an older file. On open, strokes are rebuilt into Jetpack Ink meshes with the same brush. An Ink file that can't be read (bad JSON, bad points, or a newer format version) opens the Document read-only with a message, and the pen draws nothing until it is fixed.
 
@@ -161,6 +162,8 @@ Opening a Document adds a Tab after the others in the Focused Pane, or selects i
 A Pane has an index, which changes when the one before it closes, and a place (`Layout.placeOf`), which stays the same while it is open (ticket 80). `PaneScreen` keys each Pane by its place and `panes/PaneTabs` each Tab by its path, both outside any `if`, because Compose matches a key inside one only at the same index.
 So the Tabs that stay keep their session, undo history, page and zoom when another Tab or Pane closes.
 What belongs to a Tab (its position, switches and scratch panel) is kept by place too, and the saved Layout holds the first Pane's place.
+
+When a Pane's size changes, the page in view stays the one in view (`ChapterPosition.showOn`). A Tab dragged onto the same Document's Tab brings its page and zoom to the viewer already open there (`ReadingPositions.movedTo`).
 
 Going home keeps the saved Layout while closing the open Document sessions (after saving). Ctrl+W (close Tab) and Ctrl+\ (split) reach the screen through `panes/KeyShortcuts`, which `MainActivity` hands every key no view took (`onKeyShortcut` for Ctrl keys, `onKeyDown` for the rest), since Compose only passes keys to a focused element and the page list never takes focus. The number keys go the same way, to the Question showing in the Focused Pane: a text box keeps the digits typed in it, so they never arrive. The log records the number of Panes and Tabs when they change, never the paths.
 

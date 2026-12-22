@@ -98,9 +98,9 @@ internal fun PaneScreen(
         LaunchedEffect(Unit) { context.navigation.home() }
         return
     }
-    val dragging = remember(context) { TabDragging(context) }
     var treeOpen by remember { mutableStateOf(false) }
     val switches = rememberSaveable(saver = OpenTabSwitches.Saver) { OpenTabSwitches() }
+    val dragging = remember(context, switches) { TabDragging(context, switches) }
     SideEffect { switches.keepOpenTabs(layout.layout) }
     val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, switches)
     val pane: @Composable (Int, Modifier) -> Unit = { index, modifier ->
