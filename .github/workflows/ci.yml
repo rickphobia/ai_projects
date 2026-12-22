@@ -163,7 +163,8 @@ jobs:
       # Install the pinned SDK with the same script a developer uses, instead of the runner's own SDK.
       - run: echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
       - run: scripts/setup-android-sdk.sh
-      # Gradle downloads plugins live: retry once on a download blip, never on a real failure.
+      # Gradle downloads plugins live: wait and retry on a download error (up to twice, 4 minutes of
+      # waiting in all), never on a real failure.
       # assembleDebugAndroidTest only compiles the device tests: no emulator runs here, and without
       # it a merge can break them unseen.
       - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug assembleDebugAndroidTest
