@@ -21,7 +21,7 @@ Milestones 1–2 gave me a pen on my PDFs, but three things still stop RickNotes
 
 ### Course folders
 
-1. As a student, I want the folders three levels inside my Study folder (`Y1/Sem1/EE2001`) treated as Course folders without any setup, so that every course gets its own Revision log.
+1. As a student, I want the folders three levels inside my Study folder (`Y1/Sem1/EE2001`) treated as Course folders without any setup, so that every course gets its own Revision log. *(Two levels in since ticket 67, `y1s1/circuit`; decision 0011.)*
 2. As a student, I want to mark any folder as a Course folder, or unmark one, from the home tree, so that an odd folder layout still works.
 3. As a student, I want a Document's Entries to go to the nearest Course folder above it, so that `EE2001/tutorial/tuto3.pdf`, `EE2001/notes/lec3.pdf` and a past year paper all share EE2001's log.
 4. As a student, I want unmarking a folder never to delete its Revision log, and its Entries still to appear in Review, so that I can't lose Entries by changing a setting.
@@ -126,7 +126,7 @@ Three seams, all in `core` and tested on the JVM with a real temporary folder an
 
 - **The owner's layout:** `Y<year>/Sem<n>/<course>/`, and a course usually holds four folders: `notes` (textbook, lecture PDFs or slides), `tutorial`, `pnotes` (personal notes) and past year papers. Nothing in the app depends on these four names; only the Course folder's depth (or a mark) matters. Use them in examples, test fixtures and on-tablet checks.
 
-- **Course folder for a Document:** walk up from the Document's folder; the first folder that is marked, or is three levels inside the Study folder and not unmarked, is the Course folder. None found → no Course folder, and the Add actions explain why (story 5).
+- **Course folder for a Document:** walk up from the Document's folder; the first folder that is marked, or is three levels inside the Study folder and not unmarked, is the Course folder. *(Two levels since ticket 67, and not directly inside a marked folder; decision 0011.)* None found → no Course folder, and the Add actions explain why (story 5).
 - Course marks and unmarks are two lists of folder paths in app settings, loaded and validated with the other settings.
 - **Tree listing:** folders and PDFs, hiding `_revision_log`, `.assets`, `.versions`, Ink files and temporary files. Browse only; creating, renaming and moving stay in milestone 3.
 - **Copy in:** copy a file into a folder with the safe write, picking `name (2).pdf`, `name (3).pdf` … when the name is taken. Never overwrites, never touches the source.

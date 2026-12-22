@@ -194,13 +194,13 @@ fun <S> RickNotesApp(
     system: SystemActions,
     share: IncomingShare?,
 ) where S : SettingsSource, S : SettingsStore {
-    var screen by remember(hasAllFilesAccess) { mutableStateOf(resumeTabs(startScreen(storage.settings), storage)) }
+    val courseFolders = remember { CourseFoldersSetting(storage.settings) }
+    var screen by remember(hasAllFilesAccess) { mutableStateOf(firstScreen(hasAllFilesAccess, storage, courseFolders)) }
     val favouritePens = remember { FavouritePensSetting(storage.settings) }
     val fingerGestures = remember { FingerGesturesSetting(storage.settings) }
     val recentDocuments = storage.recentDocuments
-    val courseFolders = remember { CourseFoldersSetting(storage.settings) }
 
-    val pickFolder = rememberFolderPicker(system, storage.settings) { screen = it }
+    val pickFolder = rememberFolderPicker(system, storage.settings, courseFolders) { screen = it }
     if (hasAllFilesAccess) TakeShare(share, { screen }, recentDocuments::paths, storage::open) { screen = it }
 
     RickNotesTheme {

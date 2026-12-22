@@ -87,15 +87,15 @@ class TreeEditStateTest {
     fun `in a split the toolbar's + Notebook uses the course of the Focused Pane's Document`() {
         val layout = LayoutSetting(settings)
         val start = TabPosition(0, 1f)
-        layout.change { open("Y1/Sem1/EE2001/week1.pdf", start).split() }
-        layout.change { open("Y1/Sem1/MA1001/sets.pdf", start) }
+        layout.change { open("y1s1/EE2001/week1.pdf", start).split() }
+        layout.change { open("y1s1/MA1001/sets.pdf", start) }
 
         val second = afterRestart { it.newNotebookBeside(layout.layout) }
         layout.change { focus(0) }
         val first = afterRestart { it.newNotebookBeside(layout.layout) }
 
-        assertEquals(TreeEditDialog.NewNotebook("Y1/Sem1/MA1001"), second.dialog)
-        assertEquals(TreeEditDialog.NewNotebook("Y1/Sem1/EE2001"), first.dialog)
+        assertEquals(TreeEditDialog.NewNotebook("y1s1/MA1001"), second.dialog)
+        assertEquals(TreeEditDialog.NewNotebook("y1s1/EE2001"), first.dialog)
     }
 
     private class MapSettings :

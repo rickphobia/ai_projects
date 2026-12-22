@@ -6,6 +6,7 @@ import com.rickphobia.ricknotes.core.studyfolder.CourseFolders
 object CourseFoldersLoader {
     const val COURSE_MARKS_KEY = "course_marks"
     const val COURSE_UNMARKS_KEY = "course_unmarks"
+    const val OLD_COURSES_KEPT_KEY = "course_three_levels_kept"
 
     /**
      * The stored marks and unmarks; none saved means only the default depth counts.
@@ -29,6 +30,18 @@ object CourseFoldersLoader {
     ) {
         store.write(COURSE_MARKS_KEY, folders.marked.sorted().joinToString("\n"))
         store.write(COURSE_UNMARKS_KEY, folders.unmarked.sorted().joinToString("\n"))
+    }
+
+    /** True once the Course folders of the three-level default have been kept ([saveOldCourses]). */
+    fun oldCoursesKept(source: SettingsSource): Boolean = source.read(OLD_COURSES_KEPT_KEY) != null
+
+    /** Saves [folders], which keep the three-level default's Course folders, so that is done only once. */
+    fun saveOldCourses(
+        store: SettingsStore,
+        folders: CourseFolders,
+    ) {
+        save(store, folders)
+        store.write(OLD_COURSES_KEPT_KEY, "true")
     }
 
     private fun parseFolderList(
