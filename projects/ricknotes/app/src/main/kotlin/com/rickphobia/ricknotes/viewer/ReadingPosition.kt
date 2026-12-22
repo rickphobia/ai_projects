@@ -7,9 +7,23 @@ data class ReadingPosition(
 ) {
     fun encode(): String = "$pageIndex$SEPARATOR$zoom"
 
-    /** This position made valid for a PDF of [pageCount] pages, which may have changed since it was saved. */
-    fun fitTo(pageCount: Int): ReadingPosition =
-        ReadingPosition(pageIndex.coerceIn(0, pageCount - 1), ZoomLimits.clamp(zoom))
+    /**
+     * This position made valid for a Document of [pageCount] pages, which may have changed since it was
+     * saved. Past the end, a PDF opens at its last page, but a [notebook] at its first: its last page
+     * can be in a Chapter the student wasn't reading.
+     */
+    fun fitTo(
+        pageCount: Int,
+        notebook: Boolean = false,
+    ): ReadingPosition =
+        ReadingPosition(
+            when {
+                pageIndex in 0 until pageCount -> pageIndex
+                notebook -> 0
+                else -> pageIndex.coerceAtMost(pageCount - 1).coerceAtLeast(0)
+            },
+            ZoomLimits.clamp(zoom),
+        )
 
     companion object {
         private const val SEPARATOR = ';'

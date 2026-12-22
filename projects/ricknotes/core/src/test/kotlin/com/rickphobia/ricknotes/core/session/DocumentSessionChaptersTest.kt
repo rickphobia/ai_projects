@@ -54,6 +54,19 @@ class DocumentSessionChaptersTest {
     }
 
     @Test
+    fun `an Entry's page that was removed, never was there, or has no Ink file yet isn't located`() {
+        assertNull(DocumentSession.savedPageIndex(pdf, first.id))
+        val session = notebook()
+        val removed = session.addChapter()
+        session.addNotebookPage(listOf(removed.id))
+        assertTrue(session.removePage(removed.id))
+        session.saveNow()
+        assertNull(DocumentSession.savedPageIndex(pdf, removed.id))
+        assertNull(DocumentSession.savedPageIndex(pdf, PageId("inserted-unknown")))
+        assertEquals(0, DocumentSession.savedPageIndex(pdf, first.id))
+    }
+
+    @Test
     fun `page IDs find their Chapter even after its first page is removed`() {
         val session = notebook()
         val start = session.addChapter()
@@ -82,6 +95,16 @@ class DocumentSessionChaptersTest {
         assertTrue(session.redo())
         session.saveNow()
         assertEquals(Chapter("Circuits", second.id), open().chapters.last())
+    }
+
+    @Test
+    fun `renaming trims spaces and refuses a blank name or an unknown Chapter without an undo step`() {
+        val session = notebook()
+        assertFalse(session.renameChapter(first.id, "  "))
+        assertFalse(session.renameChapter(PageId("inserted-unknown"), "Circuits"))
+        assertFalse(session.canUndo)
+        assertTrue(session.renameChapter(first.id, "  Ch 1 Thevenin "))
+        assertEquals("Ch 1 Thevenin", session.chapters.single().name)
     }
 
     @Test

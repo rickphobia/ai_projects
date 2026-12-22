@@ -1,5 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
+import com.rickphobia.ricknotes.core.ink.PageId
+
 /** A page the list has laid out: [top] is its distance from the screen's top, in pixels. */
 data class VisiblePage(
     val index: Int,
@@ -32,3 +34,9 @@ fun pageIndexFromNumber(
         .toIntOrNull()
         ?.takeIf { it in 1..pageCount }
         ?.minus(1)
+
+/** The page a typed number means, counted like the page indicator: within [shown], the Chapter's pages. */
+internal fun pageFromNumber(
+    typed: String,
+    shown: List<DocumentPage>,
+): PageId? = pageIndexFromNumber(typed, shown.size)?.let { shown[it].id }

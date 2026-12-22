@@ -84,7 +84,10 @@ internal class DocumentInk private constructor(
         changed()
     }
 
-    /** Permanently hides red strokes and recounts Red marks in every Tab. */
+    /**
+     * Hides these red strokes as not a mistake, for good; not an undo step. Every Tab of the
+     * Document counts its Red marks again.
+     */
     fun hideNotMistakes(ids: Set<StrokeId>) {
         session.hideNotMistakes(ids)
         AppLog.i("Not a mistake: ${ids.size} strokes hidden")
@@ -117,7 +120,8 @@ internal class DocumentInk private constructor(
         if (session.deletePicture(id)) followSession() else AppLog.w("delete of Picture ${id.value}, which isn't here")
     }
 
-    /** Copies [image] off the main thread and places it in one undo step.
+    /**
+     * Copies [image] off the main thread and places it, as one undo step.
      * @throws com.rickphobia.ricknotes.core.session.PictureNotPlaced if the image can't be copied.
      */
     suspend fun place(

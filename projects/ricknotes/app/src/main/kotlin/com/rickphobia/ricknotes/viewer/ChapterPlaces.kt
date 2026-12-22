@@ -57,16 +57,20 @@ internal class ChapterPlaces {
         return ReadingPosition(page, (place ?: current)?.view?.value?.zoom ?: ZoomLimits.MIN)
     }
 
-    /** Opens the Chapter holding page [ReadingPosition.pageIndex] of [pages], at [restored]; its number. */
+    /**
+     * Opens the Chapter holding page [ReadingPosition.pageIndex] of [pages], at [restored], or the first
+     * page if there is no such page; the Chapter's number.
+     */
     fun reopen(
         restored: ReadingPosition,
         pages: List<DocumentPage>,
         chapters: ChapterIndex,
     ): Int {
-        val index = chapters.chapterFor(pages[restored.pageIndex].id) ?: 0
+        val page = restored.pageIndex.takeIf { it in pages.indices } ?: 0
+        val index = pages.getOrNull(page)?.let { chapters.chapterFor(it.id) } ?: 0
         // Split can reopen an existing Tab with the other Pane's page and zoom.
         if (restored != hidden) places.remove(index)
-        current = places.getOrPut(index) { ChapterPosition(restored.pageIndex - chapters.starts[index], restored.zoom) }
+        current = places.getOrPut(index) { ChapterPosition(page - chapters.starts[index], restored.zoom) }
         selected = index
         return index
     }

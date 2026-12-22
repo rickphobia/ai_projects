@@ -173,7 +173,7 @@ class DocumentSession private constructor(
     /** The Notebook runs in page order, including the implicit first Chapter. Empty for a lecture PDF. */
     val chapters: List<Chapter> get() = synchronized(lock) { history.chapters.toList() }
 
-    /** Names the Chapter starting at [firstPage]. Unchanged names do not add an undo step. */
+    /** Names the Chapter starting at [firstPage]; false, with no undo step, if [name] is blank or no change. */
     fun renameChapter(
         firstPage: PageId,
         name: String,
