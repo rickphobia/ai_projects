@@ -24,7 +24,7 @@ for arg in "$@"; do [[ $arg != repos/* ]] || path=${arg#'repos/{owner}/{repo}/'}
 case "$1 $2 $path" in
   "pr list "*) cat "$WORK/prs.json" ;;
   "repo view "*) echo owner/repo ;;
-  "pr merge "*) echo "$*" >>"$WORK/merges" ;;
+  "pr merge "*) [[ $* =~ ^pr\ merge\ 1\ -R\ owner/repo\ --merge\ --match-head-commit\ [0-9a-f]{40}$ ]] && echo "$*" >>"$WORK/merges" ;;
   *" commits/"*/check-suites*) echo '{"check_suites":[{"created_at":"2026-01-02T00:00:00Z"}]}' ;;
   *" issues/"*) echo '[{"event":"labeled","label":{"name":"app-tested"},"created_at":"2026-01-03T00:00:00Z"}]' ;;
   *" pulls/"*) cat "$WORK/rows.json" ;;
