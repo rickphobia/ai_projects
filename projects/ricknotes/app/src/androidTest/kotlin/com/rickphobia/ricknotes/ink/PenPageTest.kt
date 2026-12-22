@@ -63,7 +63,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         around: @Composable (@Composable () -> Unit) -> Unit,
         check: (KeptStrokes) -> Unit,
     ) {
-        val pdf = File(folder, "Week 3.pdf").apply { writeText("a Document") }
+        val pdf = documentFile()
         ink = DocumentInk.open(pdf, pageCount = 1)
         show { around { InkLayer(ink, { listOf(page) }, NoNavigation, { penMode }, FingerGestures()) } }
         check { count -> settled(count) { ink.snapshot().strokes.map { Span.of(it, page.pixelsPerPoint) } } }
@@ -80,7 +80,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     }
 
     fun onQuestion(check: (KeptStrokes) -> Unit) {
-        val open = OpenPad(File(folder, "Week 3.pdf").toPath(), NeverSaves)
+        val open = OpenPad(documentFile().toPath(), NeverSaves)
         val number = open.pad.newQuestion()
         show { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) }
         val pixelsPerPoint = activity.window.decorView.width / Paper.WIDTH_PT.toFloat()
@@ -93,6 +93,8 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
             }
         }
     }
+
+    private fun documentFile() = File(folder, "Week 3.pdf").apply { writeText("a Document") }
 
     fun show(content: @Composable () -> Unit) {
         instrumentation.runOnMainSync { activity.setContent { content() } }

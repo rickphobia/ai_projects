@@ -53,13 +53,14 @@ internal fun RedoPad(
     modifier: Modifier = Modifier,
 ) {
     val renderer = remember { CanvasStrokeRenderer.create() }
+    val landings = remember { PenLandings() }
     Box(modifier = modifier.clipToBounds().background(Color.White)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawStrokes(strokes, renderer, Matrix().apply { setScale(density, density) })
         }
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { context -> RedoPadView(context) { strokes.add(it) } },
+            modifier = Modifier.fillMaxSize().then(landings.modifier),
+            factory = { context -> RedoPadView(context, landings) { strokes.add(it) } },
         )
     }
 }
@@ -108,6 +109,7 @@ internal fun DrawScope.drawStrokes(
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class RedoPadView(
     context: Context,
+    private val landings: PenLandings,
     private val onFinished: (DrawnStroke) -> Unit,
 ) : FrameLayout(context),
     InProgressStrokesFinishedListener {
@@ -135,7 +137,7 @@ private class RedoPadView(
 
     // A palm resting on the pad first is a pointer too, so the pen is followed by its own pointer ID.
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        SteadyTouch.read(event, ::follow)
+        SteadyTouch.read(event) { if (!landings.elsewhere(it)) follow(it) }
         return true
     }
 

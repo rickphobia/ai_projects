@@ -7,6 +7,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -33,10 +34,11 @@ internal fun InkLayer(
     val currentPlacements = rememberUpdatedState(placements)
     val currentNavigation = rememberUpdatedState(navigation)
     val mode = rememberUpdatedState(penMode)
+    val landings = remember { PenLandings() }
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().then(landings.modifier),
         factory = { context ->
-            TouchLayerView(context).also { layer ->
+            TouchLayerView(context, landings).also { layer ->
                 // The Document screen is made again on the way back from Settings, so the
                 // gestures it was made with are always the current ones.
                 val interpreter = TouchInterpreter(gestures, TouchThresholds(), pixelsPerMm(context))
@@ -80,6 +82,7 @@ private class DelegatingNavigation(
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class TouchLayerView(
     context: Context,
+    private val landings: PenLandings,
 ) : FrameLayout(context) {
     val inProgress = InProgressStrokesView(context)
     var onTouch: (TouchLayerView, MotionEvent) -> Unit = { _, _ -> }
@@ -94,7 +97,7 @@ private class TouchLayerView(
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        SteadyTouch.read(event) { onTouch(this, it) }
+        SteadyTouch.read(event) { if (!landings.elsewhere(it)) onTouch(this, it) }
         return true
     }
 

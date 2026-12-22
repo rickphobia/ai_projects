@@ -9,6 +9,11 @@ shows the first tool. The ink views read the real event back, so they still know
 Android View because it saw no `ACTION_DOWN`. So the rest of the pen's stroke was lost (ticket 77; seen on Compose UI
 1.12.1). Compose UI 1.14.0-alpha03, the newest on 22 Dec 2026, has the same code for touchscreens, so updating doesn't help.
 
+**A pen that comes down on something else:** while a palm rests on the page, Compose sends the page's View every event
+whole, also the pen's tap on the toolbar, the Lasso menu or the other Pane. Its cancel used to hide that. Now
+`ink/PenLandings` notes from Compose's own hit test whether a touch landed on the View, and the View ignores a pen that
+came down elsewhere.
+
 **Considered:** handing a pen's gesture straight to the view that took it, round Compose. The view would have to ignore
 what Compose still sends it, and let go on every lift, cancel and removal; and after its own cancel Compose would take
 the pen for a new touch on whatever lies under the page. With the copy, Compose still decides which view a touch goes to, each
