@@ -8,7 +8,7 @@ Spec: `docs/specs/tutor-and-chapters.md`, story 3 (Lasso part).
 
 **Blocked by:** 61 (the same Question page)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-viewer
 
@@ -17,6 +17,6 @@ Spec: `docs/specs/tutor-and-chapters.md`, story 3 (Lasso part).
 - [x] The choice of where a Lasso drag starts (Move on → the selection's centre, a grab inside the selection → that point, anything else → a new loop) is a plain function with a unit test, and the test fails when the Move-on case is removed (check by reverting that line once)
 - [x] `QuestionLasso` calls that function, with no change in behaviour
 - [x] The line colour is set once, where the paint is made
-- [ ] On the emulator: select two strokes, turn Move on, tap a destination inside the selection; the selection's centre moves to that point, and one Undo puts the strokes back
+- [x] On the emulator: select two strokes, turn Move on, tap a destination inside the selection; the selection's centre moves to that point, and one Undo puts the strokes back
 
 **Owner steps:** none beyond the ticket 60 check on the tablet.
