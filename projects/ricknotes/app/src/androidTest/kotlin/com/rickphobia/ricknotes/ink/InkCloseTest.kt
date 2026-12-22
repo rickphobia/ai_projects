@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.viewer.QuestionPage
 import com.rickphobia.ricknotes.viewer.QuestionScrolls
+import com.rickphobia.ricknotes.viewer.ShownQuestion
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -36,7 +37,8 @@ internal class InkCloseTest : PenPageTest() {
     fun testQuestionClosesAfterTheDraw() {
         val open = openPad()
         val number = open.pad.newQuestion()
-        closesAfterTheDraw { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) }
+        val shown = ShownQuestion(number)
+        closesAfterTheDraw { QuestionPage(open, shown, QuestionScrolls(), { penMode }, switch = {}) }
     }
 
     fun testBothPanesOpenedTogetherCloseAfterTheirOwnDraw() =
@@ -55,7 +57,8 @@ internal class InkCloseTest : PenPageTest() {
     fun testTheAppSurvivesQuestionsClosedWhileWriting() {
         val open = openPad()
         val number = open.pad.newQuestion()
-        survivesClosingWhileWriting { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) }
+        val shown = ShownQuestion(number)
+        survivesClosingWhileWriting { QuestionPage(open, shown, QuestionScrolls(), { penMode }, switch = {}) }
     }
 
     @Composable

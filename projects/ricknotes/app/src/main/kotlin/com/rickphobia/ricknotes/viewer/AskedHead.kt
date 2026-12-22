@@ -81,3 +81,9 @@ internal class AskedHead private constructor(
         }
     }
 }
+
+/** The Question a page shows, and the asked [head] at its top if there is one and it has been read. */
+internal class ShownQuestion(
+    val number: Int,
+    val head: AskedHead? = null,
+)

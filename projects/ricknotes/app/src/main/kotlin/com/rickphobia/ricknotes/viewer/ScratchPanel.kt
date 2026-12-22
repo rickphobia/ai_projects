@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
+import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.session.SaveStatus
@@ -37,6 +38,7 @@ import com.rickphobia.ricknotes.toolbar.ToolIcon
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import java.io.File
 
 private const val VIEW_SAVE_DELAY_MS = 300L
 
@@ -56,9 +58,11 @@ internal fun rememberScratchPanel(
     val context = LocalContext.current.applicationContext
     return remember(path, pane, receiver) {
         val views = SharedPreferencesScratchViews.open(context)
-        val sender = QuestionSender.of(context, tab.pdf.treePath, receiver)
         val state = ScratchPanelState(path, pane, pads, SaveThread, views)
-        ScratchPanel(state, ReplyShelfState(path), pane, tab.scratchSends, sender)
+        val received = ReceivedItems(receivedFolder(context).toPath(), File(path).toPath())
+        val asked = AskedPanel.of(context, tab.pdf, state, receiver, received)
+        val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, asked::find)
+        ScratchPanel(state, ReplyShelfState(path, received.replies), asked, pane, tab.scratchSends, sender)
     }
 }
 
@@ -66,6 +70,7 @@ internal fun rememberScratchPanel(
 internal class ScratchPanel(
     private val state: ScratchPanelState,
     private val replies: ReplyShelfState,
+    private val asked: AskedPanel,
     private val pane: Int,
     private val sends: ScratchSends,
     private val sender: QuestionSender,
@@ -137,6 +142,7 @@ internal class ScratchPanel(
         val ids = remember(current.revision) { pad.ids }
         val list = rememberLazyListState()
         TakeNumberKeys(pad)
+        asked.Watch()
         LaunchedEffect(id) { list.scrollToItem(ids.indexOf(id)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             LazyRow(Modifier.weight(1f), state = list) {
@@ -146,6 +152,7 @@ internal class ScratchPanel(
                     })
                 }
             }
+            asked.Badge(current)
             TextButton(onClick = state::startQuestion) { Text(stringResource(R.string.new_question)) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -164,9 +171,9 @@ internal class ScratchPanel(
             Text(stringResource(R.string.not_saved), color = MaterialTheme.colorScheme.error)
         }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).then(asked.penWatch)) {
                 key(id) {
-                    QuestionPage(current, id, state.scrolls, penMode) { step ->
+                    QuestionPage(current, ShownQuestion(id, asked.head(current, id)), state.scrolls, penMode) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
                     }
                 }

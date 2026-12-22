@@ -70,7 +70,7 @@ internal class QuestionSender(
             context: Context,
             document: String,
             receiver: ReceiverAddress?,
-            asked: (Long) -> Asked? = { null },
+            asked: (Long) -> Asked?,
         ): QuestionSender {
             val unreadable = context.getString(R.string.asked_unreadable)
             val picture = { question: Question ->

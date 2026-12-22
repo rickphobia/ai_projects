@@ -16,8 +16,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withTranslation
-import androidx.ink.authoring.InProgressStrokeId
-import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PagePoint
@@ -45,11 +43,12 @@ private const val SWIPE_MM = 12f
 @Composable
 internal fun QuestionPage(
     current: OpenPad,
-    number: Int,
+    shown: ShownQuestion,
     scrolls: QuestionScrolls,
     penMode: () -> PenMode,
     switch: (Int) -> Unit,
 ) {
+    val number = shown.number
     val lasso = remember(current, number) { QuestionLasso(current, number) }
     val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
     val landings = remember { PenLandings() }
@@ -60,6 +59,7 @@ internal fun QuestionPage(
             update = { view ->
                 view.mode = penMode
                 view.switch = switch
+                view.head = shown.head
                 // Read only so Compose runs this again after an edit from Undo, the Lasso or another Pane.
                 current.revision.let { view.refresh() }
             },
@@ -81,6 +81,9 @@ private class QuestionView(
 ) : FrameLayout(context) {
     lateinit var mode: () -> PenMode
     lateinit var switch: (Int) -> Unit
+
+    /** The asked question this page answers. It is drawn under the ink, and no touch reaches it. */
+    var head: AskedHead? = null
     private val pad = current.pad
     private val pixelsPerMm = resources.displayMetrics.xdpi / MM_PER_INCH
     private val touch = TouchInterpreter(FingerGestures(), TouchThresholds(), pixelsPerMm)
@@ -110,13 +113,7 @@ private class QuestionView(
         addView(wet)
         wet.initSafely()
         landings.onPen = ::onTouchEvent
-        wet.addFinishedStrokesListener(
-            object : InProgressStrokesFinishedListener {
-                override fun onStrokesFinished(strokes: Map<InProgressStrokeId, InkStroke>) {
-                    wet.removeFinishedStrokes(strokes.keys)
-                }
-            },
-        )
+        wet.dropFinished()
     }
 
     fun refresh() {
@@ -136,6 +133,7 @@ private class QuestionView(
         pageToView.setScale(scale, scale)
         pageToView.preTranslate(0f, -offsetPt)
         canvas.withMatrix(pageToView) {
+            pad.question(number).asked?.let { head?.draw(canvas, it.headPt) }
             val selected = lasso.selection
             for (stroke in strokes) {
                 val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: continue

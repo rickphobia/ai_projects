@@ -66,7 +66,8 @@ class AskedHeadTest : InstrumentationTestCase() {
     ): Bitmap {
         val points = List(20) { StrokePoint(100f + 10 * it, headPt + 50, 1f, 10L * it) }
         val stroke = Stroke(StrokeId("a"), PageId.ofPdfPage(0), Tool.PEN, Color.BLUE, 6f, 1L, points)
-        val png = checkNotNull(questionPicture(Question(1, headPt + 842, listOf(stroke), AskedLink(1000, headPt)), head))
+        val png =
+            checkNotNull(questionPicture(Question(1, headPt + 842, listOf(stroke), AskedLink(1000, headPt)), head))
         return BitmapFactory.decodeByteArray(png, 0, png.size)
     }
 
