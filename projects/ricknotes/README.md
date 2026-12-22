@@ -90,10 +90,12 @@ scripts/tests/retry-on-download-error.test.sh   # CI's one retry of the build on
 
 To check a user-facing feature end to end on the local Android emulator, use the [`verify-ricknotes`](../../.agents/skills/verify-ricknotes/SKILL.md) skill.
 
-CI (the `ricknotes` jobs in `.github/workflows/ci.yml`) runs shellcheck, the script tests and `./gradlew lintAll test assembleDebug` on every pull request and `main` push that changes this folder. Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
+CI (the `ricknotes` jobs in `.github/workflows/ci.yml`) runs shellcheck, the script tests and `./gradlew lintAll test assembleDebug assembleDebugAndroidTest` on every pull request and `main` push that changes this folder. The last task only compiles the device tests; CI runs none of them.
+
+Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
 
 - **On `main`:** a signed RickNotes APK as the GitHub Release `ricknotes-v<N>` (`N` is the run number plus 1000, so it keeps rising past the old `ricknotes` workflow's numbers), marked latest.
-- **On a pull request:** a signed Preview APK as the prerelease `ricknotes-pr-<PR>`, replaced on every green run, and a "▶ Try this version" link to the APK on the PR body's second line (`scripts/set-pr-try-link.sh`, which leaves the body alone if anything fails). Closing or merging the PR deletes the prerelease and its tag. PRs from forks get no secrets, so they get no Preview.
+- **On a pull request:** a signed Preview APK as the prerelease `ricknotes-pr-<PR>`, replaced on every green run, and a "▶ Try this version" link to the APK on the PR body's second line (`scripts/set-pr-try-link.sh`, which leaves the body alone if anything fails). Closing or merging the PR deletes the prerelease and its tag. PRs from forks and Dependabot get no secrets, so they get no Preview.
 
 ## Install on the tablet
 
