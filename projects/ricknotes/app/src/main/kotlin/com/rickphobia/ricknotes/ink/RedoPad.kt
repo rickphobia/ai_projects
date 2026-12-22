@@ -121,7 +121,6 @@ private class RedoPadView(
             )
         }
     private val drawing = mutableMapOf<InProgressStrokeId, Long>()
-    private val palmLift = PalmLift()
 
     // The pen's pointer and the stroke it is drawing, while it is down.
     private var pen: Pair<Int, InProgressStrokeId>? = null
@@ -136,7 +135,7 @@ private class RedoPadView(
 
     // A palm resting on the pad first is a pointer too, so the pen is followed by its own pointer ID.
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        follow(palmLift.read(event))
+        SteadyTouch.read(event, ::follow)
         return true
     }
 

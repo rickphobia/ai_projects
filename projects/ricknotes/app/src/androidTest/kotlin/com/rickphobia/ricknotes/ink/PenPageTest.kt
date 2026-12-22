@@ -1,0 +1,215 @@
+@file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+
+package com.rickphobia.ricknotes.ink
+
+import android.os.SystemClock
+import android.test.InstrumentationTestCase
+import android.view.MotionEvent
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import com.rickphobia.ricknotes.MainActivity
+import com.rickphobia.ricknotes.core.ink.InkTool
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePlacement
+import com.rickphobia.ricknotes.core.ink.Paper
+import com.rickphobia.ricknotes.core.ink.PenColour
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.Scheduled
+import com.rickphobia.ricknotes.core.touch.FingerGestures
+import com.rickphobia.ricknotes.core.touch.TouchAction
+import com.rickphobia.ricknotes.viewer.OpenPad
+import com.rickphobia.ricknotes.viewer.QuestionPage
+import com.rickphobia.ricknotes.viewer.QuestionScrolls
+import java.io.File
+import java.nio.file.Files
+
+/** The strokes a page has kept, once it has as many as given or time is up. */
+internal typealias KeptStrokes = (Int) -> List<Span>
+
+/**
+ * Shows each page the pen writes on in a real Compose window, sends it touches through [window] and
+ * reads back the strokes it kept.
+ *
+ * Run each test on its own (`-e class ...CancelledPenTest#testName`): on the API 36 emulator Android's
+ * render thread sometimes crashes when one process opens and closes this many ink windows.
+ */
+internal abstract class PenPageTest : InstrumentationTestCase() {
+    lateinit var activity: MainActivity
+    lateinit var ink: DocumentInk
+    lateinit var window: WindowTouches
+    var penMode: PenMode = PenMode.Draw(InkTool.Pen(PenColour.BLACK))
+    private lateinit var folder: File
+
+    override fun setUp() {
+        val context = instrumentation.targetContext
+        folder = Files.createTempDirectory(context.cacheDir.toPath(), "pen").toFile()
+        activity = launchActivity(context.packageName, MainActivity::class.java, null)
+        window = WindowTouches(instrumentation, activity)
+    }
+
+    override fun tearDown() {
+        activity.finish()
+        folder.deleteRecursively()
+        super.tearDown()
+    }
+
+    fun onDocument(check: (KeptStrokes) -> Unit) = onDocumentAt(FULL_SIZE, { it() }, check)
+
+    /** A Document with its one page at [page], and its ink layer wherever [around] puts it. */
+    fun onDocumentAt(
+        page: PagePlacement,
+        around: @Composable (@Composable () -> Unit) -> Unit,
+        check: (KeptStrokes) -> Unit,
+    ) {
+        val pdf = File(folder, "Week 3.pdf").apply { writeText("a Document") }
+        ink = DocumentInk.open(pdf, pageCount = 1)
+        show { around { InkLayer(ink, { listOf(page) }, NoNavigation, { penMode }, FingerGestures()) } }
+        check { count -> settled(count) { ink.snapshot().strokes.map { Span.of(it, page.pixelsPerPoint) } } }
+        instrumentation.runOnMainSync(ink::close)
+        // The folder is deleted next, and a save still to come would fail and retry.
+        waitUntil { !InkSessions.isOpen(pdf) }
+    }
+
+    fun onRedoPad(check: (KeptStrokes) -> Unit) {
+        val strokes = mutableStateListOf<DrawnStroke>()
+        show { RedoPad(strokes) }
+        val density = activity.resources.displayMetrics.density
+        check { count -> settled(count) { strokes.map { Span.of(it.stroke, density) } } }
+    }
+
+    fun onQuestion(check: (KeptStrokes) -> Unit) {
+        val open = OpenPad(File(folder, "Week 3.pdf").toPath(), NeverSaves)
+        val number = open.pad.newQuestion()
+        show { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) }
+        val pixelsPerPoint = activity.window.decorView.width / Paper.WIDTH_PT.toFloat()
+        check { count ->
+            settled(count) {
+                open.pad
+                    .question(number)
+                    .strokes
+                    .map { Span.of(it, pixelsPerPoint) }
+            }
+        }
+    }
+
+    fun show(content: @Composable () -> Unit) {
+        instrumentation.runOnMainSync { activity.setContent { content() } }
+        SystemClock.sleep(SETTLE_MS)
+    }
+
+    // Read out first: a check that fails on the main thread takes the app down with it.
+    fun lassoSelects(): Boolean {
+        var selects = false
+        instrumentation.runOnMainSync { selects = ink.lasso.selection != null }
+        return selects
+    }
+
+    fun write() {
+        window.send(MotionEvent.ACTION_DOWN, pen(500f, y = WRITTEN_Y))
+        window.send(MotionEvent.ACTION_MOVE, pen(700f, y = WRITTEN_Y))
+        window.send(MotionEvent.ACTION_UP, pen(900f, y = WRITTEN_Y))
+    }
+
+    fun assertWholeStrokes(
+        count: Int,
+        spans: List<Span>,
+    ) {
+        assertEquals("strokes: $spans", count, spans.size)
+        for (span in spans) {
+            assertEquals("the whole stroke is kept: $span", 400f, span.width, TOLERANCE_PX)
+            assertEquals("nothing is joined on to it: $span", 0f, span.height, TOLERANCE_PX)
+        }
+    }
+
+    fun assertNoInk(kept: KeptStrokes) = assertEquals("no ink", emptyList<Span>(), kept(0))
+
+    /** The strokes once Jetpack Ink, which hands each back some frames later, has given [count] or time is up. */
+    private fun settled(
+        count: Int,
+        read: () -> List<Span>,
+    ): List<Span> {
+        fun now(): List<Span> {
+            var spans = emptyList<Span>()
+            instrumentation.runOnMainSync { spans = read() }
+            return spans
+        }
+        waitUntil { now().size >= count }
+        // One stroke too many may still be on its way.
+        SystemClock.sleep(SETTLE_MS)
+        return now()
+    }
+
+    private fun waitUntil(done: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + WAIT_MS
+        while (!done() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(FRAME_MS)
+    }
+
+    private object NoNavigation : TouchNavigation {
+        override fun stop() = Unit
+
+        override fun scroll(action: TouchAction.Scroll) = Unit
+
+        override fun pinch(action: TouchAction.Pinch) = Unit
+
+        override fun scrollEnd() = Unit
+    }
+
+    // The folder is deleted at the end, so a save must not still be waiting.
+    private object NeverSaves : Clock {
+        override fun nowMs() = System.currentTimeMillis()
+
+        override fun schedule(
+            delayMs: Long,
+            task: () -> Unit,
+        ) = Scheduled {}
+    }
+
+    companion object {
+        const val WRITTEN_Y = 900f
+        const val TOLERANCE_PX = 3f
+        private const val PAGE_PT = 4000f
+        private const val SETTLE_MS = 500L
+        private const val WAIT_MS = 5_000L
+
+        /** Goes across the stroke [write] leaves, for the Eraser. */
+        val ACROSS_WRITTEN = listOf(pen(600f, WRITTEN_Y - 50f), pen(600f, WRITTEN_Y + 50f))
+
+        /** Goes round the stroke [write] leaves, for the Lasso. */
+        val ROUND_WRITTEN =
+            listOf(
+                pen(450f, WRITTEN_Y - 50f),
+                pen(950f, WRITTEN_Y - 50f),
+                pen(950f, WRITTEN_Y + 50f),
+                pen(450f, WRITTEN_Y + 50f),
+            )
+
+        fun pageAt(
+            left: Float,
+            top: Float,
+            pixelsPerPoint: Float,
+        ) = PagePlacement(PageId.ofPdfPage(0), left, top, pixelsPerPoint, PAGE_PT, PAGE_PT)
+
+        private val FULL_SIZE = pageAt(0f, 0f, 1f)
+    }
+}
+
+/** Where a stroke is on its page and how far it reaches across and down, in pixels. */
+internal data class Span(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+) {
+    companion object {
+        fun of(
+            stroke: Stroke,
+            pixelsPerPoint: Float,
+        ): Span {
+            val xs = stroke.points.map { it.x * pixelsPerPoint }
+            val ys = stroke.points.map { it.y * pixelsPerPoint }
+            return Span(xs.min(), ys.min(), xs.max() - xs.min(), ys.max() - ys.min())
+        }
+    }
+}

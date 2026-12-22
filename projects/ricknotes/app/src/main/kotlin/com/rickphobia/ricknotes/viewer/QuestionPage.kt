@@ -34,6 +34,7 @@ import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
 import com.rickphobia.ricknotes.ink.PenMode
+import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.toMesh
 import com.rickphobia.ricknotes.ink.toTouchEvents
@@ -154,33 +155,35 @@ private class QuestionView(
 
     override fun dispatchHoverEvent(event: MotionEvent) = onTouchEvent(event)
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        for (pointer in endingPen(event.toTouchEvents(), event.actionMasked, pen)) {
-            // A resting finger may shift while writing and lift after the pen lockout expires.
-            if (pointer.kind == PointerKind.PEN) origin = null
-            when (val action = touch.handle(pointer)) {
-                is TouchAction.StartStroke -> {
-                    begin(event, pointer.pointerId)
-                    sample(event, pointer.pointerId)
-                }
+    override fun onTouchEvent(sent: MotionEvent): Boolean {
+        SteadyTouch.read(sent) { event ->
+            for (pointer in endingPen(event.toTouchEvents(), event.actionMasked, pen)) {
+                // A resting finger may shift while writing and lift after the pen lockout expires.
+                if (pointer.kind == PointerKind.PEN) origin = null
+                when (val action = touch.handle(pointer)) {
+                    is TouchAction.StartStroke -> {
+                        begin(event, pointer.pointerId)
+                        sample(event, pointer.pointerId)
+                    }
 
-                is TouchAction.ExtendStroke -> {
-                    if (active is PenMode.Draw) wet.addToStroke(event, pointer.pointerId)
-                    sample(event, pointer.pointerId)
-                }
+                    is TouchAction.ExtendStroke -> {
+                        if (active is PenMode.Draw) wet.addToStroke(event, pointer.pointerId)
+                        sample(event, pointer.pointerId)
+                    }
 
-                is TouchAction.EndStroke -> {
-                    finish(event, pointer.pointerId)
-                }
+                    is TouchAction.EndStroke -> {
+                        finish(event, pointer.pointerId)
+                    }
 
-                is TouchAction.CancelStroke -> {
-                    lasso.cancel()
-                    wet.cancelUnfinishedStrokes()
-                    resetPen()
-                }
+                    is TouchAction.CancelStroke -> {
+                        lasso.cancel()
+                        wet.cancelUnfinishedStrokes()
+                        resetPen()
+                    }
 
-                else -> {
-                    navigate(action, pointer)
+                    else -> {
+                        navigate(action, pointer)
+                    }
                 }
             }
         }
