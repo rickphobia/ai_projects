@@ -142,18 +142,41 @@ class AskedStateTest {
     }
 
     @Test
-    fun `it waits while the pen is at work, and when writing begins as it is read`() =
+    fun `it waits while the pen is near, and opens once it is away`() =
         open {
             penIsBusy = true
             arrive(FIRST)
             state.look()
             assertNull(askedOn(1))
+            assertEquals(listOf(FIRST), waiting())
             penIsBusy = false
-            whileMeasuring = { pad.write(1) }
-            arrive(SECOND)
+            state.look()
+            assertEquals(FIRST, askedOn(1))
+        }
+
+    @Test
+    fun `once writing began it waits for a tap, also after that ink is sent`() =
+        open {
+            penIsBusy = true
+            arrive(FIRST)
+            state.look()
+            pad.write(1)
+            penIsBusy = false
+            state.look()
+            pad.send(1, ScratchSend.SURE) {}
             state.look()
             assertEquals(1, panel.selected)
-            assertEquals(listOf(FIRST, SECOND), waiting())
+            assertEquals(listOf(FIRST), waiting())
+        }
+
+    @Test
+    fun `writing that begins as the question is read keeps the page`() =
+        open {
+            whileMeasuring = { pad.write(1) }
+            arrive(FIRST)
+            state.look()
+            assertEquals(1, panel.selected)
+            assertNull(askedOn(1))
         }
 
     @Test

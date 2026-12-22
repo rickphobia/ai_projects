@@ -312,7 +312,7 @@ Names, links, broken and huge pictures are treated as in `replies/`, and RickNot
 Until the first stroke only the app's memory ties the page to the question. The link is then saved just before the Question. It is a file of its own because an older app refuses a Question file with a field it doesn't know.
 Once there is ink, `headPt` stays. A picture that comes after its text is made to fit in that space, so it can't slide under the ink.
 
-**When it opens:** by itself if the page showing is blank, or sent and unchanged since, and the pen has been away for 2 seconds. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`).
+**When it opens:** by itself if the page showing is blank, or sent and unchanged since, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`).
 A question asked over a day ago waits behind the badge.
 
 **The fast route:** while the panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).

@@ -31,6 +31,9 @@ internal class AskedState(
     private val queue = AskedQueue(nowMs)
     private var failed = false
 
+    /** The question that opens by itself as soon as the pen is away. */
+    private var arriving: Long? = null
+
     /** Every asked question there is, answered ones too. Null until the first look. */
     var seen by mutableStateOf<List<Asked>?>(null)
         private set
@@ -54,11 +57,14 @@ internal class AskedState(
         // Without the pad every question would look new.
         if (panel.held == null || !read()) return
         val waiting = waiting()
-        val arrived = queue.arrived(waiting.map { it.id })
-        if (arrived != null) {
+        queue.arrived(waiting.map { it.id })?.let {
             log("a question arrived, ${waiting.size} waiting", null)
-            if (mayOpen()) show(waiting.first { it.id == arrived }) { mayOpen() }
+            if (arriving == null) arriving = it
         }
+        val next = waiting.firstOrNull { it.id == arriving }
+        // Once there is something unsent on the page, the badge has it for good.
+        if (next == null || !panel.hasNothingUnsent) arriving = null
+        if (next != null && mayOpen()) show(next) { mayOpen() }
     }
 
     private suspend fun read(): Boolean {
