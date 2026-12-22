@@ -85,6 +85,11 @@ class StrokeResize(
     fun draggedBy(drag: PageOffset): StrokeEdit.Resize {
         // Measured along the box's diagonal, so the height of a flat underline doesn't make it jump.
         val grown = (drag.dx * width + drag.dy * height) / (width * width + height * height)
-        return StrokeEdit.Resize(PagePoint(box.left, box.top), (1f + grown).coerceIn(smallest, largest))
+        val scale = (1f + grown).coerceIn(smallest, largest)
+        // A thick stroke along the top or left edge has its box past the page, and would shrink off it.
+        val shrinking = scale < 1f
+        val left = if (shrinking) maxOf(box.left, 0f) else box.left
+        val top = if (shrinking) maxOf(box.top, 0f) else box.top
+        return StrokeEdit.Resize(PagePoint(left, top), scale)
     }
 }

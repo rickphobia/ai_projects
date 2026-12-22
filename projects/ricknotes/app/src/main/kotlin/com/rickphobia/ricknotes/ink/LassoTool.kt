@@ -164,15 +164,14 @@ internal class LassoTool(
     }
 
     private fun dropStrokes(dragged: LassoSelection) {
-        val edit = dragged.resize ?: StrokeEdit.Move(dragged.drag)
-        if (dragged.shown == dragged.bounds) return
-        if (!ink.edit(dragged.ids, edit)) {
+        val edit = dragged.strokeEdit
+        if (edit != null && !ink.edit(dragged.ids, edit)) {
             AppLog.w("Lasso drag dropped but none of its ${dragged.ids.size} strokes are here any more")
             selection = null
             return
         }
-        selection = dragged.copy(bounds = dragged.shown, drag = NOT_MOVED, resize = null)
-        AppLog.d("Lasso changed ${dragged.ids.size} strokes: $edit")
+        selection = dragged.settled()
+        if (edit != null) AppLog.d("Lasso changed ${dragged.ids.size} strokes: $edit")
     }
 
     private fun dropPicture(

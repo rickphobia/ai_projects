@@ -221,6 +221,23 @@ class StrokeEditTest {
     }
 
     @Test
+    fun `a highlighter along the page's top or left edge doesn't shrink off the page`() {
+        val top = stroke("top", InkTool.Highlighter, 100f to 2f, 300f to 2f)
+        val left = stroke("left", InkTool.Highlighter, 2f to 100f, 2f to 300f)
+
+        val smallTop = StrokeResize(listOf(top), PAGE_WIDTH, PAGE_HEIGHT).draggedBy(PageOffset(-159f, -9f)).applyTo(top)
+        val smallLeft =
+            StrokeResize(
+                listOf(left),
+                PAGE_WIDTH,
+                PAGE_HEIGHT,
+            ).draggedBy(PageOffset(-9f, -159f)).applyTo(left)
+
+        assertTrue("$smallTop", smallTop.widthPt < 6f && smallTop.points.all { it.y >= 0f })
+        assertTrue("$smallLeft", smallLeft.widthPt < 6f && smallLeft.points.all { it.x >= 0f })
+    }
+
+    @Test
     fun `ink already past a limit keeps its size but doesn't go further`() {
         // A dot is under the smallest box, and this page ends inside the black stroke.
         assertEquals(1f, StrokeResize(listOf(left), 595f, 842f).draggedBy(PageOffset(-50f, -50f)).scale, 0f)

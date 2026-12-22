@@ -56,6 +56,13 @@ internal data class LassoSelection(
     /** The box shown round the selection, where it is being dragged to; a pen down inside it grabs it. */
     val box: PageRect get() = if (picture != null) shown else shown.grownBy(SELECTION_MARGIN_PT)
 
+    /** What letting go of the dragged strokes does to them, or null when they are where and as they were. */
+    val strokeEdit: StrokeEdit?
+        get() = resize?.takeIf { it.scale != 1f } ?: StrokeEdit.Move(drag).takeIf { !drag.isZero }
+
+    /** The selection once the strokes are saved as [shown], ready for the next drag. */
+    fun settled() = copy(bounds = shown, drag = NOT_MOVED, resize = null)
+
     /** The part of the page a Snip of this selection shows: the loop and the strokes, wherever they are now. */
     val snipArea: PageRect get() = loopBounds.union(bounds)
 
