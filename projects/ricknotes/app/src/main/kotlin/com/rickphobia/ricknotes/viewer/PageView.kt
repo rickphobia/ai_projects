@@ -165,7 +165,8 @@ private fun wholePage(
         index,
         layout.baseWidthPx,
     ) {
-        if (value is PageImage.Drawn) return@produceState
+        // A page that got wider, as when the Page sidebar folds, is drawn again; until then the old image is stretched.
+        if ((value as? PageImage.Drawn)?.let { it.bitmap.width >= layout.baseWidthPx } == true) return@produceState
         value =
             try {
                 PageImage.Drawn(pages.render(index, layout.size, layout.baseWidthPx).asImageBitmap())

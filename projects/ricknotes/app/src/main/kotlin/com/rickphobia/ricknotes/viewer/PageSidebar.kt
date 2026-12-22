@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -85,8 +87,8 @@ private fun SidebarTabs(
     var outlinePicked by document.switches.outlinePicked
     if (outline != null) {
         SecondaryTabRow(if (outlinePicked) 1 else 0) {
-            Tab(!outlinePicked, { outlinePicked = false }, text = { Text(stringResource(R.string.pages_tab)) })
-            Tab(outlinePicked, { outlinePicked = true }, text = { Text(stringResource(R.string.outline_tab)) })
+            Tab(!outlinePicked, { outlinePicked = false }) { TabLabel(R.string.pages_tab) }
+            Tab(outlinePicked, { outlinePicked = true }) { TabLabel(R.string.outline_tab) }
         }
         if (outlinePicked) {
             OutlineList(outline, pages, jump)
@@ -101,6 +103,17 @@ private fun SidebarTabs(
     val thumbnails = remember(document.pages, widthPx) { Thumbnails(document.pages, widthPx) }
     ThumbnailList(pages, current, jump) { page -> thumbnails.of(page, document.ink) }
 }
+
+// Without a Tab's usual side padding, so a label still fits on one line in half a screen.
+@Composable
+private fun TabLabel(
+    @StringRes label: Int,
+) = Text(
+    stringResource(label),
+    Modifier.padding(vertical = 14.dp),
+    style = MaterialTheme.typography.labelLarge,
+    maxLines = 1,
+)
 
 private fun Modifier.sidebarWidth(): Modifier =
     layout { measurable, constraints ->

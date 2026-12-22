@@ -38,6 +38,15 @@ class OpenTabSwitchesTest {
     }
 
     @Test
+    fun `locks saved by the version before the sidebar are dropped, not fatal`() {
+        for (saved in listOf(listOf("0/$notes"), List(5) { "$it/$notes" })) {
+            val restored = checkNotNull(OpenTabSwitches.Saver.restore(saved))
+
+            assertEquals(listOf(false, false, false), restored.of(0, notes).values())
+        }
+    }
+
+    @Test
     fun `a Tab closed and opened again starts unlocked`() {
         val switches = OpenTabSwitches()
         switches.of(0, notes).zoomLocked.value = true
