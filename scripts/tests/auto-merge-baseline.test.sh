@@ -10,6 +10,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failures=0
 fork=ffffffffffffffffffffffffffffffffffffffff
+head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 mkdir -p "$work/bin"
 export PATH="$work/bin:$PATH" WORK="$work" ALLOWED_PR_AUTHORS=owner-login AUTO_MERGE_ALERTS="$work/bin/alerts"
@@ -22,6 +23,7 @@ path=''
 for arg in "$@"; do [[ $arg != repos/* ]] || path=${arg#'repos/{owner}/{repo}/'}; done
 case "$1 $2 $path" in
   "pr list "*) cat "$WORK/prs.json" ;;
+  "repo view "*) echo owner/repo ;;
   "pr merge "*) echo "$*" >>"$WORK/merges" ;;
   *" commits/"*/check-suites*) echo '{"check_suites":[{"created_at":"2026-01-02T00:00:00Z"}]}' ;;
   *" issues/"*) echo '[{"event":"labeled","label":{"name":"app-tested"},"created_at":"2026-01-03T00:00:00Z"}]' ;;
@@ -49,12 +51,12 @@ commit_files() {
 # prepare <jq change to the old baseline>: a PR that edits one alpha file and changes the baseline so.
 prepare() {
   commit_files "$fork" "$old"
-  commit_files head "$(jq "$1" <<<"$old")"
+  commit_files "$head" "$(jq "$1" <<<"$old")"
   echo "{\"merge_base_commit\": {\"sha\": \"$fork\"}}" >"$work/compare.json"
   echo '[{"filename": "projects/alpha/a.kt", "status": "modified"},
          {"filename": "scripts/lint-baseline.json", "status": "modified"}]' >"$work/rows.json"
   echo '[{"number": 1, "title": "Shorten a.kt", "url": "https://example/pr/1", "headRefName": "alpha/03-short",
-    "headRefOid": "head", "baseRefName": "main", "isDraft": false, "labels": [{"name": "app-tested"}],
+    "headRefOid": "'"$head"'", "baseRefName": "main", "isDraft": false, "labels": [{"name": "app-tested"}],
     "mergeable": "MERGEABLE", "isCrossRepository": false, "author": {"login": "owner-login"},
     "files": [{"path": "projects/alpha/a.kt"}, {"path": "scripts/lint-baseline.json"}], "changedFiles": 2,
     "statusCheckRollup": [{"name": "ci-gate", "status": "COMPLETED", "conclusion": "SUCCESS"}]}]' >"$work/prs.json"
@@ -81,8 +83,8 @@ expect() {
 
 prepare '.long_files["projects/alpha/a.kt"] = 450'
 expect "a lowered own limit merges" merges "merged #1"
-if [[ $(<"$work/merges") == "pr merge 1 --merge --match-head-commit head" &&
-  $(<"$work/compared") == "compare/main...head"* ]]; then
+if [[ $(<"$work/merges") == "pr merge 1 -R owner/repo --merge --match-head-commit $head" &&
+  $(<"$work/compared") == "compare/main...$head"* ]]; then
   echo "ok   the commit compared is the commit merged"
 else
   echo "FAIL the commit compared is the commit merged: $(<"$work/compared"), $(<"$work/merges")"
@@ -119,9 +121,9 @@ for bad in '"450"' 450.5 0 -1 null '[]'; do
   prepare ".long_files[\"projects/alpha/a.kt\"] = $bad"
   expect "a limit of $bad waits" waits "isn't valid"
 done
-for commit in head "$fork"; do
+for commit in "$head" "$fork"; do
   side="its head"
-  [[ $commit == head ]] || side="the fork point"
+  [[ $commit == "$head" ]] || side="the fork point"
   prepare "$lower"
   echo '{"long_files": {' >"$work/$commit/baseline.json"
   expect "invalid JSON at $side waits" waits "couldn't be read"

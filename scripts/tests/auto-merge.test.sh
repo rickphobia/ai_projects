@@ -27,12 +27,15 @@ refute() { # refute <description> <unexpected substring> <actual text>
   fi
 }
 
+# sha <number>: the head commit of that PR, 40 characters like a real one.
+sha() { printf 'a%039d' "$1"; }
+
 # pr <number> <branch> <gate status> <gate conclusion> <mergeable> <draft>: a PR opened by
 # owner-login from a branch of this repo, changing one file inside its branch's project.
 pr() {
-  jq -n --argjson n "$1" --arg b "$2" --arg s "$3" --arg c "$4" --arg m "$5" --argjson d "$6" '{
+  jq -n --argjson n "$1" --arg sha "$(sha "$1")" --arg b "$2" --arg s "$3" --arg c "$4" --arg m "$5" --argjson d "$6" '{
     number: $n, title: "PR \($n)", url: "https://example/pr/\($n)", headRefName: $b,
-    headRefOid: "sha\($n)", isDraft: $d, labels: [{name:"app-tested"}], mergeable: $m,
+    headRefOid: $sha, isDraft: $d, labels: [{name:"app-tested"}], mergeable: $m,
     isCrossRepository: false, author: {login: "owner-login", is_bot: false},
     files: [{path: "projects/\($b | split("/")[0])/notes.md"}], changedFiles: 1,
     statusCheckRollup: [{name: "alpha", status: "COMPLETED", conclusion: "SUCCESS"},
@@ -107,10 +110,17 @@ rest_files 28 '[{"filename": "projects/alpha/notes.md", "status": "modified"}, [
 rest_files 19 '[{"filename": "projects/alpha/notes.md", "status": "renamed", "previous_filename": "scripts/after-merge.sh"}]'
 
 # The stubs' own $* and variables must stay unexpanded here. `gh api user` answers with $GH_LOGIN,
-# or fails when it is empty, as when gh is signed out or GitHub can't be reached.
+# or fails when it is empty, as when gh is signed out or GitHub can't be reached. `gh repo view`
+# does the same with $GH_REPO_NAME. A merge must have exactly the form a guard on the home server
+# allows, repo name and full commit included: any other is refused there, so it is here.
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "gh $*" >>"$LOG"
+merge_form='^pr merge [0-9]+ -R owner/repo --merge --match-head-commit [0-9a-f]{40}$'
+# The cases below name a commit by its PR: sha36 is PR 36's.
+if [[ ${3:-} =~ ^(.*/commits/)a0*([0-9]+)(.*)$ ]]; then
+  set -- "$1" "$2" "${BASH_REMATCH[1]}sha${BASH_REMATCH[2]}${BASH_REMATCH[3]}"
+fi
 case "$1 $2" in
   "pr list") cat "$PRS" ;;
   "api user") [[ -n $GH_LOGIN ]] && echo "$GH_LOGIN" ;;
@@ -150,14 +160,15 @@ case "$1 $2" in
       */pulls/*/files*) n=${3#*/pulls/}; cat "$FILES/${n%%/*}.json" 2>/dev/null ;;
       *) exit 1 ;;
     esac ;;
-  "pr merge") [[ $3 != 9 ]] ;;
+  "repo view") [[ -n $GH_REPO_NAME ]] && echo "$GH_REPO_NAME" ;;
+  "pr merge") [[ $* =~ $merge_form && $3 != 9 ]] ;;
   *) exit 1 ;;
 esac
 STUB
 # shellcheck disable=SC2016
 printf '%s\n' '#!/usr/bin/env bash' 'echo "alert $*" >>"$LOG"' >"$work/alerts.sh"
 chmod +x "$work/bin/gh" "$work/alerts.sh"
-export PATH="$work/bin:$PATH" PRS="$work/prs.json" FILES="$work/files" LOG="$work/log" AUTO_MERGE_ALERTS="$work/alerts.sh"
+export PATH="$work/bin:$PATH" PRS="$work/prs.json" FILES="$work/files" LOG="$work/log" AUTO_MERGE_ALERTS="$work/alerts.sh" GH_REPO_NAME=owner/repo
 
 # run <ALLOWED_PR_AUTHORS, or - for unset> <gh login> <project>...: one pass; sets $out, $status and $log.
 run() {
@@ -173,25 +184,25 @@ run() {
 
 # With no allow list set, the account gh is signed in as is the one allowed author.
 run - owner-login alpha gamma
-check "a ready ticket PR is merged at the commit its checks ran on" "gh pr merge 1 --merge --match-head-commit sha1" "$log"
+check "a ready ticket PR is merged at the commit its checks ran on" "gh pr merge 1 -R owner/repo --merge --match-head-commit $(sha 1)" "$log"
 refute "a label before the head commit cannot authorize a merge" "merge 32 " "$log"
 refute "a missing label cannot authorize a merge" "merge 33 " "$log"
 refute "the label must be strictly later" "merge 34 " "$log"
 refute "unreadable events block merging" "merge 35 " "$log"
 refute "an unreadable suite creation date blocks merging" "merge 36 " "$log"
-check "the label applied after the new commit allows that head" "merge 37 --merge --match-head-commit sha37" "$log"
+check "the label applied after the new commit allows that head" "merged #37" "$out"
 refute "old commit pushed after the label cannot merge" "merge 38 " "$log"
-check "label after the suite permits a future-dated head" "merge 39 --merge --match-head-commit sha39" "$log"
+check "label after the suite permits a future-dated head" "merged #39" "$out"
 refute "no suite yet blocks merging" "merge 40 " "$log"
-check "no suite is diagnosed" "sha40: no check suites" "$out"
-check "a later CI rerun keeps the earliest suite across pages" "merge 41 --merge --match-head-commit sha41" "$log"
+check "no suite is diagnosed" "$(sha 40): no check suites" "$out"
+check "a later CI rerun keeps the earliest suite across pages" "merged #41" "$out"
 refute "a suite API error blocks merging" "merge 42 " "$log"
-check "a suite API error is diagnosed" "sha42: check suites API failed" "$out"
+check "a suite API error is diagnosed" "$(sha 42): check suites API failed" "$out"
 refute "an invalid suite time blocks merging" "merge 43 " "$log"
 refute "a nonexistent calendar date cannot prove testing" "merge 44 " "$log"
 refute "an object in place of a suite list fails closed" "merge 45 " "$log"
-check "invalid time is diagnosed" "sha43: invalid check suite time" "$out"
-check "the head push time comes from the exact SHA" "commits/sha37/check-suites" "$log"
+check "invalid time is diagnosed" "$(sha 43): invalid check suite time" "$out"
+check "the head push time comes from the exact SHA" "commits/$(sha 37)/check-suites" "$log"
 check "the timer requests all label events" "--paginate repos/{owner}/{repo}/issues/37/events" "$log"
 check "the merge is sent to the phone" "alert send PR #1 merged by itself PR 1 https://example/pr/1" "$log"
 check "the merge is reported" "merged #1" "$out"
@@ -251,6 +262,14 @@ refute "... and merges nothing" "pr merge" "$log"
 run "owner-login stranger/x" owner-login alpha
 check "a malformed allow list says why" "not a GitHub login: 'stranger/x'" "$out"
 refute "a malformed allow list merges nothing" "pr merge" "$log"
+
+check "the repo's name is read once a run" "1" "$(run - owner-login alpha gamma; grep -c 'repo view' "$work/log")"
+for name in "" "repo" "owner/repo/extra" "owner/repo --admin" "-R/x y"; do
+  GH_REPO_NAME=$name run - owner-login alpha
+  check "with the repo's name read as '$name', it says why" "merging nothing: gh could not name this repo" "$out"
+  refute "... and merges nothing" "pr merge" "$log"
+  check "... and the run fails" "1" "$status"
+done
 
 check "no project given is a usage error" "Usage" "$("$script" 2>&1 || true)"
 
