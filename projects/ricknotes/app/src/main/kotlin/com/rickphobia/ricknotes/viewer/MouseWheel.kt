@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -28,6 +30,8 @@ internal fun Modifier.mouseWheel(scrollBy: (Float) -> Unit): Modifier {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (event.type != PointerEventType.Scroll) continue
                 for (change in event.changes) {
+                    // The first turn after the pointer jumps elsewhere still reaches where it was.
+                    if (change.isOutOfBounds(size, Size.Zero)) continue
                     // Compose already turned Android's positive-is-up axis over.
                     val notches = change.scrollDelta.y
                     if (notches != 0f) {
