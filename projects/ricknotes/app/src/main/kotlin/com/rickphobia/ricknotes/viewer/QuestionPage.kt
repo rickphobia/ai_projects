@@ -38,7 +38,6 @@ import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.toMesh
-import com.rickphobia.ricknotes.ink.toTouchEvents
 import kotlin.math.abs
 import androidx.ink.strokes.Stroke as InkStroke
 
@@ -113,6 +112,7 @@ private class QuestionView(
         }
         addView(wet)
         wet.eagerInit()
+        landings.onPen = ::onTouchEvent
         wet.addFinishedStrokesListener(
             object : InProgressStrokesFinishedListener {
                 override fun onStrokesFinished(strokes: Map<InProgressStrokeId, InkStroke>) {
@@ -160,8 +160,7 @@ private class QuestionView(
 
     override fun onTouchEvent(sent: MotionEvent): Boolean {
         SteadyTouch.read(sent) { event ->
-            if (landings.elsewhere(event)) return@read
-            for (pointer in endingPen(event.toTouchEvents(), event.actionMasked, pen)) {
+            for (pointer in endingPen(landings.touchesIn(event), event.actionMasked, pen)) {
                 // A resting finger may shift while writing and lift after the pen lockout expires.
                 if (pointer.kind == PointerKind.PEN) origin = null
                 when (val action = touch.handle(pointer)) {
