@@ -31,7 +31,7 @@ object RevisionLogRenames {
         onNotCarried: RenameNotCarriedListener,
     ): Int {
         var carried = 0
-        for (courseFolder in ReviewQueue.courseFoldersWithLogs(studyFolder, onNotCarried)) {
+        for (courseFolder in ReviewQueue.courseFoldersWithLogs(studyFolder, onUnsearchable = onNotCarried)) {
             try {
                 using(courseFolder) { session ->
                     val notCarried = whyNotCarried(courseFolder, session, from)

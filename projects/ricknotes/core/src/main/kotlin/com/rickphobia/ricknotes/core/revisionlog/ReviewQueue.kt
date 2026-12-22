@@ -31,22 +31,26 @@ object ReviewQueue {
         open: (Path) -> RevisionLogSession,
         onUnsearchable: UnsearchableFolderListener,
     ): List<DueCourse> =
-        courseFoldersWithLogs(studyFolder, onUnsearchable)
+        courseFoldersWithLogs(studyFolder, onUnsearchable = onUnsearchable)
             .map { folder -> open(folder).let { DueCourse(relative(studyFolder, folder), it, it.due()) } }
             .filter { it.entries.isNotEmpty() }
             .sortedBy { it.courseFolder }
 
     /**
      * The folders under [studyFolder] holding a Revision log folder, at any depth: a folder that
-     * is no longer a Course folder still has its Entries reviewed (spec, story 4).
+     * is no longer a Course folder still has its Entries reviewed (spec, story 4). [maxDepth] stops
+     * the walk early, counting the Study folder's own entries as 1.
      */
     internal fun courseFoldersWithLogs(
         studyFolder: Path,
+        maxDepth: Int = Int.MAX_VALUE,
         onUnsearchable: UnsearchableFolderListener,
     ): List<Path> {
         val found = mutableListOf<Path>()
         Files.walkFileTree(
             studyFolder,
+            emptySet(),
+            maxDepth,
             object : SimpleFileVisitor<Path>() {
                 override fun preVisitDirectory(
                     dir: Path,
@@ -95,7 +99,7 @@ object ReviewQueue {
         return found.sorted()
     }
 
-    private fun relative(
+    internal fun relative(
         studyFolder: Path,
         folder: Path,
     ): String = studyFolder.relativize(folder).joinToString("/")

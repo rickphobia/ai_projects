@@ -4,7 +4,9 @@ import com.rickphobia.ricknotes.core.settings.CourseFoldersLoader.COURSE_MARKS_K
 import com.rickphobia.ricknotes.core.settings.CourseFoldersLoader.COURSE_UNMARKS_KEY
 import com.rickphobia.ricknotes.core.studyfolder.CourseFolders
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CourseFoldersLoaderTest {
@@ -45,5 +47,16 @@ class CourseFoldersLoaderTest {
         val error = rejected(COURSE_MARKS_KEY to "Y1/S1/A", COURSE_UNMARKS_KEY to "Y1/S1/A")
 
         assertEquals("also marks \"Y1/S1/A\"", error.reason)
+    }
+
+    @Test
+    fun `the old three-level courses are kept once, and never again after`() {
+        val saved = mutableMapOf(COURSE_MARKS_KEY to "Calc")
+        assertFalse(CourseFoldersLoader.oldCoursesKept { saved[it] })
+
+        CourseFoldersLoader.saveOldCourses({ key, value -> saved[key] = value }, CourseFolders(setOf("Calc", "a/b/c")))
+
+        assertTrue(CourseFoldersLoader.oldCoursesKept { saved[it] })
+        assertEquals(CourseFolders(setOf("Calc", "a/b/c")), CourseFoldersLoader.load { saved[it] })
     }
 }

@@ -33,6 +33,34 @@ class CourseFoldersTest {
         val folders = none.mark("Calc")
 
         assertEquals("Calc", folders.courseFolderOfDocument("Calc/w1.pdf"))
+        assertEquals("Calc", folders.courseFolderOfDocument("Calc/week1/w1.pdf"))
+        assertFalse(folders.isCourse("Calc/week1"))
+    }
+
+    @Test
+    fun `a two-level folder inside a marked one can still be marked by hand, and unmarked again`() {
+        val calc = none.mark("Calc")
+        val both = calc.mark("Calc/week1")
+
+        assertEquals("Calc/week1", both.courseFolderOfDocument("Calc/week1/w1.pdf"))
+        assertEquals("Calc", both.unmark("Calc/week1").courseFolderOfDocument("Calc/week1/w1.pdf"))
+        assertTrue(calc.unmark("Calc").isCourse("Calc/week1"))
+    }
+
+    @Test
+    fun `a course marked by hand while courses were three levels in stays one, and can be unmarked`() {
+        val before = CourseFolders(marked = setOf("y1s1/circuit"))
+
+        assertEquals("y1s1/circuit", before.courseFolderOfDocument("y1s1/circuit/tutorial/t1.pdf"))
+        assertFalse(before.unmark("y1s1/circuit").isCourse("y1s1/circuit"))
+        assertTrue(before.unmark("y1s1/circuit").mark("y1s1/circuit").isCourse("y1s1/circuit"))
+    }
+
+    @Test
+    fun `marking a folder unmarked while courses were three levels in never lists it twice`() {
+        val before = CourseFolders(unmarked = setOf("y1s1/circuit/lab"))
+
+        assertEquals(CourseFolders(marked = setOf("y1s1/circuit/lab")), before.mark("y1s1/circuit/lab"))
     }
 
     @Test

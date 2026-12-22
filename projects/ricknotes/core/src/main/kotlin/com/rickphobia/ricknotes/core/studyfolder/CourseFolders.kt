@@ -2,14 +2,17 @@ package com.rickphobia.ricknotes.core.studyfolder
 
 /**
  * Which folders are Course folders. A folder two levels inside the Study folder
- * (`y1s1/circuit`) is one unless it is in [unmarked]; any folder in [marked] is one too.
+ * (`y1s1/circuit`) is one unless it is in [unmarked] or the folder holding it is in [marked]: a
+ * course marked by hand (`Calc`) keeps its subfolders (`Calc/week1`). Any folder in [marked] is one too.
  * Folders are named by tree path. Changing a mark only changes these lists, never any files.
  */
 data class CourseFolders(
     val marked: Set<String> = emptySet(),
     val unmarked: Set<String> = emptySet(),
 ) {
-    fun isCourse(folder: String): Boolean = folder in marked || (depthOf(folder) == COURSE_DEPTH && folder !in unmarked)
+    fun isCourse(folder: String): Boolean = folder in marked || (isDefault(folder) && folder !in unmarked)
+
+    private fun isDefault(folder: String) = depthOf(folder) == COURSE_DEPTH && parentOf(folder) !in marked
 
     /** The nearest Course folder at or above [folder], or null when it is in no course. */
     fun courseFolderOf(folder: String): String? =
@@ -19,16 +22,16 @@ data class CourseFolders(
     fun courseFolderOfDocument(path: String): String? = parentOf(path)?.let(::courseFolderOf)
 
     /** These folders with [folder] made a Course folder. Only lists a folder the default leaves out. */
-    fun mark(folder: String): CourseFolders =
-        if (depthOf(folder) == COURSE_DEPTH) copy(unmarked = unmarked - folder) else copy(marked = marked + folder)
+    fun mark(folder: String): CourseFolders {
+        val allowed = copy(unmarked = unmarked - folder)
+        return if (allowed.isCourse(folder)) allowed else allowed.copy(marked = marked + folder)
+    }
 
-    /** These folders with [folder] no longer a Course folder. */
-    fun unmark(folder: String): CourseFolders =
-        if (depthOf(folder) == COURSE_DEPTH) {
-            copy(marked = marked - folder, unmarked = unmarked + folder)
-        } else {
-            copy(marked = marked - folder)
-        }
+    /** These folders with [folder] no longer a Course folder. Only lists a folder the default makes one. */
+    fun unmark(folder: String): CourseFolders {
+        val plain = copy(marked = marked - folder)
+        return if (plain.isCourse(folder)) plain.copy(unmarked = unmarked + folder) else plain
+    }
 
     /** These folders with every mark on or inside the folder [from] carried to [to]. */
     fun renamed(
