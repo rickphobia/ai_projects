@@ -4,10 +4,11 @@ enum class PointerKind { PEN, FINGER }
 
 /**
  * [HOVER] is the pen in range above the screen without touching it, and [HOVER_EXIT] the pen
- * leaving that range (or touching down). [CANCEL] is a touch Android decided was unintended, such
- * as a palm, or a gesture it took away.
+ * leaving that range (or touching down). [CANCEL] is one touch Android decided was unintended, such
+ * as a palm, while the others go on. [CANCEL_ALL] is Android taking the whole gesture away: every
+ * touch that was down has ended, and the event's pointer, kind and position mean nothing.
  */
-enum class TouchPhase { DOWN, MOVE, UP, CANCEL, HOVER, HOVER_EXIT }
+enum class TouchPhase { DOWN, MOVE, UP, CANCEL, CANCEL_ALL, HOVER, HOVER_EXIT }
 
 /**
  * One pointer's change, as plain values the app makes from Android's touch events. [x] and [y] are

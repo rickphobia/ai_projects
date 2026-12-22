@@ -42,6 +42,9 @@ private fun MotionEvent.rawPointer(index: Int) =
  * A down or up changes only the pointer at [actionIndex]; a move or hover reports every pointer. A
  * pointer going up with [cancelled] set is one Android decided was unintended, such as a palm (this
  * is how a palm the screen reports reaches apps), so it is cancelled rather than finished.
+ *
+ * A cancel is one event for the whole gesture. Its pointers can't be matched to the ones that were
+ * down: Compose sends views a made-up cancel with a single pointer 0 of unknown tool type.
  */
 internal fun touchEventsOf(
     actionMasked: Int,
@@ -78,7 +81,7 @@ internal fun touchEventsOf(
         }
 
         MotionEvent.ACTION_CANCEL -> {
-            pointers.map { event(it, TouchPhase.CANCEL) }
+            listOf(event(pointers.first(), TouchPhase.CANCEL_ALL))
         }
 
         MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
