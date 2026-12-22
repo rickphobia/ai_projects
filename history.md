@@ -61,6 +61,8 @@ These entries describe the file before the split above; the sections they name n
 
 ### Working on a project
 
+- **2026-12-22: a pre-push hook runs the fast checks.** Was no local hook. Why: on 20 Dec PR #393 failed `ci-gate` on Markdown lines over 400 characters, which the lint ratchet finds in a second (plan task AI-60). It checks the pushed commit, not the working folder, and only changed scripts, because shellcheck on all of them takes about 17 seconds.
+
 - **2026-12-13: each project's settings file is a link, and the guard hook runs in project sessions.** Was "each project keeps a copy of the root one. The root one also runs `.claude/hooks/guard.sh`, which only a session started at the root gets." Why: the copies lacked the root's hook block, so a session started in a project folder had no guard; a plain link didn't fix it, because the hook path was taken from the session's folder. Each project now links both `.claude/settings.json` and `.claude/hooks` to the root ones, and `guard.sh` finds the repo root physically from its own location (plan task AI-15).
 
 - **2026-11-01: sessions start at the repo root.** Was "Start Claude Code **inside the project folder**" (`cd ai_projects/projects/my-project && claude`), saying it loads the project's own `CLAUDE.md` and `.mcp.json`. Why: the owner starts local sessions at the root, as `CLAUDE.md`, `docs/workflow.md` step 1 and `scripts/next-tickets.sh` already did; no project has its own `CLAUDE.md` or `.mcp.json` (checked 1 Nov 2026).

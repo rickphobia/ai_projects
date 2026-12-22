@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Refuses a push that would fail one of CI's fast checks: scripts/lint-ratchet.py on every pushed
+# branch, and shellcheck on the changed scripts that CI checks. Slow checks stay in CI.
+#
+# Turn it on once per clone: git config core.hooksPath .githooks
+# Skip it for one push: git push --no-verify
+#
+# It checks the pushed commit in a temporary folder, not the working folder, so an uncommitted
+# fix can't hide a fault and an unfinished edit can't block a clean commit.
+# Git calls it with the remote's name and URL, and one line per pushed ref on stdin.
+set -euo pipefail
+
+# The version and the scripts of every shellcheck step in .github/workflows/ci.yml, which
+# pre-push.test.sh compares them with.
+shellcheck_spec='shellcheck-py==0.9.0.6'
+ci_scripts='.githooks/* .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh'
+ci_scripts+=' projects/ricknotes/scripts/*.sh projects/ricknotes/scripts/tests/*.sh'
+
+objects="$(git rev-parse --path-format=absolute --git-path objects)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# snapshot <commit> <folder>: the commit's files in a repo of their own that borrows this one's
+# objects. Git tells a hook which repo it is in through variables, which would override -C.
+snapshot() (
+  # shellcheck disable=SC2046 # one variable name per word
+  unset $(git rev-parse --local-env-vars)
+  git init -q "$2"
+  echo "$objects" >"$2/.git/objects/info/alternates"
+  git -C "$2" read-tree -m -u "$1"
+)
+
+# changed_scripts <commit>: NUL-separated scripts CI shellchecks, changed in commits no remote has.
+changed_scripts() {
+  local globs
+  read -ra globs <<<"$ci_scripts"
+  git log -z -c --name-only --format= "$1" --not --remotes -- "${globs[@]/#/:(glob)}" | sort -zu
+}
+
+# run_shellcheck <folder> <script>...: one process per script, four at a time, because one process
+# for all of them is too slow. -x follows a sourced file, which CI gets by listing every script.
+run_shellcheck() {
+  if ! command -v uvx >/dev/null; then
+    echo "pre-push: warning: uvx is not installed, so shellcheck was skipped; CI will run it" >&2
+    return
+  fi
+  cd "$1"
+  shift
+  printf '%s\0' "$@" | xargs -0 -n 1 -P 4 uvx --from "$shellcheck_spec" shellcheck -x
+}
+
+# check <commit>: runs both checks on it. Called in a condition, where set -e is off, so each
+# step checks its own result.
+check() {
+  local tree="$work/$1" failed=0 file files=()
+  snapshot "$1" "$tree" || return 1
+  # A branch from before the ratchet has none to run. CI=true makes a baseline that could be
+  # tighter fail, as it does in CI, instead of being rewritten in the temporary folder.
+  if [[ -f $tree/scripts/lint-ratchet.py ]]; then
+    (cd "$tree" && CI=true python3 scripts/lint-ratchet.py) || failed=1
+  fi
+  changed_scripts "$1" >"$work/changed" || return 1
+  while IFS= read -r -d '' file; do
+    if [[ -f $tree/$file ]]; then files+=("$file"); fi
+  done <"$work/changed"
+  if ((${#files[@]} > 0)); then
+    (run_shellcheck "$tree" "${files[@]}") || failed=1
+  fi
+  return "$failed"
+}
+
+declare -A results=() # two branches can be pushed at one commit
+refused=0
+while read -r _ commit remote_ref _; do
+  # CI runs on branches only. An all-zero commit deletes the branch.
+  if [[ $remote_ref != refs/heads/* || $commit =~ ^0+$ ]]; then continue; fi
+  if [[ -z ${results[$commit]:-} ]]; then
+    if check "$commit" >&2; then results[$commit]=ok; else results[$commit]=bad; fi
+  fi
+  if [[ ${results[$commit]} == bad ]]; then
+    echo "pre-push: refused ${remote_ref#refs/heads/} at ${commit:0:7}: fix the above, which CI would fail on too" >&2
+    refused=1
+  fi
+done
+exit "$refused"
