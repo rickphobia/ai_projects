@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -17,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,14 +43,14 @@ internal fun PageBackground.label(): Int =
 /**
  * The page menu and the page indicator, for the page on screen, [current]. A new Inserted page is
  * scrolled to once it is laid out; a read-only Document has no page menu. On a Chapter's last
- * page, Add page adds one with the Notebook's background.
+ * page, or with all of it in view below 1x, Add page adds one with the Notebook's background.
  */
 @Composable
 internal fun PageControls(
     document: OpenDocument,
     pages: List<DocumentPage>,
     current: Int,
-    listState: LazyListState,
+    position: ChapterPosition,
     modifier: Modifier,
 ) {
     val ink = document.ink
@@ -58,25 +58,28 @@ internal fun PageControls(
     LaunchedEffect(scrollTo, pages) {
         val index = pages.indexOfFirst { it.id == scrollTo }
         if (index >= 0) {
-            listState.scrollToItem(index)
+            position.goTo(index, pages[index].id)
             scrollTo = null
         }
     }
+    val lastShows by remember(position, pages.lastIndex) {
+        derivedStateOf {
+            val info = position.list.layoutInfo
+            showsWhole(visiblePages(info), info.viewportSize.height, pages.lastIndex)
+        }
+    }
+    val atLastPage = lastShows || current == pages.lastIndex
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (ink.notebook != null && !ink.readOnly && current == pages.lastIndex) {
-            AddPageButton(onClick = { scrollTo = ink.addNotebookPage(pages.first().id).id })
+        if (ink.notebook != null && !ink.readOnly && atLastPage) {
+            AddPageButton(onClick = { scrollTo = ink.addNotebookPage(pages.map { it.id })?.id })
         }
         pages.getOrNull(current)?.takeIf { !ink.readOnly }?.let { page ->
             PageMenu(page, current + 1, ink, ink.notebook != null && pages.size == 1, onInserted = { scrollTo = it })
         }
         PageNavigator(
             pageIndex = current,
-            pageCount = pages.size,
-            documentCount = if (ink.chapters.size > 1) ink.pages.size else pages.size,
-            onJump = { index ->
-                val page = if (ink.chapters.size > 1) ink.pages[index].id else pages[index].id
-                document.chapters.jumpTo(page)
-            },
+            pages = pages,
+            onJump = document.chapters::jumpTo,
         )
     }
 }
@@ -109,7 +112,7 @@ private fun PageMenu(
                     text = { Text(stringResource(background.label())) },
                     onClick = {
                         open = false
-                        onInserted(ink.insertPageAfter(page.id, background).id)
+                        ink.insertPageAfter(page.id, background)?.let { onInserted(it.id) }
                     },
                 )
             }

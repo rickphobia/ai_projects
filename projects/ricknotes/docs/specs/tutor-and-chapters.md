@@ -45,7 +45,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 15. As a student, I want Add page and Insert page after to add the page inside the Chapter I'm in, so that a chapter grows where it belongs.
 16. As a student, I want to long-press a Chapter's name to rename it ("Ch 3 Thevenin"), so that I find chapters by topic.
 17. As a student, I want Export with ink to give one PDF with every Chapter's pages in order (c1 p1, c1 p2, c2 p1 …), so that the export reads as one continuous Notebook.
-18. As a student, I want a page jump, a Red ink row, or an Entry's "Open in Document" to open the Chapter holding that page, so that every link still lands on the right page.
+18. As a student, I want a Red ink row or an Entry's "Open in Document" to open the Chapter holding that page, and a page jump to count within the Chapter shown, so that every link still lands on the right page.
 19. As a student, I want removing a Chapter's only page refused with a message, so that a Chapter never ends up empty.
 20. As a student, I want a Notebook without Chapters to look and work exactly as today, so that existing Notebooks and lecture PDFs are unchanged.
 21. As a student, I want adding, renaming and page changes in Chapters to be undo steps, so that a slip is easy to take back.
@@ -75,12 +75,13 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 
 - **Only Notebooks have Chapters.** A lecture PDF is already one chapter.
 - **A Chapter is a named run of the page list.** The Notebook's Ink file gains an optional `chapters` list, each item `{"name": "...", "firstPage": <page ID>}`, in page order. A Chapter runs from its first page up to the next Chapter's first page. The first Chapter always starts at the Notebook's first page. Without the field, the Notebook is one Chapter, and no ‹ › shows.
+- **Bad boundaries never cost ink.** With an unknown page, a wrong order or a first Chapter that isn't at the first page, the Notebook opens as one Chapter with a warning and stays editable.
 - **The page list itself doesn't change.** Export with ink, the Red ink list, Revision log Entries, Send to and `ink_view.py` keep reading one ordered list, so the export comes out continuous with no export change. Older app builds ignore the field.
 - **+ Chapter** inserts an Inserted page after the Notebook's last page, with the Notebook's background, and adds a Chapter starting there named "Chapter N" (the lowest N not taken).
 - **Add page and Insert page after** insert inside the current Chapter: Add page goes after the Chapter's last page, not the Notebook's.
 - **Removing a Chapter's first page** makes the next page its first. Removing its only page is refused. A Notebook's own first PDF page can't be removed, as today.
 - Chapter changes are Document session operations and undo steps, like insert and remove page.
-- **The viewer shows one Chapter:** the page list filtered to it. The page indicator counts within the Chapter ("3 / 5"). Each Chapter's scroll position is kept while the Tab is open, and the open Chapter is saved with the Layout. Opening a page by ID (page jump, Red ink row, Entry) switches to its Chapter first.
+- **The viewer shows one Chapter:** the page list filtered to it. The page indicator counts within the Chapter ("3 / 5"). Each Chapter's scroll position is kept while the Tab is open, and the open Chapter is saved with the Layout. A page jump counts the same way. Opening a page by ID (Red ink row, Entry) switches to its Chapter first.
 
 ### + Notebook
 

@@ -14,11 +14,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -72,10 +74,11 @@ internal class PaneContext(
     val navigation: PaneNavigation,
 )
 
-/** What every Pane shares: the drags between Panes, and the toolbar button that opens or closes the tree drawer. */
+/** What every Pane shares: the drags between Panes, the toolbar's tree drawer button, and the Tabs' zoom locks. */
 internal class PaneControls(
     val dragging: TabDragging,
     val toggleTree: () -> Unit,
+    val zoomLocks: ZoomLocks,
 )
 
 /** A shared image, and the path of the Tab it goes onto. */
@@ -108,12 +111,14 @@ internal fun PaneScreen(
     val sharedTo = remember { layout.layout.focused to layout.layout.selectedTab?.path }
     val dragging = remember(context) { TabDragging(context) }
     var treeOpen by remember { mutableStateOf(false) }
-    val toggleTree = { treeOpen = !treeOpen }
+    val zoomLocks = rememberSaveable(saver = ZoomLocks.Saver) { ZoomLocks() }
+    SideEffect { zoomLocks.keepOpenTabs(layout.layout) }
+    val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, zoomLocks)
     val pane: @Composable (Int, Modifier) -> Unit = { index, modifier ->
         // Keyed by place: when the first Pane closes, the second's Tabs move into the first's place.
         key(index) {
             val shared = sharedImage?.takeIf { sharedTo.first == index }?.let { SharedTo(it, sharedTo.second) }
-            OnePane(context, index, shared, PaneControls(dragging, toggleTree), modifier)
+            OnePane(context, index, shared, controls, modifier)
         }
     }
     // Follows the finger while the divider is dragged; the Layout is changed (and saved) when it lets go.
@@ -200,13 +205,6 @@ private fun OnePane(
     val pane = layout.layout.panes.getOrNull(index) ?: return
     val marked = layout.layout.panes.size > 1 && layout.layout.focused == index
     DisposableEffect(index) { onDispose { dragging.paneBounds.remove(index) } }
-    val navigation =
-        DocumentNavigation(
-            openPdf = { pdf -> layout.change { open(pdf.treePath, startPosition(context.positions, pdf), index) } },
-            onBack = context.navigation.back,
-            split = { layout.change { focus(index).split() } },
-            toggleTree = controls.toggleTree,
-        )
     val markColour = MaterialTheme.colorScheme.primary
     val mark =
         when {
@@ -231,7 +229,7 @@ private fun OnePane(
                 dropped = { tab, at -> dragging.dropped(index, tab, at) },
             ),
         )
-        PaneTabs(context, index, shared, navigation, Modifier.fillMaxWidth().weight(1f))
+        PaneTabs(context, index, shared, controls, Modifier.fillMaxWidth().weight(1f))
     }
 }
 
@@ -244,12 +242,19 @@ private fun PaneTabs(
     context: PaneContext,
     index: Int,
     shared: SharedTo?,
-    navigation: DocumentNavigation,
+    controls: PaneControls,
     modifier: Modifier,
 ) {
     val layout = context.layout
     val pane = layout.layout.panes.getOrNull(index) ?: return
     val selected = pane.selectedTab.path
+    val navigation =
+        DocumentNavigation(
+            openPdf = { pdf -> layout.change { open(pdf.treePath, startPosition(context.positions, pdf), index) } },
+            onBack = context.navigation.back,
+            split = { layout.change { focus(index).split() } },
+            toggleTree = controls.toggleTree,
+        )
     // Not Compose state: it only grows while the selected Tab is drawn, so nothing reads it stale.
     val selectedOnce = remember { mutableSetOf<String>() }
     selectedOnce.add(selected)
@@ -262,7 +267,9 @@ private fun PaneTabs(
                     val document =
                         remember {
                             val pdf = pdfAt(context.studyFolder, tab.path)
-                            DocumentTab(pdf, TabPositions(layout, index, tab.path, context.positions), index) {
+                            val positions = TabPositions(layout, index, tab.path, context.positions)
+                            val zoomLocked = controls.zoomLocks.of(index, tab.path)
+                            DocumentTab(pdf, positions, index, context.shortcuts.scratchSends, zoomLocked) {
                                 // Read as Send to opens, so it follows the Layout as it is then.
                                 layout.layout.otherPaneDocument(index)?.let { File(context.studyFolder, it.path) }
                             }
@@ -288,19 +295,3 @@ private fun Modifier.focusOnTouch(focus: () -> Unit) =
             focus()
         }
     }
-
-/** Ctrl+W closes the Focused Pane's selected Tab, and Ctrl+\ splits it, while this screen shows. */
-@Composable
-private fun PaneShortcuts(context: PaneContext) {
-    DisposableEffect(context.shortcuts) {
-        val layout = context.layout
-        context.shortcuts.closeTab = {
-            layout.change { panes.getOrNull(focused)?.let { close(focused, it.selected) } ?: this }
-        }
-        context.shortcuts.split = { layout.change { split() } }
-        onDispose {
-            context.shortcuts.closeTab = null
-            context.shortcuts.split = null
-        }
-    }
-}

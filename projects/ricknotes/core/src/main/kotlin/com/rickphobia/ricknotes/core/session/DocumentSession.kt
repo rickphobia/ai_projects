@@ -16,20 +16,6 @@ import java.io.IOException
 import java.nio.file.Path
 import java.util.UUID
 
-/** Something the student should be told about when a Document opens. */
-sealed interface SessionWarning {
-    /** The PDF has [nowPages] pages but had [recordedPages] when its ink was last saved: ink may not line up. */
-    data class PdfPageCountChanged(
-        val recordedPages: Int,
-        val nowPages: Int,
-    ) : SessionWarning
-
-    /** The Ink file can't be read, so the Document is open read-only and the file is left alone. */
-    data class InkFileUnreadable(
-        val error: InkFileDamaged,
-    ) : SessionWarning
-}
-
 /**
  * One open Document's ink: the seam the screen talks to (spec, Seam 1). It loads the Ink file
  * beside the PDF, keeps the strokes and Pictures, and saves them through an [AutoSave]: [SAVE_DELAY_MS] after
@@ -49,9 +35,9 @@ class DocumentSession private constructor(
     listener: SaveListener,
     opened: Opened,
     pdfPageCount: Int,
-    val warnings: List<SessionWarning>,
+    private val openWarnings: List<SessionWarning>,
 ) : SavingSession {
-    private val unreadable = warnings.any { it is SessionWarning.InkFileUnreadable }
+    private val unreadable = openWarnings.any { it is SessionWarning.InkFileUnreadable }
     private val pageCount = pdfPageCount
     private val assets = PictureAssets(store.pdf)
     private val conflicts = InkConflicts(store, clock)
@@ -76,6 +62,13 @@ class DocumentSession private constructor(
 
     /** Pending Conflict copy to resolve with [keepMine] or [keepTheOther] before writing, if any. */
     val conflictCopy: String? get() = synchronized(lock) { pendingConflicts.firstOrNull()?.fileName?.toString() }
+
+    /** What to tell the student about the ink now shown; Keep the other can change it. */
+    val warnings: List<SessionWarning>
+        get() {
+            val ignored = synchronized(lock) { content.chaptersIgnored }
+            return openWarnings + listOfNotNull(ignored?.let(SessionWarning::ChaptersIgnored))
+        }
 
     /** Nothing may be drawn while the Ink file is unreadable or a Conflict copy is pending. */
     val readOnly: Boolean get() = unreadable || conflictCopy != null
@@ -180,7 +173,7 @@ class DocumentSession private constructor(
     /** The Notebook runs in page order, including the implicit first Chapter. Empty for a lecture PDF. */
     val chapters: List<Chapter> get() = synchronized(lock) { history.chapters.toList() }
 
-    /** Names the Chapter starting at [firstPage]. Unchanged names do not add an undo step. */
+    /** Names the Chapter starting at [firstPage]; false, with no undo step, if [name] is blank or no change. */
     fun renameChapter(
         firstPage: PageId,
         name: String,
@@ -191,27 +184,27 @@ class DocumentSession private constructor(
 
     private fun notebookPaper() = checkNotNull(notebook) { "${store.pdf.fileName} is not a Notebook" }
 
-    /** Extends the Chapter beginning at [firstPage], even if another Chapter follows it. */
-    fun addNotebookPage(firstPage: PageId): InkPage = insert(notebookPaper()) { history.appendTo(firstPage, it) }
+    /** Extends the Chapter whose pages show as [shown]; null, changing nothing, if none is still here. */
+    fun addNotebookPage(shown: List<PageId>): InkPage? =
+        insert(notebookPaper()) { history.insertPage(it, shown.toSet()) }
 
     /** Appends a Chapter and its first page to the Notebook in one undo step. */
-    fun addChapter(): InkPage = insert(notebookPaper()) { history.addChapter(it) }
+    fun addChapter(): InkPage = checkNotNull(insert(notebookPaper()) { history.addChapter(it) })
 
-    /** Inserts a page after [after] in one undo step. Only the Ink file changes. */
+    /** Inserts a page after [after] in one undo step; null, changing nothing, if [after] isn't here. */
     fun insertPageAfter(
         after: PageId,
         background: PageBackground,
-    ): InkPage = insert(background) { history.insertPage(it, after) }
+    ): InkPage? = insert(background) { history.insertPage(it, setOf(after)) }
 
     // The history records both page and boundary changes under the same lock.
     private fun insert(
         background: PageBackground,
         change: (InkPage) -> Boolean,
-    ): InkPage {
+    ): InkPage? {
         checkWritable()
         val page = InkPage(PageId("$INSERTED_PAGE_PREFIX${UUID.randomUUID()}"), background)
-        edit { change(page) }
-        return page
+        return page.takeIf { edit { change(page) } }
     }
 
     /**

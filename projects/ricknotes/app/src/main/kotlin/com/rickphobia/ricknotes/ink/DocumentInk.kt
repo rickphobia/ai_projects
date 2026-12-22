@@ -3,18 +3,14 @@ package com.rickphobia.ricknotes.ink
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.ink.brush.Brush
-import androidx.ink.brush.InputToolType
-import androidx.ink.brush.StockBrushes
-import androidx.ink.strokes.MutableStrokeInputBatch
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.PictureId
-import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.Tool
+import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 import com.rickphobia.ricknotes.core.session.DocumentSnapshot
 import com.rickphobia.ricknotes.core.session.PageOffset
@@ -24,41 +20,6 @@ import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import androidx.ink.strokes.Stroke as InkStroke
-
-// The smallest detail a stroke's outline keeps, in PDF points. A page is drawn 4 to 20 px per point
-// (1x to 5x), so this is under half a pixel even at 5x.
-private const val EPSILON_PT = 0.02f
-
-/** The brush a Stroke of [tool], [colourArgb] and [widthPt] is drawn with, wet or saved. */
-internal fun inkBrush(
-    tool: Tool,
-    colourArgb: Int,
-    widthPt: Float,
-): Brush {
-    val family =
-        when (tool) {
-            Tool.PEN -> StockBrushes.pressurePen()
-            Tool.HIGHLIGHTER -> StockBrushes.highlighter()
-        }
-    return Brush.createWithColorIntArgb(family, colourArgb, widthPt, EPSILON_PT)
-}
-
-/**
- * A finished Stroke, with the mesh Jetpack Ink built for it so it isn't rebuilt every frame.
- * [onFirstDraw] runs once, after its page has drawn it for the first time.
- */
-internal class DrawnStroke(
-    val stroke: Stroke,
-    val mesh: InkStroke,
-    private var onFirstDraw: (() -> Unit)? = null,
-) {
-    fun drawn() {
-        val firstDraw = onFirstDraw ?: return
-        onFirstDraw = null
-        firstDraw()
-    }
-}
 
 /**
  * The ink of one open Document: its strokes and Pictures for drawing, kept in `core`'s Document
@@ -82,7 +43,7 @@ internal class DocumentInk private constructor(
 
     /** Every page in the order it shows, Inserted pages included. */
     val pages: List<InkPage> get() = pageList.value
-    val chapters get() = chapterList.value
+    val chapters: List<Chapter> get() = chapterList.value
 
     // Counts changes, so Compose reads canUndo and canRedo again after each one.
     private val changes = mutableIntStateOf(0)
@@ -106,7 +67,7 @@ internal class DocumentInk private constructor(
     val hiddenStrokes: Set<StrokeId> get() = changes.intValue.let { session.hiddenStrokes }
 
     val assetsFolder: File get() = session.assetsFolder.toFile()
-    val warnings: List<SessionWarning> get() = session.warnings
+    val warnings: List<SessionWarning> get() = changes.intValue.let { session.warnings }
     val saveStatus: SaveStatus get() = held.status.current.value
     val canUndo: Boolean get() = changes.intValue.let { session.canUndo }
     val canRedo: Boolean get() = changes.intValue.let { session.canRedo }
@@ -123,7 +84,10 @@ internal class DocumentInk private constructor(
         changed()
     }
 
-    /** Permanently hides red strokes and recounts Red marks in every Tab. */
+    /**
+     * Hides these red strokes as not a mistake, for good; not an undo step. Every Tab of the
+     * Document counts its Red marks again.
+     */
     fun hideNotMistakes(ids: Set<StrokeId>) {
         session.hideNotMistakes(ids)
         AppLog.i("Not a mistake: ${ids.size} strokes hidden")
@@ -156,7 +120,8 @@ internal class DocumentInk private constructor(
         if (session.deletePicture(id)) followSession() else AppLog.w("delete of Picture ${id.value}, which isn't here")
     }
 
-    /** Copies [image] off the main thread and places it in one undo step.
+    /**
+     * Copies [image] off the main thread and places it, as one undo step.
      * @throws com.rickphobia.ricknotes.core.session.PictureNotPlaced if the image can't be copied.
      */
     suspend fun place(
@@ -170,15 +135,28 @@ internal class DocumentInk private constructor(
         return picture
     }
 
-    /** Adds an Inserted page with [background] after page [after], as one undo step. */
+    /** Adds an Inserted page with [background] after page [after], as one undo step; null if [after] is gone. */
     fun insertPageAfter(
         after: PageId,
         background: PageBackground,
-    ): InkPage =
-        session.insertPageAfter(after, background).also {
-            AppLog.i("inserted a ${background.name.lowercase()} page after ${after.value} in ${pdf.name}")
+    ): InkPage? = inserted(session.insertPageAfter(after, background), after)
+
+    /** Adds a page at the end of the Chapter whose pages show as [shown]; null if they are all gone. */
+    fun addNotebookPage(shown: List<PageId>): InkPage? = inserted(session.addNotebookPage(shown), shown.last())
+
+    // A page another Tab removed can still be on screen for a moment, so its button may be tapped.
+    private fun inserted(
+        page: InkPage?,
+        after: PageId,
+    ): InkPage? {
+        if (page == null) {
+            AppLog.w("no page added to ${pdf.name}: ${after.value} is gone")
+        } else {
+            AppLog.i("added page ${page.id.value} after ${after.value} in ${pdf.name}")
             followSession()
         }
+        return page
+    }
 
     fun addChapter() {
         session.addChapter()
@@ -192,8 +170,6 @@ internal class DocumentInk private constructor(
     ) {
         if (session.renameChapter(firstPage, name)) followSession()
     }
-
-    fun addNotebookPage(firstPage: PageId): InkPage = session.addNotebookPage(firstPage).also { followSession() }
 
     /** True if page [id] has strokes or Pictures, so removing it asks first. */
     fun hasInk(id: PageId): Boolean = session.hasInk(id)
@@ -243,6 +219,7 @@ internal class DocumentInk private constructor(
         val copy = session.conflictCopy ?: return
         withContext(Dispatchers.IO) { resolve() }
         AppLog.i("${pdf.name}: Conflict copy $copy: $outcome")
+        session.warnings.forEach { AppLog.w("${pdf.name}: $it") }
         followSession()
     }
 
@@ -319,35 +296,5 @@ internal class DocumentInk private constructor(
             val drawn = strokes.mapNotNull { stroke -> stroke.toMesh()?.let { DrawnStroke(stroke, it) } }
             return DocumentInk(pdf, held, drawn)
         }
-    }
-}
-
-/**
- * Rebuilds the mesh of a saved Stroke from its points, as Jetpack Ink drew it when it was wet, or
- * null if Ink rejects them: one stroke that can't be drawn must not keep the Document from opening.
- * It stays in the Ink file either way. Ink's native code reports a rejected input as an
- * IllegalArgumentException, IllegalStateException or plain RuntimeException depending on the check,
- * so all of them are caught.
- */
-@Suppress("TooGenericExceptionCaught")
-internal fun Stroke.toMesh(): InkStroke? =
-    try {
-        val inputs = MutableStrokeInputBatch()
-        addTo(inputs)
-        InkStroke(inkBrush(tool, colourArgb, widthPt), inputs)
-    } catch (e: RuntimeException) {
-        AppLog.e("can't draw saved stroke ${id.value} on page ${pageId.value}; it is kept but not shown", e)
-        null
-    }
-
-private fun Stroke.addTo(inputs: MutableStrokeInputBatch) {
-    for (point in inkInputPoints(points)) {
-        inputs.add(
-            type = InputToolType.STYLUS,
-            x = point.x,
-            y = point.y,
-            elapsedTimeMillis = point.elapsedMs,
-            pressure = point.pressure,
-        )
     }
 }

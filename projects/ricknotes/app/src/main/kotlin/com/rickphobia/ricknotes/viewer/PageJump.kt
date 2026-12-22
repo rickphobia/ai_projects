@@ -20,27 +20,29 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.logging.AppLog
 
-/** "12 / 100" over the pages. Tapping it asks for a page and [onJump] goes there. */
+/**
+ * "12 / 100" over [pages], those of the Chapter shown. Tapping it asks for one of them by the same
+ * count, and [onJump] goes there.
+ */
 @Composable
 internal fun PageNavigator(
     pageIndex: Int,
-    pageCount: Int,
-    documentCount: Int,
-    onJump: (pageIndex: Int) -> Unit,
+    pages: List<DocumentPage>,
+    onJump: (PageId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var asking by remember { mutableStateOf(false) }
-    PageIndicator(pageIndex, pageCount, onClick = { asking = true }, modifier = modifier)
+    PageIndicator(pageIndex, pages.size, onClick = { asking = true }, modifier = modifier)
     if (asking) {
         JumpToPageDialog(
-            pageCount = documentCount,
-            notebook = documentCount != pageCount,
-            onJump = { index ->
+            pages = pages,
+            onJump = { page ->
                 asking = false
-                AppLog.i("jumping to page ${index + 1} of $documentCount")
-                onJump(index)
+                AppLog.i("jumping to page ${pages.indexOfFirst { it.id == page } + 1} of ${pages.size}")
+                onJump(page)
             },
             onDismiss = { asking = false },
         )
@@ -69,16 +71,15 @@ private fun PageIndicator(
     }
 }
 
-/** Asks for a page number; [onJump] gets the page's index, and only a page that exists can be chosen. */
+/** Asks for a page number; [onJump] gets the page's ID, and only one of [pages] can be chosen. */
 @Composable
 private fun JumpToPageDialog(
-    notebook: Boolean,
-    pageCount: Int,
-    onJump: (pageIndex: Int) -> Unit,
+    pages: List<DocumentPage>,
+    onJump: (PageId) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var typed by remember { mutableStateOf("") }
-    val target = pageIndexFromNumber(typed, pageCount)
+    val target = pageFromNumber(typed, pages)
     val jump = { target?.let(onJump) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -87,10 +88,7 @@ private fun JumpToPageDialog(
             OutlinedTextField(
                 value = typed,
                 onValueChange = { typed = it },
-                label = {
-                    val label = if (notebook) R.string.notebook_page_range else R.string.page_number_range
-                    Text(stringResource(label, pageCount))
-                },
+                label = { Text(stringResource(R.string.page_number_range, pages.size)) },
                 singleLine = true,
                 isError = typed.isNotBlank() && target == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),

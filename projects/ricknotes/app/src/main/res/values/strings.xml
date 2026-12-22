@@ -28,6 +28,10 @@
   <string name="create">Create</string>
   <string name="new_notebook">New Notebook</string>
   <string name="add_notebook">+ Notebook</string>
+  <string name="add_pdf">Add PDF</string>
+  <string name="adding_pdf">Adding PDF…</string>
+  <string name="add_pdf_to">Add PDF to</string>
+  <string name="add_pdf_here">Add here</string>
   <string name="new_notebook_in">New Notebook in %1$s</string>
   <string name="notebook_made">Notebook made: name it</string>
   <string name="open">Open</string>
@@ -51,11 +55,11 @@
   <string name="ink_conflict_copy">The sync app made a Conflict copy of this Document\'s ink (%1$s): it changed here and on another device before they synced. Choose which to keep before writing. The other goes into Versions, so nothing is lost.</string>
   <string name="keep_mine">Keep mine</string>
   <string name="keep_the_other">Keep the other</string>
+  <string name="chapters_ignored">This Notebook\'s Chapters can\'t be read, so it is open as one Chapter. All your pages and ink are here.</string>
   <string name="pdf_page_count_changed">This PDF\'s page count changed since you last wrote on it (was %1$d, now %2$d), so your ink may not line up with its pages.</string>
   <string name="page_number">Page %1$d</string>
   <string name="page_indicator">%1$d / %2$d</string>
   <string name="go_to_page">Go to page</string>
-  <string name="notebook_page_range">Notebook page (1–%1$d)</string>
   <string name="page_number_range">Page number (1–%1$d)</string>
   <string name="go">Go</string>
   <string name="cancel">Cancel</string>
@@ -94,6 +98,8 @@
   <string name="highlighter">Highlighter</string>
   <string name="eraser">Eraser</string>
   <string name="lasso">Lasso</string>
+  <string name="lock_zoom">Lock zoom</string>
+  <string name="unlock_zoom">Unlock zoom</string>
   <string name="delete_selection">Delete</string>
   <string name="add_mistake">Add mistake</string>
   <string name="add_key_point">Add key point</string>
@@ -181,7 +187,7 @@
   <string name="picture_drop_not_saved">Couldn\'t save the image beside the Document, so it wasn\'t added.</string>
   <string name="picture_drop_read_only">This Document is read-only, so nothing can be added to it.</string>
   <string name="picture_drop_no_page">Drop it onto a page.</string>
-  <string name="pdf_drop_not_pdf">Only PDFs can be dropped onto a folder.</string>
+  <string name="pdf_drop_not_pdf">Only PDFs can be added to a folder.</string>
   <string name="pdf_drop_unreadable">Couldn\'t read that PDF, so nothing was added.</string>
   <string name="share_not_supported">RickNotes can only take PNG, JPEG and WebP images and PDFs.</string>
   <string name="share_no_study_folder">Pick a Study folder first, then share it again.</string>

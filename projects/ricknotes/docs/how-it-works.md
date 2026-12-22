@@ -11,11 +11,15 @@ Two Gradle modules:
 
 A Document is drawn by `viewer/PdfPages`, the `PdfRenderer` adapter. `PdfRenderer` isn't safe to share between threads, so each open Document gets its own render thread and every renderer call runs there. The PDF is opened with `MODE_READ_ONLY` and nothing writes to it. Drawn pages are kept in an `LruCache` limited to a quarter of the app's heap limit; a page that scrolls away before its turn on the render thread is never drawn. `viewer/PageList` lays the pages out in a `LazyColumn`, each box sized to its page's shape before the page arrives, so the list never jumps.
 
-Zoom (`viewer/ZoomView`, 1x is the page filling the screen's width, up to 5x) makes the list wider than the screen and slides it sideways; one finger scrolls up and down (and sideways when zoomed), two fingers pinch about the point between them and pan. Whole pages are only ever drawn at the screen's width, because a whole page at 5x would be hundreds of MB; while zooming they are stretched.
+Zoom (`viewer/ZoomView`, 1x is the page filling the screen's width, from 0.5x to 5x) makes the list wider than the screen and slides it sideways, or below 1x narrower than the screen and centred; one finger scrolls up and down (and sideways when zoomed), two fingers pinch about the point between them and pan.
+Whole pages are only ever drawn at the screen's width, because a whole page at 5x would be hundreds of MB; while zooming they are stretched, and below 1x shrunk. The toolbar's zoom lock (one per Tab, not saved) makes a pinch only scroll and pan.
 
 Once the view has been still for 250 ms, each zoomed page on screen gets a second, sharp image of just the part that shows, plus an eighth of the screen to spare (`viewer/PageDetail` decides, `PdfPages.renderPart` draws it with a transform). It is drawn over the stretched page, kept while scrolls stay inside it, and redrawn when they leave it or the zoom changes.
 
-The page filling most of the screen (the earlier one on a tie, so a page jumped or reopened to at the top stays current) is the current page, shown by `viewer/PageJump`'s indicator, and saved with the zoom half a second after either changes and again when the Document closes.
+The page filling most of the screen (the earlier one on a tie) is the current page, except that a page jumped or reopened to stays current until the pages move (`ChapterPosition.wentTo`), since near the end it can't reach the top of the screen.
+It is shown by `viewer/PageJump`'s indicator, and saved with the zoom half a second after either changes and again when the Document closes.
+
+A page jump counts as the indicator does: in a Notebook with Chapters, within the Chapter shown. A saved page past the end opens a Notebook at its first page and any other PDF at its last.
 
 Every touch on the pages goes to the ink layer over them (`ink/InkLayer`), an Android View because low-latency ink needs the raw `MotionEvent`s. It turns each one, and the pen's hover events, into plain events (`ink/RawPointer`, with the contact's width from `getTouchMajor`) for `core`'s `TouchInterpreter`, which says what it means: the pen draws (only a stylus counts as a pen), one finger scrolls (or erases, with Finger erase on, and a second finger landing calls that erase off), two fingers pinch, and two- and three-finger taps undo and redo when switched on.
 
@@ -27,7 +31,7 @@ The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a 
 
 Once finished, Ink hands it back; it becomes a `core` Stroke kept in `ink/DocumentInk`, and each page draws its own strokes scaled to its width (`PageInk`), so they stay put while scrolling and zooming. The wet copy stays in Ink's layer until the page has drawn the stroke once (`ink/WetInkHandoff`, at most 250 ms): removing it at handover, as Ink suggests, left a frame with the stroke nowhere, which flickered on pen up.
 
-Ink is saved by `core`'s Document session (`session/DocumentSession`), which `ink/DocumentInk` gets from `ink/InkSessions` (one session per PDF) (decision [0003](decisions/0003-ink-beside-the-pdf.md)). `Week 1.pdf` gets `Week 1.pdf.ink.json`: readable JSON (`inkfile/InkFileCodec`) with a format version, the PDF's page count, the page list (`pdf-1`, `pdf-2`, ...) and the strokes, whose points are packed as difference-encoded whole numbers in text (`inkfile/PointPacking`, positions to 1/100 PDF point).
+Ink is saved by `core`'s Document session (`session/DocumentSession`), which `ink/DocumentInk` gets from `ink/InkSessions` (one session per PDF) (decision [0003](decisions/0003-ink-beside-the-pdf.md)). `Week 1.pdf` gets `Week 1.pdf.ink.json`: readable JSON (`inkfile/InkFileCodec`) with a format version, the PDF's page count, the page list (`pdf-1`, `pdf-2`, ...) and the strokes, whose points are packed as difference-encoded whole numbers in text (`inkfile/PointPacking`, positions to 1/100 PDF point). A Notebook's `chapters` list is optional, so a bad one (an unknown page, out of order, not starting at the first page) never makes the file damaged: the Notebook opens as one Chapter with a warning, its ink stays editable, and the next save leaves the bad list out. The Version taken on opening still has it.
 
 A save runs 2 seconds after the last stroke, and at once when the app goes to the background or the Document closes, on the app's one save thread (`ink/SaveThread`). It writes the hidden `.Week 1.pdf.ink.json.tmp`, flushes it to disk, and renames it over the Ink file in one step, so a crash mid-save leaves the old file whole; a temporary file left behind is ignored on open and written over by the next save.
 
@@ -111,7 +115,7 @@ The Ink file (format version 2) lists each Picture's page, image name, position 
 
 **Inserted pages** (ticket 36): an Inserted page lives only in the Ink file's page list (format version 3), with an ID of its own (`inserted-<uuid>`) and its background, so inserting renumbers no stroke; the PDF is never changed. A version 1 or 2 Ink file opens unchanged, and an older app refuses a version 3 file rather than saving its Inserted pages back as PDF pages.
 
-`core`'s `ink/Paper` holds the paper geometry (A4, lines 8 mm, grid and dots 5 mm, light grey, 20 mm top margin) shared with Notebooks and Exports; `viewer/PaperDrawing` draws it as shapes, so it is sharp at any zoom. Insert and remove are Document session steps in the same undo history as strokes; removing a page keeps its strokes and Pictures in the step, so undo brings them back. `viewer/DocumentPage` turns the Ink file's pages into the list the viewer shows. A Revision log Entry displays its original page number. "Open in Document" finds its page by ID and falls back to the original number if the page was removed.
+`core`'s `ink/Paper` holds the paper geometry (A4, lines 8 mm, grid and dots 5 mm, light grey, 20 mm top margin) shared with Notebooks and Exports; `viewer/PaperDrawing` draws it as shapes, so it is sharp at any zoom. Insert and remove are Document session steps in the same undo history as strokes; removing a page keeps its strokes and Pictures in the step, so undo brings them back. `viewer/DocumentPage` turns the Ink file's pages into the list the viewer shows. A Revision log Entry displays its original page number. "Open in Document" (`EntryOpener`) finds its page by ID and falls back to the original number if the page was removed or the Ink file can't be read.
 
 **Dropping a PDF in** (ticket 26): a PDF dragged from another app in split screen onto a folder row in the home tree is copied into that folder; dropped onto an open page, it is copied into that Document's folder. Either way the copy then opens in a new Tab.
 
@@ -123,6 +127,10 @@ The Ink file (format version 2) lists each Picture's page, image name, position 
 
 "Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. A share before a Study folder is picked, or of another type, shows a message.
 
+**Add PDF** (ticket 68): the home screen's button opens Android's file picker, then `home/AddPdfDialog` asks for the folder, starting on the newest Recent Document's Course folder, and `PdfCopyIn` copies it in as for a drop.
+`imports/AddPdf` holds the pick. It is kept in the settings until the copy ends, so an app killed under the file picker or the dialog asks again.
+`imports/AddPdfModel` keeps the copy running through a rotation, so it is never made twice. A pick left when the app was closed is dropped, because Android's leave to read it ended.
+
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 
 Opening a Document adds a Tab after the others in the Focused Pane, or selects its Tab where it was if it is already open there. Closing the selected Tab selects the one that took its place (or the one before it when it was last); closing a Pane's last Tab closes the Pane, and closing the last Tab goes home.
@@ -131,7 +139,7 @@ Opening a Document adds a Tab after the others in the Focused Pane, or selects i
 
 `panes/PaneScreen` draws one or two Panes (side by side when wider than tall, stacked otherwise) with a draggable `panes/PaneDivider` (double-tap makes them equal), `panes/TabBar`, and `panes/TabDragging` to drag a Tab to the other Pane. Each selected Tab draws pages; background Tabs keep their session and position without drawing. Opening the same Document in both Panes shares one session through `ink/InkSessions` (`core`'s `session/SharedSessions`), so ink and undo history stay live across both until its last Tab closes.
 
-Going home keeps the saved Layout while closing the open Document sessions (after saving). Ctrl+W (close Tab) and Ctrl+\ (split) reach the screen through `panes/KeyShortcuts`, which `MainActivity` hands every Ctrl key no view took (`onKeyShortcut`), since Compose only passes keys to a focused element and the page list never takes focus. The log records the number of Panes and Tabs when they change, never the paths.
+Going home keeps the saved Layout while closing the open Document sessions (after saving). Ctrl+W (close Tab) and Ctrl+\ (split) reach the screen through `panes/KeyShortcuts`, which `MainActivity` hands every key no view took (`onKeyShortcut` for Ctrl keys, `onKeyDown` for the rest), since Compose only passes keys to a focused element and the page list never takes focus. The number keys go the same way, to the Question showing in the Focused Pane: a text box keeps the digits typed in it, so they never arrive. The log records the number of Panes and Tabs when they change, never the paths.
 
 **Tree drawer** (ticket 32): `panes/TreeDrawer` draws `home/StudyFolderTree` over the Panes, listed by the same `home/Listing` as the home screen and walked again each time it opens and after a + Notebook beside it; it leaves out the Revision log rows and PDF drops onto folders. A Document row long-pressed and dragged reports where the finger is in screen coordinates, and `panes/TabDragging` opens it in the Pane under the finger (`panes/DropSpot`, which ignores a drop on the drawer itself) and focuses that Pane.
 
@@ -208,7 +216,7 @@ core/src/main/kotlin/com/rickphobia/ricknotes/core/
 core/src/test/kotlin/  JUnit tests, mirroring core's packages
 app/src/main/kotlin/com/rickphobia/ricknotes/
   MainActivity.kt      entrypoint: wiring only
-  RickNotesApp.kt      which screen shows (Screen.kt lists them; DocumentRoutes.kt and ShareRoutes.kt lead to them)
+  RickNotesApp.kt      which screen shows (Screen.kt lists them; DocumentRoutes.kt, ShareRoutes.kt and AddPdfRoute.kt lead to them)
   TreeEditRoutes.kt    tree edits and + Notebook, joined to the Tabs, Recent Documents and Course folders
   adapters/settings/   SharedPreferences-backed settings and reading-position storage
   logging/             AppLog and the rolling log file behind "Share log"
@@ -218,7 +226,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   settings/            Settings screen ("Change folder", Favourite pens, finger gestures)
   diagnostics/         hidden pen test screen: raw stylus events, newest first
   ink/                 touch layer over the pages: MotionEvent conversion, Jetpack Ink strokes, drawing finished strokes, Document sessions and the save thread
-  imports/             reading dropped content into the app and checking it is an image or a PDF
+  imports/             reading dropped content into the app and checking it is an image or a PDF; Add PDF's steps
   panes/               Document screen: one or two Panes, tab bar, divider, tab dragging, tree drawer, Ctrl+W and Ctrl+\
   theme/               Material 3 light and dark theme (pages stay white)
   toolbar/             Document toolbar icons: pens, highlighter, eraser, Lasso, undo/redo, back, tree and split buttons

@@ -251,7 +251,7 @@ The second test seam. It takes plain touch events (pointer ID, pen or finger, po
 
 - Pen: draws with the current tool.
 - One finger: scrolls by default. With Finger erase on, it erases whole strokes instead, as one undo step per gesture.
-- Two fingers: always scroll and pinch-zoom.
+- Two fingers: always scroll and pinch-zoom (0.5x to 5x; only scroll while the Tab's zoom lock is on).
 - Finger touches are ignored while the pen hovers and for about 0.5 s after it lifts, and any touch with a contact larger than a fingertip is ignored. Touches Android marks as a palm or cancels are dropped.
 - A two-finger tap undoes and a three-finger tap redoes (a tap is a short touch without movement), each behind its own switch.
 - Thresholds (lockout time, size limit, tap time and distance) are named settings in `core` so they can be tuned on the tablet without hunting through code.
@@ -312,7 +312,8 @@ Starting prompts, to be edited in the Presets file:
   - stable stroke and page IDs
   - the Ink file round-trips exactly, including packed points
 - **Touch interpreter tests** feed invented event sequences. Examples: a palm landing 200 ms after the pen lifts; a large contact; one finger with Finger erase on and off; two-finger scroll; two- and three-finger taps; a pen and a finger at once.
-- **Not unit-tested:** rendering, Jetpack Ink drawing and Compose screens. Each ticket lists a short on-tablet check, run in the Preview app on a copy of the Study folder. Each milestone's "done when" test is the gate.
+- **Not unit-tested:** rendering, Jetpack Ink drawing and Compose screens. Each ticket's builder checks them on the emulator, driving the change the way the owner would use it.
+  A ticket lists an on-tablet check, run in the Preview app on a copy of the Study folder, only for what an emulator can't show: how the pen feels, hover and its side button, palm touches, sync with Drive, and apps only the tablet has. Each milestone's "done when" test is the gate.
 - **Prior art:** none in this repo (the other projects are Godot and web). Ticket 01 sets the conventions: JUnit tests in `core` mirroring its packages, run with one Gradle command named in the README and in CI.
 - Rule 6 from the original spec (test every build on a copy of the Study folder) is enforced by the Preview app, not by discipline.
 

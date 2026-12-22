@@ -55,6 +55,12 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-22: a Question grows when a stroke ends near its bottom, and is saved from its first stroke on.** Was "grows downward as the pen nears its bottom".
   Why: growing under a moving pen left the page taller after a cancelled stroke, and opening the panel saved an empty Question (ticket 61).
 
+## docs/spec.md
+
+### Testing Decisions: the on-tablet check
+
+- **2026-12-22: the emulator check covers what isn't unit-tested.** Before, every ticket listed a short on-tablet check for the owner. He was being asked to repeat what the emulator had already shown, so now a ticket asks him only for what an emulator can't show.
+
 ## docs/decisions/0009-study-folder-mirrors-usm.md
 
 ### Superseded deletions-off wording
@@ -62,6 +68,11 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-14: marked the deletions-off parts and duplicate-on-rename trade-off clearly as superseded.** Was a one-line note "**Deletions are now on:** decision [0010](0010-sync-deletions-on.md) replaces the deletions part of this record." while the title, body and Trade-offs still stated Sync deletions were off and renames left duplicates. Replaced the short note with a top callout and marked the superseded trade-off sentence inline.
 
 ## docs/specs/tutor-and-chapters.md
+
+### Story 18 and "The viewer shows one Chapter"
+
+- **2026-12-22 (ticket 65): a page jump counts within the Chapter shown.** Was a number from the whole Notebook, which then
+  opened the Chapter holding it. Why: the counter beside it says "1 / 2" for the Chapter, so typing 2 went somewhere else.
 
 ### Why each idea was kept, changed or left waiting (grilling, 2026-12-19)
 

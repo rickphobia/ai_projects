@@ -1,7 +1,9 @@
 package com.rickphobia.ricknotes.viewer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VisiblePageTest {
@@ -37,6 +39,32 @@ class VisiblePageTest {
             )
 
         assertEquals(11, currentPage(pages, viewportHeight = 2944))
+    }
+
+    @Test
+    fun `a page jumped to is current though the pages end before it reaches the top`() {
+        val pages = (95..99).map { VisiblePage(it, top = (it - 95) * 500, height = 492) }
+
+        assertEquals(95, currentPage(pages, viewportHeight = 2500))
+        assertEquals(99, currentPage(pages, viewportHeight = 2500, wentTo = 99))
+        assertEquals(95, currentPage(pages, viewportHeight = 2500, wentTo = 12))
+    }
+
+    @Test
+    fun `a small page jumped to is current though a taller one shows below it`() {
+        val pages = listOf(VisiblePage(3, top = 0, height = 450), VisiblePage(4, top = 458, height = 1100))
+
+        assertEquals(3, currentPage(pages, viewportHeight = 2500, wentTo = 3))
+    }
+
+    @Test
+    fun `a page shows whole when none of it is cut off, or when it fills the screen`() {
+        val pages = listOf(VisiblePage(0, 0, 1000), VisiblePage(1, 1008, 1000), VisiblePage(2, 2016, 1000))
+
+        assertTrue(showsWhole(pages, viewportHeight = 2500, index = 1))
+        assertFalse(showsWhole(pages, viewportHeight = 2500, index = 2))
+        assertFalse(showsWhole(pages, viewportHeight = 2500, index = 3))
+        assertTrue(showsWhole(listOf(VisiblePage(0, -200, 3000)), viewportHeight = 2500, index = 0))
     }
 
     @Test

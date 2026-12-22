@@ -35,11 +35,43 @@ class ZoomViewTest {
     }
 
     @Test
-    fun `zoom stops at the page filling the width`() {
-        val step = ZoomView(zoom = 1.5f, panX = 200f).pinch(pinchAt(zoomChange = 0.25f))
+    fun `zoom stops at half the screen's width, with the pages centred`() {
+        val step = ZoomView(zoom = 1.5f, panX = 200f).pinch(pinchAt(zoomChange = 0.1f))
 
-        assertEquals(ZoomLimits.MIN, step.view.zoom)
-        assertEquals(0f, step.view.panX)
+        // 500 px of pages with 250 px of grey on each side.
+        assertEquals(ZoomView(0.5f, panX = -250f), step.view)
+    }
+
+    @Test
+    fun `below the screen's width the pages stay centred wherever the fingers are or move`() {
+        val half = ZoomView(zoom = 0.5f, panX = -250f)
+
+        assertEquals(half, half.panBy(400f, viewportWidth))
+        assertEquals(half, half.pinch(pinchAt(focusX = 900f).copy(moveX = -300f)).view)
+        assertEquals(-125f, half.pinch(pinchAt(focusX = 900f, zoomChange = 1.5f)).view.panX)
+    }
+
+    @Test
+    fun `pinching back past the screen's width leaves no grey at the sides`() {
+        val step = ZoomView(zoom = 0.5f, panX = -250f).pinch(pinchAt(focusX = 0f, zoomChange = 4f))
+
+        assertEquals(ZoomView(2f, panX = 0f), step.view)
+    }
+
+    @Test
+    fun `a restored zoom or a resized screen is centred by fitting it`() {
+        assertEquals(-250f, ZoomView(0.5f, panX = 0f).fitTo(viewportWidth).panX)
+        assertEquals(-125f, ZoomView(0.5f, panX = -250f).fitTo(500f).panX)
+        assertEquals(500f, ZoomView(2f, panX = 900f).fitTo(500f).panX)
+    }
+
+    @Test
+    fun `with the zoom locked a pinch only scrolls and pans`() {
+        val pinch = pinchAt(focusX = 400f, focusY = 300f, zoomChange = 0.5f).copy(moveX = 50f, moveY = 70f)
+
+        val step = ZoomView(zoom = 2f, panX = 300f).pinch(pinch.copy(zoomLocked = true))
+
+        assertEquals(ZoomStep(ZoomView(2f, panX = 250f), scrollY = -70f), step)
     }
 
     @Test
@@ -68,7 +100,8 @@ class ZoomViewTest {
     @Test
     fun `a stored zoom outside the limits is brought back inside them`() {
         assertEquals(ZoomLimits.MAX, ZoomLimits.clamp(40f))
-        assertEquals(ZoomLimits.MIN, ZoomLimits.clamp(Float.NaN))
+        assertEquals(ZoomLimits.MIN, ZoomLimits.clamp(0.1f))
+        assertEquals(ZoomLimits.FILL_WIDTH, ZoomLimits.clamp(Float.NaN))
     }
 
     private fun pinchAt(

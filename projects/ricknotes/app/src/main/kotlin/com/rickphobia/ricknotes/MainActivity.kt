@@ -9,12 +9,14 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesReadingPositions
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
 import com.rickphobia.ricknotes.files.TreeDocumentPaths
+import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
@@ -30,7 +32,9 @@ class MainActivity : ComponentActivity() {
     // A file shared with Share → RickNotes; a share while the app is open arrives in onNewIntent.
     private val share = mutableStateOf<IncomingShare?>(null)
 
-    private val shortcuts = KeyShortcuts()
+    internal val shortcuts = KeyShortcuts()
+
+    private val addPdf: AddPdfModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,7 +47,11 @@ class MainActivity : ComponentActivity() {
             )
 
         // After a rotation the share was already taken.
-        if (savedInstanceState == null) share.value = IncomingShare.from(intent)
+        if (savedInstanceState == null) {
+            share.value = IncomingShare.from(intent)
+            // Android's leave to read a picked PDF ended with the closed app, so its folder isn't asked for.
+            addPdf.adding.forget()
+        }
         enableEdgeToEdge()
         setContent {
             RickNotesApp(
@@ -56,6 +64,7 @@ class MainActivity : ComponentActivity() {
                         pickedFolderPath = ::pickedFolderPath,
                         shareLog = ::shareLog,
                         shortcuts = shortcuts,
+                        addPdf = addPdf.adding,
                     ),
                 share = share.value,
             )
@@ -66,6 +75,11 @@ class MainActivity : ComponentActivity() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean = shortcuts.handle(event) || super.onKeyShortcut(keyCode, event)
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
