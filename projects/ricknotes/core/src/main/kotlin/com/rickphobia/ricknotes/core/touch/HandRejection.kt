@@ -25,7 +25,7 @@ internal class HandRejection(
                 penHovering = false
             }
 
-            TouchPhase.UP, TouchPhase.CANCEL -> {
+            TouchPhase.UP, TouchPhase.CANCEL, TouchPhase.CANCEL_ALL -> {
                 penTouching = false
             }
 
@@ -39,6 +39,12 @@ internal class HandRejection(
 
             TouchPhase.MOVE -> {}
         }
+    }
+
+    /** Every touch has ended. A pen that was touching has just been here; one hovering still is. */
+    fun allCancelled(event: TouchEvent) {
+        if (penTouching) penSeen(event)
+        rejected.clear()
     }
 
     /** The pen is touching, hovering, or was one of those less than the lockout time ago. */

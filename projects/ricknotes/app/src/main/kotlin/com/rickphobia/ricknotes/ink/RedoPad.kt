@@ -121,6 +121,7 @@ private class RedoPadView(
             )
         }
     private val drawing = mutableMapOf<InProgressStrokeId, Long>()
+    private val palmLift = PalmLift()
 
     // The pen's pointer and the stroke it is drawing, while it is down.
     private var pen: Pair<Int, InProgressStrokeId>? = null
@@ -135,6 +136,11 @@ private class RedoPadView(
 
     // A palm resting on the pad first is a pointer too, so the pen is followed by its own pointer ID.
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        follow(palmLift.read(event))
+        return true
+    }
+
+    private fun follow(event: MotionEvent) {
         val pointerId = event.getPointerId(event.actionIndex)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -148,20 +154,27 @@ private class RedoPadView(
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 pen?.takeIf { it.first == pointerId }?.let { (id, stroke) ->
-                    inProgress.finishStroke(event, id, stroke)
-                    pen = null
+                    // Android lifts a touch it decided was unintended with this flag.
+                    if (event.flags and MotionEvent.FLAG_CANCELED != 0) {
+                        cancel(event)
+                    } else {
+                        inProgress.finishStroke(event, id, stroke)
+                        pen = null
+                    }
                 }
             }
 
             MotionEvent.ACTION_CANCEL -> {
-                pen?.let { (_, stroke) ->
-                    drawing.remove(stroke)
-                    inProgress.cancelStroke(stroke, event)
-                    pen = null
-                }
+                cancel(event)
             }
         }
-        return true
+    }
+
+    private fun cancel(event: MotionEvent) {
+        val (_, stroke) = pen ?: return
+        drawing.remove(stroke)
+        inProgress.cancelStroke(stroke, event)
+        pen = null
     }
 
     private fun start(
