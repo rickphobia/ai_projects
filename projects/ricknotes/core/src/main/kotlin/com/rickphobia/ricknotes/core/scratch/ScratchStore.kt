@@ -1,6 +1,8 @@
 package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
+import com.rickphobia.ricknotes.core.session.AutoSave
+import com.rickphobia.ricknotes.core.session.SeenFile
 import com.rickphobia.ricknotes.core.session.VersionStore
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
 import com.rickphobia.ricknotes.core.session.writeSafely
@@ -24,6 +26,7 @@ class ScratchStore(
     private val pdf: Path,
 ) {
     internal val folder = pdf.resolveSibling("${pdf.fileName}$SUFFIX")
+    private val versions = mutableMapOf<Int, QuestionVersions>()
 
     /** Only numbered files are Questions. Ignore temporary files, Versions and sync copies. */
     fun questions(): List<Question> {
@@ -48,14 +51,17 @@ class ScratchStore(
         checkDocument()
         Files.createDirectories(folder)
         val file = folder.resolve("${question.id}.json")
+        val versions = versions.getOrPut(question.id) { QuestionVersions(file) }
         if (!Files.notExists(file, NOFOLLOW_LINKS)) {
             val previous = read(question.id, file)
             if (previous == question) return
             refuseLink(folder.resolve(VersionStore.FOLDER))
-            VersionStore(file).takeUnlessSame(nowMs)
+            versions.takeIfDue(nowMs)
         }
         refuseLink(temporaryFileFor(file))
-        writeSafely(file, question.record().toString().encodeToByteArray())
+        val bytes = question.record().toString().encodeToByteArray()
+        writeSafely(file, bytes)
+        versions.wrote(bytes)
     }
 
     /**
@@ -140,6 +146,30 @@ class ScratchStore(
         private const val SUFFIX = ".scratch"
 
         fun isPadName(name: String): Boolean = name.endsWith(".pdf$SUFFIX", ignoreCase = true)
+    }
+}
+
+/**
+ * Takes Versions of one Question's [file] as an Ink file gets them: at most every
+ * [AutoSave.VERSION_INTERVAL_MS], so saves while the pen keeps writing don't push the older ones
+ * out. A file its store didn't write itself always gets one: the Version is the only copy kept of it.
+ */
+private class QuestionVersions(
+    private val file: Path,
+) {
+    private var written: SeenFile? = null
+    private var lastMs: Long? = null
+
+    /** Call before writing over the file. */
+    fun takeIfDue(nowMs: Long) {
+        val recent = lastMs?.let { nowMs - it < AutoSave.VERSION_INTERVAL_MS } ?: false
+        if (recent && written?.changedOn(file) == false) return
+        VersionStore(file).takeUnlessSame(nowMs)
+        lastMs = nowMs
+    }
+
+    fun wrote(bytes: ByteArray) {
+        written = SeenFile.written(file, bytes)
     }
 }
 

@@ -65,6 +65,8 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   writing on the emulator, the scratch pad lost 74 of 74 strokes and the page 6 of 74.
   A change after a failed save used to put the retry off to 2 seconds after that change; the retry now keeps its 5
   seconds, so more writing neither delays it for ever nor writes to a failing disk more often.
+  The scratch pad used to take a Version at every save. Ten of them, 10 seconds apart, would have covered under two
+  minutes of writing, so it now waits 15 minutes between them, as the Ink file does.
 
 ### How a palm is kept out
 
