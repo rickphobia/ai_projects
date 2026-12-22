@@ -113,6 +113,10 @@ _Avoid_: scratch page, problem
 A small file a Question leaves in its pad's `sent/` folder when Done or Stuck is pressed, written only after the Question saves. It records which button was pressed and, for Done, the Confidence. A Claude chat reads the newest one with `~/ee`'s `ink_view.py`.
 _Avoid_: signal, ping, notification
 
+**Reply**:
+The study chat's answer to a Question: a picture, its text or both, in the pad's `replies/` folder. Only the study chat writes them, and RickNotes only shows them, under the Question. One whose Question is gone is a loose Reply.
+_Avoid_: answer, message, comment
+
 **Instant Send**:
 A Send that also goes straight to a receiver, once its Send marker is written. It is off until a receiver's address is set.
 _Avoid_: push, upload

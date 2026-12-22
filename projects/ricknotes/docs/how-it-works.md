@@ -252,6 +252,40 @@ A request over 10 MB, or a Question over about 20 A4 pages tall, isn't sent, and
 The log has one line per try: the Question's number and the HTTP status or the kind of error. It never has the address or the picture.
 Only `https` works, with a certificate Android trusts: decision [0013](decisions/0013-instant-send-over-https-only.md).
 
+## Replies from the study chat
+
+The study chat answers a Question by writing files into the Document's scratch pad, and the folder sync brings them to the tablet:
+
+| File in `<name>.pdf.scratch/` | Written by | Holds |
+|---|---|---|
+| `replies/<question-id>-<n>.png` | the study chat only | the Reply as a picture |
+| `replies/<question-id>-<n>.md` | the study chat only | the same Reply as text |
+| everything else | RickNotes only | Questions, their Versions and Send markers |
+
+**Each file has one writer.** RickNotes never writes, renames or deletes anything in `replies/`, and makes no such folder. The study chat writes nowhere else in the pad.
+
+**Names:** `question-id` is the Question's number and `n` counts up from 1, both without leading zeros, at most nine digits. The ending is lower case. Either file alone is a Reply too. Any other name is passed over, so a sync app's temporary and conflicting copies never show, and so are links.
+
+**What shows:** `core`'s `scratch/Replies` lists the folder, and `viewer/ReplyShelf` shows it below the Question, newest last. While the panel is open and the app on screen it lists again every 2 seconds, since nothing reliably tells an app what a sync app wrote.
+A Reply whose Question isn't in the pad goes in the **Loose replies** row. A blank new Question can take the number of one that is gone: the Reply stays loose until that page is written on or sent.
+
+**Pictures:** a listing reads only the size of a new picture, so each row has its full height from the start. Only those in view are decoded (`viewer/ReplyItem`), at most 1,600 pixels wide.
+The text shows instead when a picture is missing, broken, half-synced or too big, and a short message when there is no text either. Too big means over 100 million pixels, over 16 million once made narrower, or over 20 times as tall as wide.
+A file the sync goes on writing changes size or time, so it is read again by itself. Text shows as written, without Markdown formatting, up to 20,000 characters.
+
+**What the rest of the app does with `replies/`:**
+
+| Doing this | Replies |
+|---|---|
+| Rename or move the Document, or its folder | go with it, unchanged: the whole pad folder moves in one step |
+| Link Orphaned ink to a PDF | go with it, like the pad |
+| A Question's Undo, eraser, Done or Stuck | untouched |
+| Export with ink, Send to, Log PDF, instant Send | left out |
+| Home screen and tree drawer | hidden, with the rest of the pad |
+| Versions | none kept: the study chat has the original |
+
+A Reply on its way under the old name while the Document is renamed comes down into a pad folder of the old name, and isn't shown. An older RickNotes doesn't read the folder.
+
 ## Folder layout
 
 ```
