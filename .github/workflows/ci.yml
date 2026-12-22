@@ -165,12 +165,13 @@ jobs:
       - run: scripts/setup-android-sdk.sh
       # Gradle downloads plugins live: retry once on a download blip, never on a real failure.
       - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug
-      # main builds RickNotes, a pull request builds RickNotes Preview. Pull requests from forks,
-      # which get no secrets, stop here.
+      # main builds RickNotes, a pull request builds RickNotes Preview. Pull requests from forks
+      # and Dependabot stop here: GitHub gives their runs no repository secrets.
       - id: signed
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+           github.actor != 'dependabot[bot]')
         env:
           RICKNOTES_KEYSTORE_BASE64: ${{ secrets.RICKNOTES_KEYSTORE_BASE64 }}
           RICKNOTES_KEYSTORE_PASSWORD: ${{ secrets.RICKNOTES_KEYSTORE_PASSWORD }}
