@@ -11,9 +11,9 @@ import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.SaveListener
+import com.rickphobia.ricknotes.core.session.SaveSchedule
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
-import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.session.StrokeEdit
 import java.nio.file.Path
 import kotlin.math.ceil
@@ -190,7 +190,9 @@ private class ScratchSaves(
     private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
     private var lastSend: Sent? = null
-    private var pending: Scheduled? = null
+
+    // Guarded by [unsaved], like the lists above.
+    private val schedule = SaveSchedule(clock, ::saveNow)
 
     private class Sent(
         val question: Question,
@@ -218,7 +220,7 @@ private class ScratchSaves(
         synchronized(unsaved) {
             unsaved[question.id] = question
             if (status != SaveStatus.FAILED) status = SaveStatus.PENDING
-            schedule(ScratchPad.SAVE_DELAY_MS)
+            schedule.changed()
         }
 
     fun send(
@@ -265,11 +267,6 @@ private class ScratchSaves(
 
     private fun takeSends() = sends.toList().also { sends.clear() }
 
-    private fun schedule(delay: Long) {
-        pending?.cancel()
-        pending = clock.schedule(delay, ::saveNow)
-    }
-
     override fun whenSaved(close: () -> Unit) {
         synchronized(unsaved) {
             if (unsaved.isNotEmpty()) {
@@ -288,10 +285,11 @@ private class ScratchSaves(
         // Take both lists together and retry only edits, never sends.
         val (outgoing, batch) =
             synchronized(unsaved) {
-                pending?.cancel()
+                schedule.started()
                 takeSends() to unsaved.values.toList()
             }
         outgoing.forEach { it() }
+        var failed = false
         for (question in batch) {
             try {
                 store.save(question, clock.nowMs())
@@ -299,14 +297,14 @@ private class ScratchSaves(
                     if (unsaved[question.id] === question) unsaved.remove(question.id)
                 }
             } catch (e: Throwable) {
+                failed = true
                 listener.saveFailed(InkSaveFailed("${store.folder.fileName}/${question.id}.json", e))
             }
         }
         val ready =
             synchronized(unsaved) {
                 if (unsaved.isNotEmpty()) {
-                    val failed = batch.any { unsaved[it.id] === it }
-                    if (failed) schedule(ScratchPad.RETRY_DELAY_MS)
+                    if (failed) schedule.failed()
                     status = if (failed) SaveStatus.FAILED else SaveStatus.PENDING
                     return
                 }

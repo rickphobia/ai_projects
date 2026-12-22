@@ -126,7 +126,7 @@ class AutoSaveTest {
         // The retry saves the latest contents, not the ones that failed, and clears "Not saved".
         owner.set("second")
         encoder.failing = false
-        clock.advance(AutoSave.SAVE_DELAY_MS)
+        clock.advance(AutoSave.RETRY_DELAY_MS)
 
         assertEquals("second", contents())
         assertEquals(SaveStatus.SAVED, owner.saving.status)
