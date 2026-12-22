@@ -62,11 +62,13 @@ jobs:
           [[ -n $name ]] || { echo "::error::No duitlog.versionName in gradle.properties"; exit 1; }
           echo "name=$name" >> "$GITHUB_OUTPUT"
       # main builds duit-log, a pull request builds duit-log Preview. Other pushes (a PR branch
-      # also gets one) and pull requests from forks, which get no secrets, stop here.
+      # also gets one) and pull requests from forks and Dependabot stop here: GitHub gives
+      # those two no repository secrets.
       - id: signed
         if: >-
           (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+           github.actor != 'dependabot[bot]')
         env:
           DUITLOG_KEYSTORE_BASE64: ${{ secrets.DUITLOG_KEYSTORE_BASE64 }}
           DUITLOG_KEYSTORE_PASSWORD: ${{ secrets.DUITLOG_KEYSTORE_PASSWORD }}
