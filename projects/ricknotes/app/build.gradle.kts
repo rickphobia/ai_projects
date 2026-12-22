@@ -64,6 +64,9 @@ android {
         versionName = buildNumber.toString()
     }
 
+    // Code under test may log: android.util.Log's stub then does nothing instead of throwing.
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     signingConfigs {
         if (missingSigningVariables.isEmpty()) {
             create("release") {

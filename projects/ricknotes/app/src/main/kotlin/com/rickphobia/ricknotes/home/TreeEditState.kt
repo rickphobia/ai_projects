@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.rickphobia.ricknotes.core.ink.PageBackground
+import com.rickphobia.ricknotes.core.layout.Layout
 import com.rickphobia.ricknotes.core.studyfolder.CourseFolders
 import com.rickphobia.ricknotes.core.studyfolder.NotebookNotCreated
 import com.rickphobia.ricknotes.core.studyfolder.Notebooks
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 
@@ -36,9 +38,15 @@ class TreeEditState(
     private val scope: CoroutineScope,
     private val notebooks: NotebookMaking,
 ) {
-    var dialog by mutableStateOf<TreeEditDialog?>(null)
+    // A rotation or a killed app closed the name dialog of a Notebook that was made: it comes back.
+    var dialog by mutableStateOf<TreeEditDialog?>(unnamedNotebook()?.let(TreeEditDialog::NameNotebook))
     var generation by mutableIntStateOf(0)
         private set
+
+    private fun unnamedNotebook(): TreeNode.Document? =
+        hooks.unnamedNotebook.path
+            ?.takeIf { Files.isRegularFile(studyFolder.resolve(it)) }
+            ?.let { TreeNode.Document(it.substringAfterLast('/'), it) }
 
     val menu =
         TreeEditMenu(
@@ -79,6 +87,9 @@ class TreeEditState(
         }
     }
 
+    /** The Document toolbar's + Notebook: for the course of the Document in [layout]'s Focused Pane. */
+    fun newNotebookBeside(layout: Layout) = newNotebook(focusedDocument = layout.selectedTab?.path)
+
     private fun createNotebook(
         folder: String,
         background: PageBackground,
@@ -92,7 +103,9 @@ class TreeEditState(
                 try {
                     val path =
                         withContext(Dispatchers.IO) {
-                            notebooks.maker.create(folder, notebooks.courses(), background, LocalDate.now())
+                            notebooks.maker
+                                .create(folder, notebooks.courses(), background, LocalDate.now())
+                                .also(hooks.unnamedNotebook::made)
                         }
                     AppLog.i("$what: done as ${path.substringAfterLast('/')}")
                     TreeEditDialog.NameNotebook(TreeNode.Document(path.substringAfterLast('/'), path))
@@ -112,11 +125,13 @@ class TreeEditState(
     ) {
         dialog = null
         if (name == notebook.name) {
+            hooks.unnamedNotebook.answered()
             notebooks.open(notebook)
             return
         }
         scope.launch {
             val outcome = withContext(Dispatchers.IO) { runTreeEdit(edits, TreeEdit.Rename(notebook, name)) }
+            hooks.unnamedNotebook.answered()
             generation++
             when (outcome) {
                 is TreeEditOutcome.Done -> {

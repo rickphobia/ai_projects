@@ -9,17 +9,17 @@ Start each fix from the finding's own input: a test that fails on `main` first. 
 
 **Blocked by:** 58 (tickets 57 and 58 change the same Document toolbar)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-home, app-viewer (the toolbar button only)
 
 **Effort:** low
 
-- [ ] Rotating or killing the app with the name dialog open never leaves a new Notebook unnamed and unopened: the dialog comes back, or the Notebook opens under its default name with a short note (tested at the state seam)
-- [ ] The Study folder tree beside a Document shows a Notebook made from the toolbar without a reload
-- [ ] In a split, + Notebook in the toolbar uses the course of the Focused Pane's Document (tested where that course is picked)
-- [ ] Reading `LocalNewNotebook` outside the Document screen doesn't crash
-- [ ] The comment on why moving a Document to the folder it is already in is disabled is back in `TreeEditDialogs.kt`
-- [ ] On the emulator: a split with focus on the second Pane makes the Notebook in that Document's course; rotating with the name dialog open keeps the Notebook named and opened
+- [x] Rotating or killing the app with the name dialog open never leaves a new Notebook unnamed and unopened: the dialog comes back, or the Notebook opens under its default name with a short note (tested at the state seam)
+- [x] The Study folder tree beside a Document shows a Notebook made from the toolbar without a reload
+- [x] In a split, + Notebook in the toolbar uses the course of the Focused Pane's Document (tested where that course is picked)
+- [x] Reading `LocalNewNotebook` outside the Document screen doesn't crash
+- [x] The comment on why moving a Document to the folder it is already in is disabled is back in `TreeEditDialogs.kt`
+- [x] On the emulator: a split with focus on the second Pane makes the Notebook in that Document's course; rotating with the name dialog open keeps the Notebook named and opened
 
 **Owner steps:** the on-tablet check (in the PR body): + Notebook from the toolbar in a split, then rotate the tablet with the name dialog open.

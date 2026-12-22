@@ -133,7 +133,7 @@ Opening a Document adds a Tab after the others in the Focused Pane, or selects i
 
 Going home keeps the saved Layout while closing the open Document sessions (after saving). Ctrl+W (close Tab) and Ctrl+\ (split) reach the screen through `panes/KeyShortcuts`, which `MainActivity` hands every Ctrl key no view took (`onKeyShortcut`), since Compose only passes keys to a focused element and the page list never takes focus. The log records the number of Panes and Tabs when they change, never the paths.
 
-**Tree drawer** (ticket 32): `panes/TreeDrawer` draws `home/StudyFolderTree` over the Panes, listed by the same `home/Listing` as the home screen and walked again each time it opens; it leaves out the Revision log rows and PDF drops onto folders. A Document row long-pressed and dragged reports where the finger is in screen coordinates, and `panes/TabDragging` opens it in the Pane under the finger (`panes/DropSpot`, which ignores a drop on the drawer itself) and focuses that Pane.
+**Tree drawer** (ticket 32): `panes/TreeDrawer` draws `home/StudyFolderTree` over the Panes, listed by the same `home/Listing` as the home screen and walked again each time it opens and after a + Notebook beside it; it leaves out the Revision log rows and PDF drops onto folders. A Document row long-pressed and dragged reports where the finger is in screen coordinates, and `panes/TabDragging` opens it in the Pane under the finger (`panes/DropSpot`, which ignores a drop on the drawer itself) and focuses that Pane.
 
 **Send to** (ticket 38): `core`'s `presets/PresetsFile` reads `_ricknotes/presets.json` in the Study folder each time the Send to menu opens, so edits synced from the laptop show at once. When the file is missing it is written with the main spec's Default Presets through the safe write; after that it is never written again.
 
@@ -209,6 +209,7 @@ core/src/test/kotlin/  JUnit tests, mirroring core's packages
 app/src/main/kotlin/com/rickphobia/ricknotes/
   MainActivity.kt      entrypoint: wiring only
   RickNotesApp.kt      which screen shows (Screen.kt lists them; DocumentRoutes.kt and ShareRoutes.kt lead to them)
+  TreeEditRoutes.kt    tree edits and + Notebook, joined to the Tabs, Recent Documents and Course folders
   adapters/settings/   SharedPreferences-backed settings and reading-position storage
   logging/             AppLog and the rolling log file behind "Share log"
   files/               picker result to path, the PdfEntry a Document opens with
