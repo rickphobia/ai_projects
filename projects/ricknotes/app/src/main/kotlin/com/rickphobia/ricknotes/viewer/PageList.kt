@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
@@ -57,9 +56,6 @@ private val PAGE_GAP = 8.dp
 // How long the view must be still before zoomed pages are drawn sharp again: long enough to skip
 // the frames of a pinch or fling, short enough that the student doesn't wait.
 private const val SETTLE_MS = 250L
-
-// The reading position is saved this long after it stops changing, and again on leaving.
-private const val SAVE_DELAY_MS = 500L
 
 // A sharp part reaches this share of the screen past each edge, so small scrolls stay sharp.
 private const val SHARP_MARGIN_SHARE = 8
@@ -242,23 +238,6 @@ private fun zoomedListWidth(
 ): Int = (screen.width * view.zoom).roundToInt()
 
 private fun sharpMargin(screen: ViewportSize): Int = minOf(screen.width, screen.height) / SHARP_MARGIN_SHARE
-
-/** Saves where the student is once it stops changing, and again when the Document closes. */
-@Composable
-private fun SavePosition(
-    document: OpenDocument,
-    position: () -> ReadingPosition,
-) {
-    LaunchedEffect(document) {
-        snapshotFlow(position).collectLatest {
-            delay(SAVE_DELAY_MS)
-            document.positions.save(document.path, it)
-        }
-    }
-    DisposableEffect(document) {
-        onDispose { document.positions.save(document.path, position()) }
-    }
-}
 
 /**
  * Lays the page list out as wide as the zoomed pages and slides it sideways under the screen; up
