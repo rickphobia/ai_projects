@@ -262,7 +262,7 @@ private fun PaneTabs(
                     val document =
                         remember {
                             val pdf = pdfAt(context.studyFolder, tab.path)
-                            DocumentTab(pdf, TabPositions(layout, index, tab.path, context.positions)) {
+                            DocumentTab(pdf, TabPositions(layout, index, tab.path, context.positions), index) {
                                 // Read as Send to opens, so it follows the Layout as it is then.
                                 layout.layout.otherPaneDocument(index)?.let { File(context.studyFolder, it.path) }
                             }

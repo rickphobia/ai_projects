@@ -13,23 +13,23 @@ Start each fix from the finding's own input: a test that fails on `main` first. 
 
 **Blocked by:** 60 (tickets 56 and 60 change the same panel)
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-scratch, app-viewer
 
 **Effort:** medium
 
-- [ ] Opening the panel on a Document with no scratch pad saves nothing and makes no `.scratch` folder until the first stroke; `+` on an empty Question makes no second empty one (tested)
-- [ ] A Question's page grows only when a stroke is kept, so a cancelled stroke or a rejected palm leaves its height as it was (tested)
-- [ ] After the Document is renamed, or a pad fails to load, the panel never writes to the old, closed pad (tested)
-- [ ] Ink on a folded panel is saved when the app stops, as on an open one
-- [ ] After the app is killed, the panel reopens as it was left: open or folded, the same Question, the same scroll (ticket 54's criterion 2)
-- [ ] A test shows scratch ink never reaches Export with ink (ticket 54's criterion 4 was ticked without one)
-- [ ] A send whose completion throws still lets the Question saves queued with it run, and a failed save is retried (tested at `ScratchSaves`)
-- [ ] A double tap on Done or Stuck sends once; two sends in the same millisecond never show "Save failed" for a Question that saved (tested)
-- [ ] The Done and Stuck buttons, the Confidence choice and the "Sent · Q3 Done 75%" note have a test (ticket 55's criterion 4 rested on the emulator alone)
-- [ ] A failed marker write says so, apart from a failed save; `ScratchStore.send` loses its unused `SKIP` default
-- [ ] "Q3", "‹ Q" and "+" come from string resources; the load catches `Exception`, not `Throwable`; the `revision` read in `QuestionPage` has a comment saying why
-- [ ] On the emulator: open the panel on a new PDF and leave: no `.scratch` folder; write, fold and send the app home: the ink is saved; kill the app and reopen: the panel is as it was left; double-tap Stuck: one marker (read back with `adb`)
+- [x] Opening the panel on a Document with no scratch pad saves nothing and makes no `.scratch` folder until the first stroke; `+` on an empty Question makes no second empty one (tested)
+- [x] A Question's page grows only when a stroke is kept, so a cancelled stroke or a rejected palm leaves its height as it was (tested)
+- [x] After the Document is renamed, or a pad fails to load, the panel never writes to the old, closed pad (tested)
+- [x] Ink on a folded panel is saved when the app stops, as on an open one
+- [x] After the app is killed, the panel reopens as it was left: open or folded, the same Question, the same scroll (ticket 54's criterion 2)
+- [x] A test shows scratch ink never reaches Export with ink (ticket 54's criterion 4 was ticked without one)
+- [x] A send whose completion throws still lets the Question saves queued with it run, and a failed save is retried (tested at `ScratchSaves`)
+- [x] A double tap on Done or Stuck sends once; two sends in the same millisecond never show "Save failed" for a Question that saved (tested)
+- [x] The Done and Stuck buttons, the Confidence choice and the "Sent · Q3 Done 75%" note have a test (ticket 55's criterion 4 rested on the emulator alone)
+- [x] A failed marker write says so, apart from a failed save; `ScratchStore.send` loses its unused `SKIP` default
+- [x] "Q3", "‹ Q" and "+" come from string resources; the load catches `Exception`, not `Throwable`; the `revision` read in `QuestionPage` has a comment saying why
+- [x] On the emulator: open the panel on a new PDF and leave: no `.scratch` folder; write, fold and send the app home: the ink is saved; kill the app and reopen: the panel is as it was left; double-tap Stuck: one marker (read back with `adb`)
 
 **Owner steps:** the on-tablet check (in the PR body): write on a Question, fold the panel, switch apps, come back; the ink and the panel are as left.

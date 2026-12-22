@@ -39,7 +39,6 @@ import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.toMesh
 import com.rickphobia.ricknotes.ink.toTouchEvents
-import java.util.UUID
 import kotlin.math.abs
 import androidx.ink.strokes.Stroke as InkStroke
 
@@ -51,7 +50,7 @@ private val PAGE = PageId.ofPdfPage(0)
 internal fun QuestionPage(
     current: OpenPad,
     number: Int,
-    offsets: MutableMap<Int, Float>,
+    scrolls: QuestionScrolls,
     penMode: () -> PenMode,
     switch: (Int) -> Unit,
 ) {
@@ -59,10 +58,11 @@ internal fun QuestionPage(
     Box(Modifier.fillMaxSize().clipToBounds()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { QuestionView(it, current, number, offsets, lasso) },
+            factory = { QuestionView(it, current, number, scrolls, lasso) },
             update = { view ->
                 view.mode = penMode
                 view.switch = switch
+                // Read only so Compose runs this again after an edit from Undo, the Lasso or another Pane.
                 current.revision.let { view.refresh() }
             },
         )
@@ -77,7 +77,7 @@ private class QuestionView(
     context: Context,
     private val current: OpenPad,
     private val number: Int,
-    private val offsets: MutableMap<Int, Float>,
+    private val scrolls: QuestionScrolls,
     private val lasso: QuestionLasso,
 ) : FrameLayout(context) {
     lateinit var mode: () -> PenMode
@@ -92,18 +92,19 @@ private class QuestionView(
     private var strokes = emptyList<Stroke>()
     private val scale get() = width.toFloat() / Paper.WIDTH_PT
     private var offsetPt: Float
-        get() = offsets[number] ?: 0f
+        get() = scrolls[number]
         set(value) {
             val limit = (pad.question(number).heightPt - height / scale).coerceAtLeast(0f)
-            offsets[number] = value.coerceIn(0f, limit)
+            scrolls[number] = value.coerceIn(0f, limit)
             lasso.scrolledTo(offsetPt)
             invalidate()
         }
     private var origin: TouchEvent? = null
     private var active: PenMode = PenMode.Lasso
-    private val points = mutableListOf<StrokePoint>()
+    private val stroke = QuestionStroke(pad, number)
     private val erased = mutableSetOf<StrokeId>()
     private var last: PagePoint? = null
+    private var pen: Int? = null
 
     init {
         setBackgroundColor(Color.WHITE)
@@ -161,7 +162,7 @@ private class QuestionView(
     override fun dispatchHoverEvent(event: MotionEvent) = onTouchEvent(event)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        for (pointer in event.toTouchEvents()) {
+        for (pointer in endingPen(event.toTouchEvents(), event.actionMasked, pen)) {
             // A resting finger may shift while writing and lift after the pen lockout expires.
             if (pointer.kind == PointerKind.PEN) origin = null
             when (val action = touch.handle(pointer)) {
@@ -198,6 +199,7 @@ private class QuestionView(
         pointer: Int,
     ) {
         requestUnbufferedDispatch(event)
+        pen = pointer
         active = mode()
         val tool = (active as? PenMode.Draw)?.tool ?: return
         val transform =
@@ -253,18 +255,18 @@ private class QuestionView(
             last = point
             invalidate()
         } else if (active is PenMode.Draw) {
-            if (pad.reach(number, point.y)) current.revision++
             for (i in 0 until event.historySize) {
-                points +=
+                stroke.sample(
                     StrokePoint(
                         event.getHistoricalX(index, i) / scale,
                         offsetPt + event.getHistoricalY(index, i) / scale,
                         event.getHistoricalPressure(index, i).coerceIn(0f, 1f),
                         event.getHistoricalEventTime(i) - event.downTime,
-                    )
+                    ),
+                )
             }
             val pressure = event.getPressure(index).coerceIn(0f, 1f)
-            points += StrokePoint(point.x, point.y, pressure, event.eventTime - event.downTime)
+            stroke.sample(StrokePoint(point.x, point.y, pressure, event.eventTime - event.downTime))
         }
     }
 
@@ -277,10 +279,7 @@ private class QuestionView(
         val tool = (active as? PenMode.Draw)?.tool
         if (tool != null) {
             wet.finishStroke(event, pointer)
-            val id = StrokeId(UUID.randomUUID().toString())
-            val now = current.clock.nowMs()
-            val stroke = Stroke(id, PAGE, tool.tool, tool.colourArgb, tool.widthPt, now, points.toList())
-            pad.add(number, stroke)
+            stroke.keep(tool, current.clock.nowMs())
         } else if (active == PenMode.Lasso) {
             lasso.finish()
         } else if (erased.isNotEmpty()) {
@@ -292,8 +291,9 @@ private class QuestionView(
 
     private fun resetPen() {
         erased.clear()
-        points.clear()
+        stroke.cancel()
         last = null
+        pen = null
         invalidate()
     }
 }

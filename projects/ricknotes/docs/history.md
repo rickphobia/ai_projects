@@ -42,6 +42,11 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 - **2026-12-14: replaced "error log" with the glossary's own term.** Was "An Android tablet app for studying lecture and tutorial PDFs with a pen, with a red-pen error log that fills itself." Why: `GLOSSARY.md` defines **Revision log** and lists "error log" under `_Avoid_`, and Red marks are offered in the Red ink list and added with a tap rather than collected automatically.
 
+### Scratch pad
+
+- **2026-12-22: a Question grows when a stroke ends near its bottom, and is saved from its first stroke on.** Was "grows downward as the pen nears its bottom".
+  Why: growing under a moving pen left the page taller after a cancelled stroke, and opening the panel saved an empty Question (ticket 61).
+
 ## docs/decisions/0009-study-folder-mirrors-usm.md
 
 ### Superseded deletions-off wording

@@ -17,9 +17,11 @@ import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.core.scratch.SendMarkerFailed
 import com.rickphobia.ricknotes.logging.AppLog
 
-private val confidenceLabels =
+/** What Done offers, in the order shown. Stuck asks nothing. */
+internal val confidenceLabels =
     listOf(
         ScratchSend.GUESS to R.string.scratch_guess,
         ScratchSend.UNSURE to R.string.scratch_unsure,
@@ -65,16 +67,36 @@ internal fun sendQuestion(
 ) {
     pad.send(id, choice) { result ->
         val error = result.exceptionOrNull()
-        val message =
-            if (error == null) {
-                AppLog.i("sent scratch Q$id (${choice.kind})")
-                val action = if (choice == ScratchSend.STUCK) R.string.scratch_stuck else R.string.scratch_done
-                val percent = choice.confidence?.let { " $it%" }.orEmpty()
-                context.getString(R.string.scratch_sent, id, context.getString(action) + percent)
-            } else {
-                AppLog.e("couldn’t send scratch Q$id", error)
-                context.getString(R.string.scratch_send_failed, id)
-            }
+        if (error == null) {
+            AppLog.i("sent scratch Q$id (${choice.kind})")
+        } else {
+            AppLog.e("couldn’t send scratch Q$id", error)
+        }
+        @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
+        val message = sendNote(id, choice, error) { text, args -> context.getString(text, *args) }
         context.mainExecutor.execute { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 }
+
+/** What the student is told after a send that ended with [error], or worked. */
+internal fun sendNote(
+    id: Int,
+    choice: ScratchSend,
+    error: Throwable?,
+    text: (Int, Array<Any>) -> String,
+): String =
+    when (error) {
+        null -> {
+            val action = if (choice == ScratchSend.STUCK) R.string.scratch_stuck else R.string.scratch_done
+            val percent = choice.confidence?.let { " $it%" }.orEmpty()
+            text(R.string.scratch_sent, arrayOf(id, text(action, emptyArray()) + percent))
+        }
+
+        is SendMarkerFailed -> {
+            text(R.string.scratch_marker_failed, arrayOf(id))
+        }
+
+        else -> {
+            text(R.string.scratch_send_failed, arrayOf(id))
+        }
+    }
