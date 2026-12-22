@@ -18,8 +18,8 @@ import java.util.UUID
 
 /**
  * One open Document's ink: the seam the screen talks to (spec, Seam 1). It loads the Ink file
- * beside the PDF, keeps the strokes and Pictures, and saves them through an [AutoSave]: [SAVE_DELAY_MS] after
- * the last change or at once on [saveNow], with a Version of the Ink file on open and, while ink is
+ * beside the PDF, keeps the strokes and Pictures, and saves them through an [AutoSave]: when its
+ * [SaveSchedule] says or at once on [saveNow], with a Version of the Ink file on open and, while ink is
  * being added, before the first save at least [VERSION_INTERVAL_MS] after the last one. It may be
  * called from any thread. A save that finds the Ink file changed on disk since it was read keeps
  * that file as a Conflict copy, offered with Keep mine and Keep the other on the next open; this

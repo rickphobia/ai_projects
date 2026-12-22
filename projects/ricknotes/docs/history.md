@@ -57,6 +57,17 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ## docs/how-it-works.md
 
+### When ink is saved
+
+- **2026-12-22 (ticket 84): a save also starts at most 10 seconds after the oldest unsaved change.** Was "A save runs 2
+  seconds after the last stroke". `docs/spec.md` said the same (story 42, "Saving" and "Rules that protect notes").
+  Why: every stroke started the 2 seconds again, so writing without a pause saved nothing. Killed after 60 seconds of
+  writing on the emulator, the scratch pad lost 74 of 74 strokes and the page 6 of 74.
+  A change after a failed save used to put the retry off to 2 seconds after that change; the retry now keeps its 5
+  seconds, so more writing neither delays it for ever nor writes to a failing disk more often.
+  The scratch pad used to take a Version at every save. Ten of them, 10 seconds apart, would have covered under two
+  minutes of writing, so it now waits 15 minutes between them, as the Ink file does.
+
 ### How a palm is kept out
 
 - **2026-12-22 (ticket 77): the pen's stroke is whole when a palm that landed first lifts.** Was "Compose also sends

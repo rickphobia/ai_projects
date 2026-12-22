@@ -28,6 +28,57 @@ class ScratchSavesTest {
         y: Float,
     ) = Stroke(StrokeId(id), PageId.ofPdfPage(0), Tool.PEN, -1, 2f, 1L, listOf(StrokePoint(10f, y, 0.5f, 0)))
 
+    private fun versions() =
+        folder
+            .resolve(".versions")
+            .list()
+            .orEmpty()
+            .sorted()
+
+    // One stroke a second: never a pause long enough for a save, so each save is a forced one.
+    private fun ScratchPad.writeFor(
+        ms: Long,
+        id: Int,
+    ) = repeat((ms / 1_000).toInt()) {
+        add(id, stroke("${clock.nowMs()}", 20f))
+        clock.advance(1_000)
+    }
+
+    @Test
+    fun `writing on takes a Version every 15 minutes, so older ones aren't pushed out`() {
+        open().run {
+            add(newQuestion(), stroke("yesterday", 10f))
+            saveNow()
+        }
+        val yesterday = folder.resolve("1.json").readText()
+        val pad = open()
+        pad.writeFor(40 * 60_000L, id = 1)
+
+        assertEquals(3, versions().size)
+        assertEquals(yesterday, folder.resolve(".versions/${versions().first()}").readText())
+    }
+
+    @Test
+    fun `a Question changed on disk by something else is kept as a Version, however recent the last one`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        repeat(2) {
+            pad.add(id, stroke("mine $it", 10f))
+            pad.saveNow()
+        }
+        assertEquals("the pad's own Version is recent", 1, versions().size)
+        val other = Question(id, ScratchPad.START_HEIGHT_PT, listOf(stroke("from the sync app", 30f)))
+        ScratchStore(pdf).save(other, clock.nowMs())
+        val changed = folder.resolve("$id.json").readText()
+        clock.advance(1_000)
+
+        pad.add(id, stroke("next", 20f))
+        pad.saveNow()
+
+        assertEquals(pad.question(id), open().question(id))
+        assertEquals(changed, folder.resolve(".versions/$id.json.1000.version").readText())
+    }
+
     @Test
     fun `a queued fold save and a send preserve ink written after the tap`() {
         val pad = open()
