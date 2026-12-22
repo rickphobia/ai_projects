@@ -16,14 +16,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import com.rickphobia.ricknotes.MainActivity
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 
 // Runs on Android because only a real window decides who gets a key: a text box or the shortcuts.
+// Run it on cleared app data: an open Document replaced as it is drawn can crash the emulator's renderer.
 class KeyShortcutsOnDeviceTest : InstrumentationTestCase() {
     private lateinit var activity: MainActivity
     private val sent = mutableListOf<Pair<Int, ScratchSend>>()
     private var typed by mutableStateOf("")
+    private var focused = false
 
     override fun setUp() {
         super.setUp()
@@ -41,16 +44,22 @@ class KeyShortcutsOnDeviceTest : InstrumentationTestCase() {
             activity.setContent {
                 if (textBox) {
                     val focus = remember { FocusRequester() }
-                    BasicTextField(typed, { typed = it }, Modifier.focusRequester(focus))
+                    val watched = Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused }
+                    BasicTextField(typed, { typed = it }, watched)
                     LaunchedEffect(focus) { focus.requestFocus() }
                 }
             }
         }
-        instrumentation.waitForIdleSync()
+        if (textBox) waitUntil { focused }
         instrumentation.runOnMainSync {
             for (pane in 0..1) activity.shortcuts.scratchSends[pane] = { sent += pane to it }
             activity.shortcuts.focusedPane = { 1 }
         }
+    }
+
+    private fun waitUntil(done: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + WAIT_MS
+        while (!done() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(POLL_MS)
     }
 
     private fun press(
@@ -93,7 +102,14 @@ class KeyShortcutsOnDeviceTest : InstrumentationTestCase() {
     fun testATextBoxTakesTheDigit() {
         show(textBox = true)
         press(KeyEvent.KEYCODE_2)
+        // The keyboard app may pass the digit on a moment later.
+        waitUntil { typed.isNotEmpty() || sent.isNotEmpty() }
         assertEquals("2", typed)
         assertEquals(emptyList<Any>(), sent)
+    }
+
+    private companion object {
+        const val WAIT_MS = 5_000L
+        const val POLL_MS = 50L
     }
 }
