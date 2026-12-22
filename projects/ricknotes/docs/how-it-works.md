@@ -383,7 +383,7 @@ app/src/test/kotlin/   JUnit tests for app code that runs on the JVM
 app/src/preview/res/   the Preview app's label
 config/detekt.yml      detekt rules on top of the defaults
 gradle/                version catalog, wrapper, pinned daemon JDK, dependency verification metadata
-scripts/               setup-android-sdk.sh; pr-try-link.sh (CI's PR-body link); retry-on-download-error.sh (CI's build retry), with tests in scripts/tests/
+scripts/               setup-android-sdk.sh; pr-try-link.sh (CI's PR-body link); retry-on-download-error.sh (CI's build retries, after a wait), with tests in scripts/tests/
 docs/                  spec, specs, tickets, decisions, history
 ```
 

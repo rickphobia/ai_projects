@@ -87,7 +87,7 @@ There are two apps from one codebase, and they install side by side, each with i
 
 ```bash
 scripts/tests/pr-try-link.test.sh   # the script CI uses to put the Preview link in a PR body
-scripts/tests/retry-on-download-error.test.sh   # CI's one retry of the build on a download error
+scripts/tests/retry-on-download-error.test.sh   # CI's retries of the build on a download error
 ```
 
 To check a user-facing feature end to end on the local Android emulator, use the [`verify-ricknotes`](../../.agents/skills/verify-ricknotes/SKILL.md) skill.

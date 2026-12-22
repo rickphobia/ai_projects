@@ -5,7 +5,7 @@
 # The repo is public, so it only merges a PR opened from a branch of this repo (not a fork) by an
 # allowed author, whose every changed file (and every file it renames from) is inside
 # projects/<project>/. A PR it can't read all of that for (no author, a file list GitHub cut
-# short) is left for the owner, never guessed at.
+# short) is left for the lead session, never guessed at.
 # One outside file may change too: scripts/lint-baseline.json, when the PR only lowers or removes
 # its own project's limits there, as the lint ratchet asks after a long file gets shorter.
 # after-merge.sh runs it every 5 minutes, before stopping sessions and starting the next tickets,
