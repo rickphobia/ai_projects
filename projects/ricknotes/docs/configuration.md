@@ -11,6 +11,9 @@ App settings live in the app's private `settings` SharedPreferences file (`adapt
 
 Each Document's last page and zoom are kept separately in the private file `reading_positions`, keyed by the PDF's path (`adapters/settings/SharedPreferencesReadingPositions.kt`). A saved position is fitted to the PDF when it reopens (a page past the end goes to the last page, a zoom outside 1x to 5x is brought inside), and an unreadable one is ignored with a warning in Logcat.
 
+How each Document's scratch panel was left (open or folded, its Question and that Question's scroll) is kept the same way in the private file `scratch_views` (`adapters/settings/SharedPreferencesScratchViews.kt`).
+It is one per Document, so two Tabs of one Document reopen alike. A renamed Document starts with the panel closed.
+
 The Study folder is checked on every start: if it is missing, not a folder or unreadable, the app goes back to the folder picker and says which folder and why. Only folders on the tablet's own storage can be picked, not an SD card or USB drive. Send to Presets live in `_ricknotes/presets.json` in the Study folder (`core/.../presets/PresetsFile.kt`).
 
 Build-time values come from environment variables listed in `.env.example`:

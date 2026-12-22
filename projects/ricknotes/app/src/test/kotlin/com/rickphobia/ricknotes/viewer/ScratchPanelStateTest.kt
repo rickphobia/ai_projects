@@ -1,0 +1,169 @@
+package com.rickphobia.ricknotes.viewer
+
+import com.rickphobia.ricknotes.core.ink.InkTool
+import com.rickphobia.ricknotes.core.ink.PenColour
+import com.rickphobia.ricknotes.core.ink.StrokePoint
+import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.Scheduled
+import com.rickphobia.ricknotes.core.session.SharedSessions
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class ScratchPanelStateTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val pdf by lazy { temp.newFile("Week 1.pdf") }
+    private val folder get() = File(temp.root, "Week 1.pdf.scratch")
+
+    // Delayed saves never come: only an explicit save writes.
+    private val clock =
+        object : Clock {
+            override fun nowMs() = 1L
+
+            override fun schedule(
+                delayMs: Long,
+                task: () -> Unit,
+            ) = Scheduled {}
+        }
+    private val pads = SharedSessions<OpenPad>({ it.pad }, { save -> save() })
+    private val kept = mutableMapOf<String, ScratchView>()
+    private val views =
+        object : ScratchViews {
+            override fun load(documentPath: String) = kept[documentPath]?.let { ScratchView.decode(it.encode()) }
+
+            override fun save(
+                documentPath: String,
+                view: ScratchView,
+            ) {
+                kept[documentPath] = view
+            }
+        }
+
+    private fun panel() = ScratchPanelState(pdf.path, pads, clock, views) { _, _ -> }
+
+    /** Runs [use] while [panel] holds its pad, or once it has failed to, then lets the Tab go. */
+    private fun whileHeld(
+        panel: ScratchPanelState,
+        use: () -> Unit,
+    ) = runBlocking {
+        val tab = launch(start = CoroutineStart.UNDISPATCHED) { panel.hold() }
+        withTimeout(WAIT_MS) { while (panel.held == null && !panel.failed) yield() }
+        use()
+        tab.cancelAndJoin()
+    }
+
+    private fun ScratchPad.write(
+        id: Int,
+        y: Float,
+    ) = QuestionStroke(this, id).run {
+        sample(StrokePoint(10f, y, 1f, 0))
+        keep(InkTool.Pen(PenColour.BLACK), 1L)
+    }
+
+    @Test
+    fun `opening the panel and leaving saves nothing`() {
+        val panel = panel()
+        assertFalse(panel.wanted)
+        panel.open()
+        whileHeld(panel) {
+            assertEquals(1, panel.selected)
+            panel.startQuestion()
+            assertEquals(1, panel.selected)
+        }
+        assertFalse(folder.exists())
+    }
+
+    @Test
+    fun `a pad that closed or fails to load is never the one written to`() {
+        val panel = panel()
+        panel.open()
+        whileHeld(panel) { checkNotNull(panel.held).pad.write(1, 10f) }
+        assertNull(panel.held)
+        File(folder, "1.json").writeText("damaged")
+        whileHeld(panel) {
+            assertTrue(panel.failed)
+            assertNull(panel.held)
+        }
+        // Folding a failed panel lets the next opening try again.
+        panel.fold()
+        assertFalse(panel.wanted)
+    }
+
+    @Test
+    fun `the panel comes back as it was left`() {
+        val first = panel()
+        first.open()
+        whileHeld(first) {
+            val pad = checkNotNull(first.held).pad
+            pad.write(1, 800f)
+            first.startQuestion()
+            pad.write(2, 10f)
+            first.selected = 1
+            first.scrolls[1] = 123.5f
+            first.keepView()
+        }
+        val open = panel()
+        assertTrue(open.expanded && open.wanted)
+        whileHeld(open) {
+            assertEquals(1, open.selected)
+            assertEquals(123.5f, open.scrolls[1])
+            open.fold()
+            open.keepView()
+        }
+        val folded = panel()
+        assertTrue(folded.wanted)
+        assertFalse(folded.expanded)
+    }
+
+    @Test
+    fun `unreadable views are ignored`() {
+        val view = ScratchView(open = true, question = 3, scrollPt = 12.5f)
+        assertEquals(view, ScratchView.decode(view.encode()))
+        for (text in listOf("", "true;3", "yes;3;1.0", "true;-1;1.0", "true;3;NaN", "true;3;-1.0", "true;3;1.0;4")) {
+            assertNull(text, ScratchView.decode(text))
+        }
+    }
+
+    @Test
+    fun `a cancelled stroke leaves the page and the next stroke alone`() {
+        val pad = ScratchPad.open(pdf.toPath(), clock)
+        val id = pad.newQuestion()
+        val stroke = QuestionStroke(pad, id)
+        stroke.sample(StrokePoint(10f, 835f, 1f, 0))
+        stroke.cancel()
+        pad.saveNow()
+        assertEquals(ScratchPad.START_HEIGHT_PT, pad.question(id).heightPt)
+        assertFalse(folder.exists())
+        stroke.sample(StrokePoint(10f, 20f, 1f, 0))
+        stroke.keep(InkTool.Pen(PenColour.BLACK), 1L)
+        assertEquals(ScratchPad.START_HEIGHT_PT, pad.question(id).heightPt)
+        assertEquals(
+            20f,
+            pad
+                .question(id)
+                .strokes
+                .single()
+                .points
+                .single()
+                .y,
+        )
+        pad.write(id, 835f)
+        assertEquals(ScratchPad.START_HEIGHT_PT + ScratchPad.GROW_BY_PT, pad.question(id).heightPt)
+    }
+
+    private companion object {
+        const val WAIT_MS = 10_000L
+    }
+}

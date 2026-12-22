@@ -1,0 +1,129 @@
+package com.rickphobia.ricknotes.viewer
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.scratch.emptyQuestion
+import com.rickphobia.ricknotes.core.scratch.reopen
+import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.ink.SaveStatusState
+import com.rickphobia.ricknotes.logging.AppLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import java.io.File
+import java.nio.file.Path
+
+internal class OpenPad(
+    path: Path,
+    val clock: Clock,
+) {
+    val status = SaveStatusState("${path.fileName}.scratch")
+    val pad = ScratchPad.open(path, clock, status)
+    var revision by mutableIntStateOf(0)
+}
+
+/** The Questions' scroll positions in PDF points. Reading one does not redraw the reader when it moves. */
+internal class QuestionScrolls {
+    private val offsets = mutableMapOf<Int, Float>()
+    private var changes by mutableIntStateOf(0)
+
+    operator fun get(question: Int): Float = offsets[question] ?: 0f
+
+    operator fun set(
+        question: Int,
+        offsetPt: Float,
+    ) {
+        if (offsets.put(question, offsetPt) != offsetPt) changes++
+    }
+
+    /** Like [get], but Compose reads it again after every scroll. */
+    fun watch(question: Int): Float = changes.let { this[question] }
+}
+
+/**
+ * One Tab's scratch panel on the Document at [path]: open or folded, its Question and scrolls,
+ * restored from [views]. The pad itself is shared with the Document's other Tabs.
+ */
+internal class ScratchPanelState(
+    private val path: String,
+    private val pads: SharedSessions<OpenPad>,
+    val clock: Clock,
+    private val views: ScratchViews,
+    private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.e(text, e) },
+) {
+    private val left = views.load(path)
+    var expanded by mutableStateOf(left?.open == true)
+        private set
+
+    /** Whether the pad should be held: from the first opening on, folded too. */
+    var wanted by mutableStateOf(left != null)
+        private set
+
+    /** The open pad, only while this panel holds it: a closed one must never be written to. */
+    var held by mutableStateOf<OpenPad?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var selected by mutableIntStateOf(left?.question ?: 0)
+    val scrolls = QuestionScrolls()
+
+    init {
+        left?.let { scrolls[it.question] = it.scrollPt }
+    }
+
+    fun open() {
+        expanded = true
+        wanted = true
+    }
+
+    fun fold() {
+        expanded = false
+        // Opening the panel again then tries a pad that failed to load once more.
+        if (failed) wanted = false
+    }
+
+    /** Opens the pad and holds it until cancelled. */
+    @Suppress("TooGenericExceptionCaught") // A damaged Question or storage failure must leave the Document usable.
+    suspend fun hold() {
+        val pdf = File(path).toPath()
+        failed = false
+
+        fun close() = pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
+        try {
+            openOrClose(Dispatchers.IO, { pads.open(pdf) { OpenPad(pdf, clock) } }, ::show) { close() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("couldn't open scratch pad for ${pdf.fileName}", e)
+            failed = true
+            return
+        }
+        try {
+            log("opened scratch pad for ${pdf.fileName}, ${held?.pad?.ids?.size} Questions", null)
+            awaitCancellation()
+        } finally {
+            held = null
+            close()
+        }
+    }
+
+    private fun show(opened: OpenPad) {
+        selected = opened.pad.reopen(selected)
+        opened.revision++
+        held = opened
+    }
+
+    fun startQuestion() {
+        val current = held ?: return
+        selected = current.pad.emptyQuestion(selected)
+        current.revision++
+    }
+
+    fun view() = ScratchView(expanded, selected, scrolls.watch(selected))
+
+    fun keepView() = views.save(path, view())
+}

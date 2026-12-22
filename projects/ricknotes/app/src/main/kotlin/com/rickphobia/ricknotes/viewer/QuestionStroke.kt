@@ -1,0 +1,51 @@
+package com.rickphobia.ricknotes.viewer
+
+import android.view.MotionEvent
+import com.rickphobia.ricknotes.core.ink.InkTool
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.ink.StrokePoint
+import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.touch.PointerKind
+import com.rickphobia.ricknotes.core.touch.TouchEvent
+import com.rickphobia.ricknotes.core.touch.TouchPhase
+import java.util.UUID
+
+/** The stroke being written on Question [number]. The pad hears of it, and grows, only once it is kept. */
+internal class QuestionStroke(
+    private val pad: ScratchPad,
+    private val number: Int,
+) {
+    private val points = mutableListOf<StrokePoint>()
+
+    fun sample(point: StrokePoint) {
+        points += point
+    }
+
+    fun keep(
+        tool: InkTool,
+        nowMs: Long,
+    ) {
+        val id = StrokeId(UUID.randomUUID().toString())
+        val page = PageId.ofPdfPage(0)
+        pad.add(number, Stroke(id, page, tool.tool, tool.colourArgb, tool.widthPt, nowMs, points.toList()))
+        points.clear()
+    }
+
+    fun cancel() = points.clear()
+}
+
+/**
+ * [touches] of an event with [action], ending the stroke of [pen] too when the whole gesture is
+ * cancelled: Compose hands a view a bare cancel that has lost the pen's tool type and ID, and a
+ * stroke never ended would carry on into the next one.
+ */
+internal fun endingPen(
+    touches: List<TouchEvent>,
+    action: Int,
+    pen: Int?,
+): List<TouchEvent> {
+    if (action != MotionEvent.ACTION_CANCEL || pen == null) return touches
+    return touches + touches.last().copy(pointerId = pen, kind = PointerKind.PEN, phase = TouchPhase.CANCEL)
+}

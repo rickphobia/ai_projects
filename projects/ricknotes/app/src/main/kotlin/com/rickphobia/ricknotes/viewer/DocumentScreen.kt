@@ -29,13 +29,11 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
-import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.home.LocalNewNotebook
 import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
-import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.sendto.ExportSource
 import com.rickphobia.ricknotes.sendto.SendToButton
@@ -47,8 +45,6 @@ import com.rickphobia.ricknotes.toolbar.TreeButton
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import kotlinx.coroutines.Dispatchers
 import java.io.File
-
-private val scratchPads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
 
 private sealed interface Opening {
     data object InProgress : Opening
@@ -77,7 +73,6 @@ internal class DocumentTab(
     val pdf: PdfEntry,
     val positions: ReadingPositions,
     val chapters: ChapterNavigation = ChapterNavigation(),
-    val scratch: ScratchPanel = ScratchPanel(scratchPads, SaveThread),
     val otherPane: () -> File?,
 )
 
@@ -110,7 +105,7 @@ internal fun DocumentScreen(
     shown: Boolean,
 ) {
     val pdf = tab.pdf
-    val scratch = tab.scratch
+    val scratch = rememberScratchPanel(pdf.path)
     BackHandler(enabled = shown, onBack = navigation.onBack)
     val favouritePens = settings.favouritePens
     // Each Document opens with the first Favourite pen.
@@ -121,10 +116,10 @@ internal fun DocumentScreen(
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
     DisposableEffect(pages) { onDispose { pages.close() } }
     val opening by rememberOpening(pdf, pages)
-    (opening as? Opening.Ready)?.let { InkUpkeep(it.ink, tab, shown) }
+    (opening as? Opening.Ready)?.let { InkUpkeep(it.ink, tab, scratch, shown) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
-    scratch.KeepOpen(pdf.path)
+    scratch.KeepOpen()
     if (!shown) return
 
     Column(modifier = with(scratch) { Modifier.fillMaxSize().documentKeys() }) {
@@ -249,12 +244,13 @@ private fun InkControls(
 private fun InkUpkeep(
     ink: DocumentInk,
     tab: DocumentTab,
+    scratch: ScratchPanel,
     shown: Boolean,
 ) {
     FollowOtherTabs(ink)
     if (!shown) tab.chapters.Hidden(tab, ink)
     LifecycleStartEffect(ink) { onStopOrDispose { ink.saveInBackground() } }
-    DisposableEffect(ink) { onDispose { tab.scratch.closeWhenSaved(ink::close) } }
+    DisposableEffect(ink) { onDispose { scratch.closeWhenSaved(ink::close) } }
 }
 
 /** Draws the strokes another Tab of the same Document adds, erases or undoes, on the next frame. */
