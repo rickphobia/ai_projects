@@ -65,11 +65,12 @@ internal class InkHistory(
         return make(Change.ChaptersChanged(insert, chapters, chapters + Chapter("Chapter $number", page.id)))
     }
 
+    /** False, and no undo step, for a blank [name], an unknown Chapter or the name it has already. */
     fun renameChapter(
         firstPage: PageId,
         name: String,
     ): Boolean {
-        require(name.isNotBlank()) { "a Chapter needs a name" }
+        if (name.isBlank()) return false
         val renamed = chapters.map { if (it.firstPage == firstPage) it.copy(name = name) else it }
         return renamed != chapters && make(Change.ChaptersChanged(null, chapters, renamed))
     }

@@ -71,12 +71,8 @@ internal fun PageControls(
         }
         PageNavigator(
             pageIndex = current,
-            pageCount = pages.size,
-            documentCount = if (ink.chapters.size > 1) ink.pages.size else pages.size,
-            onJump = { index ->
-                val page = if (ink.chapters.size > 1) ink.pages[index].id else pages[index].id
-                document.chapters.jumpTo(page)
-            },
+            pages = pages,
+            onJump = document.chapters::jumpTo,
         )
     }
 }

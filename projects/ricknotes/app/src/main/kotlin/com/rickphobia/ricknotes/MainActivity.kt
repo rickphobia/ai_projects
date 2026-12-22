@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
     // A file shared with Share → RickNotes; a share while the app is open arrives in onNewIntent.
     private val share = mutableStateOf<IncomingShare?>(null)
 
-    private val shortcuts = KeyShortcuts()
+    internal val shortcuts = KeyShortcuts()
 
     private val addPdf: AddPdfModel by viewModels()
 
@@ -75,6 +75,11 @@ class MainActivity : ComponentActivity() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean = shortcuts.handle(event) || super.onKeyShortcut(keyCode, event)
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

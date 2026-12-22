@@ -153,4 +153,34 @@ class ChapterPlacesTest {
         assertEquals(0, show().position.list.firstVisibleItemIndex)
         assertTrue(show().position !== left)
     }
+
+    @Test
+    fun `a saved page past the end opens the first page of the first Chapter`() {
+        assertEquals(0, open(page = 5, zoom = 2f))
+        val shown = show()
+        assertEquals(0, shown.index)
+        assertEquals(0, shown.position.list.firstVisibleItemIndex)
+        assertEquals(2f, shown.position.view.value.zoom)
+    }
+
+    @Test
+    fun `an empty page list opens an empty first Chapter`() {
+        val none = index(emptyList())
+        places.reopen(ReadingPosition(2, 1f), emptyList(), none)
+        val shown = places.show(none, pageCount = 0)
+        assertEquals(0, shown.index)
+        assertTrue(shown.pages.isEmpty())
+        assertEquals(0, shown.position.list.firstVisibleItemIndex)
+    }
+
+    @Test
+    fun `a page jump counts within the Chapter shown, up to its last page`() {
+        open(page = 2)
+        val shown = pages.slice(show().pages)
+        assertEquals("inserted-2b", pageFromNumber("2", shown)?.value)
+        assertNull(pageFromNumber("3", shown))
+        assertNull(pageFromNumber("0", shown))
+        places.select(2)
+        assertEquals("inserted-3a", pageFromNumber("1", pages.slice(show().pages))?.value)
+    }
 }

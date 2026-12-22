@@ -69,6 +69,11 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ## docs/specs/tutor-and-chapters.md
 
+### Story 18 and "The viewer shows one Chapter"
+
+- **2026-12-22 (ticket 65): a page jump counts within the Chapter shown.** Was a number from the whole Notebook, which then
+  opened the Chapter holding it. Why: the counter beside it says "1 / 2" for the Chapter, so typing 2 went somewhere else.
+
 ### Why each idea was kept, changed or left waiting (grilling, 2026-12-19)
 
 Three ideas came from the video *Agent Harness for Learning Things* (LearnHarness, `nfTDljFG2g0`), absorbed in `~/ee` on 19 Dec 2026 (`~/.claude/absorb-log.md`). The owner added two more during the grilling.

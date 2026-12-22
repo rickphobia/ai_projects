@@ -25,6 +25,18 @@ class ReadingPositionTest {
     }
 
     @Test
+    fun `a position past the end of a Notebook goes to its first page`() {
+        assertEquals(ReadingPosition(0, 2f), ReadingPosition(60, 2f).fitTo(pageCount = 10, notebook = true))
+        assertEquals(ReadingPosition(9, 2f), ReadingPosition(9, 2f).fitTo(pageCount = 10, notebook = true))
+    }
+
+    @Test
+    fun `with no pages at all a position goes to the start instead of throwing`() {
+        assertEquals(ReadingPosition(0, 2f), ReadingPosition(3, 2f).fitTo(pageCount = 0))
+        assertEquals(ReadingPosition(0, 2f), ReadingPosition(3, 2f).fitTo(pageCount = 0, notebook = true))
+    }
+
+    @Test
     fun `a saved zoom outside the limits is brought inside them`() {
         assertEquals(ReadingPosition(3, ZoomLimits.MAX), ReadingPosition(3, zoom = 99f).fitTo(pageCount = 10))
     }
