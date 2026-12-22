@@ -211,7 +211,7 @@ switch_project() { # switch_project <list> on|off <project>
       listed "$file.off" "$project" || echo "$project" >>"$file.off"
       if [[ -f $file ]]; then sed -i "/^$project$/d" "$file"; fi
       if [[ $file == "$projects_file" ]]; then echo "Off: $project's tickets no longer start by themselves."
-      else echo "Auto-merge off: $project's ticket PRs wait for the owner to merge."; fi
+      else echo "Auto-merge off: $project's ticket PRs wait for the lead session to merge."; fi
       ;;
     *) usage 1 ;;
   esac

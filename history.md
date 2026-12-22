@@ -167,7 +167,7 @@ These entries describe the file before the split above; the sections they name n
 
 ### What protects `main` › `ci-gate`
 
-- **2026-12-22: another company's model checks changes to CI, and the line says where the checks run.** Was "a change to `.github/` is a repo PR, which is never auto-merged, so the owner sees it." Why: see `AGENTS.md` › Safety, 2026-12-22.
+- **2026-12-22: another company's model checks changes to CI, and the line says where the checks run.** Was "a change to `.github/` is a repo PR, which is never auto-merged, so the owner sees it." A docs-only PR went "green in about a minute"; it now runs the repo's own checks too, so the merge rule's test guards it. Why: see `AGENTS.md` › Safety, 2026-12-22.
   - The owner also asked to log that their own test machines now run checks instead of GitHub. That holds for private projects only: this repo is public, so its checks stay on GitHub, which keeps strangers' code off those machines.
 - **2026-12-13: `ci-gate` is the last job of one workflow, `ci.yml`, and CI's shellcheck version is named.** Was "It waits for every other workflow run on the PR's head commit and fails if any fails, or if a changed project's workflow never ran. It reports once: if you re-run a failed workflow by hand, re-run `ci-gate` after it." Why: the old gate was a 114-line script that polled the API for up to 25 minutes and guessed from each workflow's text whether to wait for it; one workflow with `needs:` gives the same answer from GitHub itself, and a docs-only PR no longer waits on polling (plan task AI-09). The shellcheck line is new: CI used the runner's shellcheck while sessions ran 0.9.0.6, so the two could disagree.
 

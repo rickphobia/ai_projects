@@ -103,6 +103,28 @@ else
   fail "repo and secrets jobs never interpolate expressions inside run:" "found expression inside run:"
 fi
 
+# A PR that changes only a file the merge rule's lock reads must still run the lock, so the
+# `repo` filter has to match each one. Prints the files it misses.
+lock_files="$("$root/scripts/tests/merge-rule.test.sh" --list-files)"
+missed="$(python3 -I - "$workflow" "$lock_files" <<'PY'
+import sys, yaml
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+steps = jobs["changes"]["steps"]
+filters = next(step["with"]["filters"] for step in steps if step.get("id") == "filter")
+globs = yaml.safe_load(filters)["repo"]
+# Only the two forms the filter uses: an exact path and "<folder>/**".
+def covered(path):
+    return any(path.startswith(g[:-2]) if g.endswith("/**") else path == g for g in globs)
+files = sys.argv[2].split("\n")
+print("\n".join(f for f in files if not covered(f)) if len(files) >= 10 else f"only {len(files)} files listed")
+PY
+)"
+if [[ -z $missed ]]; then
+  pass "the repo filter matches every file merge-rule.test.sh reads"
+else
+  fail "the repo filter matches every file merge-rule.test.sh reads" "missing from ci.yml's repo filter: $missed"
+fi
+
 gate() { # gate <needs JSON>: prints the gate's exit code
   local code=0
   NEEDS="$1" bash -eo pipefail "$work/gate.sh" >/dev/null 2>&1 || code=$?

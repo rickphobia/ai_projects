@@ -3,12 +3,20 @@
 # It fails when AGENTS.md, CLAUDE.md, README.md, a file in docs/ or a skill says again that the owner
 # merges a PR or must approve one, and when the lines stating the rule are gone. history.md records
 # the old wording, so it isn't read. It checks the repo, then proves the check on single lines.
-# Run: scripts/tests/merge-rule.test.sh
+# Run: scripts/tests/merge-rule.test.sh (--list-files prints the files it reads, for ci-workflow.test.sh)
 set -euo pipefail
 export LC_ALL=C.UTF-8
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 failures=0
+
+cd "$repo"
+shopt -s globstar nullglob
+files=(AGENTS.md CLAUDE.md README.md docs/**/*.md .agents/skills/**/*.md)
+if [[ ${1:-} == --list-files ]]; then
+  printf '%s\n' "${files[@]}"
+  exit 0
+fi
 
 who="(?:the owner|the user|you)"
 # Each pattern is one way of handing a merge back to the owner. [^.;:|] keeps a match inside one
@@ -19,13 +27,16 @@ forbidden=(
   # "Leave merges to the owner"
   "\bmerg\w+ (?:is |are )?(?:up )?to $who\b"
   # "PRs always wait for you", but not "wait for you to run the deploy script"
-  "\b(?:PRs?|pull requests?|merges?|limit|file)\b[^.;:|]*\bwait(?:s|ing)? (?:for|on) $who\b(?! to (?!merge|approve|review))"
+  "\b(?:PRs?|pull requests?|merges?|changes?|limit|file)\b[^.;:|]*\bwait(?:s|ing)? (?:for|on) $who\b(?! to (?!merge|approve|review))"
   "\bwaits? on $who\b"
+  "\bwait(?:s|ing)? for $who(?:'s \w+)? before merg"
+  # "is left for the owner", but not "a step is left for the owner"
+  "(?<!step )(?<!step is )(?<!steps are )\bleft (?:for|to) $who\b(?! to (?!merge|approve|review))"
   # "leaves incomplete information for you to review"
   "\bfor $who to (?:review|approve|merge)\b"
   # "merge only after the owner's approval", but not "No merge needs the owner's yes"
   "(?<!No merge )\b(?:needs?|requires?|after|until|once|without) (?:the owner's|the user's|your) (?:yes|ok|okay|approval)\b"
-  "\b$who (?:must |has to |have to |first )?(?:approves?|says? yes to|signs? off on) (?:the |a |an |every |each |any |all )?(?:PRs?|pull requests?|merges?)\b"
+  "\b$who (?:must |has to |have to |first )?(?:approves?|says? yes to|signs? off on) (?:[\w-]+ ){0,4}(?:PRs?|pull requests?|merges?)\b"
   "\bask $who (?:before|to) merg"
   # "never auto-merged, so the owner sees it"
   "\bso $who sees? it\b"
@@ -52,9 +63,6 @@ fail() {
 }
 
 # The rule files.
-cd "$repo"
-shopt -s globstar nullglob
-files=(AGENTS.md CLAUDE.md README.md docs/**/*.md .agents/skills/**/*.md)
 if ((${#files[@]} < 10)); then fail "found only ${#files[@]} rule files"; fi
 found=$(handed_back "${files[@]}")
 if [[ -z $found ]]; then
@@ -77,6 +85,7 @@ must_say docs/workflow.md "- Scripts, CI and anything else outside a project: \`
 must_say docs/workflow.md "- Docs only: \`ci-gate\` is green and there is no conflict."
 must_say docs/workflow.md "- Rule files (\`AGENTS.md\`, \`CLAUDE.md\`, skills): you first said yes to the exact words."
 must_say docs/workflow.md "- Specs and tickets: you first said yes to what they say."
+must_say docs/workflow.md "This repo is public, so its checks run on GitHub's machines, never on the owner's own test machines."
 
 # Lines the check must catch: the old rules, then other ways to say the same.
 while IFS= read -r line; do
@@ -103,6 +112,13 @@ Merge it only after the owner's approval.
 The owner approves every PR.
 Ask the owner before merging.
 Repo PRs wait for the owner to merge.
+The owner approves repo PRs.
+The owner must approve every docs PR.
+The owner says yes to every repo PR.
+Changes to CI wait for the owner.
+A docs change waits for you.
+Wait for the owner before merging.
+A PR it can't read is left for the owner, never guessed at.
 OLD
 
 # True lines it must leave alone.
@@ -116,6 +132,10 @@ The owner does the missing step; then the lead session merges.
 Deployments still wait for you to run `deploy/update-site.sh`.
 When the owner says a PR is merged, first run `scripts/stop-merged.sh <project>`.
 Rule files: you first said yes to the exact words.
+Specs and tickets: you first said yes to what they say.
+A step only the owner can do is left for the owner to do.
+A PR with `needs-owner` waits for the owner to do the missing step.
+A PR it can't read is left for the lead session, never guessed at.
 Iterate until the user approves the breakdown.
 The session merges every other PR without asking you, never the one that built it.
 so the user can try it before merging.
