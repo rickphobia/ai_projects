@@ -81,6 +81,7 @@ class LayoutLoaderTest {
                 """{"panes":[{"tabs":[{"path":"","page":0,"zoom":1}],"selected":0}]}""",
                 """{"panes":[{"tabs":[{"path":"a.pdf","page":0,"zoom":1}],"selected":0}],"focused":1}""",
                 """{"panes":[$PANE,$PANE,$PANE]}""",
+                """{"panes":[$PANE],"firstPlace":2}""",
             )
         damaged.forEach { text ->
             warnings.clear()
@@ -96,6 +97,24 @@ class LayoutLoaderTest {
 
         assertFalse(warnings.single(), warnings.single().contains("Secret"))
         assertTrue(warnings.single(), warnings.single().contains(LAYOUT_KEY))
+    }
+
+    @Test
+    fun `the Pane left when the first closed comes back in its own place`() {
+        val top = TabPosition(0, 1f)
+        val layout =
+            Layout()
+                .open("a.pdf", top)
+                .split()
+                .open("b.pdf", top)
+                .close(0, 0)
+        val saved = mutableMapOf<String, String>()
+
+        LayoutLoader.save({ key, value -> saved[key] = value }, layout)
+
+        assertEquals(1, LayoutLoader.restore({ saved[it] }, warnings::add).placeOf(0))
+        assertEquals("saved before places were kept", 0, restored("""{"panes":[$PANE]}""").placeOf(0))
+        assertTrue(warnings.isEmpty())
     }
 
     @Test

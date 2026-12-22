@@ -82,6 +82,12 @@ internal class ChapterNavigation {
         // The Layout keeps a continuous page number, as do Export and other Document readers.
         val lookup = remember(pages, chapters) { chapterIndex(pages, chapters) }
         remember(ink) { places.reopen(restoredPosition(document, pages.size), pages, lookup) }
+        // The same Document's Tab was moved onto this one: its page and zoom come along.
+        val movedTo = document.positions.movedTo(document.path)
+        // At once, from this value: the pages now showing save their old position over it as they go.
+        remember(ink, movedTo) {
+            movedTo?.let { places.reopen(it.fitTo(pages.size, ink.notebook != null), pages, lookup) }
+        }
         val requested = requestedPage
         val destination = requested ?: document.redInk.pendingJump?.pageId
         val target = destination?.let(lookup::chapterFor)
@@ -113,7 +119,7 @@ internal class ChapterNavigation {
                         TextButton({ switchTo(shown.index + 1) }, enabled = shown.hasNext) { Text("›", style = style) }
                     }
                 }
-                key(shown.index) { PageColumn(document, shownPages, start, shown.position) }
+                key(shown.index, shown.position) { PageColumn(document, shownPages, start, shown.position) }
             }
         }
     }

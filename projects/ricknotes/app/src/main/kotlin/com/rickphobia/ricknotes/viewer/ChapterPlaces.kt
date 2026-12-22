@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.session.ChapterIndex
+import kotlin.math.roundToInt
 
 /**
  * Where one Chapter is scrolled and zoomed to in one Tab. [wentTo] is the page a jump or reopen went
@@ -41,11 +42,43 @@ internal class ChapterPosition(
         return currentPage(visiblePages(list.layoutInfo), viewportHeight, wentToIndex) ?: list.firstVisibleItemIndex
     }
 
+    // The screen the pages were last laid out on.
+    private var screen: ViewportSize? = null
+
+    /**
+     * The pages now show on [new], and [pageWidth] gives their width on a screen. If its size changed,
+     * the current page stays the current one: its top stays where it is, or, when that is above the
+     * screen, what was at the screen's top does. Call before the pages are laid out again.
+     */
+    fun showOn(
+        new: ViewportSize,
+        pages: List<DocumentPage>,
+        pageWidth: (ViewportSize) -> Int,
+    ) {
+        val old = screen
+        screen = new
+        if (old == null || old == new) return
+        val current = currentPage(pages, old.height)
+        val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == current } ?: return
+        wentTo = pages.getOrNull(current)?.id
+        list.requestScrollToItem(current, offsetAfterResize(-item.offset, pageWidth(old), pageWidth(new)))
+    }
+
     /** The student moved the pages: the current page is whichever fills the screen again. */
     fun moved() {
         wentTo = null
     }
 }
+
+/**
+ * How much of a page is above the screen once its width went from [oldWidth] to [newWidth], when
+ * [above] was before. It is negative when the page starts lower down.
+ */
+internal fun offsetAfterResize(
+    above: Int,
+    oldWidth: Int,
+    newWidth: Int,
+): Int = if (above <= 0 || oldWidth <= 0) above else (above * newWidth.toFloat() / oldWidth).roundToInt()
 
 /** Chapter [index] of [count] on screen: the [pages] it runs over in the whole Document, and its [position]. */
 internal class ShownChapter(
@@ -101,6 +134,7 @@ internal class ChapterPlaces {
         val index = pages.getOrNull(page)?.let { chapters.chapterFor(it.id) } ?: 0
         // Split can reopen an existing Tab with the other Pane's page and zoom.
         if (restored != hidden) places.remove(index)
+        hidden = null
         current =
             places.getOrPut(index) {
                 ChapterPosition(page - chapters.starts[index], restored.zoom, pages.getOrNull(page)?.id)

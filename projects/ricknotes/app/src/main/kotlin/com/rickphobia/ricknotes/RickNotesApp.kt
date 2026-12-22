@@ -216,7 +216,7 @@ fun <S> RickNotesApp(
     share: IncomingShare?,
 ) where S : SettingsSource, S : SettingsStore {
     val courseFolders = remember { CourseFoldersSetting(storage.settings) }
-    var screen by remember(hasAllFilesAccess) { mutableStateOf(firstScreen(hasAllFilesAccess, storage, courseFolders)) }
+    var screen by rememberScreen(hasAllFilesAccess) { firstScreen(hasAllFilesAccess, storage, courseFolders) }
     val favouritePens = remember { FavouritePensSetting(storage.settings) }
     val fingerGestures = remember { FingerGesturesSetting(storage.settings) }
     val recentDocuments = storage.recentDocuments

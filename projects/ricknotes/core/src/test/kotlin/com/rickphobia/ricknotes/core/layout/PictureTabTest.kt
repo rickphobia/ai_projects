@@ -42,6 +42,16 @@ class PictureTabTest {
     }
 
     @Test
+    fun `once placing starts it stays with its Tab when the Pane before it closes`() {
+        val split = twoTabs.split()
+        picture.follow(split)
+        picture.settle()
+
+        val left = split.close(0, 0).close(0, 0)
+        assertTrue(picture.isAt(left.placeOf(0), "b.pdf"))
+    }
+
+    @Test
     fun `with no Tab open it waits`() {
         assertEquals(emptyList<Pair<Int, String>>(), tabsGiven(Layout()))
         assertTrue(picture.waiting)

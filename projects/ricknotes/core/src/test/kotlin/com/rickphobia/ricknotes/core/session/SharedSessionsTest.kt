@@ -161,6 +161,20 @@ class SharedSessionsTest {
     }
 
     @Test
+    fun `a session held for a change ends once both the Tab and the change are done`() {
+        val session = openTab()
+
+        sessions.hold(pdf)
+        closeTab()
+        assertSame(session, sessions.held(pdf))
+
+        session.addStroke(stroke)
+        closeTab()
+        assertFalse(sessions.isOpen(pdf))
+        assertEquals(listOf(true), closed)
+    }
+
+    @Test
     fun `closing a Document that isn't open is a bug`() {
         assertThrows(IllegalStateException::class.java) { closeTab() }
     }

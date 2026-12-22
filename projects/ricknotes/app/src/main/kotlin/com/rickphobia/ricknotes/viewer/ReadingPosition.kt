@@ -47,6 +47,12 @@ interface ReadingPositions {
         position: ReadingPosition,
     )
 
+    /**
+     * Where the open viewer of [documentPath] should go, because something else moved its position since
+     * it last loaded or saved it; null when nothing did.
+     */
+    fun movedTo(documentPath: String): ReadingPosition? = null
+
     /** Forgets [documentPath]'s position, for a Document that is no longer there under that name. */
     fun delete(documentPath: String)
 }

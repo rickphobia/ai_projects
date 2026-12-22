@@ -177,6 +177,20 @@ class LayoutTest {
         assertEquals(listOf("a.pdf"), secondClosed.paths())
         assertEquals(0, secondClosed.focused)
     }
+
+    @Test
+    fun `a Pane keeps its place when the one before it closes, and the next one takes the free place`() {
+        val split = opened("a.pdf").split().open("c.pdf", start)
+        assertEquals(listOf(0, 1), split.panes.indices.map(split::placeOf))
+
+        val left = split.close(0, 0)
+        assertEquals(1, left.placeOf(0))
+        assertEquals(0, left.paneAt(1))
+        assertEquals(null, left.paneAt(0))
+
+        assertEquals(listOf(1, 0), left.split().run { panes.indices.map(::placeOf) })
+        assertEquals(0, split.close(1, 1).close(1, 0).placeOf(0))
+    }
 }
 
 class LayoutDividerAndMovingTest {
@@ -242,6 +256,7 @@ class LayoutDividerAndMovingTest {
         assertEquals(listOf("a.pdf", "b.pdf"), layout.paths(0))
         assertEquals("a.pdf", layout.selectedTab?.path)
         assertEquals(0, layout.focused)
+        assertEquals("the Pane left keeps its place", 1, layout.placeOf(0))
     }
 
     @Test

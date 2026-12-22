@@ -130,9 +130,8 @@ internal class DocumentInk private constructor(
         pageId: PageId,
         frame: PictureFrame,
     ): Picture {
-        val picture = withContext(Dispatchers.IO) { session.placePicture(image.toPath(), extension, pageId, frame) }
-        followSession()
-        return picture
+        val copy = { session.placePicture(image.toPath(), extension, pageId, frame) }
+        return InkSessions.keepOpen(pdf) { withContext(Dispatchers.IO) { copy() }.also { followSession() } }
     }
 
     /** Adds an Inserted page with [background] after page [after], as one undo step; null if [after] is gone. */

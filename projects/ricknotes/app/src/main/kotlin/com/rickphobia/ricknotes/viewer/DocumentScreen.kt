@@ -55,7 +55,7 @@ private sealed interface Opening {
 }
 
 /**
- * The Document a Tab of [pane] shows, where the Tab keeps its reading position, [scratchSends] for
+ * The Document a Tab of the Pane at place [pane] shows, where the Tab keeps its reading position, [scratchSends] for
  * the number keys, what is on in it ([switches]), and [otherPane]: the PDF the other Pane shows when
  * Send to can send Both Panes, or null.
  */

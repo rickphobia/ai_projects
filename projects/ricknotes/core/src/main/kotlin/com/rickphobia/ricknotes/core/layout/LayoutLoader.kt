@@ -51,6 +51,7 @@ object LayoutLoader {
             },
             focused,
             divider,
+            firstPlace,
         )
 
     private fun LayoutJson.toLayout() =
@@ -67,6 +68,7 @@ object LayoutLoader {
             },
             focused,
             divider,
+            firstPlace,
         )
 }
 
@@ -77,6 +79,8 @@ private class LayoutJson(
     val focused: Int = 0,
     // Missing from a Layout saved before the divider moved.
     val divider: Float = EQUAL_PANES,
+    // Missing from a Layout saved before a Pane kept its place, and while it is 0.
+    val firstPlace: Int = 0,
 )
 
 @Serializable

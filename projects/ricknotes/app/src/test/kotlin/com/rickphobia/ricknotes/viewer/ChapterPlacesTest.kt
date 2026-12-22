@@ -192,4 +192,11 @@ class ChapterPlacesTest {
         places.select(2)
         assertEquals("inserted-3a", pageFromNumber("1", pages.slice(show().pages))?.value)
     }
+
+    @Test
+    fun `a page partly above the screen keeps its place as it grows, and one below the top its distance`() {
+        assertEquals(400, offsetAfterResize(above = 200, oldWidth = 1000, newWidth = 2000))
+        assertEquals(100, offsetAfterResize(above = 200, oldWidth = 1000, newWidth = 500))
+        assertEquals(-300, offsetAfterResize(above = -300, oldWidth = 1000, newWidth = 2000))
+    }
 }

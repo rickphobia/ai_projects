@@ -63,6 +63,16 @@ class SharedSessions<H : Any>(
     }
 
     /**
+     * Something still changing [path], such as a Picture being copied in, keeps its session as one
+     * more Tab would until its own [close]: a change made after the session ended would be saved
+     * over what a newer session of the same file wrote.
+     */
+    @Synchronized
+    fun hold(path: Path) {
+        checkNotNull(entries[path]) { "holding ${path.fileName}, which is not open" }.users++
+    }
+
+    /**
      * One Tab or screen of [path] closed. When it was the last, saves, ends the session if that
      * worked, and tells [closed] whether everything was saved.
      */

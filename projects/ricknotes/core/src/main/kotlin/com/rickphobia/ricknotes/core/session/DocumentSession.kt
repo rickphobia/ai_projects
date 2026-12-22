@@ -130,7 +130,7 @@ class DocumentSession private constructor(
      * (such as "png"), then places it on page [pageId] at [frame], as one undo step. The copy is
      * there before the Ink file can refer to it, and [image] itself is never changed.
      *
-     * @throws PictureNotPlaced if the image can't be copied; nothing is placed then.
+     * @throws PictureNotPlaced if the image can't be copied or the page is gone; nothing is placed then.
      */
     fun placePicture(
         image: Path,
@@ -139,14 +139,14 @@ class DocumentSession private constructor(
         frame: PictureFrame,
     ): Picture {
         checkWritable()
-        require(pages.any { it.id == pageId }) { "page ${pageId.value} is not in ${store.fileName}" }
         val id = UUID.randomUUID().toString()
         val name = "$id.$extension"
         // Copied outside the lock: a large image must not hold up the pen.
         assets.copyIn(image, name)
         val picture = Picture(PictureId(id), pageId, name, frame.left, frame.top, frame.widthPt, frame.heightPt)
-        edit { history.place(picture) }
-        return picture
+        // Checked after the copy: a Picture on a missing page makes the whole Ink file unreadable.
+        val placed = edit { history.pages.any { it.id == pageId } && history.place(picture) }
+        return if (placed) picture else throw PictureNotPlaced(store.fileName, IllegalStateException("page is gone"))
     }
 
     /** Moves or resizes [id] as one step. The caller keeps its page and shape (see `resizedPicture`).

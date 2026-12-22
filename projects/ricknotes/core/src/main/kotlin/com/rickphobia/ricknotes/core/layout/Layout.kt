@@ -41,11 +41,15 @@ const val EQUAL_PANES = 0.5f
  * screen, kept [MIN_PANE_SHARE] from either edge), as plain data: each operation returns the
  * changed Layout. A Tab is named by its Pane's index and its index in that Pane; naming one that
  * isn't there changes nothing.
+ *
+ * A Pane's index changes when the one before it closes; its [place][placeOf] never does, so what
+ * belongs to a Pane while it is open is kept by its place. [firstPlace] is the first Pane's.
  */
 data class Layout(
     val panes: List<Pane> = emptyList(),
     val focused: Int = 0,
     val divider: Float = EQUAL_PANES,
+    val firstPlace: Int = 0,
 ) {
     init {
         require(panes.size <= MAX_PANES) { "a Layout has at most $MAX_PANES Panes, not ${panes.size}" }
@@ -53,6 +57,7 @@ data class Layout(
             "the Focused Pane $focused is not one of the ${panes.size}"
         }
         require(divider in MIN_PANE_SHARE..1 - MIN_PANE_SHARE) { "the divider is at $divider" }
+        require(firstPlace in 0 until MAX_PANES) { "the first Pane's place is $firstPlace" }
     }
 
     /** The Tab showing in the Focused Pane, or null when nothing is open. */
@@ -129,7 +134,8 @@ data class Layout(
         val closing = panes.getOrNull(pane)?.takeIf { tab in it.tabs.indices } ?: return this
         val tabs = closing.tabs.filterIndexed { index, _ -> index != tab }
         return when {
-            tabs.isEmpty() -> Layout(panes.filterIndexed { index, _ -> index != pane })
+            tabs.isEmpty() && panes.size == 1 -> Layout()
+            tabs.isEmpty() -> (1 - pane).let { left -> Layout(listOf(panes[left]), firstPlace = placeOf(left)) }
             tab < closing.selected -> withPane(pane, Pane(tabs, closing.selected - 1))
             else -> withPane(pane, Pane(tabs, closing.selected.coerceAtMost(tabs.lastIndex)))
         }
