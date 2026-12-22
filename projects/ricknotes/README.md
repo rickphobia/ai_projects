@@ -22,6 +22,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Notebook Chapters** (ticket 57) — Tap **+ Chapter** to start a new Chapter at the end with the Notebook’s paper. Use **‹** and **›** to switch Chapters and return to your place. **Add page** extends the current Chapter. The page counter starts over in each Chapter, and **Export with ink** includes them all in order.
   - **Chapter links** (ticket 58) — Long-press a Chapter name to rename it. **Undo** restores the old name. Tap the page counter and enter a page number from the whole Notebook. Page jumps, Red ink rows and **Open in Document** in the Revision log switch to the Chapter that holds the page.
   - **Course folders two levels in** (ticket 67) — `y1s1/circuit` is a Course folder without marking it, and home opens on the semester. Marks made by hand and existing Revision logs keep working.
+  - **Add PDF** (ticket 68) — Tap **Add PDF** on the home screen, pick a PDF, then its folder. It starts on the course you last read. The copy opens, and a name already there gets `(2)`.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.
