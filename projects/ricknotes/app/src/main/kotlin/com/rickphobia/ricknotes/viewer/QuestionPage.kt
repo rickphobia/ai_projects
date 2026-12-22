@@ -20,7 +20,6 @@ import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
@@ -34,6 +33,7 @@ import com.rickphobia.ricknotes.core.touch.TouchThresholds
 import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
+import com.rickphobia.ricknotes.ink.initSafely
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.toMesh
 import kotlin.math.abs
@@ -41,7 +41,6 @@ import androidx.ink.strokes.Stroke as InkStroke
 
 private const val MM_PER_INCH = 25.4f
 private const val SWIPE_MM = 12f
-private val PAGE = PageId.ofPdfPage(0)
 
 @Composable
 internal fun QuestionPage(
@@ -109,7 +108,7 @@ private class QuestionView(
             invalidate()
         }
         addView(wet)
-        wet.eagerInit()
+        wet.initSafely()
         landings.onPen = ::onTouchEvent
         wet.addFinishedStrokesListener(
             object : InProgressStrokesFinishedListener {
@@ -252,7 +251,7 @@ private class QuestionView(
             lasso.sample(point)
             invalidate()
         } else if (active == PenMode.Erase) {
-            erased += strokesTouched(strokes, PAGE, last ?: point, point).map { it.id }
+            erased += strokesTouched(strokes, QUESTION_PAGE, last ?: point, point).map { it.id }
             last = point
             invalidate()
         } else if (active is PenMode.Draw) {

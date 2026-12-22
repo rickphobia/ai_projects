@@ -132,7 +132,7 @@ private class RedoPadView(
 
     init {
         addView(inProgress, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        inProgress.eagerInit()
+        inProgress.initSafely()
         inProgress.addFinishedStrokesListener(this)
         landings.onPen = ::onTouchEvent
     }

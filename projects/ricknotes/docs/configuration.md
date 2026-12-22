@@ -49,7 +49,7 @@ Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gra
 | Activity Compose | 1.13.0 | Google Maven `androidx.activity` |
 | Core KTX | 1.19.1 | Google Maven `androidx.core` |
 | Lifecycle | 2.11.0 | Google Maven `androidx.lifecycle` |
-| Jetpack Ink | 1.0.0 | Google Maven `androidx.ink` |
+| Jetpack Ink (before changing it: decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)) | 1.0.0 | Google Maven `androidx.ink` |
 | PdfBox-Android (without Bouncy Castle, decision [0008](decisions/0008-export-with-pdfbox-android.md)) | 2.0.27.0 (latest; checked 2026-11-23) | Maven Central `com.tom-roush:pdfbox-android` |
 | kotlinx.serialization JSON | 1.11.0 | Maven Central `org.jetbrains.kotlinx:kotlinx-serialization-json` |
 | JUnit | 4.13.2 | Maven Central `junit:junit` |
