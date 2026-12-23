@@ -54,6 +54,11 @@ check "two download errors: waits longer the second time" 0 "run,wait 60,run,wai
 check "download error every time: gives up with its own exit code" 7 "run,wait 60,run,wait 180,run" \
   "$work/fake" 7 "$download" "$download" "$download" "$download"
 check "test failure: no wait, no retry, its own exit code" 7 "run" "$work/fake" 7 "$test_failure"
+for log in sdk-tools sdk-packages gradle; do
+  check "$log download error: waits, then succeeds" 0 "run,wait 60,run" \
+    "$work/fake" 1 "$here/logs/$log-download-error.log"
+done
+check "wrong checksum: no retry" 1 "run" "$work/fake" 1 "$here/logs/sdk-checksum-failure.log"
 check "download error, then a test failure: stops there" 7 "run,wait 60,run" \
   "$work/fake" 7 "$download" "$test_failure"
 RETRY_WAITS="0" check "RETRY_WAITS sets the waits and the number of retries" 7 "run,wait 0,run" \
