@@ -98,6 +98,13 @@ class ZoomViewTest {
     }
 
     @Test
+    fun `a resized screen keeps the same part of the page at its left edge`() {
+        assertEquals(ZoomView(zoom = 2f, panX = 250f), ZoomView(zoom = 2f, panX = 500f).afterResize(1000f, 500f))
+        assertEquals(ZoomView(zoom = 2f, panX = 750f), ZoomView(zoom = 2f, panX = 500f).afterResize(1000f, 1500f))
+        assertEquals(ZoomView(zoom = 0.5f, panX = -125f), ZoomView(zoom = 0.5f, panX = -250f).afterResize(1000f, 500f))
+    }
+
+    @Test
     fun `a stored zoom outside the limits is brought back inside them`() {
         assertEquals(ZoomLimits.MAX, ZoomLimits.clamp(40f))
         assertEquals(ZoomLimits.MIN, ZoomLimits.clamp(0.1f))

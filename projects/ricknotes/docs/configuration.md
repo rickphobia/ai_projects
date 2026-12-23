@@ -2,7 +2,7 @@
 
 ## Configuration
 
-App settings live in the app's private `settings` SharedPreferences file (`adapters/settings/SharedPreferencesSettingsSource.kt`), not in environment variables. Six classes read and write it through `SettingsSource` / `SettingsStore`:
+App settings live in the app's private `settings` SharedPreferences file (`adapters/settings/SharedPreferencesSettingsSource.kt`), not in environment variables. Seven classes read and write it through `SettingsSource` / `SettingsStore`:
 
 - `core/.../settings/SettingsLoader.kt`: Study folder (`study_folder`), Favourite pens (`favourite_pens`), and the Finger erase, two-finger tap and three-finger tap switches (`finger_erase`, `two_finger_tap_undo`, `three_finger_tap_redo`), validated strictly.
 - `core/.../settings/CourseFoldersLoader.kt`: manual Course folder marks and unmarks (`course_marks`, `course_unmarks`), validated strictly, and `course_three_levels_kept`, set once the Course folders of the old three-level default that hold a Revision log have been marked (decision [0011](decisions/0011-course-folders-two-levels-in.md)).
@@ -11,12 +11,14 @@ App settings live in the app's private `settings` SharedPreferences file (`adapt
 - `core/.../layout/LayoutLoader.kt`: open Panes, Tabs, Focused Pane and divider as JSON (`layout`); an unreadable value starts empty with a warning in the log.
 - `core/.../studyfolder/RecentDocuments.kt`: the last 8 Documents opened (`recent_documents`), read leniently.
 - `core/.../studyfolder/UnnamedNotebook.kt`: a new Notebook whose name dialog is still open (`unnamed_notebook`), so a rotation or restart can show it again.
+- `panes/SideShare.kt` (app): the width the student left the drag bar at (`side_share_scratch`, below).
 - `imports/AddPdf.kt` (app): the PDF picked with Add PDF until its copy ends (`picked_pdf`, its content URI), so a restart can ask for its folder again.
 
 Each Document's last page and zoom are kept separately in the private file `reading_positions`, keyed by the PDF's path (`adapters/settings/SharedPreferencesReadingPositions.kt`). A saved position is fitted to the PDF when it reopens (a page past the end goes to the last page, a zoom outside 1x to 5x is brought inside), and an unreadable one is ignored with a warning in Logcat.
 
 How each Document's scratch panel was left (open or folded, its Question and that Question's scroll) is kept the same way for each Pane in the private file `scratch_views` (`adapters/settings/SharedPreferencesScratchViews.kt`).
 A renamed Document starts with the panel closed.
+How the page and the scratch panel share the width is one setting for every Document: `side_share_scratch`, the page's share, in `settings` (`panes/SideShare.kt`). Missing or unusable means half.
 
 What the receiver sent for a Document waits in the app's private `received` folder, with the cursor to ask on from, until the sync brings the same files (`core/.../scratch/ReceivedItems.kt`). It isn't in Android's backup.
 

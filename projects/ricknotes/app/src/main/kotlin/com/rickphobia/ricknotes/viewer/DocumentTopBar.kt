@@ -48,14 +48,15 @@ internal fun DocumentTopBar(
     }
 }
 
-/** The Red ink badge, undo and redo, and "Not saved" while the ink isn't. */
+/** The Red ink badge, undo and redo of the side [history] is of, and "Not saved" while the ink isn't. */
 @Composable
 internal fun InkControls(
     ink: DocumentInk,
     redInk: RedInk?,
+    history: UndoHistory,
 ) {
     redInk?.let { RedInkBadge(it) }
-    UndoRedoButtons(ink.canUndo, ink.canRedo, ink::undo, ink::redo)
+    UndoRedoButtons(history.canUndo, history.canRedo, history.undo, history.redo)
     if (ink.saveStatus == SaveStatus.FAILED) {
         Text(
             text = stringResource(R.string.not_saved),
