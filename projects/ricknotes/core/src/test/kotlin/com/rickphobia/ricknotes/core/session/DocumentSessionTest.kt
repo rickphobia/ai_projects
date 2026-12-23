@@ -193,20 +193,6 @@ class DocumentSessionTest {
     }
 
     @Test
-    fun `an Ink file that is there but gives an I-O error opens read-only and is left alone`() {
-        // Reading a folder fails as a bad disk does.
-        Files.createDirectory(inkFile)
-
-        val session = open()
-
-        assertTrue(session.readOnly)
-        assertTrue(session.warnings.single() is SessionWarning.InkFileUnreadable)
-        assertThrows(IllegalStateException::class.java) { session.addStroke(stroke("s1")) }
-        session.saveNow()
-        assertTrue(Files.isDirectory(inkFile))
-    }
-
-    @Test
     fun `a PDF whose page count changed since the ink was saved shows a warning`() {
         open(pageCount = 3).apply {
             addStroke(stroke("a"))

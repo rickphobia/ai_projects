@@ -149,8 +149,7 @@ class DocumentSession private constructor(
         val picture = Picture(PictureId(id), on, name, frame.left, frame.top, frame.widthPt, frame.heightPt)
         // Checked after the copy: a Picture on a missing page makes the whole Ink file unreadable.
         val placed = edit { page?.let { history.insertPage(it, setOf(pageId), picture) } ?: history.place(picture) }
-        if (!placed) throw PictureNotPlaced(store.fileName, IllegalStateException("page is gone"), pageGone = true)
-        return picture
+        return if (placed) picture else throw PictureNotPlaced.pageGone(store.fileName)
     }
 
     /** Moves or resizes [id] as one step. The caller keeps its page and shape (see `resizedPicture`).

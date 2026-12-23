@@ -12,7 +12,11 @@ class PictureNotPlaced(
     val target: String,
     cause: Exception,
     val pageGone: Boolean = false,
-) : Exception("couldn't put the image in $target: ${cause.message}", cause)
+) : Exception("couldn't put the image in $target: ${cause.message}", cause) {
+    companion object {
+        fun pageGone(target: String) = PictureNotPlaced(target, IllegalStateException("page is gone"), pageGone = true)
+    }
+}
 
 /**
  * The folder beside a Document that holds its Pictures' images: `<pdf name>.assets`. Images are
