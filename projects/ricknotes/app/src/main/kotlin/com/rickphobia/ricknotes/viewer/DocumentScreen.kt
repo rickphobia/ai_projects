@@ -134,11 +134,7 @@ internal fun DocumentScreen(
             }
 
             is Opening.Failed -> {
-                Text(
-                    text = current.error.message.orEmpty(),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(24.dp),
-                )
+                OpeningFailed(current.error)
             }
 
             is Opening.Ready -> {
@@ -165,6 +161,15 @@ internal fun DocumentScreen(
             }
         }
     }
+}
+
+@Composable
+private fun OpeningFailed(error: DocumentOpenException) {
+    Text(
+        text = error.message.orEmpty(),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(24.dp),
+    )
 }
 
 private fun PenKind.mode(tool: InkTool): PenMode =
