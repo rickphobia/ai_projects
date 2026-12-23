@@ -20,7 +20,6 @@ internal class PenInputs(
 ) {
     private val startMs = down.eventTime
     private val inputs = MutableStrokeInputBatch()
-    private val fromOneEvent = MutableStrokeInputBatch()
     private val point = FloatArray(2)
 
     init {
@@ -36,18 +35,13 @@ internal class PenInputs(
         return inputs
     }
 
-    // Ink leaves out a point it rejects, such as one at the same place and time as the last. If the first of an
-    // event's points doesn't follow on from the stroke so far, it leaves out the whole event.
+    // A pen may send a sample at the same place and time as its last. Ink rejects that one and takes the next.
     private fun add(
         event: MotionEvent,
         firstSample: Int,
     ) {
         val pointer = event.findPointerIndex(pointerId)
-        fromOneEvent.clear()
-        for (sample in firstSample..event.historySize) {
-            runCatching { fromOneEvent.addSample(event, pointer, sample) }
-        }
-        runCatching { inputs.add(fromOneEvent) }
+        for (sample in firstSample..event.historySize) runCatching { inputs.addSample(event, pointer, sample) }
     }
 
     // The sample after the last historical one is the event's own.
