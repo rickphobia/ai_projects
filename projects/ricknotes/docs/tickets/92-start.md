@@ -34,3 +34,11 @@ Contract and rules: `docs/how-it-works.md`, "Start". Spec: `docs/specs/tutor-and
 - [x] Which Notebook is picked and when one is made: renamed, moved, deleted, a lecturer's own "Study notes" (tested)
 - [x] Its name is only ever "Study notes.pdf" or "Study notes (N).pdf": the receiver passes over exactly these when it tells courses apart (tested)
 - [x] A double tap is one Start (tested)
+- [x] On the emulator, in `y1s1/circuit`, with a stand-in receiver: from home and from a Document, the first Start of a course and the second, Carry on, a PDF, a folder and another course
+- [x] On the emulator: a receiver that refuses, one that hangs and then answers, none reachable, and no address set; the app closed while it waits
+- [x] On the emulator: from Doing questions with fresh ink (the ink is kept), with two Panes, on a turned screen, and with no Course folder at all
+- [x] On the emulator: the Notebook renamed in the app, and deleted outside it with its ink left (unchanged)
+- [x] On the emulator: a Lesson that comes right after a Start shows in the AI panel, and an Ask followed by Next
+- [x] On the emulator: an update from an older build finds the Notebook that had the AI panel on, with its ink unchanged
+
+**Owner steps:** none: covered on the emulator. The first Start that reaches the real receiver is his.
