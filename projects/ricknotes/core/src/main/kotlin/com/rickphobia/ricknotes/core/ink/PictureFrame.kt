@@ -28,15 +28,6 @@ data class PictureSize(
     val heightPt: Float,
 )
 
-/** [fitPicture] for an image from outside the app, which is never blown up past one pixel per point. */
-fun fitPicture(
-    widthPx: Int,
-    heightPx: Int,
-    centre: PagePoint,
-    pageWidthPt: Float,
-    pageHeightPt: Float,
-): PictureFrame = fitPicture(PictureSize(widthPx.toFloat(), heightPx.toFloat()), centre, pageWidthPt, pageHeightPt)
-
 /**
  * Where a picture of [size] put at [centre] goes on a [pageWidthPt] x [pageHeightPt] page: keeping its
  * shape, at most half the page wide and half the page tall, centred there and moved in so it is wholly
