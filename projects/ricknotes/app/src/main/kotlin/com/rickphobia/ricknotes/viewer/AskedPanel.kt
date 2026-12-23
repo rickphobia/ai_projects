@@ -33,6 +33,19 @@ import java.io.File
 internal fun receivedFolder(context: Context): File = File(context.noBackupFilesDir, "received")
 
 /**
+ * Asks [receiver] again and again until cancelled, or not even once without one. What came shows at
+ * the next look.
+ */
+internal suspend fun NewItemsPoll.keepAsking(receiver: ReceiverAddress?) {
+    if (receiver == null) return
+    val pace = PollPace()
+    while (true) {
+        val answered = withContext(Dispatchers.IO) { ask(receiver) }
+        delay(pace.next(answered))
+    }
+}
+
+/**
  * The study chat's questions in a scratch panel: watching for them, the badge, and what a page that
  * answers one shows at its top. With no [receiver] nothing is asked for, and only the sync brings them.
  */
@@ -54,17 +67,8 @@ internal class AskedPanel private constructor(
         LaunchedEffect(state, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { state.watch() }
-                receiver?.let { launch { fetch(it) } }
+                launch { poll.keepAsking(receiver) }
             }
-        }
-    }
-
-    /** Asks the receiver at [address] again and again until cancelled. What came shows at the next look. */
-    private suspend fun fetch(address: ReceiverAddress) {
-        val pace = PollPace()
-        while (true) {
-            val answered = withContext(Dispatchers.IO) { poll.ask(address) }
-            delay(pace.next(answered))
         }
     }
 
