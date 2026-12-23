@@ -19,7 +19,7 @@ typealias PdfCopier = (uri: String, folder: File, opened: (File) -> Unit, done: 
  * The Add PDF button's steps after Android's file picker: the picked PDF is [waiting] for its
  * folder, then [copying], then [added]. The pick stays in the app settings until its copy ends, so
  * an app Android killed asks for the folder again instead of losing it. This object itself must
- * outlive a rotation, so a copy still running isn't asked about, or made, twice.
+ * outlive a restart of the screen, so a copy still running isn't asked about, or made, twice.
  */
 class AddPdf<S>(
     private val settings: S,
