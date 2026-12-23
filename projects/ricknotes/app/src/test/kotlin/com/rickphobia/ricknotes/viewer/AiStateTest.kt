@@ -208,6 +208,46 @@ internal class AiStateTest : AskedStateSetup() {
             assertEquals("the older one first", "$FIRST", ai.bringing)
         }
 
+    @Test
+    fun `further up in the list only an own question is scrolled to`() =
+        open {
+            teach(FIRST)
+            panel.toggleAi()
+            val ai = ai()
+            look(ai)
+            val before = ai.seen?.items.orEmpty()
+            teach(SECOND)
+            look(ai)
+            val lesson = ai.seen?.items.orEmpty()
+            assertEquals("New shows instead", null, itemToBring(before, lesson, atEnd = false))
+            assertEquals("$SECOND", itemToBring(before, lesson, atEnd = true))
+            asks.keep(NOW, byteArrayOf(1))
+            put("sent/ask-$NOW.json", ASK_MARKER)
+            look(ai)
+            val asked = ai.seen?.items.orEmpty()
+            assertEquals("ask-$NOW", itemToBring(lesson, asked, atEnd = false))
+            assertEquals("not again", null, itemToBring(asked, asked, atEnd = false))
+            assertTrue("the Lesson passed over stays unread", "$SECOND" in ai.seen?.unread.orEmpty())
+        }
+
+    @Test
+    fun `an own question is not scrolled to when the panel opens, nor when its picture comes later`() =
+        open {
+            put("sent/ask-$FIRST.json", ASK_MARKER)
+            panel.toggleAi()
+            val ai = ai()
+            look(ai)
+            assertEquals(listOf("ask-$FIRST"), ai.seen?.items?.map { it.key })
+            assertNull("there when it opened", ai.bringing)
+            val without = ai.seen?.items.orEmpty()
+            asks.keep(FIRST, byteArrayOf(1))
+            look(ai)
+            val with = ai.seen?.items.orEmpty()
+            assertFalse("it has its picture now", without == with)
+            assertNull(itemToBring(without, with, atEnd = false))
+            assertNull(ai.bringing)
+        }
+
     private fun teachBoth() {
         teach(FIRST)
         teach(SECOND)

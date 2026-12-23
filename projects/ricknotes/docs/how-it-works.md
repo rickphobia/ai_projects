@@ -432,7 +432,7 @@ Names, links, broken and huge pictures, renames and exports are treated as in `r
 **The switch** is the scratch panel's own state: open is **Doing questions**, folded is **Learning**. So the side that goes away closes as a hidden Tab or a folded panel does, and comes back at the same page, zoom and Question. A jump to a Red mark, **Open in Document** and a shared Picture turn to the page.
 
 **The order** is by time. A Reply's name has no time, so it keeps the one its files had when first seen. `core`'s `scratch/AiItems` writes that and what was read to `ai-panel.json` in the app's private folder for the Document. Losing that file loses only the reading place.
-An item is read once its end was on the screen. A new one scrolls into view only if the list was at its end. Otherwise **New** shows.
+An item is read once its end was on the screen. A new one scrolls into view only if the list was at its end. Otherwise **New** shows. The student's own question always scrolls into view: it is never unread, so no **New** would tell of it.
 
 **What an arriving item turns** (`core`'s `scratch/SideTurns`):
 

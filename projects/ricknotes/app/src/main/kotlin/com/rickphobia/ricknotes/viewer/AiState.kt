@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rickphobia.ricknotes.core.scratch.AiItem
 import com.rickphobia.ricknotes.core.scratch.AiItems
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
 import com.rickphobia.ricknotes.core.scratch.Ask
@@ -138,7 +139,6 @@ internal class AiState(
         return true
     }
 
-    // A new item comes into view by itself only if the last one was read to its end.
     private fun show(now: AiItemsSeen) {
         val before = seen
         if (now == before) return
@@ -147,12 +147,8 @@ internal class AiState(
         seen = now
         if (before == null) {
             list.requestScrollToItem(now.opensAt)
-        } else if (atEnd) {
-            val old = before.items.mapTo(mutableSetOf()) { it.key }
-            bringing = bringing ?: now.items
-                .takeLastWhile { it.key !in old }
-                .firstOrNull()
-                ?.key
+        } else {
+            bringing = bringing ?: itemToBring(before.items, now.items, atEnd)
         }
     }
 
@@ -189,4 +185,18 @@ internal class AiState(
         turns.shown(side)
         dots = turns.dots
     }
+}
+
+/**
+ * The key of the item of [now] to scroll to, if any. What is new comes into view by itself only if the
+ * list was at its end, but an own question always does: nothing else tells where it went.
+ */
+internal fun itemToBring(
+    before: List<AiItem>,
+    now: List<AiItem>,
+    atEnd: Boolean,
+): String? {
+    val old = before.mapTo(mutableSetOf()) { it.key }
+    val new = now.takeLastWhile { it.key !in old }
+    return (if (atEnd) new.firstOrNull() else new.lastOrNull { it.content is Ask })?.key
 }
