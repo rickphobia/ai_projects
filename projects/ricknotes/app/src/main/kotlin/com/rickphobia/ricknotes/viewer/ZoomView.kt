@@ -69,6 +69,12 @@ data class ZoomView(
     /** This view with its pan made right for a screen [viewportWidth] wide: a new one, or one just resized. */
     fun fitTo(viewportWidth: Float): ZoomView = panBy(0f, viewportWidth)
 
+    /** This view after the screen went from [oldWidth] to [newWidth]: the same part of the page at its left edge. */
+    fun afterResize(
+        oldWidth: Float,
+        newWidth: Float,
+    ): ZoomView = if (oldWidth <= 0f) fitTo(newWidth) else copy(panX = panX * newWidth / oldWidth).fitTo(newWidth)
+
     private fun clampPan(
         pan: Float,
         zoom: Float,

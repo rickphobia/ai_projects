@@ -28,7 +28,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 
 1. As a student, I want a scratch panel I open from the Document toolbar and fold to an edge tab, so that my working sits beside the question without covering it.
 2. As a student, I want the panel to list the Document's numbered Questions, start a new one, and switch by tap or swipe, so that each question's working is kept apart.
-3. As a student, I want a Question's page to grow as my pen nears its bottom, with the same pens, eraser, Lasso and Undo as a Document, so that long working never runs out of room.
+3. As a student, I want a Question's page to grow as my pen nears its bottom, with the same pens, eraser, Lasso and the toolbar's one Undo and Redo as a Document, so that long working never runs out of room.
 4. As a student, I want scratch ink kept out of Export with ink, the Revision log and the Red ink list, so that rough working never clutters what I share or revise.
 5. As a student, I want a Done button that asks Guess 25% / Unsure 50% / Fairly sure 75% / Sure 100%, or skip, and then sends, so that the tutor grades my working knowing how sure I was.
 6. As a student, I want a Stuck button that sends straight away, so that asking for a hint is one tap.
@@ -80,6 +80,8 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 ### Scratch pad (finishes ticket 53)
 
 - The Lasso on a Question comes after the panel (ticket 60), and offers Move, Delete and the pen colours (ticket 73), but no resizing.
+- **One Undo and Redo (ticket 86).** The pair in the toolbar acts on the side used last: the page, or the Question showing. A side is used when the pen comes down on it, or when a finger changes its ink (Finger erase, the Lasso menu, a two- or three-finger tap). The two histories stay separate. With one side showing, it is that side.
+- **The drag bar (ticket 86)** between the page and the panel shares out the width: each side keeps a quarter and at least 240 dp, or half where two such sides don't fit. A double-tap makes them equal. One width is kept for every Document. Only a finger moves it, and not while the pen writes beside it. `panes/SideBySide.kt` takes any two sides and a name to keep the width under.
 - Ticket 53 Part 1 stays as merged: one Question per file in `<name>.pdf.scratch/`, Versions inside the pad, carried on rename and move, hidden in the tree, never exported.
 - **The Send marker gains two fields**: `kind` (`"done"` or `"stuck"`) and, for Done with a pick, `confidence` (25, 50, 75 or 100). Skip leaves `confidence` out. A Stuck marker never has one. The rest is unchanged (`questionId`, `heightPt`, `timestamp`). Readers treat a marker without `kind` (written by Part 1's code) as Done with no Confidence.
 - The marker is still written only after the Question saves, and is never replaced.

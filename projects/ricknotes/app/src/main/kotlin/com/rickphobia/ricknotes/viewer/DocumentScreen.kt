@@ -68,6 +68,7 @@ internal class DocumentTab(
     val otherPane: () -> File?,
 ) {
     val chapters = ChapterNavigation()
+    val undoSides = UndoSides()
 }
 
 /**
@@ -121,7 +122,7 @@ internal fun DocumentScreen(
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
             if (opening is Opening.Ready) scratch.Button()
             PenToolbar(tool, kind, settings.favouritePens)
-            (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk) }
+            (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk, scratch.shownHistory(it.ink)) }
             // Last, so on a narrow screen it is this that needs a swipe to reach, not undo.
             ZoomLockButton(tab.switches.zoomLocked)
         }

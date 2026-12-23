@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import android.content.Context
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,16 +29,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
+import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
+import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SaveThread
+import com.rickphobia.ricknotes.panes.SideBySide
+import com.rickphobia.ricknotes.panes.SideShare
 import com.rickphobia.ricknotes.toolbar.ToolIcon
-import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import java.io.File
@@ -45,6 +49,13 @@ import java.io.File
 private const val VIEW_SAVE_DELAY_MS = 300L
 
 private val pads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
+
+// One width for every Document and both Panes. Made on the main thread, at the first panel.
+private var sharedWidth: SideShare<*>? = null
+
+private fun sideShare(context: Context): SideShare<*> =
+    sharedWidth ?: SideShare("scratch", SharedPreferencesSettingsSource.open(context.applicationContext))
+        .also { sharedWidth = it }
 
 /** By Pane, what sends the Question its scratch panel shows. A Pane showing no Question has none. */
 internal typealias ScratchSends = MutableMap<Int, (ScratchSend) -> Unit>
@@ -64,7 +75,7 @@ internal fun rememberScratchPanel(
         val received = ReceivedItems(receivedFolder(context).toPath(), File(path).toPath())
         val asked = AskedPanel.of(context, tab, state, receiver, received)
         val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, asked::find)
-        ScratchPanel(state, ReplyShelfState(path, received.replies), asked, pane, tab.scratchSends, sender)
+        ScratchPanel(state, ReplyShelfState(path, received.replies), asked, tab, sender)
     }
 }
 
@@ -73,8 +84,7 @@ internal class ScratchPanel(
     private val state: ScratchPanelState,
     private val replies: ReplyShelfState,
     private val asked: AskedPanel,
-    private val pane: Int,
-    private val sends: ScratchSends,
+    private val tab: DocumentTab,
     private val sender: QuestionSender,
 ) {
     @Composable
@@ -108,29 +118,52 @@ internal class ScratchPanel(
     fun Beside(document: OpenDocument) {
         val current = state.held
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { document.chapters.Pages(document) }
-            if (state.expanded) {
-                Column(Modifier.weight(1f)) {
-                    when {
-                        state.failed -> Text(stringResource(R.string.scratch_failed))
-                        current == null -> Text(stringResource(R.string.opening_document))
-                        else -> Questions(current, document.penMode)
-                    }
-                }
-            } else if (current != null) {
+            Box(Modifier.weight(1f)) {
+                SideBySide(
+                    sideShare(LocalContext.current),
+                    left = {
+                        Box(Modifier.noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
+                            document.chapters.Pages(document)
+                        }
+                    },
+                    right = if (state.expanded) ({ Panel(current, document.penMode) }) else null,
+                )
+            }
+            if (!state.expanded && current != null) {
                 TextButton(onClick = state::open) { Text(stringResource(R.string.unfold_scratch, state.selected)) }
             }
         }
     }
+
+    @Composable
+    private fun Panel(
+        current: OpenPad?,
+        penMode: () -> PenMode,
+    ) = Column(Modifier.noteUse(tab.undoSides, WritingSide.SCRATCH_PAD) { state.held?.revision ?: 0 }) {
+        when {
+            state.failed -> Text(stringResource(R.string.scratch_failed))
+            current == null -> Text(stringResource(R.string.opening_document))
+            else -> Questions(current, penMode)
+        }
+    }
+
+    /** What the toolbar's Undo and Redo act on: [page], or the Question showing if that was used last. */
+    fun shownHistory(page: DocumentInk): UndoHistory =
+        tab.undoSides.history(
+            buildMap {
+                put(WritingSide.PAGE, UndoHistory(page.canUndo, page.canRedo, page::undo, page::redo))
+                state.history()?.let { put(WritingSide.SCRATCH_PAD, it) }
+            },
+        )
 
     /** Lets the number keys send the Question showing. */
     @Composable
     private fun TakeNumberKeys(pad: ScratchPad) {
         DisposableEffect(pad) {
             val send = { choice: ScratchSend -> sender.send(pad, state.selected, choice) }
-            sends[pane] = send
+            tab.scratchSends[tab.pane] = send
             // Another Tab of this Pane may have taken the keys already.
-            onDispose { sends.remove(pane, send) }
+            onDispose { tab.scratchSends.remove(tab.pane, send) }
         }
     }
 
@@ -160,14 +193,6 @@ internal class ScratchPanel(
             TextButton(onClick = state::startQuestion) { Text(stringResource(R.string.new_question)) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
-            val history = pad.historyState(id)
-            UndoRedoButtons(history.canUndo, history.canRedo, {
-                pad.undo(id)
-                current.revision++
-            }, {
-                pad.redo(id)
-                current.revision++
-            })
             ScratchSendButtons(pad, id, sender)
             ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), state::fold)
         }
