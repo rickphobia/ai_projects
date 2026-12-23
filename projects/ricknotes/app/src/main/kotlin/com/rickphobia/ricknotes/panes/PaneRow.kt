@@ -36,12 +36,11 @@ internal fun PaneRow(
             left -= if (sideBySide) divider.width else divider.height
         }
     }
-    val forPanes = left.coerceAtLeast(0)
-    measurables.forEachIndexed { index, measurable ->
-        val share = measurable.layoutId as? Float ?: return@forEachIndexed
-        val size = (forPanes * share).roundToInt()
-        placeables[index] =
-            measurable.measure(if (sideBySide) Constraints.fixed(size, height) else Constraints.fixed(width, size))
+    val panes = measurables.indices.filter { measurables[it].layoutId is Float }
+    val sizes = paneSizes(panes.map { measurables[it].layoutId as Float }, left.coerceAtLeast(0))
+    panes.zip(sizes).forEach { (index, size) ->
+        val fixed = if (sideBySide) Constraints.fixed(size, height) else Constraints.fixed(width, size)
+        placeables[index] = measurables[index].measure(fixed)
     }
     layout(width, height) {
         var at = 0
@@ -50,4 +49,13 @@ internal fun PaneRow(
             at += if (sideBySide) placeable.width else placeable.height
         }
     }
+}
+
+/** [length] in whole pixels by [shares]. The last Pane gets what is left, so they fill it exactly. */
+internal fun paneSizes(
+    shares: List<Float>,
+    length: Int,
+): List<Int> {
+    val before = shares.dropLast(1).map { (length * it).roundToInt() }
+    return before + (length - before.sum())
 }
