@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Base64
 
-/** Posts one Send's body to the receiver. The app's adapter uses HTTP and tests record the call. */
+/** Posts one Send's or Next's body to the receiver. The app's adapter uses HTTP and tests record the call. */
 fun interface SendPost {
     /** The answer's HTTP status. @throws java.io.IOException when there is no answer in time. */
     fun post(
@@ -30,28 +30,48 @@ class InstantSend(
      * Slow: never call it on the UI or save thread. [document] is the PDF's path inside the Study
      * folder. [picture] draws the Question as a PNG, or gives null when it is too tall to draw.
      */
-    @Suppress("TooGenericExceptionCaught") // Whatever goes wrong, the marker stands and the student is told.
     fun deliver(
         address: ReceiverAddress,
         document: String,
         sent: SentQuestion,
         picture: (Question) -> ByteArray?,
     ): Delivery {
-        val name = "instant Send of Q${sent.question.id}"
-        return try {
-            val body = picture(sent.question)?.let { body(document, sent, it) }
-            if (body == null || body.size > MAX_BODY_BYTES) {
+        return deliver(address, "instant Send of Q${sent.question.id}") {
+            picture(sent.question)?.let { body(document, sent, it) }
+        }
+    }
+
+    /** Slow as well. A Next has no picture. */
+    fun deliver(
+        address: ReceiverAddress,
+        document: String,
+        next: SentNext,
+    ): Delivery =
+        deliver(address, "instant Next") {
+            val message = NextMessage(1, document, NEXT, next.timestamp, next.questionId, next.after)
+            messageJson.encodeToString(message).encodeToByteArray()
+        }
+
+    @Suppress("TooGenericExceptionCaught") // Whatever goes wrong, the marker stands and the student is told.
+    private fun deliver(
+        address: ReceiverAddress,
+        name: String,
+        body: () -> ByteArray?,
+    ): Delivery =
+        try {
+            val bytes = body()
+            if (bytes == null || bytes.size > MAX_BODY_BYTES) {
                 log("$name: too big, left to the sync")
-                return Delivery.TOO_BIG
+                Delivery.TOO_BIG
+            } else {
+                val status = post.post(address, bytes)
+                log("$name: HTTP $status for ${bytes.size} bytes")
+                if (status in SUCCESS) Delivery.DELIVERED else Delivery.NOT_DELIVERED
             }
-            val status = post.post(address, body)
-            log("$name: HTTP $status for ${body.size} bytes")
-            if (status in SUCCESS) Delivery.DELIVERED else Delivery.NOT_DELIVERED
         } catch (e: Throwable) {
             log("$name: ${e.javaClass.simpleName}, left to the sync")
             Delivery.NOT_DELIVERED
         }
-    }
 
     private fun body(
         document: String,
@@ -94,6 +114,16 @@ private data class SendMessage(
     val timestamp: Long,
     val askedId: Long?,
     val png: String,
+)
+
+@Serializable
+private data class NextMessage(
+    val v: Int,
+    val document: String,
+    val kind: String,
+    val timestamp: Long,
+    val questionId: Int?,
+    val after: Long?,
 )
 
 // Skip and Stuck leave Confidence out instead of sending null, and a page nobody asked for its askedId.

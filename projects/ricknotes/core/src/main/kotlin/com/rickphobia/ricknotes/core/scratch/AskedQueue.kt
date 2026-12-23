@@ -23,9 +23,9 @@ class AskedQueue(
         waiting: List<Long>,
         current: Long?,
     ): Long? {
-        val inTurn = waiting.sorted().let { all -> all.filter(::isRecent) + all.filterNot(::isRecent) }
-        val later = if (current == null) emptyList() else inTurn.filter { it > current }
-        return later.firstOrNull() ?: inTurn.firstOrNull()
+        val inTurn = (waiting + listOfNotNull(current)).distinct().sorted().partition(::isRecent).let { it.first + it.second }
+        val place = inTurn.indexOf(current) + 1
+        return (inTurn.drop(place) + inTurn.take(place)).firstOrNull { it in waiting }
     }
 
     private fun isRecent(askedMs: Long) = nowMs() - askedMs < RECENT_MS

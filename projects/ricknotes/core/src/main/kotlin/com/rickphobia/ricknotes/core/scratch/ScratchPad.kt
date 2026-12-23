@@ -27,7 +27,8 @@ class ScratchPad private constructor(
         var question: Question,
         /** On disk, or about to be: only then is its number taken for good. */
         var kept: Boolean,
-        var sent: Question? = null,
+        /** As it was when last sent. The save thread takes it back if that Send fails. */
+        @Volatile var sent: Question? = null,
     ) {
         val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
 
@@ -54,6 +55,24 @@ class ScratchPad private constructor(
     /** The Questions that were sent as they are now. */
     val sent: Set<Int> get() = open.filterValues { it.sent === it.question }.keys
 
+    /** The Questions whose numbers are taken for good. */
+    val kept: Set<Int> get() = open.filterValues { it.kept }.keys
+
+    /**
+     * Whether Question [id] has ink its last Send didn't have. After a restart one changed since then
+     * counts whole, as only the time of its last Send is known.
+     */
+    fun hasUnsentWriting(id: Int): Boolean {
+        val had =
+            open
+                .getValue(id)
+                .sent
+                ?.strokes
+                .orEmpty()
+                .associateBy { it.id }
+        return question(id).strokes.any { had[it.id] != it }
+    }
+
     fun question(id: Int): Question = open.getValue(id).question
 
     /**
@@ -66,9 +85,15 @@ class ScratchPad private constructor(
         complete: (Result<SentQuestion>) -> Unit,
     ) {
         val sent = open.getValue(id)
+        val question = sent.question
+        val before = sent.sent
         sent.kept = true
-        sent.sent = sent.question
-        saves.send(sent.question, choice, complete)
+        sent.sent = question
+        saves.send(question, choice) { result ->
+            // Not sent after all, so its page must not give way to the next question.
+            if (result.isFailure && sent.sent === question) sent.sent = before.takeIf { it !== question }
+            complete(result)
+        }
     }
 
     /** Kept only in memory until its first stroke or send. */
@@ -176,4 +201,14 @@ data class QuestionHistoryState(
 interface ScratchSavingSession : SavingSession {
     /** Release the Document now if clean, otherwise on the save thread after a successful write. */
     fun whenSaved(close: () -> Unit)
+
+    /**
+     * Tells the study chat to go on from Question [questionId], if one is on the screen. [complete]
+     * runs on the save thread, as for a Send, and after those of the Sends before it.
+     */
+    fun next(
+        questionId: Int?,
+        how: GoOn,
+        complete: (Result<SentNext>) -> Unit,
+    )
 }

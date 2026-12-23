@@ -126,4 +126,18 @@ class AskedQuestionsTest {
     }
 
     private fun Asked.path() = checkNotNull(picture).path.parent
+
+    @Test
+    fun `one passed over is remembered in the app's own folder, and a damaged record only forgets`() {
+        fun questions() = AskedQuestions(pdf, own.asked, own.skipRecord)
+        receive(asked(1000), asked(2000))
+        assertEquals(emptySet<Long>(), questions().skipped())
+        questions().skip(1000)
+        questions().skip(2000)
+        assertEquals(setOf(1000L, 2000L), questions().skipped())
+        assertEquals("still there to be read", 2, questions().look().size)
+        assertFalse(File(temp.root, "Week 1.pdf.scratch").exists())
+        own.skipRecord.toFile().writeText("damaged")
+        assertEquals(emptySet<Long>(), questions().skipped())
+    }
 }
