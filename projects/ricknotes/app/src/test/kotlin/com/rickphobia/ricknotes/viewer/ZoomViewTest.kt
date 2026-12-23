@@ -28,6 +28,13 @@ class ZoomViewTest {
     }
 
     @Test
+    fun `centred shows the middle of the page, zoomed in or out`() {
+        // Pages 3000 px wide: 1000 px off each side of the screen.
+        assertEquals(ZoomView(3f, panX = 1000f), ZoomView(3f, panX = 0f).centred(viewportWidth))
+        assertEquals(ZoomView(0.5f, panX = -250f), ZoomView(0.5f, panX = 0f).centred(viewportWidth))
+    }
+
+    @Test
     fun `zoom stops at the maximum`() {
         val step = ZoomView(zoom = 4f, panX = 0f).pinch(pinchAt(zoomChange = 3f))
 

@@ -62,6 +62,8 @@ internal fun PageControls(
         val index = pages.indexOfFirst { it.id == scrollTo }
         if (index >= 0) {
             position.goTo(index, pages[index].id)
+            // A copied area is in the middle of its new page, which zoomed in can be off the screen.
+            if (ink.picturesOn(pages[index].id).isNotEmpty()) position.centre(shown.screen)
             scrollTo = null
         }
     }

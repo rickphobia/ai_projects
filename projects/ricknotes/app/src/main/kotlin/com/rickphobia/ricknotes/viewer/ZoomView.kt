@@ -66,6 +66,9 @@ data class ZoomView(
         viewportWidth: Float,
     ): ZoomView = copy(panX = clampPan(panX - dx, zoom, viewportWidth))
 
+    /** This view with the middle of the page in the middle of a screen [viewportWidth] wide. */
+    fun centred(viewportWidth: Float): ZoomView = copy(panX = viewportWidth * (zoom - 1) / 2)
+
     /** This view with its pan made right for a screen [viewportWidth] wide: a new one, or one just resized. */
     fun fitTo(viewportWidth: Float): ZoomView = panBy(0f, viewportWidth)
 
