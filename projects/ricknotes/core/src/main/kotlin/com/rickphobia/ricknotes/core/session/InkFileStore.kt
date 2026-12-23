@@ -1,5 +1,8 @@
 package com.rickphobia.ricknotes.core.session
 
+import com.rickphobia.ricknotes.core.inkfile.InkFile
+import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
+import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -19,10 +22,20 @@ internal class InkFileStore(
     val fileName: String = inkFile.fileName.toString()
 
     /**
-     * The Ink file's bytes, or null if this Document has none yet, and the file as they were read.
-     * [readAgain] gets the first error when only a later read worked.
+     * The Ink file as read, and its ink, or null if this Document has none yet. [readAgain] gets the
+     * first error when only a later read worked.
+     *
+     * @throws InkFileDamaged if it is there but can't be read.
      */
-    fun read(readAgain: (IOException) -> Unit = {}): FileContents = SeenFile.read(inkFile, reading, readAgain)
+    fun load(readAgain: (IOException) -> Unit = {}): Pair<FileContents, InkFile?> {
+        val contents =
+            try {
+                SeenFile.read(inkFile, reading, readAgain)
+            } catch (e: IOException) {
+                throw InkFileDamaged(fileName, "can't read it", e)
+            }
+        return contents to contents.bytes?.let { InkFileCodec.decode(String(it, Charsets.UTF_8), fileName) }
+    }
 
     /**
      * The Conflict copies of the Ink file, by name: the files beside it named exactly as a copy of
