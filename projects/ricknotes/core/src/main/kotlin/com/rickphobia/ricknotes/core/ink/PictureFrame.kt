@@ -44,6 +44,29 @@ fun fitPicture(
     )
 }
 
+// The space left round a picture at the top of a new page.
+private const val NEW_PAGE_MARGIN_PT = 28f
+
+// A copied area takes at most this share of a new page's height, so there is room to work below it.
+private const val MAX_NEW_PAGE_SHARE = 0.6f
+
+/**
+ * Where a copied area [widthPt] x [heightPt] goes on a new [pageWidthPt] x [pageHeightPt] page: at the
+ * top, in the middle, at the size it was, or smaller if it needs to be to fit.
+ */
+fun topOfPage(
+    widthPt: Float,
+    heightPt: Float,
+    pageWidthPt: Float,
+    pageHeightPt: Float,
+): PictureFrame {
+    require(widthPt > 0 && heightPt > 0) { "area is ${widthPt}x$heightPt" }
+    val scale =
+        minOf(1f, (pageWidthPt - NEW_PAGE_MARGIN_PT * 2) / widthPt, pageHeightPt * MAX_NEW_PAGE_SHARE / heightPt)
+    val width = widthPt * scale
+    return PictureFrame((pageWidthPt - width) / 2, NEW_PAGE_MARGIN_PT, width, heightPt * scale)
+}
+
 // A Picture is never shrunk below this on its short side, in points, so it can still be tapped.
 private const val MIN_PICTURE_PT = 20f
 

@@ -29,17 +29,20 @@ internal sealed interface Change {
         }
     }
 
-    /** [inserted] holds the new page with the place it goes in the page list. */
+    /** [inserted] holds the new page with the place it goes in the page list, and [picture] what it comes with. */
     data class PageInserted(
         val inserted: IndexedValue<InkPage>,
+        val picture: Picture? = null,
     ) : Change {
         override fun apply(content: InkContent) {
             val pages = content.pages
             pages.add(inserted.index.coerceAtMost(pages.size), inserted.value)
+            picture?.let(content.pictures::add)
         }
 
         override fun undo(content: InkContent) {
             content.pages.removeAll { it.id == inserted.value.id }
+            content.pictures.removeAll { it.id == picture?.id }
         }
     }
 

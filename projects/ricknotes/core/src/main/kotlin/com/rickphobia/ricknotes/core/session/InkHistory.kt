@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.session
 
+import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureFrame
@@ -10,6 +11,7 @@ import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 import com.rickphobia.ricknotes.core.redink.RedMarks
+import java.util.UUID
 
 /**
  * What the changes in an [InkHistory] change: a Document's pages in order, its strokes and Pictures
@@ -52,13 +54,17 @@ internal class InkHistory(
 
     fun add(stroke: Stroke): Boolean = make(Change.Added(stroke))
 
-    /** Puts [page] right after the last of [after]; false, and no undo step, if none of them is here. */
+    /**
+     * Puts [page], with [picture] on it if there is one, right after the last of [after]; false, and no
+     * undo step, if none of them is here.
+     */
     fun insertPage(
         page: InkPage,
         after: Set<PageId>,
+        picture: Picture? = null,
     ): Boolean {
         val index = content.pages.indexOfLast { it.id in after }
-        return index >= 0 && make(Change.PageInserted(IndexedValue(index + 1, page)))
+        return index >= 0 && make(Change.PageInserted(IndexedValue(index + 1, page), picture))
     }
 
     fun addChapter(page: InkPage): Boolean {
@@ -108,7 +114,9 @@ internal class InkHistory(
         }
     }
 
-    fun place(picture: Picture): Boolean = make(Change.Placed(picture))
+    /** False, and no undo step, if the page [picture] goes on isn't here. */
+    fun place(picture: Picture): Boolean =
+        content.pages.any { it.id == picture.pageId } && make(Change.Placed(picture))
 
     /** False, and no undo step, if the Picture isn't here or is at [frame] already. */
     fun reframe(
@@ -174,6 +182,9 @@ internal class InkHistory(
         return true
     }
 }
+
+/** An Inserted page's ID starts with "inserted-", so it never clashes with a PDF page's `pdf-<number>`. */
+internal fun newInkPage(background: PageBackground) = InkPage(PageId("inserted-${UUID.randomUUID()}"), background)
 
 /** Include new PDF pages on reopen. A Notebook written before Chapters starts as one run. */
 internal fun InkFile.history(pageCount: Int): InkHistory {

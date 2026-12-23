@@ -61,4 +61,20 @@ class PictureFrameTest {
 
         assertEquals(PictureFrame(left = 100f, top = 200f, widthPt = 40f, heightPt = 20f), tiny)
     }
+
+    @Test
+    fun `a copied area goes at the top of a new page at its own size, in the middle`() {
+        assertEquals(PictureFrame(200f, 28f, 200f, 100f), topOfPage(200f, 100f, pageWidthPt = 600f, pageHeightPt = 800f))
+    }
+
+    @Test
+    fun `a copied area too big for a new page shrinks to fit, keeping its shape and leaving room below`() {
+        val wide = topOfPage(1088f, 200f, pageWidthPt = 600f, pageHeightPt = 800f)
+        val tall = topOfPage(500f, 960f, pageWidthPt = 600f, pageHeightPt = 800f)
+
+        assertEquals(PictureFrame(28f, 28f, 544f, 100f), wide)
+        assertEquals(175f, tall.left, 0.01f)
+        assertEquals(250f, tall.widthPt, 0.01f)
+        assertEquals(480f, tall.heightPt, 0.01f)
+    }
 }
