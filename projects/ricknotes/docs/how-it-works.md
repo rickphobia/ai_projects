@@ -182,7 +182,11 @@ If the Tabs close before it is placed, or another image is shared first, a messa
 `imports/AddPdf` holds the pick. It is kept in the settings until the copy ends, so an app killed under the file picker or the dialog asks again.
 `imports/AddPdfModel` keeps the copy running if Android restarts the screen, so it is never made twice. A pick left when the app was closed is dropped, because Android's leave to read it ended.
 
-**Turning the tablet** (ticket 96) doesn't restart the screen, and neither do the split screen with another app, dark mode, the text size or a keyboard: `configChanges` in the manifest lists them, and Compose lays out again. A restart closes every Tab, and with the last Tab of a Document its session and undo history end. So whatever lays out by the screen's shape must keep its content in place, as `panes/PaneRow` does for the Panes, and nothing may read the size only once. A turn also runs the saves still waiting (`SaveThread.runWaitingNow`), so leaving the app right after it loses no more than before. A new display size or language still restarts it.
+**Turning the tablet** (ticket 96) doesn't restart the screen, and neither do the split screen with another app, dark mode, the text size or a keyboard: `configChanges` in the manifest lists them, and Compose lays out again.
+A restart closes every Tab, and with the last Tab of a Document its session and undo history end.
+So whatever lays out by the screen's shape must keep its content in place, as `panes/PaneRow` does for the Panes, and nothing may read the size only once.
+A turn also runs the saves still waiting (`SaveThread.runWaitingNow`), so leaving the app right after it loses no more than before.
+A new display size or language still restarts it.
 
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 
