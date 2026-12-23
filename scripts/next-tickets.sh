@@ -2,9 +2,9 @@
 # Starts a background Claude Code session (`/implement`) for each ticket of a project that can
 # start now: status `ready`, every ticket it is blocked by `done`, not already in progress, and
 # not touching an area that another running or starting ticket touches. It also keeps the machine
-# from being swamped: at most NEXT_TICKETS_MAX_SESSIONS ticket sessions run at once across all
-# projects, and at most the number in `docs/tickets/.max-parallel` per project, if that file exists
-# (RickNotes sets 1: each Android build takes 2-4 GB and most of the CPU).
+# from being swamped: at most NEXT_TICKETS_MAX_SESSIONS ticket sessions run at once in all, and at
+# most the number in `docs/tickets/.max-parallel` per project, if that file exists (RickNotes sets
+# 3: builds run on the laptop and VMs, and builders take turns on the one test tablet).
 #
 # Usage: scripts/next-tickets.sh <project> [NN ...] [--dry-run] [--yes]
 #   <project>   folder name under projects/
@@ -20,7 +20,7 @@
 #   NEXT_TICKETS_PERMISSION_MODE  permission mode (default auto)
 #   NEXT_TICKETS_REF              git ref to read tickets from (default origin/main)
 #   NEXT_TICKETS_FETCH            1 to `git fetch` the ref's remote first, 0 to skip (default 1)
-#   NEXT_TICKETS_MAX_SESSIONS     ticket sessions running at once, all projects (default 3)
+#   NEXT_TICKETS_MAX_SESSIONS     ticket sessions running at once, all projects (default 5)
 #   NEXT_TICKETS_OWN_SCOPE        1 to start each session in its own systemd user scope when
 #                                 systemd-run exists, 0 to start it directly (default 1)
 #   NEXT_TICKETS_FAILURE_FILE     file counting consecutive failed runs; stops at 5
@@ -31,7 +31,7 @@ model="${NEXT_TICKETS_MODEL:-claude-opus-5-6}"
 permission_mode="${NEXT_TICKETS_PERMISSION_MODE:-auto}"
 ref="${NEXT_TICKETS_REF:-origin/main}"
 fetch="${NEXT_TICKETS_FETCH:-1}"
-max_sessions="${NEXT_TICKETS_MAX_SESSIONS:-3}"
+max_sessions="${NEXT_TICKETS_MAX_SESSIONS:-5}"
 own_scope="${NEXT_TICKETS_OWN_SCOPE:-1}"
 readonly max_failures=5
 failure_count=0

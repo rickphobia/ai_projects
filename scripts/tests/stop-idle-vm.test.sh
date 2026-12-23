@@ -264,6 +264,7 @@ assert_eq "stop re-checks wake state inside lock and skips stop" "0" "$(grep -c 
 
 # 15. Shared flock: boot-emulator.sh also waits for emulator-vm.lock.
 rm -f "$HOME/tunnel" "$HOME/connected"; : >"$LOG"
+bash "$helpers/emulator-lock.sh" acquire >/dev/null # the chat's turn, which boot-emulator.sh asks for
 hold_lock
 bash "$helpers/boot-emulator.sh" >"$work/boot.out" 2>&1 &
 booter=$!; sleep 0.2
@@ -278,6 +279,7 @@ assert_eq "stop lock timeout: exit 1" "1" "$st"
 assert_has "stop lock timeout: mentions lock" "emulator-vm.lock" "$out"
 assert_eq "stop lock timeout: no stop" "0" "$(grep -c 'instances stop' "$LOG" || true)"
 rm -f "$HOME/tunnel" "$HOME/connected"; : >"$LOG"
+bash "$helpers/emulator-lock.sh" acquire >/dev/null
 st=0; out="$(EMULATOR_VM_LOCK_WAIT=1 timeout 5 bash "$helpers/boot-emulator.sh" 2>&1)" || st=$?
 assert_eq "boot lock timeout: exit 1" "1" "$st"
 assert_has "boot lock timeout: mentions lock" "emulator-vm.lock" "$out"

@@ -142,6 +142,12 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
 
+- **2026-12-23: 3 RickNotes sessions, 5 in all, taking turns on the test tablet.** Was "At most 3 ticket sessions run at once across all projects" and "RickNotes sets 1: each Android build takes 2–4 GB and most of the CPU, and two at once beside web tickets fill the swap."
+  - Why: Android builds left the home server for the laptop and VMs, so memory no longer sets the limit. The one thing still shared is the emulator. The owner picked "3 at a time" for RickNotes, with five in all.
+  - The lock grew from a script outside the repo that builders already used. That one kept a closed chat's lock for good, and nothing stopped a chat without it from installing over another's app or closing the tunnel.
+  - `.agents/skills/verify-ricknotes/SKILL.md` had nothing on turns. It now says to take one before booting and lists `emulator-lock.sh`, because five helpers refuse a chat without the lock. The owner said yes to the words the same day.
+  - The idle stop now also waits for the lock's holder. Was "only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json` and no awake builder registered in `$AFTER_MERGE_STATE`".
+
 - **2026-11-01: split into lists; dated incident moved here.** Was "RickNotes sets 1, because each Android build takes 2–4 GB and most of the CPU; on 2026-10-23 two at once, beside two web tickets, filled the swap." Why: the main file keeps the guard ("two at once beside web tickets fill the swap"); the 2026-10-23 incident is the evidence behind it.
 
 ### Previews (was "Previews on the home server")
