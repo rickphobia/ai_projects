@@ -66,6 +66,7 @@ EMULATOR_VM_ZONE='test-zone'
 EMULATOR_VM_PROJECT="test-project"
 CONFIG
 : >"$LOG"
+bash "$helpers/emulator-lock.sh" acquire
 bash "$helpers/boot-emulator.sh"
 args='fixture --zone=test-zone --project=test-project -q'
 grep -E '^(gcloud|local|tunnel|adb .*wait-for-device)' "$LOG" >"$work/steps"

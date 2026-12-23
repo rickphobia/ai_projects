@@ -23,6 +23,9 @@ done
 script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 # shellcheck source=/dev/null
 source "$script_dir/emulator-serial.sh"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-lock.sh"
+require_emulator_lock
 default_pdf="$(CDPATH='' cd -- "$script_dir/.." && pwd -P)/fixtures/sample.pdf"
 
 if (($# >= 1)); then

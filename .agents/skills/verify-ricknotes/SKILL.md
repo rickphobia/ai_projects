@@ -13,6 +13,8 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
 
 **Never run a local emulator and a RickNotes Gradle build at the same time.** The local emulator uses 4.0–4.8 GB of RAM. Gradle can run while the emulator runs on a [Cloud VM](emulator-vm.md). The helpers use the VM when `~/.config/ai-projects/emulator-vm.env` exists. Leave that file absent for a local boot.
 
+**On the VM, take your turn first:** `bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh acquire` waits in line for a test tablet, and `who` shows the line. Hold it for one check, then run the same script with `release`, also when the check fails.
+
 1. Build the debug APK first, then stop the Gradle daemon to free RAM:
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/build-debug.sh
@@ -88,6 +90,7 @@ Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` 
 |---|---|
 | `doctor.sh` | Check SDK, `adb`, `emulator`, `ricknotes-tablet` AVD, `java`, `python3`, RAM |
 | `emulator-serial.sh` | Print the serial (`emulator-<port>`) of the single ready emulator, refusing otherwise |
+| `emulator-lock.sh` | Take turns on the VM emulator (`acquire`, `release`, `who`); boot, install, tap, push and shutdown refuse without it |
 | `build-debug.sh` | Set `ANDROID_HOME`, refuse if local emulator running, run `./gradlew assembleDebug` and `--stop` |
 | `boot-emulator.sh` | Boot locally or on the VM and wait for a ready emulator |
 | `install-and-start.sh` | Optionally uninstall first (`--fresh`, wiping app data), install debug APK, grant All files access, start app |

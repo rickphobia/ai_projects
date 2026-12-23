@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stop the configured RickNotes emulator VM and close its tunnel when no RickNotes ticket session
-# (working/blocked background ricknotes-<NN>) and no awake registered builder is running.
+# (working/blocked background ricknotes-<NN>) and no awake registered builder is running, and no
+# open chat holds the emulator's lock.
 # Does nothing without ~/.config/ai-projects/emulator-vm.env.
 # Usage: scripts/stop-idle-vm.sh
 set -euo pipefail
@@ -57,10 +58,10 @@ read_active_sessions() {
   printf '%s\n' "$parsed"
 }
 
-# Return 0 if the VM must stay running (active ticket session or awake/malformed builder),
+# Return 0 if the VM must stay running (active ticket session, lock holder or awake/malformed builder),
 # 1 if it is safe to stop, or 2 if the session inventory could not be read.
 ricknotes_busy() {
-  local builders_dir=$1 sessions name pid_file sleep_file pid wake now
+  local builders_dir=$1 sessions name tablet holder pid_file sleep_file pid wake now
   if ! sessions=$(read_active_sessions); then
     return 2
   fi
@@ -70,6 +71,15 @@ ricknotes_busy() {
       return 0
     fi
   done <<<"$sessions"
+
+  # shellcheck disable=SC2154 # set in emulator-vm.sh
+  for tablet in "${emulator_tablets[@]}"; do
+    holder=$(emulator_lock_holder "$tablet")
+    if [[ -n $holder ]] && ! emulator_lock_gone "$tablet"; then
+      echo "Keeping VM running: $tablet is held by $holder."
+      return 0
+    fi
+  done
 
   [[ -d $builders_dir ]] || return 1
   now=$(date +%s)
