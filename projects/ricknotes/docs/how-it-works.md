@@ -287,6 +287,28 @@ A request over 10 MB, or a Question over about 20 A4 pages tall, isn't sent, and
 The log has one line per try: the Question's number and the HTTP status or the kind of error. It never has the address or the picture.
 Only `https` works, with a certificate Android trusts: decision [0013](decisions/0013-instant-send-over-https-only.md).
 
+## Next
+
+**Next** tells the waiting study chat to go on, as typing "next" there does (`viewer/NextState`, `viewer/WritingRow`). Its marker always comes first, and with a receiver set it is then posted once, to the same address as a Send:
+
+| Field | Marker `sent/next-<timestamp>.json` | Request |
+|---|---|---|
+| `v` | – | 1 |
+| `document` | – | the PDF's path inside the Study folder |
+| `kind` | `next` | `next` |
+| `timestamp` | when it was tapped, in ms | the same |
+| `questionId` | the Question on the screen; left out on Learning and on a page nothing was written on | the same |
+| `after` | the `timestamp` of the Send to read first; otherwise left out | the same |
+
+- **No Question is needed.** A Next can be the first thing in a pad, and then makes its folder.
+- **Unsent writing** on the Question showing makes Next ask: **Send it** or **Skip it**. Unsent is ink the last Send didn't have. After a restart, any Question with ink that changed after its last Send counts.
+- **Send it** writes the Send's marker, then the Next's with `after`. The Next is posted once every earlier Send has ended, well or badly (`viewer/PostOrder`). If the Send can't be saved, no Next goes.
+- **Right after Done or Stuck,** for 2 minutes, a Next names that Send in `after` too. **Skip it** never does.
+- **A double tap** counts once. After a tap Next is off until a Lesson or question arrives, or for 5 seconds, and in any case while it is still on its way (`core`'s `scratch/NextPause`).
+- **A palm** resting on the row does nothing while the pen writes and for half a second after. The pen itself always works there.
+
+An older receiver answers a Next with an error. The note then says it goes by sync, as when nothing answers.
+
 ## Replies from the study chat
 
 The study chat answers a Question by writing files into the Document's scratch pad, and the folder sync brings them to the tablet:
@@ -336,8 +358,8 @@ Names, links, broken and huge pictures are treated as in `replies/`, and RickNot
 Until the first stroke only the app's memory ties the page to the question. The link is then saved just before the Question. It is a file of its own because an older app refuses a Question file with a field it doesn't know.
 Once there is ink, `headPt` stays. A picture that comes after its text is made to fit in that space, so it can't slide under the ink.
 
-**When it opens:** by itself if the page showing is blank, or sent and unchanged since, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`).
-A question asked over a day ago waits behind the badge.
+**When it opens:** by itself if the page showing is blank, or unchanged since it was sent or passed with **Skip it**, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`). On a narrow panel the badge is short (**New · 2**), so the Question numbers stay in view.
+A question asked over a day ago waits behind the badge. One passed with **Next** while nothing was written under it leaves the badge for good. That is noted in `skipped.json` in the app's private folder for the Document, and losing that file only brings the badge back.
 
 **The fast route:** while the scratch panel or the AI panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).
 `document` is the PDF's path inside the Study folder, percent-encoded. `since` is left out the first time. The answer, at most 32 MB (32,000,000 bytes) and within 15 seconds:
@@ -385,7 +407,7 @@ An item is read once its end was on the screen. A new one scrolls into view only
 | an asked question | the scratch pad |
 | a Reply | nothing |
 
-Only if nothing was written, on either side, since the last Done or Stuck, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on.
+Only if nothing was written, on either side, since the last Done, Stuck or Next, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on.
 With one Document in both Panes only one of them turns to a new question, as they share the scratch pad.
 
 An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the receiver.

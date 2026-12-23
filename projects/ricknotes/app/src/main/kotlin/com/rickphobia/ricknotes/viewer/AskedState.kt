@@ -9,6 +9,7 @@ import com.rickphobia.ricknotes.core.scratch.AskedQuestions
 import com.rickphobia.ricknotes.core.scratch.AskedQueue
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -37,11 +38,13 @@ internal class AskedState(
     var seen by mutableStateOf<List<Asked>?>(null)
         private set
 
-    /** Those without a page. */
+    private var skipped by mutableStateOf(emptySet<Long>())
+
+    /** Those without a page that weren't passed over. */
     fun waiting(): List<Asked> {
         val pad = panel.held?.pad ?: return emptyList()
         val onPages = pad.ids.mapNotNull { pad.question(it).asked?.askedId }.toSet()
-        return seen.orEmpty().filter { it.id !in onPages }
+        return seen.orEmpty().filter { it.id !in onPages && it.id !in skipped }
     }
 
     /** Looks again and again until cancelled, as for Replies. [then] gets what each look returned. */
@@ -58,13 +61,15 @@ internal class AskedState(
         if (panel.held == null || !read()) return null
         val waiting = waiting()
         val arrived = queue.arrived(waiting.map { it.id })
+        // It has its page, so it must not hold back one that comes right behind it.
+        if (waiting.none { it.id == arriving }) arriving = null
         arrived?.let {
             log("a question arrived, ${waiting.size} waiting", null)
             if (arriving == null) arriving = it
         }
         val next = waiting.firstOrNull { it.id == arriving }
         // Once there is something unsent on the page, the badge has it for good.
-        if (next == null || !panel.hasNothingUnsent) arriving = null
+        if (next == null || !panel.givesWay) arriving = null
         if (next != null && mayOpen()) show(next) { mayOpen() }
         queue.showing = panel.link?.askedId ?: arriving
         return arrived
@@ -72,7 +77,9 @@ internal class AskedState(
 
     private suspend fun read(): Boolean {
         try {
-            seen = withContext(Dispatchers.IO) { folder.look() }
+            val (questions, noted) = withContext(Dispatchers.IO) { folder.look() to folder.skipped() }
+            skipped = skipped + noted
+            seen = questions
             failed = false
         } catch (e: IOException) {
             // Logged once, not at every look.
@@ -89,7 +96,21 @@ internal class AskedState(
         show(waiting.first { it.id == next }) { true }
     }
 
-    private fun mayOpen() = panel.hasNothingUnsent && !penIsBusy()
+    /**
+     * Next went on from the page showing. An asked question that has no ink under it is passed over for
+     * good: no badge leads to it any more.
+     */
+    suspend fun skip() {
+        val id = panel.link?.askedId?.takeIf { panel.hasNoInk } ?: return
+        skipped = skipped + id
+        try {
+            withContext(NonCancellable + Dispatchers.IO) { folder.skip(id) }
+        } catch (e: IOException) {
+            log("couldn't note a passed question", e)
+        }
+    }
+
+    private fun mayOpen() = panel.givesWay && !penIsBusy()
 
     private suspend fun show(
         asked: Asked,

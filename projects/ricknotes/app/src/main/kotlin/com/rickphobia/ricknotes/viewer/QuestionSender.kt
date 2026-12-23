@@ -4,12 +4,15 @@ import android.content.Context
 import android.widget.Toast
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.receiver.HttpSendPost
+import com.rickphobia.ricknotes.core.scratch.AnswerNotSent
 import com.rickphobia.ricknotes.core.scratch.Asked
 import com.rickphobia.ricknotes.core.scratch.Delivery
+import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
 import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.core.scratch.SentNext
 import com.rickphobia.ricknotes.core.scratch.SentQuestion
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.logging.AppLog
@@ -25,11 +28,15 @@ internal class InstantRoute(
     val receiver: ReceiverAddress,
     val sends: InstantSend,
     val threads: Executor,
+    val order: PostOrder = PostOrder(),
     val picture: (Question) -> ByteArray?,
 )
 
+// Both Panes, and a panel made anew when the screen turns, post in one order.
+internal val postOrder = PostOrder()
+
 /**
- * Sends the Questions of [document], its path inside the Study folder. The marker comes first,
+ * Sends the Questions of the PDF at [document] inside the Study folder, and its Nexts. The marker comes first,
  * always. Only then does the Send also take the [instant] route, when the owner set a receiver.
  * [show] tells the student how it went, from any thread; a note that is not final is soon replaced.
  * [tapped] runs at each send, before anything else.
@@ -50,6 +57,54 @@ internal class QuestionSender(
         pad.send(id, choice) { result -> tell(id, choice, result) }
     }
 
+    /**
+     * Goes on from Question [id], or from no Question. [ended] hears, from any thread, that it has
+     * gone, or that it couldn't be sent at all.
+     */
+    fun next(
+        pad: ScratchPad,
+        id: Int?,
+        how: GoOn,
+        ended: (sent: Boolean) -> Unit,
+    ) {
+        tapped()
+        pad.next(id, how) { result ->
+            val next = result.getOrNull()
+            when {
+                next == null -> notSent(result.exceptionOrNull(), ended)
+                instant == null -> told(R.string.next_saved, ended)
+                else -> post(next, instant, ended)
+            }
+        }
+    }
+
+    private fun notSent(
+        error: Throwable?,
+        ended: (Boolean) -> Unit,
+    ) {
+        ended(false)
+        AppLog.e("couldn’t send a Next", error)
+        // The note of the Send that failed has said it already.
+        if (error !is AnswerNotSent) show(text(R.string.next_failed, emptyArray()), true)
+    }
+
+    private fun told(
+        note: Int,
+        ended: (Boolean) -> Unit,
+    ) {
+        ended(true)
+        show(text(note, emptyArray()), true)
+    }
+
+    private fun post(
+        next: SentNext,
+        route: InstantRoute,
+        ended: (Boolean) -> Unit,
+    ) = route.order.afterSends(route.threads) {
+        val delivery = route.sends.deliver(route.receiver, document, next)
+        told(if (delivery == Delivery.DELIVERED) R.string.next_sent else R.string.next_by_sync, ended)
+    }
+
     private fun tell(
         id: Int,
         choice: ScratchSend,
@@ -66,7 +121,7 @@ internal class QuestionSender(
             show(sendNote(id, choice, error, text), true)
         } else {
             show(choiceNote(R.string.scratch_sending, id, choice, text), false)
-            instant.threads.execute {
+            instant.order.send(instant.threads) {
                 val delivery = instant.sends.deliver(instant.receiver, document, sent, instant.picture)
                 show(choiceNote(delivery.note, id, choice, text), true)
             }
@@ -92,7 +147,8 @@ internal class QuestionSender(
             }
             val route =
                 receiver?.let {
-                    InstantRoute(it, InstantSend(HttpSendPost(sendThreads), AppLog::i), sendThreads, picture)
+                    val sends = InstantSend(HttpSendPost(sendThreads), AppLog::i)
+                    InstantRoute(it, sends, sendThreads, postOrder, picture)
                 }
 
             @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.

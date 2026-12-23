@@ -78,7 +78,7 @@ internal abstract class AskedStateSetup {
             whileMeasuring()
             height
         }
-        val folder = AskedQuestions(pdf.toPath(), received.asked)
+        val folder = AskedQuestions(pdf.toPath(), received.asked, received.skipRecord)
         val state = AskedState(panel, folder, queue, { penIsBusy }, measure) { _, _ -> }
         val tab = launch(start = CoroutineStart.UNDISPATCHED) { panel.hold() }
         withTimeout(WAIT_MS) { while (panel.held == null) yield() }

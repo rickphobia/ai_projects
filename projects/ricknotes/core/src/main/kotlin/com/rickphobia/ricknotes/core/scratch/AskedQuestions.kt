@@ -1,7 +1,11 @@
 package com.rickphobia.ricknotes.core.scratch
 
+import com.rickphobia.ricknotes.core.session.writeSafely
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 
 /**
@@ -27,10 +31,14 @@ data class AskedLink(
     }
 }
 
-/** The `asked` folder in a Document's scratch pad, read like `replies`: see [Replies]. */
+/**
+ * The `asked` folder in a Document's scratch pad, read like `replies`: see [Replies]. The questions
+ * passed over with Next are noted in [skips], a file of the app's own.
+ */
 class AskedQuestions(
     pdf: Path,
     received: Path? = null,
+    private val skips: Path? = null,
     unreadable: (ReplyFile, IOException) -> Unit = { _, _ -> },
 ) {
     private val items = ArrivedItems(ScratchStore(pdf).folder.resolve(FOLDER), received, ::askedKey, unreadable)
@@ -40,7 +48,29 @@ class AskedQuestions(
     fun look(): List<Asked> =
         items.look().map { (id, item) -> Asked(id, item.picture, item.size, item.words) }.sortedBy { it.id }
 
+    /** The questions passed over. A record that can't be read only brings their badge back. */
+    @Throws(IOException::class)
+    fun skipped(): Set<Long> =
+        try {
+            skips?.let { Json.decodeFromString<Set<Long>>(Files.readAllBytes(it).decodeToString()) }.orEmpty()
+        } catch (_: NoSuchFileException) {
+            emptySet()
+        } catch (_: IllegalArgumentException) {
+            emptySet()
+        }
+
+    @Throws(IOException::class)
+    fun skip(id: Long) =
+        // Two Panes can show one Document, and both then keep its record.
+        synchronized(lock) {
+            if (skips != null) {
+                Files.createDirectories(skips.parent)
+                writeSafely(skips, Json.encodeToString(skipped() + id).encodeToByteArray())
+            }
+        }
+
     internal companion object {
+        private val lock = Any()
         const val FOLDER = "asked"
     }
 }

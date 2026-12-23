@@ -8,14 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
-import androidx.compose.ui.input.pointer.pointerInput
 import com.rickphobia.ricknotes.viewer.PenNearby
-import com.rickphobia.ricknotes.viewer.isPen
-
-// Long enough for the gap between two letters, short enough to put the pen away and drag.
-private const val PEN_AWAY_MS = 500L
+import com.rickphobia.ricknotes.viewer.fingersOnly
 
 /**
  * [left] and [right] with a bar between them that a finger drags to share out the width, and
@@ -27,7 +21,7 @@ internal fun SideBySide(
     left: (@Composable () -> Unit)?,
     right: (@Composable () -> Unit)?,
 ) {
-    val pen = remember { PenNearby(PEN_AWAY_MS) }
+    val pen = remember { PenNearby(PenNearby.PUT_AWAY_MS) }
     BoxWithConstraints(Modifier.fillMaxSize().then(pen.modifier)) {
         val widthDp = maxWidth.value
         val widthPx = constraints.maxWidth
@@ -52,20 +46,3 @@ internal fun SideBySide(
         }
     }
 }
-
-/**
- * Keeps the pen off what this is on, and a palm that rests there while the [pen] writes beside it. A
- * touch kept off once stays off until it lifts.
- */
-private fun Modifier.fingersOnly(pen: PenNearby) =
-    pointerInput(pen) {
-        awaitPointerEventScope {
-            var keptOff = false
-            while (true) {
-                val changes = awaitPointerEvent(PointerEventPass.Initial).changes
-                if (changes.all { it.changedToDownIgnoreConsumed() }) keptOff = false
-                keptOff = keptOff || pen.isBusy || changes.any { it.isPen() }
-                if (keptOff) changes.forEach { it.consume() }
-            }
-        }
-    }

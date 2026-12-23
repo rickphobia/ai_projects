@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 
 /** Whether the pen is at work on what [modifier] is on. It only watches, and takes no event from anything. */
@@ -39,6 +40,33 @@ internal class PenNearby(
 
     companion object {
         const val LIFTED_FOR_MS = 2_000L
+
+        /** Long enough for the gap between two letters, short enough to put the pen away and use a finger. */
+        const val PUT_AWAY_MS = 500L
+    }
+}
+
+/**
+ * Keeps off what this is on a palm that rests there while the [pen] writes beside it. A touch kept
+ * off once stays off until it lifts. The pen itself always works there.
+ */
+internal fun Modifier.palmsOff(pen: PenNearby) = keepOff(pen, penToo = false)
+
+/** Like [palmsOff], and keeps the pen off too. */
+internal fun Modifier.fingersOnly(pen: PenNearby) = keepOff(pen, penToo = true)
+
+private fun Modifier.keepOff(
+    pen: PenNearby,
+    penToo: Boolean,
+) = pointerInput(pen, penToo) {
+    awaitPointerEventScope {
+        var keptOff = false
+        while (true) {
+            val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+            if (changes.all { it.changedToDownIgnoreConsumed() }) keptOff = false
+            keptOff = keptOff || pen.isBusy || (penToo && changes.any { it.isPen() })
+            if (keptOff) changes.filter { penToo || !it.isPen() }.forEach { it.consume() }
+        }
     }
 }
 

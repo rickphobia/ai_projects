@@ -64,6 +64,13 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 36. As a student, I want a new lesson or question to turn the right side by itself, but never while I'm writing, so that I don't look for it and don't lose my place.
 37. As a student, I want the panel to open at the first thing I haven't read, so that I go on where I stopped.
 
+### Next
+
+38. As a student, I want a Next button under my writing, so that I go on to the next concept, example or question without typing "next" in the chat.
+39. As a student, I want Next to ask "Send it" or "Skip it" when my answer isn't sent, and otherwise to go on at once, so that no answer is left behind by accident.
+40. As a student, I want a double tap to count once, so that nothing is skipped.
+41. As a student, I want a question I skip to leave the badge, so that the badge only shows what is new.
+
 ### Chapters in a Notebook
 
 12. As a student, I want + Chapter on a Notebook to add a new Chapter at the end, starting with one blank page in the Notebook's background and named "Chapter N", so that each chapter gets its own column of pages.
@@ -99,6 +106,8 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
   The app also asks the receiver for new questions and Replies, and keeps them in private storage until the sync brings them. The rules and names are in `docs/how-it-works.md`, "Questions from the study chat".
 - **The AI panel (ticket 90)** lists the pad's `replies/` and the new `lessons/`, which only the study chat writes. Beside it one side shows, never two: the scratch panel being open or folded is the switch, so nothing new decides when ink is saved.
   What an arriving item turns is one rule in `core` (`scratch/SideTurns`): a default, not the owner's pick, so it may change. The panel can be on for any Document. The rules are in `docs/how-it-works.md`, "The AI panel".
+- **Next (ticket 88)** leaves a marker of its own, `sent/next-<timestamp>.json`, and is posted like a Send. "Ask me first" about unsent writing is the owner's pick. The rules are in `docs/how-it-works.md`, "Next".
+  Two are the lead's choices, not his picks, so they may change: a page passed with Skip it gives way to the next question while nothing on it changes, and a Next within 2 minutes of a Send names it in `after`.
 - **The `~/ee` side** (not this repo): `ink_view.py` gets a way to render the newest sent Question of a paired course with its kind and Confidence. It is asked for in `~/ee`, and the revise quiz rule there already grades with Confidence.
 
 ### Keys and mouse
