@@ -52,10 +52,10 @@ darker. Then each page draws its own strokes scaled to its width (`PageInk`), so
 zooming. The wet copy stays until the page has drawn the stroke once (`ink/WetInkHandoff`, at most 250 ms): removing
 it at handover, as Ink suggests, left a frame with the stroke nowhere, which flickered on pen up.
 
-A page that goes away (another Question, Tab or app) or changes size closes Ink's buffers. `ink/SafeInkClose` does that
-for Jetpack Ink 1.0.0, which gets it wrong: it holds Ink's thread meanwhile, or the app could crash, and it waits until
-the page has finished opening, or the page would stay in memory. A closed page's thread ends once the page is garbage
-collected (decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)).
+A page that goes away (another Question, Tab or app) closes Ink's buffers. Jetpack Ink 1.0.0 does that while it may still be
+drawing, which crashed the app, so `ink/SafeInkClose` holds Ink's thread until they are closed. It also takes the ink view
+out of the closed page, because Ink can keep that view for good and the page with it, and ends the page's Ink thread once
+the page is garbage collected (decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)).
 
 A fast pen's points come several to one event. `DocumentTouch` gives a Lasso loop every one of them, up to where the pen
 lifts, so its corners aren't cut; dragging a selection only follows the newest.

@@ -1,53 +1,50 @@
-# Jetpack Ink's pages are closed for it: thread held, buffers open, thread ended
+# Jetpack Ink's thread is held while its buffers close, and ended after its page
 
-`ink/SafeInkClose` sets up every ink view and stands in for Ink's own listener to the view's surface. It puts right three
-things Jetpack Ink 1.0.0 gets wrong when a page closes or changes size:
+`ink/SafeInkClose` sets up every ink view. When the view's surface goes or changes size, it makes Ink's drawing thread
+wait between two draws until Ink has closed its buffers on the UI thread. It also lets go of what Ink would keep of a
+closed page: the page and its strokes, and the thread.
 
-| Ink 1.0.0 | What happened | What the app does |
-|---|---|---|
-| closes its buffers on the UI thread while its own thread draws into them | the app crashed (ticket 83) | Ink's thread waits between two draws until they are closed |
-| forgets a buffer if the page closes before both are open | the page and its strokes stayed in memory for good (ticket 93) | the close waits until the page is open (`ink/OpeningGate`) |
-| never ends the thread it starts for each page | one more thread with every switch (ticket 93) | the thread ends once nothing can ask it to draw (`ink/InkThreads`) |
-
-**Why the thread is held:** Jetpack Ink 1.0.0 draws on a thread of its own but closes its buffers on the UI thread
+**Why:** Jetpack Ink 1.0.0 draws on a thread of its own but closes its buffers on the UI thread
 (`CanvasInProgressStrokesRenderHelperV33`, `Viewport.discard`). A buffer closed while it is being drawn into crashes the
 whole app in Android's render thread (SIGSEGV in `libhwui`). All four crash traces kept on 22 Dec 2026 show both threads
 doing it. On the emulator, switching Questions with a stroke every 0.3 s killed the app within 2 to 6 rounds; Tabs died too.
 
-**Why the close waits:** Ink opens two buffers one after the other. `Viewport.discard` returns early when it doesn't have
-both, and Android's last-draw callback then holds the first buffer, and through it the page. 300 switches between two
-Questions of 300 strokes ended at 782 MB with 322 Ink threads. They now stay under 150 MB with at most 9.
+**How:** Android calls a surface's callbacks in the order they were added. One goes in before Ink's and holds the thread,
+one after it lets go. The thread is the one that appears while the view is set up. That happens on the UI thread, so
+two views opened together in a split can't be mixed up.
 
-**How:** Ink's listener is replaced by one that passes the same calls on. A call that comes while the page is opening is
-passed on later, by looking again every 16 ms: the UI thread never waits for it. At most one close and one size wait, the
-close first, so a page left and opened again at once is closed before it opens anew. After 10 s the call is passed on
-anyway, with "didn't finish opening" in the log, and that page may stay in memory; the longest wait seen is 4 s. A thread
-ends after its executor, the only thing that can ask it to draw, has been garbage collected, at the next page opened. So
-threads fall in steps, not at each switch.
+**What Ink keeps of a closed page (ticket 93):** Ink opens two buffers one after the other. A page that closes or changes
+size in between makes `Viewport.discard` return early, and the first buffer is never closed. Android holds that buffer's
+last callback for good, and through it Ink's view, that view's parent (the page) and all its strokes. Ink also never ends
+the thread it starts for each page. 300 switches between two Questions of 300 strokes ended at 709 MB and 322 threads.
+So a page takes its ink view out of itself when it leaves the window, and nothing leads from Ink to the page any more.
+The thread ends (`ink/InkThreads`) once the page has been garbage collected, and with it everything that can write on it,
+and 5 s more for what Ink still had to do; Ink throws if a thread that has ended is asked to draw. The same 300 switches
+now end at 139 MB and 6 threads. The unclosed buffer itself stays: one for each page that closes half open (size not measured yet).
 
 **Considered:**
 
 - *Jetpack Ink 1.1.0*, which closes on its own thread since 1.1.0-alpha01: alpha only (checked 22 Dec 2026).
-- *One ink view kept for all Questions:* Tabs, Documents and leaving the app would still crash, and a changed width would
-  still leave buffers.
+- *One ink view kept for all Questions:* Tabs, Documents and leaving the app would still crash.
 - *A delay before the view goes:* hides the crash and doesn't remove it.
 - *Ending Ink's thread as the page closes:* Ink throws if anything still asks it to draw, a new way to crash.
+- *Closing a half-open page only once it is open*, which frees the buffer too (commit `fe969686`): the page then draws its
+  second buffer after it has gone, which holds up the page that comes next. Of 240 strokes made right after a switch, 198
+  landed on the right page, against 226 without it, wherever the close was put. Ticket 100 keeps such strokes for the
+  new page, and tries this again.
+- *Opening the buffers only after the page's first picture:* 168 of 240.
 - *Waiting for a newer Jetpack Ink:* 1.1.0-alpha14 ends the thread but still forgets a half-open buffer.
 
 **Trade-offs:** the UI thread waits for the draw being made: 6 ms on average and 328 ms at most in 669 closes on an
 emulator without a graphics chip. After 1 s it stops waiting and logs "closed an Ink page in the middle of a draw", and the
-crash is possible again. `ink/InkInternals` reads private fields of Ink: its listener, its thread and whether its buffers
-are open. If one isn't there, the log says "Jetpack Ink isn't built as expected" and Ink closes pages its own way: the
-protection from ticket 83's crash is gone too, not only the memory fix. The Ink version is pinned, and `InkVersionTest`
-fails in CI before such an Ink can ship.
+crash is possible again. It depends on how Ink works inside: the thread's name ends in `_Render`, and the surface is added
+in the way 1.0.0 does it. If the thread isn't found, the log says "no Ink thread to hold". Android 12 and older use another
+part of Ink, so there the log says that too.
 
 **When Jetpack Ink changes** (`InkVersionTest` fails), first run `PenInputsTest` on the emulator: `ink/PenInputs` reads the
 pen as Ink 1.0.0 does. Then:
 
 1. With a stable version that has the 1.1.0-alpha01 change, put `eagerInit()` back in place of `initSafely()`, and run
-   `InkCloseTest`'s two `testTheAppSurvives...` and two `...ClosedWhileOpeningLeaveMemory` tests on the emulator. If all
-   four pass, delete `SafeInkClose`, `InkInternals`, `InkThreads`, `OpeningGate`, the other tests of `InkCloseTest` and
-   this decision, and let `InkVersionTest` ask for `PenInputsTest` only.
-2. If any fails, or with any other version, keep `initSafely()` and run `InkVersionTest`'s test of the private fields. If a
-   name changed, put it right in `InkInternals` from Ink's source. Then run all of `InkCloseTest` on the emulator. If it
-   passes, put the new version in `InkVersionTest`.
+   `InkCloseTest`'s two `testTheAppSurvives...` and two `...LeaveMemory` tests on the emulator. If all four pass, delete
+   `SafeInkClose`, `InkThreads`, the other tests of `InkCloseTest` and this decision, and let `InkVersionTest` ask for `PenInputsTest` only.
+2. With any other version, run all of `InkCloseTest` on the emulator. If it passes, put the new version in `InkVersionTest`.

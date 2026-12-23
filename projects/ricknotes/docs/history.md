@@ -63,10 +63,10 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   `core` Stroke kept in `ink/DocumentInk`". Why: Ink hands nothing back to a page that has gone, so on the emulator only
   1 of 20 last strokes was kept when the Tab was closed at once.
 
-- **2026-12-23 (ticket 93): a page's close waits until the page is open, and its thread ends.** Was "`ink/SafeInkClose` holds
+- **2026-12-23 (ticket 93): a closed page lets go of its ink view, and its thread ends.** Was "`ink/SafeInkClose` holds
   Ink's thread until they are closed" and no more. Decision 0014 said of the threads that they "pile up as before, and
   closed pages stay in memory ... a fault of its own, not fixed here". Why: 300 switches between two Questions took the
-  app from 164 to 782 MB.
+  app to over 700 MB.
 
 ### When ink is saved
 
