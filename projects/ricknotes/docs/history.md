@@ -89,6 +89,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps
   what was written up to there." Why: Compose no longer cancels there (decision 0012), so nothing has to be guessed.
 
+## docs/decisions/0014-hold-inks-thread-while-it-closes.md
+
+### What Ink keeps of a closed page
+
+- **2026-12-24 (ticket 100): the buffers Ink forgets are closed too.** Was "**What stays:** the forgotten buffers, about 680
+  MB in 300 fast switches", with 42 left by 104 switches. Why: they are graphics memory, and a long session could run out
+  of it. Closing them only once the page was open had cost strokes, because Ink drew a second buffer for a page already gone.
+
 ## docs/decisions/0012-compose-sees-one-tool-per-gesture.md
 
 ### A palm that landed first on something else
