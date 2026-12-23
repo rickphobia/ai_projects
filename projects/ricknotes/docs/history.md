@@ -65,8 +65,8 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 - **2026-12-23 (ticket 93): a closed page lets go of its ink view, and its thread ends.** Was "`ink/SafeInkClose` holds
   Ink's thread until they are closed" and no more. Decision 0014 said of the threads that they "pile up as before, and
-  closed pages stay in memory ... a fault of its own, not fixed here". Why: 300 switches between two Questions took the
-  app to over 700 MB.
+  closed pages stay in memory ... a fault of its own, not fixed here". Why: 300 switches between two Questions added
+  about 560 MB of pages and threads. The buffers Ink forgets (about 740 MB before, 680 MB now, computed) are left for ticket 100.
 
 ### When ink is saved
 

@@ -16,11 +16,17 @@ two views opened together in a split can't be mixed up.
 **What Ink keeps of a closed page (ticket 93):** Ink opens two buffers one after the other. A page that closes or changes
 size in between makes `Viewport.discard` return early, and the first buffer is never closed. Android holds that buffer's
 last callback for good, and through it Ink's view, that view's parent (the page) and all its strokes. Ink also never ends
-the thread it starts for each page. 300 switches between two Questions of 300 strokes ended at 709 MB and 322 threads.
+the thread it starts for each page. 300 fast switches between two Questions of 300 strokes added about 560 MB of
+pages and threads (322 of them) this way, and about 740 MB of forgotten buffers.
 So a page takes its ink view out of itself when it leaves the window, and nothing leads from Ink to the page any more.
 The thread ends (`ink/InkThreads`) once the page has been garbage collected, and with it everything that can write on it,
-and 5 s more for what Ink still had to do; Ink throws if a thread that has ended is asked to draw. The same 300 switches
-now end at 139 MB and 6 threads. The unclosed buffer itself stays: one for each page that closes half open (size not measured yet).
+and 5 s more for what Ink still had to do; Ink throws if a thread that has ended is asked to draw. Pages and
+threads now add about 0 MB in 300 switches, with 6 threads at the end.
+
+**What stays:** the forgotten buffers, about 680 MB in 300 fast switches. That is computed: on the emulator 42 of 104
+switches left one (46 before this change), and one takes 5.6 MB for a Question beside its page (1168 x 1256 pixels, 4
+bytes each). `dumpsys meminfo` shows graphics memory as 0 there, so the buffers don't appear in its total. How often a page
+closes half open on a real tablet isn't known; with a graphics chip a page opens faster.
 
 **Considered:**
 

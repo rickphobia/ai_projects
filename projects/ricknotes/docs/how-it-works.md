@@ -55,7 +55,8 @@ it at handover, as Ink suggests, left a frame with the stroke nowhere, which fli
 A page that goes away (another Question, Tab or app) closes Ink's buffers. Jetpack Ink 1.0.0 does that while it may still be
 drawing, which crashed the app, so `ink/SafeInkClose` holds Ink's thread until they are closed. It also takes the ink view
 out of the closed page, because Ink can keep that view for good and the page with it, and ends the page's Ink thread once
-the page is garbage collected (decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)).
+the page is garbage collected. A buffer of a page that closed half open still stays (decision
+[0014](decisions/0014-hold-inks-thread-while-it-closes.md)).
 
 A fast pen's points come several to one event. `DocumentTouch` gives a Lasso loop every one of them, up to where the pen
 lifts, so its corners aren't cut; dragging a selection only follows the newest.
