@@ -116,8 +116,8 @@ baseline_at() { # baseline_at <commit>
 }
 
 # Succeeds when, from the commit the PR branched off to its head, the lint baseline changes only in
-# this project's entries, each lowered or removed. A new entry of 0 fails too: the ratchet only
-# lowers entries to 0, so one was written by hand. Otherwise prints why not and fails.
+# this project's entries, each lowered or removed. Adding or deleting an entry of 0 fails too: it
+# lowers nothing, and a normal ratchet run never does it. Otherwise prints why not and fails.
 only_lowers_baseline() { # only_lowers_baseline <head sha> <project>
   local fork before after verdict
   if ! fork=$(gh api "repos/{owner}/{repo}/compare/main...$1?per_page=1" |
@@ -140,6 +140,7 @@ only_lowers_baseline() { # only_lowers_baseline <head sha> <project>
         | if .file | inside($p) | not then "changes \(.file | tojson), outside projects/\($p)/"
           elif .old == null then "adds \(.file | tojson)"
           elif .new != null and .new > .old then "raises \(.file | tojson)"
+          elif .new == null and .old == 0 then "deletes \(.file | tojson), already at 0"
           else empty end) // "ok" end') || verdict="couldn't be compared"
   [[ $verdict == ok ]] && return
   echo "$baseline: it $verdict"

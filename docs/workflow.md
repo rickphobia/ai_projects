@@ -104,7 +104,7 @@ Known limit: the gate reads the earliest check suite GitHub made for the head SH
 
 The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for the lead session to review, including PRs with 100 or more files (`gh` lists at most 100).
 
-One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, another project's, or a file it can't read waits for the lead session, and the log says why.
+One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, a deleted 0, another project's, or a file it can't read waits for the lead session, and the log says why.
 
 A limit no longer needed drops to 0 and keeps its line, so two PRs that lower different files' limits merge without a conflict; 0 means the normal limit applies.
 

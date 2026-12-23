@@ -110,6 +110,9 @@ expect "another project's limit dropped to 0 waits" waits 'changes "projects/bet
 prepare '.long_files["projects/alpha/a.kt"] = 1'
 jq '.long_files["projects/alpha/a.kt"] = 0' <<<"$old" >"$work/$fork/baseline.json"
 expect "a limit raised from 0 to 1 waits" waits 'raises "projects/alpha/a.kt"'
+prepare 'del(.long_files["projects/alpha/a.kt"])'
+jq '.long_files["projects/alpha/a.kt"] = 0' <<<"$old" >"$work/$fork/baseline.json"
+expect "a deleted limit of 0 waits: nothing was lowered" waits 'deletes "projects/alpha/a.kt", already at 0'
 prepare '.switch_offs["projects/alpha/a.kt"] = 1 | del(.long_files["projects/alpha/a.kt"])'
 expect "a limit moved to another section waits" waits 'adds "projects/alpha/a.kt"'
 prepare '.long_files["projects/beta/c.kt"] = 500'
