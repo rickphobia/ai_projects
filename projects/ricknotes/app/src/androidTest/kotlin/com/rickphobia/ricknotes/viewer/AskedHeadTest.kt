@@ -16,6 +16,11 @@ import com.rickphobia.ricknotes.core.scratch.Asked
 import com.rickphobia.ricknotes.core.scratch.AskedLink
 import com.rickphobia.ricknotes.core.scratch.AskedQuestions
 import com.rickphobia.ricknotes.core.scratch.Question
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -106,6 +111,25 @@ class AskedHeadTest : InstrumentationTestCase() {
             assertTrue(sent(head, head.heightPt).hasInk(10, head.heightPt.toInt()))
         }
     }
+
+    /** Whether loading [asked] from the main thread keeps that thread busy until it is done. */
+    private fun holdsUpThePen(asked: Asked): Boolean {
+        var heldUp = true
+        lateinit var loading: Deferred<AskedHead>
+        instrumentation.runOnMainSync {
+            // Runs here until it first leaves this thread, so it is done by now only if it never did.
+            val start = CoroutineStart.UNDISPATCHED
+            loading = CoroutineScope(Dispatchers.Main).async(start = start) { AskedHead.load(asked, "can't be shown") }
+            heldUp = loading.isCompleted
+        }
+        assertTrue("it was read", runBlocking { loading.await() }.heightPt > 100)
+        return heldUp
+    }
+
+    fun testAPictureIsReadOffTheMainThread() = assertFalse(holdsUpThePen(asked(png(1573, 2000), null)))
+
+    fun testWordsAreLaidOutOffTheMainThread() =
+        assertFalse(holdsUpThePen(asked(null, List(1_000) { "Line $it of the question." }.joinToString("\n"))))
 
     fun testLongWordsMakeATallHeadAndAreAllThere() {
         val head = load(asked(null, List(60) { "Line $it of the question." }.joinToString("\n")))
