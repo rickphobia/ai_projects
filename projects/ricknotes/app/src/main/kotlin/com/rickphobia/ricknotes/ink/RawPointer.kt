@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.ink
 
 import android.view.MotionEvent
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchPhase
@@ -27,6 +28,16 @@ internal fun MotionEvent.toTouchEvents(): List<TouchEvent> =
         timeMs = eventTime,
         pointers = List(pointerCount, ::rawPointer),
     )
+
+/**
+ * Every point pointer [pointerId] went through in this event, oldest first. Android may batch several into
+ * one move, a corner among them, and [toTouchEvents] gives only the newest.
+ */
+internal fun MotionEvent.pathOf(pointerId: Int): List<ScreenPoint> {
+    val pointer = findPointerIndex(pointerId)
+    val passed = List(historySize) { ScreenPoint(getHistoricalX(pointer, it), getHistoricalY(pointer, it)) }
+    return passed + ScreenPoint(getX(pointer), getY(pointer))
+}
 
 private fun MotionEvent.rawPointer(index: Int) =
     RawPointer(
