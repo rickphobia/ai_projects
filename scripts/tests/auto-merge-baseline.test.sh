@@ -92,6 +92,8 @@ else
 fi
 prepare 'del(.long_files["projects/alpha/a.kt"])'
 expect "a removed own limit merges" merges "merged #1"
+prepare '.long_files["projects/alpha/a.kt"] = 0'
+expect "an own limit that drops to 0 merges" merges "merged #1"
 prepare 'del(.long_files["projects/alpha/a.kt"]) | .long_markdown_lines["projects/alpha/notes.md"] = 1'
 expect "own limits lowered in two sections merge" merges "merged #1"
 
@@ -101,6 +103,13 @@ prepare '.long_files["projects/alpha/a.kt"] = 450 | .long_files["projects/alpha/
 expect "one raised limit among lowered ones waits" waits 'raises "projects/alpha/b.kt"'
 prepare '.long_files["projects/alpha/new.kt"] = 301'
 expect "an added limit waits" waits 'adds "projects/alpha/new.kt"'
+prepare '.long_files["projects/alpha/new.kt"] = 0'
+expect "an added limit of 0 waits: the ratchet never writes one" waits 'adds "projects/alpha/new.kt"'
+prepare '.long_files["projects/beta/c.kt"] = 0'
+expect "another project's limit dropped to 0 waits" waits 'changes "projects/beta/c.kt", outside projects/alpha/'
+prepare '.long_files["projects/alpha/a.kt"] = 1'
+jq '.long_files["projects/alpha/a.kt"] = 0' <<<"$old" >"$work/$fork/baseline.json"
+expect "a limit raised from 0 to 1 waits" waits 'raises "projects/alpha/a.kt"'
 prepare '.switch_offs["projects/alpha/a.kt"] = 1 | del(.long_files["projects/alpha/a.kt"])'
 expect "a limit moved to another section waits" waits 'adds "projects/alpha/a.kt"'
 prepare '.long_files["projects/beta/c.kt"] = 500'
@@ -117,7 +126,7 @@ prepare 'del(.switch_offs)'
 expect "a missing section waits" waits "isn't valid"
 
 lower='.long_files["projects/alpha/a.kt"] = 450'
-for bad in '"450"' 450.5 0 -1 null '[]'; do
+for bad in '"450"' 450.5 -1 null '[]'; do
   prepare ".long_files[\"projects/alpha/a.kt\"] = $bad"
   expect "a limit of $bad waits" waits "isn't valid"
 done

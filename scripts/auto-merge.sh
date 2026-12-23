@@ -100,7 +100,7 @@ renames_inside() { # renames_inside <number> <project> <changed files> <outside>
 
 # Prints the lint baseline at a commit as one line of JSON. Fails unless it is a plain file (read
 # through the commit's tree, because GitHub's contents API follows a symlink) holding exactly the
-# sections and positive whole numbers lint-ratchet.py takes.
+# sections and whole numbers, 0 or more, that lint-ratchet.py takes.
 baseline_at() { # baseline_at <commit>
   local blob
   blob=$(gh api "repos/{owner}/{repo}/git/trees/$1:${baseline%/*}" | jq -er --arg name "${baseline##*/}" '
@@ -111,12 +111,13 @@ baseline_at() { # baseline_at <commit>
     jq -ecs '
       if length == 1 and (.[0] | type == "object"
           and keys == ["long_files", "long_markdown_lines", "switch_offs"]
-          and all(.[]; type == "object" and all(.[]; type == "number" and . > 0 and . == floor)))
+          and all(.[]; type == "object" and all(.[]; type == "number" and . >= 0 and . == floor)))
       then .[0] else error("not a lint baseline") end'
 }
 
 # Succeeds when, from the commit the PR branched off to its head, the lint baseline changes only in
-# this project's entries, each lowered or removed. Otherwise prints why not and fails.
+# this project's entries, each lowered or removed. A new entry of 0 fails too: the ratchet only
+# lowers entries to 0, so one was written by hand. Otherwise prints why not and fails.
 only_lowers_baseline() { # only_lowers_baseline <head sha> <project>
   local fork before after verdict
   if ! fork=$(gh api "repos/{owner}/{repo}/compare/main...$1?per_page=1" |

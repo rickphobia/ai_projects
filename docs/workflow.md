@@ -106,6 +106,8 @@ The PR must come from a branch of this repo and an allowed author. Every changed
 
 One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, another project's, or a file it can't read waits for the lead session, and the log says why.
 
+A limit no longer needed drops to 0 and keeps its line, so two PRs that lower different files' limits merge without a conflict; 0 means the normal limit applies.
+
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
 Conflict sessions run only for projects with auto-merge on and use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first.
