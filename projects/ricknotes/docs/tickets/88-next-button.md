@@ -20,22 +20,22 @@ Contract and rules: `docs/how-it-works.md`, "Next". Spec: `docs/specs/tutor-and-
 
 **Blocked by:** 81, 86, 90
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-scratch, app-viewer, app-panes
 
 **Effort:** high
 
-- [ ] The marker and the request carry what the contract names and nothing else (tested)
-- [ ] The Send goes before the Next, also when its POST is slow or fails (tested)
-- [ ] A double tap is one Next, also across the two sides and a turned screen (tested)
-- [ ] An app killed between the two markers loses nothing, and doesn't ask again about what was sent (tested)
-- [ ] A Next needs no Question and no pad folder (tested)
-- [ ] A skipped question leaves the badge, also after a restart, and the badge reaches the others (tested)
-- [ ] On the emulator, in `y1s1/circuit`, with a stand-in receiver: Next on both sides, Send it, Skip it, a double tap, and going back to skipped ink
-- [ ] On the emulator: a receiver that hangs, one that refuses, and none
-- [ ] On the emulator: the panel off, a split, a narrow panel, and the number keys
-- [ ] On the emulator: a palm resting on the row while the pen writes presses nothing, and a pen tap works right after a stroke
-- [ ] On the emulator: an update from an older build changes no ink
+- [x] The marker and the request carry what the contract names and nothing else (tested)
+- [x] The Send goes before the Next, also when its POST is slow or fails (tested)
+- [x] A double tap is one Next, also across the two sides and a turned screen (tested)
+- [x] An app killed between the two markers loses nothing, and doesn't ask again about what was sent (tested)
+- [x] A Next needs no Question and no pad folder (tested)
+- [x] A skipped question leaves the badge, also after a restart, and the badge reaches the others (tested)
+- [x] On the emulator, in `y1s1/circuit`, with a stand-in receiver: Next on both sides, Send it, Skip it, a double tap, and going back to skipped ink
+- [x] On the emulator: a receiver that hangs, one that refuses, and none
+- [x] On the emulator: the panel off, a split, a narrow panel, and the number keys
+- [x] On the emulator: a palm resting on the row while the pen writes presses nothing, and a pen tap works right after a stroke
+- [x] On the emulator: an update from an older build changes no ink
 
 **Owner steps:** none: covered on the emulator.

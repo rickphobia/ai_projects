@@ -358,7 +358,7 @@ Names, links, broken and huge pictures are treated as in `replies/`, and RickNot
 Until the first stroke only the app's memory ties the page to the question. The link is then saved just before the Question. It is a file of its own because an older app refuses a Question file with a field it doesn't know.
 Once there is ink, `headPt` stays. A picture that comes after its text is made to fit in that space, so it can't slide under the ink.
 
-**When it opens:** by itself if the page showing is blank, or unchanged since it was sent or passed with **Skip it**, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`).
+**When it opens:** by itself if the page showing is blank, or unchanged since it was sent or passed with **Skip it**, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`). On a narrow panel the badge is short (**New · 2**), so the Question numbers stay in view.
 A question asked over a day ago waits behind the badge. One passed with **Next** while nothing was written under it leaves the badge for good. That is noted in `skipped.json` in the app's private folder for the Document, and losing that file only brings the badge back.
 
 **The fast route:** while the scratch panel or the AI panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).
