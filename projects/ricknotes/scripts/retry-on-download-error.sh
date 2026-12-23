@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Runs a command, and runs it again only if it failed with a download error (a Gradle plugin or
-# dependency that a repository failed to serve for a moment). It waits before each retry, because a
-# retry straight away meets the same failure. Any other failure, such as a lint, test or compile
-# error, exits at once with the command's own exit code. The output still streams.
+# Runs a command, and runs it again only if it failed with a download error (Gradle itself, a plugin,
+# a dependency or a part of the Android SDK that a server failed to serve for a moment). It waits
+# before each retry, because a retry straight away meets the same failure. Any other failure, such
+# as a lint, test or compile error or a download the server refuses (403, 404), exits at once with
+# the command's own exit code. The output still streams.
 # Usage: scripts/retry-on-download-error.sh <command> [args...]
 #
 # Settings (environment variables):
@@ -22,7 +23,17 @@ if [[ ! $waits =~ ^[0-9]+(\ [0-9]+)*$ ]]; then
 fi
 read -ra waits <<<"$waits"
 
+# HTTP answers that pass by themselves: too many requests, and the server's own errors.
+passing='(429|5[0-9][0-9])'
+# One line per program: Gradle's build, Gradle's wrapper, the Android SDK installer, and curl (only
+# its network exit codes: a full disk, 23, is no download error).
 download_error='was not found in any of the following sources|Could not resolve|Could not GET'
+download_error+="|Downloading from .* failed: timeout|Server returned HTTP response code: $passing "
+download_error+='|Failed to connect to remote repository'
+download_error+='|curl: \((5|6|7|16|18|28|35|52|55|56|92)\)'
+download_error+="|curl: \(22\) The requested URL returned error: $passing"
+# Gradle's build says "Could not GET" for any answer. One of these stays the same on a retry.
+refused='Received status code 4([013-9][0-9]|2[0-8]) from server'
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 
@@ -31,11 +42,12 @@ run() { # run the command, show its output and keep a copy in $log; returns its 
   "$@" 2>&1 | tee "$log" || status=${PIPESTATUS[0]}
   return "$status"
 }
+is_download_error() { grep -qE "$download_error" "$log" && ! grep -qE "$refused" "$log"; }
 
 status=0
 run "$@" || status=$?
 for wait in "${waits[@]}"; do
-  if [[ $status -eq 0 ]] || ! grep -qE "$download_error" "$log"; then break; fi
+  if [[ $status -eq 0 ]] || ! is_download_error; then break; fi
   echo "::warning::Download error (exit $status); retrying in $wait s: $*" >&2
   sleep "$wait"
   status=0

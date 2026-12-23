@@ -125,6 +125,22 @@ else
   fail "the repo filter matches every file merge-rule.test.sh reads" "missing from ci.yml's repo filter: $missed"
 fi
 
+# RickNotes' job downloads in each of these steps. One left bare fails the run on a passing fault.
+bare="$(python3 -I - "$workflow" <<'PY'
+import re, sys, yaml
+steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["ricknotes"]["steps"]
+lines = [line.strip() for step in steps for line in step.get("run", "").splitlines()]
+calls = [line for line in lines if re.search(r"setup-android-sdk\.sh|\./gradlew", line)]
+bare = [line for line in calls if not line.startswith("scripts/retry-on-download-error.sh ")]
+print("\n".join(bare) if len(calls) >= 3 else f"only {len(calls)} downloading steps found")
+PY
+)"
+if [[ -z $bare ]]; then
+  pass "every downloading step of RickNotes' job retries a download error"
+else
+  fail "every downloading step of RickNotes' job retries a download error" "not retried: $bare"
+fi
+
 gate() { # gate <needs JSON>: prints the gate's exit code
   local code=0
   NEEDS="$1" bash -eo pipefail "$work/gate.sh" >/dev/null 2>&1 || code=$?

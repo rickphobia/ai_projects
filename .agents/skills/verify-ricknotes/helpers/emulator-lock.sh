@@ -231,6 +231,12 @@ run_on_tablet() {
   (($# > 0)) || usage
   require_emulator_lock
   if [[ -n $tablet_serial ]] && vm_configured; then export ANDROID_SERIAL=$tablet_serial; fi
+  # The helpers' adb first: an older one on PATH lacks options that scripts use.
+  # shellcheck source=/dev/null
+  source "$lock_helpers/emulator-serial.sh"
+  local adb
+  adb=$(resolve_adb_bin)
+  if [[ $(command -v adb) != "$adb" ]]; then export PATH="${adb%/*}:$PATH"; fi
   exec "$@"
 }
 

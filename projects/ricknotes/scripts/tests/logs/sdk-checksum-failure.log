@@ -1,0 +1,4 @@
+setup-android-sdk: SDK location: /tmp/android-sdk
+setup-android-sdk: downloading command-line tools 23.0
+sha1sum: WARNING: 1 computed checksum did NOT match
+setup-android-sdk: error: checksum mismatch for commandlinetools-linux-16111833_latest.zip
