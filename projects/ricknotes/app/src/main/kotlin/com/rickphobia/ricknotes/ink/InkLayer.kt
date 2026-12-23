@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.ink
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
@@ -13,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.ink.PagePlacement
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
@@ -39,9 +41,15 @@ internal fun InkLayer(
         modifier = Modifier.fillMaxSize().then(landings.modifier),
         factory = { context ->
             TouchLayerView(context, landings).also { layer ->
+                val thresholds = TouchThresholds()
                 // The Document screen is made again on the way back from Settings, so the
                 // gestures it was made with are always the current ones.
-                val interpreter = TouchInterpreter(gestures, TouchThresholds(), pixelsPerMm(context))
+                val interpreter = TouchInterpreter(gestures, thresholds, pixelsPerMm(context))
+                val checkHeld =
+                    Runnable {
+                        val at = interpreter.heldFinger.at(SystemClock.uptimeMillis())
+                        if (at != null) currentNavigation.value.held(at)
+                    }
                 val touch =
                     DocumentTouch(
                         inProgress = layer.inProgress,
@@ -52,7 +60,14 @@ internal fun InkLayer(
                         penMode = { mode.value() },
                     )
                 layer.onTouch = { view, event ->
-                    for (pointer in landings.touchesIn(event)) touch.carryOut(view, event, interpreter.handle(pointer))
+                    for (pointer in landings.touchesIn(event)) {
+                        val action = interpreter.handle(pointer)
+                        touch.carryOut(view, event, action)
+                        if (action == TouchAction.ScrollStart) {
+                            view.removeCallbacks(checkHeld)
+                            view.postDelayed(checkHeld, thresholds.holdMs)
+                        }
+                    }
                 }
             }
         },
@@ -75,6 +90,8 @@ private class DelegatingNavigation(
     override fun pinch(action: TouchAction.Pinch) = current().pinch(action)
 
     override fun scrollEnd() = current().scrollEnd()
+
+    override fun held(at: ScreenPoint) = current().held(at)
 }
 
 // Touches on the pages are writing and moving, never clicks, so there is no click to perform.

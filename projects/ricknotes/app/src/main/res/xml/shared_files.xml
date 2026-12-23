@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What a content URI can be made for: the "Share log" copy and, for Send to, Study folder PDFs. -->
+<!-- What a content URI can be made for: the "Share log" copy, the picture the Lasso copied and, for Send to, Study folder PDFs. -->
 <paths>
   <cache-path name="shared" path="shared/" />
+  <cache-path name="copied" path="copied/" />
   <!-- Send to: the Study folder is on the tablet's own storage, and each share grants one PDF only. -->
   <external-path name="study" path="." />
 </paths>

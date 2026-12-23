@@ -41,24 +41,29 @@ internal fun PageBackground.label(): Int =
     }
 
 /**
- * The page menu and the page indicator, for the page on screen, [current]. A new Inserted page is
+ * The page menu and the page indicator, for the current page of [shown]. A new Inserted page is
  * scrolled to once it is laid out; a read-only Document has no page menu. On a Chapter's last
  * page, or with all of it in view below 1x, Add page adds one with the Notebook's background.
+ * A page [copyPaste] adds is scrolled to as well.
  */
 @Composable
 internal fun PageControls(
     document: OpenDocument,
-    pages: List<DocumentPage>,
-    current: Int,
+    shown: ShownPages,
     position: ChapterPosition,
+    copyPaste: CopyPaste,
     modifier: Modifier,
 ) {
     val ink = document.ink
-    var scrollTo by remember { mutableStateOf<PageId?>(null) }
+    val pages = shown.pages
+    val current = shown.current
+    var scrollTo by copyPaste.newPage
     LaunchedEffect(scrollTo, pages) {
         val index = pages.indexOfFirst { it.id == scrollTo }
         if (index >= 0) {
             position.goTo(index, pages[index].id)
+            // A copied area is in the middle of its new page, which zoomed in can be off the screen.
+            if (ink.picturesOn(pages[index].id).isNotEmpty()) position.centre(shown.screen)
             scrollTo = null
         }
     }
@@ -73,8 +78,8 @@ internal fun PageControls(
         if (ink.notebook != null && !ink.readOnly && atLastPage) {
             AddPageButton(onClick = { scrollTo = ink.addNotebookPage(pages.map { it.id })?.id })
         }
-        pages.getOrNull(current)?.takeIf { !ink.readOnly }?.let { page ->
-            PageMenu(page, current + 1, ink, ink.notebook != null && pages.size == 1, onInserted = { scrollTo = it })
+        if (!ink.readOnly && current in pages.indices) {
+            PageMenu(shown, ink, copyPaste, onInserted = { scrollTo = it })
         }
         PageNavigator(
             pageIndex = current,
@@ -84,19 +89,28 @@ internal fun PageControls(
     }
 }
 
+/** The [pages] of the Chapter in view, the place of the [current] one, and the [screen] they show on. */
+internal class ShownPages(
+    val pages: List<DocumentPage>,
+    val current: Int,
+    val screen: ViewportSize,
+)
+
 /**
- * The page menu for the page on screen, [page], shown as page [number]: Insert page after, with a
- * choice of background, and Remove page on an Inserted page, which asks first if it has ink. The
- * PDF's own pages have no Remove. [onInserted] gets the new page's ID.
+ * The page menu for the current page of [shown]: Insert page after, with a choice of background,
+ * Paste when there is a picture to paste, and Remove page on an Inserted page, which asks first if it
+ * has ink. The PDF's own pages have no Remove. [onInserted] gets the new page's ID.
  */
 @Composable
 private fun PageMenu(
-    page: DocumentPage,
-    number: Int,
+    shown: ShownPages,
     ink: DocumentInk,
-    onlyPage: Boolean,
+    copyPaste: CopyPaste,
     onInserted: (PageId) -> Unit,
 ) {
+    val page = shown.pages[shown.current]
+    val number = shown.current + 1
+    val onlyPage = ink.notebook != null && shown.pages.size == 1
     var open by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<PageId?>(null) }
     Box {
@@ -115,6 +129,10 @@ private fun PageMenu(
                         ink.insertPageAfter(page.id, background)?.let { onInserted(it.id) }
                     },
                 )
+            }
+            PasteItem(copyPaste) {
+                open = false
+                copyPaste.pasteOnto(page.id, shown.screen)
             }
             if (page.inserted) {
                 HorizontalDivider()
@@ -146,6 +164,17 @@ private fun PageMenu(
             onDismiss = { confirming = null },
         )
     }
+}
+
+/** Paste under a divider, or nothing if the clipboard holds no picture as the menu opens. */
+@Composable
+private fun PasteItem(
+    copyPaste: CopyPaste,
+    onClick: () -> Unit,
+) {
+    if (!remember { copyPaste.pasteOffered }) return
+    HorizontalDivider()
+    DropdownMenuItem(text = { Text(stringResource(R.string.paste)) }, onClick = onClick)
 }
 
 @Composable

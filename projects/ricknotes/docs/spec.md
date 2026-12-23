@@ -40,7 +40,7 @@ One **Milestone** at a time. A milestone is several tickets (one PR each) and is
 | 5 | Red ink and log PDF | 3 red marks on 2 pages show as 3 rows in the Red ink list; adding them makes 3 Mistakes and they aren't offered again; Not a mistake hides one for good; Export PDF writes a PDF that opens in another reader |
 | 6 | Export with ink | A tutorial exported with ink opens in another reader with the ink, Pictures and Inserted pages there and the slide text still selectable; sent to Claude with Hint, it arrives with ink; an Ink file from yesterday comes back from Drive's Manage versions by following the README |
 | 7 | Simple UI | Set when it is grilled |
-| 8 | Snips | A slide diagram dragged onto a tutorial shows with a see-through background; a Snip sent to the error log appears as a Confused entry; the tutorial PDF itself is unchanged |
+| 8 | Snips | A slide diagram dragged onto a tutorial shows with a see-through background; a Snip sent to the error log appears as a Confused entry; the tutorial PDF itself is unchanged. Ticket 74 brought copying a Lasso area and pasting it forward |
 
 **Before milestone 3:** the Revision log, Pictures and UI polish feature (`docs/specs/revision-log-and-polish.md`). It replaces the Error log below with one Revision log per Course folder, and brings Pictures forward from milestone 7. Milestone 5 now only adds Red ink to the Revision log and a PDF of the log.
 
