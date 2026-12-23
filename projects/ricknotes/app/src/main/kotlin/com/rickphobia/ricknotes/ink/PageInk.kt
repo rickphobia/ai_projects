@@ -46,7 +46,7 @@ internal fun PageInk(
     pageWidthPt: Float,
     renderer: CanvasStrokeRenderer,
 ) {
-    val strokes = ink.on(pageId)
+    val strokes = ink.on(pageId).filterNot { it.isWet }
     val loop = ink.lasso.loop?.takeIf { it.pageId == pageId }
     // Derived, so a drag doesn't recompose the page: a selected Picture needs its box on a page with no strokes.
     val selectedHere by remember(pageId) { derivedStateOf { ink.lasso.selection?.pageId == pageId } }
