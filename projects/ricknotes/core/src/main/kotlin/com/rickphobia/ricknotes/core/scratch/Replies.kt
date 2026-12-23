@@ -12,17 +12,15 @@ data class ReplyFile(
     val modifiedMs: Long,
 )
 
-/**
- * The study chat's [number]th answer to a Question: a [picture], its [words], or both. [size] is null
- * while the picture has no readable header, and [words] while there is no text.
- */
+/** The study chat's [number]th answer to a Question. Its files are as old as [arrivedMs]. */
 data class Reply(
     val questionId: Int,
     val number: Int,
-    val picture: ReplyFile?,
-    val size: PngSize?,
-    val words: String?,
-)
+    override val picture: ReplyFile?,
+    override val size: PngSize?,
+    override val words: String?,
+    val arrivedMs: Long,
+) : Arrived
 
 /** The [replies], oldest first in each Question, and which of their Questions [savedQuestions] has on disk. */
 data class RepliesSeen(
@@ -65,8 +63,9 @@ class Replies(
         val replies =
             items
                 .look()
-                .map { (key, item) -> Reply(key.first, key.second, item.picture, item.size, item.words) }
-                .sortedWith(compareBy({ it.questionId }, { it.number }))
+                .map { (key, item) ->
+                    Reply(key.first, key.second, item.picture, item.size, item.words, item.arrivedMs)
+                }.sortedWith(compareBy({ it.questionId }, { it.number }))
         val saved =
             replies.mapTo(mutableSetOf()) { it.questionId }.filterTo(mutableSetOf()) {
                 Files.isRegularFile(pad.resolve("$it.json"), NOFOLLOW_LINKS)

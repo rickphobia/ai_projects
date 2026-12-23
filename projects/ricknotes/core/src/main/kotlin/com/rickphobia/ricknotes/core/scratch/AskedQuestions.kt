@@ -6,14 +6,14 @@ import java.nio.file.Path
 
 /**
  * A question the study chat asked, to be answered on a page of its own. [id] is when it was asked, in
- * ms. The rest is as in [Reply]: a picture, its words, or both.
+ * ms.
  */
 data class Asked(
     val id: Long,
-    val picture: ReplyFile?,
-    val size: PngSize?,
-    val words: String?,
-)
+    override val picture: ReplyFile?,
+    override val size: PngSize?,
+    override val words: String?,
+) : Arrived
 
 /** That a Question answers the asked question [askedId], shown over the first [headPt] of its page. */
 @Serializable
