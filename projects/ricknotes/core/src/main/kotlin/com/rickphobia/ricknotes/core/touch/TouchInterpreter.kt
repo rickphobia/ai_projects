@@ -58,6 +58,7 @@ class TouchInterpreter(
     // and sends nothing more until it lifts: it may be the hand that holds the pen.
     private fun handlePen(event: TouchEvent): TouchAction {
         hand.penSeen(event)
+        tap.spoil()
         val calledOff = callOffErase()
         val drawing = penPointer
         return when {

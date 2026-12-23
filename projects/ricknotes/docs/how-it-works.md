@@ -56,6 +56,9 @@ A page that goes away (another Question, Tab or app) closes Ink's buffers. Jetpa
 drawing, which crashed the app, so `ink/SafeInkClose` holds Ink's thread until they are closed (decision
 [0014](decisions/0014-hold-inks-thread-while-it-closes.md)).
 
+A fast pen's points come several to one event. `DocumentTouch` gives a Lasso loop every one of them, up to where the pen
+lifts, so its corners aren't cut; dragging a selection only follows the newest.
+
 The Lasso (`ink/LassoTool`, `ink/LassoMenu`) changes the strokes it holds with one `core` `session/StrokeEdit`: move, recolour or resize, each one undo step that keeps the strokes' IDs. A recolour leaves the alpha as it was, so the highlighter stays see-through.
 
 A resize scales points and width from the box's top-left corner. `session/StrokeResize` keeps it on the page, its longer side at least 10 pt and every width between 0.3 and 48 pt. A loop never selects Pictures, so neither touches one; a tapped Picture has its own corner (`core`'s `resizedPicture`) and no colours.

@@ -73,6 +73,15 @@ class HeldFingerTest {
     }
 
     @Test
+    fun `a finger resting beside a pen's short tap isn't held once the pen has gone`() {
+        touch(DOWN, 1_000)
+        touch(DOWN, 1_005, id = 9, kind = PEN)
+        touch(UP, 1_010, id = 9, kind = PEN)
+
+        assertNull(interpreter.heldFinger.at(1_600))
+    }
+
+    @Test
     fun `a palm isn't held, nor a finger that spreads into one`() {
         interpreter.handle(TouchEvent(1, FINGER, DOWN, 100f, 500f, 1f, PALM_PX, 1_000))
         assertNull(interpreter.heldFinger.at(1_600))

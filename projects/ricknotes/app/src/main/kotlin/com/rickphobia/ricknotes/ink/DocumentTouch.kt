@@ -96,6 +96,8 @@ internal class DocumentTouch(
                 if (lassos.isEmpty()) {
                     lassos[action.pointerId] = page.pageId
                     ink.lasso.down(page, page.toPage(ScreenPoint(action.x, action.y)))
+                    // As for a stroke. A drag needs no more than its newest point each frame.
+                    if (ink.lasso.loop != null) view.requestUnbufferedDispatch(event)
                 }
             }
 
@@ -125,12 +127,18 @@ internal class DocumentTouch(
         action: TouchAction.ExtendStroke,
     ) {
         strokes.extend(event, action.pointerId)
-        lassos[action.pointerId]?.let { pageId ->
-            placements().firstOrNull { it.pageId == pageId }?.let { page ->
-                ink.lasso.moveTo(page, page.toPage(ScreenPoint(action.x, action.y)))
-            }
-        }
+        moveLasso(event, action.pointerId)
         eraser.extend(action.pointerId, ScreenPoint(action.x, action.y))
+    }
+
+    private fun moveLasso(
+        event: MotionEvent,
+        pointerId: Int,
+    ) {
+        val pageId = lassos[pointerId] ?: return
+        val page = placements().firstOrNull { it.pageId == pageId } ?: return
+        val path = event.pathOf(pointerId).map(page::toPage)
+        ink.lasso.moveTo(page, path.last(), passed = path.dropLast(1))
     }
 
     private fun end(
@@ -139,6 +147,7 @@ internal class DocumentTouch(
     ) {
         strokes.finish(event, pointerId)
         eraser.end(pointerId)
+        moveLasso(event, pointerId)
         if (lassos.remove(pointerId) != null) ink.lasso.up()
     }
 
