@@ -27,9 +27,6 @@ class SharedSessions<H : Any>(
         // The Tabs or screens showing it.
         var users = 0
 
-        // Tabs moving to the other Pane, counted in [users] until they open there.
-        var handedOver = 0
-
         // The last close's save failed: let it go once a retry has saved it, if nothing reopened it.
         var closedUnsaved = false
     }
@@ -44,22 +41,23 @@ class SharedSessions<H : Any>(
     ): H {
         letGoSaved()
         val entry = entries.getOrPut(path) { Entry(open()) }
-        if (entry.handedOver > 0) entry.handedOver-- else entry.users++
+        entry.users++
         entry.closedUnsaved = false
         return entry.held
     }
 
     /**
      * A Tab of [pdf] is moving to another Pane: its old place closes before the new one opens, so
-     * this keeps the session (and its undo history) for the next [open] instead of saving and
-     * ending it in between. Does nothing when [pdf] isn't open.
+     * this keeps the session (and its undo history) as one more Tab would, instead of saving and
+     * ending it in between. The new place may never open it, so the caller ends this with its own
+     * [close] when the Tab leaves there. False, keeping nothing, when [pdf] isn't open.
      */
     @Synchronized
-    fun handOver(pdf: Path) {
+    fun handOver(pdf: Path): Boolean {
         letGoSaved()
-        val entry = entries[pdf] ?: return
+        val entry = entries[pdf] ?: return false
         entry.users++
-        entry.handedOver++
+        return true
     }
 
     /**

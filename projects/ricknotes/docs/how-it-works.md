@@ -198,6 +198,10 @@ Opening a Document adds a Tab after the others in the Focused Pane, or selects i
 
 `panes/PaneScreen` draws one or two Panes (side by side when wider than tall, stacked otherwise) with a draggable `panes/PaneDivider` (double-tap makes them equal), `panes/TabBar`, and `panes/TabDragging` to drag a Tab to the other Pane. Each selected Tab draws pages; background Tabs keep their session and position without drawing. Opening the same Document in both Panes shares one session through `ink/InkSessions` (`core`'s `session/SharedSessions`), so ink and undo history stay live across both until its last Tab closes.
 
+Only a finger drags the divider, and not while the pen writes or just after (`fingersOnly` in `viewer/PenNearby`, as on the bar beside the scratch pad), so a resting palm leaves it alone.
+
+A Tab dragged across closes in its old place before it opens in the new one, so `panes/MovedTabs` keeps its session until it leaves the new place. That holds even if it never opened there: a session nobody lets go would refuse Rename and Move.
+
 A Pane has an index, which changes when the one before it closes, and a place (`Layout.placeOf`), which stays the same while it is open (ticket 80). `PaneScreen` keys each Pane by its place and `panes/PaneTabs` each Tab by its path, both outside any `if`, because Compose matches a key inside one only at the same index.
 So the Tabs that stay keep their session, undo history, page and zoom when another Tab or Pane closes.
 What belongs to a Tab (its position, switches and scratch panel) is kept by place too, and the saved Layout holds the first Pane's place.

@@ -203,6 +203,7 @@
   <string name="picture_drop_not_image">Only PNG, JPEG and WebP images can go on a page.</string>
   <string name="picture_drop_too_big">That image is over 50 MB, so it wasn\'t added.</string>
   <string name="picture_drop_not_saved">Couldn\'t save the image beside the Document, so it wasn\'t added.</string>
+  <string name="picture_drop_page_gone">That page was removed, so the image wasn\'t added.</string>
   <string name="picture_drop_read_only">This Document is read-only, so nothing can be added to it.</string>
   <string name="picture_drop_no_page">Drop it onto a page.</string>
   <string name="pdf_drop_not_pdf">Only PDFs can be added to a folder.</string>

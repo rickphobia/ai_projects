@@ -35,8 +35,10 @@ import com.rickphobia.ricknotes.home.DocumentDrag
 import com.rickphobia.ricknotes.home.TreeOpens
 import com.rickphobia.ricknotes.settings.LayoutSetting
 import com.rickphobia.ricknotes.viewer.DocumentSettings
+import com.rickphobia.ricknotes.viewer.PenNearby
 import com.rickphobia.ricknotes.viewer.ReadingPositions
 import com.rickphobia.ricknotes.viewer.SharedImage
+import com.rickphobia.ricknotes.viewer.fingersOnly
 
 // Thin enough not to cover the page, but visible beside the other Pane.
 private val FOCUS_MARK_WIDTH = 2.dp
@@ -77,9 +79,10 @@ internal class PaneControls(
 /**
  * The Document screen: one or two Panes of Tabs, side by side when the screen is wider than tall
  * and stacked otherwise, so turning the tablet never changes the Layout. The divider between them
- * drags to resize them and a double-tap makes them equal; a Tab long-pressed and dragged onto the
- * other Pane moves there. The toolbar's tree button opens the tree drawer over the Panes. A
- * [sharedImage] goes onto the Tab in view in the Focused Pane. Closing the last Tab goes home.
+ * drags to resize them and a double-tap makes them equal, by finger only and not while the pen
+ * writes; a Tab long-pressed and dragged onto the other Pane moves there. The toolbar's tree button
+ * opens the tree drawer over the Panes. A [sharedImage] goes onto the Tab in view in
+ * the Focused Pane. Closing the last Tab goes home.
  */
 @Composable
 internal fun PaneScreen(
@@ -98,17 +101,23 @@ internal fun PaneScreen(
     }
     var treeOpen by remember { mutableStateOf(false) }
     val switches = rememberSaveable(saver = OpenTabSwitches.Saver) { OpenTabSwitches() }
-    val dragging = remember(context, switches) { TabDragging(context, switches) }
-    SideEffect { switches.keepOpenTabs(layout.layout) }
+    val moved = remember { MovedTabs() }
+    val dragging = remember(context, moved) { TabDragging(context, moved) }
+    SideEffect {
+        switches.keepOpenTabs(layout.layout)
+        moved.keepOpenTabs(layout.layout)
+    }
+    DisposableEffect(moved) { onDispose { moved.letGoAll() } }
     val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, switches)
     val pane: @Composable (Int, Modifier) -> Unit = { index, modifier ->
         OnePane(context, index, sharedImage, controls, modifier)
     }
     // Follows the finger while the divider is dragged; the Layout is changed (and saved) when it lets go.
     var share by remember(layout.layout.divider) { mutableFloatStateOf(layout.layout.divider) }
+    val pen = remember { PenNearby(PenNearby.PUT_AWAY_MS) }
 
     // Each Pane is keyed by its place, outside any condition, so its Tabs stay open when the other closes.
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().then(pen.modifier)) {
         val sideBySide = maxWidth > maxHeight
         val length = with(LocalDensity.current) { (if (sideBySide) maxWidth else maxHeight).toPx() }
         val divider =
@@ -121,7 +130,7 @@ internal fun PaneScreen(
         PaneRow(sideBySide, Modifier.fillMaxSize()) {
             repeat(paneCount) { index ->
                 key(layout.layout.placeOf(index)) {
-                    if (index > 0) PaneDivider(sideBySide, divider)
+                    if (index > 0) PaneDivider(sideBySide, divider, Modifier.fingersOnly(pen))
                     pane(index, Modifier.paneShare(shares[index]))
                 }
             }

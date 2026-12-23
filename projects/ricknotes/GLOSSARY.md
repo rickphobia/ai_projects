@@ -189,7 +189,7 @@ One side of the split view, holding one or more Tabs. There are at most two.
 _Avoid_: window, split, editor
 
 **Divider**:
-The line between two Panes. Dragging it resizes them; its position is saved with the Layout.
+The line between two Panes. Dragging it with a finger resizes them; its position is saved with the Layout.
 _Avoid_: splitter, separator
 
 **Focused Pane**:
