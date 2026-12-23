@@ -142,6 +142,14 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
 
+- **2026-12-23: a second test tablet, on its own VM.** Was "builders take turns on the one test tablet". The owner picked "Two tablets (Recommended)" after one builder had held the only tablet for 53 minutes while two others waited 53 and 29. A third is asked about only if the measured waits stay long.
+  - Each tablet has its own adb server, and with two or more none is on adb's usual port. Own ports on one shared server were not enough: a builder's script with plain `adb` or a fixed `-s emulator-5554` would have driven the other chat's tablet. Now it finds nothing.
+  - Each keeps its true serial. Giving both `emulator-5554` was tried on the real VM: after a dropped tunnel adb found the tablet again under another serial.
+  - The further VM stops by the lock, not by the sessions as the first does: while any RickNotes session works, it would have cost money all day. The 12-hour limit on the VM itself covers a home server that is down.
+  - `emulator-lock.sh` shared out the names in `EMU_TABLETS`, though the other helpers only drove the first. The settings files are the list now, and the variable is gone.
+  - `.agents/skills/verify-ricknotes/SKILL.md` said nothing on a session's own `adb` commands. It now sends them through `emulator-lock.sh run`. Its boot step named ports 5554 and 5555 and `emulator-5554`, which are only right with one tablet.
+  - CI's shellcheck left out `.agents/skills/verify-ricknotes/helpers/`. It covers them now, and so does the pre-push hook.
+
 - **2026-12-23: 3 RickNotes sessions, 5 in all, taking turns on the test tablet.** Was "At most 3 ticket sessions run at once across all projects" and "RickNotes sets 1: each Android build takes 2–4 GB and most of the CPU, and two at once beside web tickets fill the swap."
   - Why: Android builds left the home server for the laptop and VMs, so memory no longer sets the limit. The one thing still shared is the emulator. The owner picked "3 at a time" for RickNotes, with five in all.
   - The lock grew from a script outside the repo that builders already used. That one kept a closed chat's lock for good, and nothing stopped a chat without it from installing over another's app or closing the tunnel.

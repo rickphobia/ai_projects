@@ -15,6 +15,8 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
 
 **On the VM, take your turn first:** `bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh acquire` waits in line for a test tablet, and `who` shows the line. Hold it for one check, then run the same script with `release`, also when the check fails.
 
+Your own `adb` commands, and those in the feature files, go through `emulator-lock.sh run COMMAND`: it points them at the tablet you hold, and with [several tablets](emulator-vm.md#a-second-tablet) plain `adb` finds none.
+
 1. Build the debug APK first, then stop the Gradle daemon to free RAM:
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/build-debug.sh
@@ -24,7 +26,7 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/boot-emulator.sh
    ```
-   With the config, this starts the VM, runs `bash ~/boot-emu.sh` there, forwards ports 5554 and 5555 through a detached SSH tunnel and waits for `emulator-5554`. Run it again to reconnect.
+   With the config, this starts the VM, runs `bash ~/boot-emu.sh` there, forwards the emulator's two ports through a detached SSH tunnel and waits for the emulator. Run it again to reconnect.
 
    Locally this starts the AVD headless (`-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 4`), waits for `sys.boot_completed=1` (~75 s), waits 30 s for System UI to settle, dismisses any "System UI isn't responding" dialog, and disables animations.
 3. Install the debug APK, grant All files access (`MANAGE_EXTERNAL_STORAGE`), clear logcat, and launch RickNotes:
@@ -90,7 +92,7 @@ Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` 
 |---|---|
 | `doctor.sh` | Check SDK, `adb`, `emulator`, `ricknotes-tablet` AVD, `java`, `python3`, RAM |
 | `emulator-serial.sh` | Print the serial (`emulator-<port>`) of the single ready emulator, refusing otherwise |
-| `emulator-lock.sh` | Take turns on the VM emulator (`acquire`, `release`, `who`); boot, install, tap, push and shutdown refuse without it |
+| `emulator-lock.sh` | Take turns on the VM emulators (`acquire`, `release`, `who`, `waits`) and `run` your own `adb` commands on the one you hold; boot, install, tap, push and shutdown refuse without it |
 | `build-debug.sh` | Set `ANDROID_HOME`, refuse if local emulator running, run `./gradlew assembleDebug` and `--stop` |
 | `boot-emulator.sh` | Boot locally or on the VM and wait for a ready emulator |
 | `install-and-start.sh` | Optionally uninstall first (`--fresh`, wiping app data), install debug APK, grant All files access, start app |

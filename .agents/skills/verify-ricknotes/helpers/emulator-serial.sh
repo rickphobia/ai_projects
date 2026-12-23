@@ -78,7 +78,7 @@ read_adb_devices() {
   while IFS= read -r line || [[ -n $line ]]; do
     line="${line%$'\r'}"
     if ((seen_header == 0)); then
-      if [[ $line == "* daemon not running; starting now at tcp:5037" \
+      if [[ $line == "* daemon not running; starting now at tcp:${ANDROID_ADB_SERVER_PORT:-5037}" \
          || $line == "* daemon started successfully" ]]; then
         continue
       fi
@@ -157,6 +157,9 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     printf 'usage: bash helpers/emulator-serial.sh\n' >&2
     exit 3
   fi
+  # shellcheck source=/dev/null
+  source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/emulator-lock.sh"
+  use_held_tablet || exit 3
   adb_bin="$(resolve_adb_bin)" || exit 3
   rc=0
   require_single_emulator "$adb_bin" || rc=$?

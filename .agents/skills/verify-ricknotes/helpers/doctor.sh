@@ -25,6 +25,7 @@ script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 source "$script_dir/emulator-serial.sh"
 # shellcheck source=/dev/null
 source "$script_dir/../../../../scripts/emulator-vm.sh"
+use_local_adb
 
 sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
 avd="${RICKNOTES_AVD:-ricknotes-tablet}"
@@ -59,7 +60,10 @@ else
 fi
 
 if vm_configured; then
-  load_emulator_vm
+  # shellcheck disable=SC2154 # set in emulator-vm.sh
+  for tablet in "${emulator_tablets[@]}"; do
+    if ! (use_tablet "$tablet" && load_emulator_vm); then check_fail "settings of $tablet"; fi
+  done
   for tool in gcloud tmux ss timeout flock; do
     command -v "$tool" >/dev/null || check_fail "$tool missing for the VM emulator"
   done

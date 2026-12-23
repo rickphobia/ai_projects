@@ -4,7 +4,7 @@
 # not touching an area that another running or starting ticket touches. It also keeps the machine
 # from being swamped: at most NEXT_TICKETS_MAX_SESSIONS ticket sessions run at once in all, and at
 # most the number in `docs/tickets/.max-parallel` per project, if that file exists (RickNotes sets
-# 3: builds run on the laptop and VMs, and builders take turns on the one test tablet).
+# 3: builds run on the laptop and VMs, and builders take turns on the test tablets).
 #
 # Usage: scripts/next-tickets.sh <project> [NN ...] [--dry-run] [--yes]
 #   <project>   folder name under projects/

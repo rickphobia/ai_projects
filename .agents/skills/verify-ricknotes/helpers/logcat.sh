@@ -37,6 +37,9 @@ done
 script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 # shellcheck source=/dev/null
 source "$script_dir/emulator-serial.sh"
+# shellcheck source=/dev/null
+source "$script_dir/emulator-lock.sh"
+use_held_tablet
 
 adb_bin="$(resolve_adb_bin)"
 serial="$(require_single_emulator "$adb_bin")"
