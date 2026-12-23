@@ -1,5 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
+import com.rickphobia.ricknotes.core.scratch.WritingSide
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -10,6 +12,12 @@ class UndoSidesTest {
     private val question = history()
     private val both = mapOf(WritingSide.PAGE to page, WritingSide.SCRATCH_PAD to question)
     private val sides = UndoSides()
+
+    @Test
+    fun `is empty while neither side shows its ink`() {
+        val nothing = sides.history(emptyMap())
+        assertFalse(nothing.canUndo || nothing.canRedo)
+    }
 
     @Test
     fun `starts on the page`() = assertSame(page, sides.history(both))

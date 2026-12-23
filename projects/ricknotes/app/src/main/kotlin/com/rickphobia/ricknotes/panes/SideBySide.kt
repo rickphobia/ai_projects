@@ -19,22 +19,27 @@ private const val PEN_AWAY_MS = 500L
 
 /**
  * [left] and [right] with a bar between them that a finger drags to share out the width, and
- * double-taps to make them equal. [left] has it all while there is no [right].
+ * double-taps to make them equal. One of them has it all while the other is null.
  */
 @Composable
 internal fun SideBySide(
     share: SideShare<*>,
-    left: @Composable () -> Unit,
+    left: (@Composable () -> Unit)?,
     right: (@Composable () -> Unit)?,
 ) {
     val pen = remember { PenNearby(PEN_AWAY_MS) }
     BoxWithConstraints(Modifier.fillMaxSize().then(pen.modifier)) {
         val widthDp = maxWidth.value
         val widthPx = constraints.maxWidth
-        val leftShare = if (right == null) 1f else share.on(widthDp)
+        val leftShare =
+            when {
+                right == null -> 1f
+                left == null -> 0f
+                else -> share.on(widthDp)
+            }
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(leftShare).fillMaxHeight()) { left() }
-            if (right != null) {
+            if (left != null) Box(Modifier.weight(leftShare).fillMaxHeight()) { left() }
+            if (left != null && right != null) {
                 val actions =
                     DividerActions(
                         drag = { share.drag(it / widthPx, widthDp) },
@@ -42,8 +47,8 @@ internal fun SideBySide(
                         doubleTap = share::makeEqual,
                     )
                 PaneDivider(sideBySide = true, actions, Modifier.fingersOnly(pen), grip = true)
-                Box(Modifier.weight(1 - leftShare).fillMaxHeight()) { right() }
             }
+            if (right != null) Box(Modifier.weight(1 - leftShare).fillMaxHeight()) { right() }
         }
     }
 }

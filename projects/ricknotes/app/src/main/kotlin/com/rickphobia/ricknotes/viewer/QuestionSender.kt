@@ -10,6 +10,7 @@ import com.rickphobia.ricknotes.core.scratch.InstantSend
 import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.core.scratch.SentQuestion
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.runBlocking
@@ -31,18 +32,29 @@ internal class InstantRoute(
  * Sends the Questions of [document], its path inside the Study folder. The marker comes first,
  * always. Only then does the Send also take the [instant] route, when the owner set a receiver.
  * [show] tells the student how it went, from any thread; a note that is not final is soon replaced.
+ * [tapped] runs at each send, before anything else.
  */
 internal class QuestionSender(
     private val document: String,
     private val instant: InstantRoute?,
     private val text: (Int, Array<Any>) -> String,
+    private val tapped: () -> Unit = {},
     private val show: (note: String, isFinal: Boolean) -> Unit,
 ) {
     fun send(
         pad: ScratchPad,
         id: Int,
         choice: ScratchSend,
-    ) = pad.send(id, choice) { result ->
+    ) {
+        tapped()
+        pad.send(id, choice) { result -> tell(id, choice, result) }
+    }
+
+    private fun tell(
+        id: Int,
+        choice: ScratchSend,
+        result: Result<SentQuestion>,
+    ) {
         val error = result.exceptionOrNull()
         if (error == null) {
             AppLog.i("sent scratch Q$id (${choice.kind})")
@@ -70,6 +82,7 @@ internal class QuestionSender(
             context: Context,
             document: String,
             receiver: ReceiverAddress?,
+            tapped: () -> Unit,
             asked: (Long) -> Asked?,
         ): QuestionSender {
             val unreadable = context.getString(R.string.asked_unreadable)
@@ -84,7 +97,7 @@ internal class QuestionSender(
 
             @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
             val text = { id: Int, args: Array<Any> -> context.getString(id, *args) }
-            return QuestionSender(document, route, text, SendToasts(context)::show)
+            return QuestionSender(document, route, text, tapped, SendToasts(context)::show)
         }
     }
 }

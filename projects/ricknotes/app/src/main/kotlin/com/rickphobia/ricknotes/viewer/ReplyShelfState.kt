@@ -51,7 +51,8 @@ internal class ReplyShelfState(
         }
     }
 
-    private suspend fun look() {
+    /** Looks once, and tells whether that worked. */
+    suspend fun look(): Boolean {
         try {
             val now = withContext(Dispatchers.IO) { folder.look() }
             if (now.replies.size != seen.replies.size) log("$name has ${now.replies.size} Replies", null)
@@ -62,5 +63,6 @@ internal class ReplyShelfState(
             if (!failed) log("couldn't look for Replies to $name", e)
             failed = true
         }
+        return !failed
     }
 }
