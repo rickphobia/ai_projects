@@ -275,7 +275,7 @@ boot_emulator_vm() {
   # Before the lock: an adb server started inside it would keep it held.
   "$adb" start-server || return 1
   (
-    flock -w "${EMULATOR_VM_LOCK_WAIT:-120}" -x 8 || {
+    flock -w "${EMULATOR_VM_LOCK_WAIT:-330}" -x 8 || {
       echo "Timed out waiting for $tablet_vm_lock." >&2
       exit 1
     }
@@ -284,7 +284,9 @@ boot_emulator_vm() {
 }
 
 stop_emulator_vm() {
-  timeout "${EMULATOR_VM_GCLOUD_TIMEOUT:-120}" "${vm_login[@]}" gcloud compute instances stop "${vm_args[@]}" || return 1
+  # Google has taken 140 s. A boot waits longer than this for the lock, so it never meets a machine
+  # that is still stopping, which can't be started.
+  timeout "${EMULATOR_VM_STOP_TIMEOUT:-300}" "${vm_login[@]}" gcloud compute instances stop "${vm_args[@]}" || return 1
   close_emulator_tunnel
   echo "Stopped the VM of $tablet_name and closed $tablet_tunnel."
 }

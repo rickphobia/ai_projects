@@ -78,7 +78,7 @@ read_adb_devices() {
   while IFS= read -r line || [[ -n $line ]]; do
     line="${line%$'\r'}"
     if ((seen_header == 0)); then
-      if [[ $line == "* daemon not running; starting now at tcp:5037" \
+      if [[ $line == "* daemon not running; starting now at tcp:${ANDROID_ADB_SERVER_PORT:-5037}" \
          || $line == "* daemon started successfully" ]]; then
         continue
       fi
