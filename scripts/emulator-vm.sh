@@ -227,6 +227,10 @@ _boot_emulator_vm_locked() {
     fi
     sleep 5
   done
+  if several_tablets && [[ $tablet_name == "${emulator_tablets[0]}" ]]; then
+    # Its tunnel from when it was the only tablet: just one adb server can hold an emulator.
+    if tmux has-session -t '=emu-tunnel' 2>/dev/null; then tmux kill-session -t '=emu-tunnel' || return 1; fi
+  fi
   if ! tunnel_running; then
     # tmux takes multiple arguments as argv. Keep reconnecting across network drops.
     local keep_open='while true; do "$@"; sleep 5; done'

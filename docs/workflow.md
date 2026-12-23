@@ -183,7 +183,11 @@ Builders and the timer must share the same OS user, default tmux socket and `$AF
 - A builder counts as asleep only when its `.sleep` file is a regular non-symlink file holding a single whole number (at most 18 digits after stripping leading zeros) strictly in the future; anything else counts as awake. Orphan `.sleep` files with no `.pid` file are ignored.
 - `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock`. `stop-idle-vm.sh` reads the session inventory and builder markers inside that lock, so a stop cannot land on a VM a builder just woke.
 
-**A second tablet.** Each `emulator-vm-2.env` (to `-9`) beside that file adds a tablet on its own VM ([setup and use](../.agents/skills/verify-ricknotes/emulator-vm.md#a-second-tablet)). The rules above are for the first VM. A further one goes by its own lock: `stop-idle-vm.sh` stops it once nobody has held that tablet, or waited while it could be handed out, for `EMULATOR_VM_IDLE_GRACE` seconds (default 600). Passes run every five minutes, so it is off 10 to 20 minutes after its last turn. Its flock is `$AFTER_MERGE_STATE/emulator-vm-2.lock`, and trouble with one VM doesn't keep the pass from the others.
+**A second tablet.** Each `emulator-vm-2.env` (to `-9`) beside that file adds a tablet on its own VM ([setup and use](../.agents/skills/verify-ricknotes/emulator-vm.md#a-second-tablet)). The rules above are for the first VM.
+
+A further one goes by its own lock: `stop-idle-vm.sh` stops it once nobody has held that tablet, or waited while it could be handed out, for `EMULATOR_VM_IDLE_GRACE` seconds (default 600). Passes run every five minutes, so it is off 10 to 20 minutes after its last turn.
+
+Its flock is `$AFTER_MERGE_STATE/emulator-vm-2.lock`, and trouble with one VM doesn't keep the pass from the others.
 
 **Taking turns.** One chat at a time holds each VM emulator, through `.agents/skills/verify-ricknotes/helpers/emulator-lock.sh` (`acquire [NAME [WAIT_S]]`, `release [NAME]`, `who`, `waits`, `run COMMAND`).
 

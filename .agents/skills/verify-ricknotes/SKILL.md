@@ -13,7 +13,9 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
 
 **Never run a local emulator and a RickNotes Gradle build at the same time.** The local emulator uses 4.0–4.8 GB of RAM. Gradle can run while the emulator runs on a [Cloud VM](emulator-vm.md). The helpers use the VM when `~/.config/ai-projects/emulator-vm.env` exists. Leave that file absent for a local boot.
 
-**On the VM, take your turn first:** `bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh acquire` waits in line for a test tablet, and `who` shows the line. Hold it for one check, then run the same script with `release`, also when the check fails. Your own `adb` commands, and those in the feature files, go through `emulator-lock.sh run COMMAND`: it points them at the tablet you hold, and with [several tablets](emulator-vm.md#a-second-tablet) plain `adb` finds none.
+**On the VM, take your turn first:** `bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh acquire` waits in line for a test tablet, and `who` shows the line. Hold it for one check, then run the same script with `release`, also when the check fails.
+
+Your own `adb` commands, and those in the feature files, go through `emulator-lock.sh run COMMAND`: it points them at the tablet you hold, and with [several tablets](emulator-vm.md#a-second-tablet) plain `adb` finds none.
 
 1. Build the debug APK first, then stop the Gradle daemon to free RAM:
    ```bash

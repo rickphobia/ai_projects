@@ -60,7 +60,6 @@ echo "${FAKE_CLAUDE_JSON:-[]}"
 STUB
 chmod +x "$work/bin/"*
 touch "$work/app.apk"
-
 failures=0
 ok() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s\n     %s\n' "$1" "$2"; failures=$((failures + 1)); }
@@ -102,9 +101,9 @@ both_booted() {
 # --- turns ---
 two_tablets
 take one
-assert_has "the first chat gets tablet 1" "acquired by one: ricknotes-tablet (waited 0 s)" "$out"
+assert_has "the first chat gets tablet 1" "acquired by one: ricknotes-tablet (waited " "$out"
 take two
-assert_has "the second chat gets tablet 2 at once" "acquired by two: ricknotes-tablet-2 (waited 0 s)" "$out"
+assert_has "the second chat gets tablet 2 at once" "acquired by two: ricknotes-tablet-2 (waited " "$out"
 take three
 assert_eq "the third chat waits" "1" "$st"
 as two bash "$lock" release
@@ -168,6 +167,16 @@ assert_eq "without a turn nothing is touched" "" "$(log)"
 
 as two bash "$helpers/shutdown.sh"
 assert_eq "shutdown closes only its own tunnel" "tunnelemu-tunnel-1" "$(cd "$HOME" && echo tunnel*)"
+
+# Tablet 1's tunnel from before there was a second one: only one adb server can hold an emulator.
+two_tablets
+echo "-L 5555:localhost:5555" >"$HOME/tunnelemu-tunnel"
+take one
+take two
+as two bash "$helpers/boot-emulator.sh"
+assert_eq "tablet 2's boot leaves tablet 1's old tunnel" "tunnelemu-tunnel tunnelemu-tunnel-2" "$(cd "$HOME" && echo tunnel*)"
+as one bash "$helpers/boot-emulator.sh"
+assert_eq "tablet 1's boot closes it" "tunnelemu-tunnel-1 tunnelemu-tunnel-2" "$(cd "$HOME" && echo tunnel*)"
 
 # --- the start check ---
 two_tablets

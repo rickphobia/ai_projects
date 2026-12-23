@@ -65,9 +65,11 @@ Builders that wait too long for the one tablet can get another, on a VM of its o
    EMULATOR_VM_START_CHECK='<command>'
    ```
 
-That file is the switch: remove it and there is one tablet again.
+That file is the switch. To go back to one tablet, stop the second VM, remove the file and close the `emu-tunnel-1` and `emu-tunnel-2` tmux sessions.
 
-**Each chat reaches only the tablet it holds.** With two or more tablets, each has its own adb server, its own local ports and its own tunnel session (`emu-tunnel-1`, `emu-tunnel-2`). None is on adb's usual port, so a plain `adb` finds no tablet at all instead of somebody else's. The helpers find the right one through the lock. Your own script goes through `run`, which refuses a chat without a turn:
+**Each chat reaches only the tablet it holds.** With two or more tablets, each has its own adb server, its own local ports and its own tunnel session (`emu-tunnel-1`, `emu-tunnel-2`).
+
+None is on adb's usual port, so a plain `adb` finds no tablet at all instead of somebody else's. The helpers find the right one through the lock. Your own script goes through `run`, which refuses a chat without a turn:
 
 ```bash
 bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh run bash my-drive.sh
