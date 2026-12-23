@@ -5,18 +5,18 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.core.graphics.withMatrix
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.revisionlog.Snips
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.viewer.DocumentPage
+import com.rickphobia.ricknotes.viewer.OverPage
 import com.rickphobia.ricknotes.viewer.PagePictureFiles
 import com.rickphobia.ricknotes.viewer.PdfPages
 import com.rickphobia.ricknotes.viewer.drawPictures
+import com.rickphobia.ricknotes.viewer.drawStrokes
 import com.rickphobia.ricknotes.viewer.renderPaperPart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import androidx.ink.strokes.Stroke as InkStroke
 
 // PNG ignores the quality setting: it is always lossless.
 private const val PNG_QUALITY = 100
@@ -28,24 +28,24 @@ private const val OUTLINE_ARGB = 0xFF1565C0.toInt()
 private const val OUTLINE_WIDTH_PT = 2f
 
 /**
- * Draws the two Snips of [snip] on [page] off the main thread: the page alone (front) and the page
- * with [strokes] over it, in drawing order, and [outline] (in page points) around them when given
- * (back). A PDF page is drawn from [pages]; an Inserted page's paper is drawn by the app. The PDF
- * and the strokes are only read.
+ * Draws the two Snips of [snip] on [page] off the main thread: the page with its Pictures (front),
+ * and the same with the ink of [over] on top and [outline] (in page points) around it when given
+ * (back). A PDF page is drawn from [pages]; an Inserted page's paper is drawn by the app. The PDF,
+ * the Pictures and the strokes are only read.
  */
 internal suspend fun renderSnips(
     pages: PdfPages,
     page: DocumentPage,
     snip: SnipRegion,
-    strokes: List<InkStroke>,
+    over: OverPage,
     outline: PageRect? = null,
 ): Snips {
-    val front = renderPage(pages, page, snip)
+    val front = renderPage(pages, page, snip, over.pictures)
     return withContext(Dispatchers.Default) {
         val back = front.copy(Bitmap.Config.ARGB_8888, true)
         try {
             val pixelsPerPoint = snip.pixelsPerPoint(page.size)
-            drawStrokes(back, snip, pixelsPerPoint, strokes)
+            Canvas(back).drawStrokes(over.strokes, pageToSnip(snip, pixelsPerPoint))
             outline?.let { drawOutline(back, snip, pixelsPerPoint, it) }
             Snips(front.toPng(), back.toPng())
         } finally {
@@ -65,22 +65,20 @@ internal class AreaPicture(
 )
 
 /**
- * Draws [snip] of [page] as it looks on screen, off the main thread: the page, then [pictures], then
- * [strokes] in drawing order.
+ * Draws [snip] of [page] as it looks on screen, off the main thread: the page, then its Pictures and
+ * ink from [over].
  */
 internal suspend fun renderArea(
     pages: PdfPages,
     page: DocumentPage,
     snip: SnipRegion,
-    pictures: PagePictureFiles,
-    strokes: List<InkStroke>,
+    over: OverPage,
 ): AreaPicture {
-    val area = renderPage(pages, page, snip)
+    val area = renderPage(pages, page, snip, over.pictures)
     return withContext(Dispatchers.Default) {
         try {
             val scale = snip.pixelsPerPoint(page.size)
-            Canvas(area).withMatrix(pageToSnip(snip, scale)) { drawPictures(pictures, SNIP_MAX_LONG_EDGE_PX) }
-            drawStrokes(area, snip, scale, strokes)
+            Canvas(area).drawStrokes(over.strokes, pageToSnip(snip, scale))
             AreaPicture(area.toPng(), area.width, area.height, area.width / scale, area.height / scale)
         } finally {
             area.recycle()
@@ -88,16 +86,25 @@ internal suspend fun renderArea(
     }
 }
 
-/** The page alone, on white paper, in a bitmap that can be drawn on. */
+/** The page with its [pictures] and no ink, on white paper, in a bitmap that can be drawn on. */
 private suspend fun renderPage(
     pages: PdfPages,
     page: DocumentPage,
     snip: SnipRegion,
+    pictures: PagePictureFiles,
 ): Bitmap {
-    val background =
-        page.background
-            ?: return pages.renderPart(checkNotNull(page.pdfIndex), page.size, snip.pageWidthPx, snip.region)
-    return withContext(Dispatchers.Default) { renderPaperPart(background, page.size, snip.pageWidthPx, snip.region) }
+    val background = page.background
+    val drawn =
+        if (background != null) {
+            withContext(Dispatchers.Default) { renderPaperPart(background, page.size, snip.pageWidthPx, snip.region) }
+        } else {
+            pages.renderPart(checkNotNull(page.pdfIndex), page.size, snip.pageWidthPx, snip.region)
+        }
+    val pageToSnip = pageToSnip(snip, snip.pixelsPerPoint(page.size))
+    withContext(Dispatchers.Default) {
+        Canvas(drawn).withMatrix(pageToSnip) { drawPictures(pictures, SNIP_MAX_LONG_EDGE_PX) }
+    }
+    return drawn
 }
 
 private fun pageToSnip(
@@ -106,19 +113,6 @@ private fun pageToSnip(
 ) = Matrix().apply {
     setScale(pixelsPerPoint, pixelsPerPoint)
     postTranslate(-snip.region.left.toFloat(), -snip.region.top.toFloat())
-}
-
-private fun drawStrokes(
-    target: Bitmap,
-    snip: SnipRegion,
-    pixelsPerPoint: Float,
-    strokes: List<InkStroke>,
-) {
-    val canvas = Canvas(target)
-    val renderer = CanvasStrokeRenderer.create()
-    val pageToSnip = pageToSnip(snip, pixelsPerPoint)
-    // The renderer uses the transform to pick its detail but leaves applying it to us.
-    canvas.withMatrix(pageToSnip) { strokes.forEach { renderer.draw(canvas, it, pageToSnip) } }
 }
 
 private fun drawOutline(

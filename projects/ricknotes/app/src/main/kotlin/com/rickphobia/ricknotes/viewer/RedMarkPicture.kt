@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import androidx.core.graphics.withMatrix
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.session.PageRect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,7 +11,6 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
-import androidx.ink.strokes.Stroke as InkStroke
 
 /** A Red mark is shown with this much of its page around it, in PDF points: enough to see the question. */
 internal const val RED_MARK_MARGIN_PT = 24f
@@ -38,14 +36,14 @@ internal fun withMargin(
     }
 
 /**
- * Draws a Red mark's [box] on [page] with its margin, page and [strokes], small, for the Red ink
- * list. Drawn when asked and never saved.
+ * Draws a Red mark's [box] on [page] with its margin, small, for the Red ink list: the page, then
+ * its Pictures and ink from [over]. Drawn when asked and never saved.
  */
 internal suspend fun renderRedMarkPicture(
     pages: PdfPages,
     page: DocumentPage,
     box: PageRect,
-    strokes: List<InkStroke>,
+    over: OverPage,
 ): Bitmap {
     val size = page.size
     val area = withMargin(box, size)
@@ -70,14 +68,15 @@ internal suspend fun renderRedMarkPicture(
     return withContext(Dispatchers.Default) {
         val picture = if (paper.isMutable) paper else paper.copy(Bitmap.Config.ARGB_8888, true).also { paper.recycle() }
         val canvas = Canvas(picture)
-        val renderer = CanvasStrokeRenderer.create()
         val pageToPicture =
             Matrix().apply {
                 setScale(scale, scale)
                 postTranslate(-region.left.toFloat(), -region.top.toFloat())
             }
-        // The renderer uses the transform to pick its detail but leaves applying it to us.
-        canvas.withMatrix(pageToPicture) { strokes.forEach { renderer.draw(canvas, it, pageToPicture) } }
+        // A Picture is loaded as sharp as the whole page would be: the mark may show a small part of it.
+        val pageLongEdgePx = max(pageWidthPx, size.heightPx(pageWidthPx))
+        canvas.withMatrix(pageToPicture) { drawPictures(over.pictures, pageLongEdgePx.coerceAtMost(MAX_IMAGE_PX)) }
+        canvas.drawStrokes(over.strokes, pageToPicture)
         picture
     }
 }

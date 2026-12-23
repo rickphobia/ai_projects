@@ -66,12 +66,16 @@ internal class LassoTool(
         loop = LassoLoop(page.pageId).apply { points.add(point) }
     }
 
-    /** The pen moved to [point] on [page], the page it went down on. */
+    /**
+     * The pen moved to [point] on [page], the page it went down on, by way of [passed]. Those are part
+     * of a loop; a drag only follows the newest point.
+     */
     fun moveTo(
         page: PagePlacement,
         point: PagePoint,
+        passed: List<PagePoint> = emptyList(),
     ) {
-        loop?.points?.add(point)
+        loop?.points?.addAll(passed + point)
         val from = grabbedAt ?: return
         val selected = selection ?: return
         val wanted = PageOffset(point.x - from.x, point.y - from.y)
