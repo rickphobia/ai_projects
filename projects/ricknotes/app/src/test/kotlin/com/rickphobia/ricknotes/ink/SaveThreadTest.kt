@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class SaveThreadTest {
     private val logged = mutableListOf<Pair<String, Throwable>>()
@@ -12,6 +15,23 @@ class SaveThreadTest {
     private fun run(task: () -> Unit) = reportingFailures(task) { message, error -> logged.add(message to error) }.run()
 
     private fun encodeBigDocument(): Nothing = throw OutOfMemoryError("big document")
+
+    @Test
+    fun `a waiting save runs at once when asked, and only once`() {
+        val runs = AtomicInteger()
+        SaveThread.schedule(WAITING_MS, runs::incrementAndGet)
+        val cancelled = AtomicInteger()
+        SaveThread.schedule(WAITING_MS, cancelled::incrementAndGet).cancel()
+
+        SaveThread.runWaitingNow()
+        SaveThread.runWaitingNow()
+
+        val done = CountDownLatch(1)
+        SaveThread.run(done::countDown)
+        assertTrue("the save thread is free again", done.await(5, TimeUnit.SECONDS))
+        assertEquals("runs", 1, runs.get())
+        assertEquals("a cancelled save", 0, cancelled.get())
+    }
 
     @Test
     fun `an Error in a save task is logged once, with its whole stack trace, and not thrown`() {
@@ -41,5 +61,9 @@ class SaveThreadTest {
 
         assertEquals(true, ran)
         assertEquals(emptyList<Pair<String, Throwable>>(), logged)
+    }
+
+    private companion object {
+        const val WAITING_MS = 3_600_000L
     }
 }

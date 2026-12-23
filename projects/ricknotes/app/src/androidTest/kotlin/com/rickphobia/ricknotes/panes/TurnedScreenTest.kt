@@ -124,7 +124,8 @@ class TurnedScreenTest : PaneScreenTestCase() {
         fun found() = nodes().filter { it.isClickable && it.says(name) }
         if (found().size <= pane) {
             // On an upright screen the toolbar is wider than the Pane.
-            nodes().forEach { it.performAction(AccessibilityAction.ACTION_SCROLL_RIGHT.id) }
+            val right = AccessibilityAction.ACTION_SCROLL_RIGHT
+            nodes().filter { right in it.actionList }.forEach { it.performAction(right.id) }
             SystemClock.sleep(SETTLE_MS)
         }
         return checkNotNull(found().getOrNull(pane)) { "no $name in Pane $pane" }

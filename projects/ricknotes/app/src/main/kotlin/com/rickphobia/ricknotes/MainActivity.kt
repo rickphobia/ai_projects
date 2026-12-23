@@ -20,6 +20,7 @@ import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSourc
 import com.rickphobia.ricknotes.files.TreeDocumentPaths
 import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
+import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
@@ -81,6 +82,8 @@ class MainActivity : ComponentActivity() {
         super.onConfigurationChanged(newConfig)
         // The status bar's icons are dark or light as the tablet was set when this last ran.
         enableEdgeToEdge()
+        // Before the student can leave and close the app: a save otherwise waits for a pause in the writing.
+        SaveThread.runWaitingNow()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
