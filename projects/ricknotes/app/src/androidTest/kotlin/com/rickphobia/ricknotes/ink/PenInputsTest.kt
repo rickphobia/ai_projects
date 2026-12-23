@@ -71,16 +71,28 @@ internal class PenInputsTest : PenPageTest() {
             )
         }
         val written = listOf(curve to 1, curve to 4, repeats to 1, repeats to 2, repeats to 3, repeats.take(1) to 1)
-        for ((samples, perEvent) in written) {
-            write(samples, perEvent)
-            SystemClock.sleep(HANDED_BACK_MS)
+        for ((index, stroke) in written.withIndex()) {
+            write(stroke.first, stroke.second)
+            assertTrue("Ink handed stroke $index back", handsBack(index + 1) { handedBack.size })
         }
         var ours = emptyList<List<StrokePoint>>()
         instrumentation.runOnMainSync { ours = kept() }
-        assertEquals("Ink handed every stroke back", written.size, handedBack.size)
         for ((index, points) in handedBack.withIndex()) assertEquals("stroke $index", points, ours[index])
         assertEquals(written.size, ours.size)
         assertTrue("the curve is all there: ${ours[0].size} points", ours[0].size >= curve.size)
+    }
+
+    private fun handsBack(
+        count: Int,
+        handedBack: () -> Int,
+    ): Boolean {
+        val deadline = SystemClock.uptimeMillis() + HANDED_BACK_MS
+        var now = 0
+        while (now < count && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(FRAME_MS)
+            instrumentation.runOnMainSync { now = handedBack() }
+        }
+        return now == count
     }
 
     /** Writes [samples] with [perEvent] of them batched into each move, as Android does between two frames. */
@@ -144,6 +156,6 @@ internal class PenInputsTest : PenPageTest() {
             }
 
     private companion object {
-        const val HANDED_BACK_MS = 700L
+        const val HANDED_BACK_MS = 5_000L
     }
 }
