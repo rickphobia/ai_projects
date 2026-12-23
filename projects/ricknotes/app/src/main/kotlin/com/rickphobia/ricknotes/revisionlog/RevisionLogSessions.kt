@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.nio.file.Path
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicReference
@@ -186,6 +187,11 @@ private const val NANOS_PER_MS = 1_000_000
 private class SaveLog(
     private val courseName: String,
 ) : SaveListener {
+    override fun readAgain(
+        fileName: String,
+        error: IOException,
+    ) = AppLog.w("couldn't read $fileName of $courseName at first; read it again and it worked", error)
+
     override fun saved(
         fileName: String,
         bytes: Int,

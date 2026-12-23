@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
+import com.rickphobia.ricknotes.core.session.FileReading
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
 import com.rickphobia.ricknotes.core.session.writeSafely
 import kotlinx.serialization.Serializable
@@ -83,9 +84,14 @@ internal class SendMarkers(
 
 internal const val NEXT = "next"
 
-internal fun readText(file: Path): String {
+/** The text of [file], read again if it can't be read; [readAgain] gets the first error if that worked. */
+internal fun readText(
+    file: Path,
+    reading: FileReading = FileReading.DISK,
+    readAgain: (IOException) -> Unit = {},
+): String {
     if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a regular file: ${file.fileName}")
-    return Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
+    return reading.read(file, readAgain).decodeToString(throwOnInvalidSequence = true)
 }
 
 internal fun refuseLink(path: Path) {
