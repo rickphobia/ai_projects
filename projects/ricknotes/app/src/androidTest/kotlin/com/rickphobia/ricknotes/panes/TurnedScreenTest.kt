@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.ink.WindowTouches
@@ -120,18 +121,19 @@ class TurnedScreenTest : PaneScreenTestCase() {
         name: String,
         pane: Int = 0,
     ): AccessibilityNodeInfo {
-        val found = mutableListOf<AccessibilityNodeInfo>()
-        automation.rootInActiveWindow?.collect(name, found)
-        return checkNotNull(found.getOrNull(pane)) { "no $name in Pane $pane" }
+        fun found() = nodes().filter { it.isClickable && it.says(name) }
+        if (found().size <= pane) {
+            // On an upright screen the toolbar is wider than the Pane.
+            nodes().forEach { it.performAction(AccessibilityAction.ACTION_SCROLL_RIGHT.id) }
+            SystemClock.sleep(SETTLE_MS)
+        }
+        return checkNotNull(found().getOrNull(pane)) { "no $name in Pane $pane" }
     }
 
-    private fun AccessibilityNodeInfo.collect(
-        name: String,
-        into: MutableList<AccessibilityNodeInfo>,
-    ) {
-        if (isClickable && says(name)) into.add(this)
-        for (index in 0 until childCount) getChild(index)?.collect(name, into)
-    }
+    private fun nodes(): List<AccessibilityNodeInfo> = automation.rootInActiveWindow?.withChildren().orEmpty()
+
+    private fun AccessibilityNodeInfo.withChildren(): List<AccessibilityNodeInfo> =
+        listOf(this) + (0 until childCount).flatMap { getChild(it)?.withChildren().orEmpty() }
 
     // Compose gives a text button's words to a child of what is tapped.
     private fun AccessibilityNodeInfo.says(name: String): Boolean =
