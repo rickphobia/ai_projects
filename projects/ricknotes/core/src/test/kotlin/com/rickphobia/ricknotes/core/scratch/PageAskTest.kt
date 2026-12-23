@@ -109,7 +109,7 @@ class PageAskTest {
     }
 
     @Test
-    fun `it makes no Question count as sent, and a Next doesn't name it`() {
+    fun `it makes no Question count as sent, but a Next names it`() {
         val pad = open()
         pad.newQuestion()
         pad.add(1, stroke("working", 1L, 10f))
@@ -118,7 +118,7 @@ class PageAskTest {
         var after: Long? = 0
         pad.next(null, GoOn.DIRECTLY) { after = it.getOrThrow().after }
         clock.advance(0)
-        assertNull(after)
+        assertEquals(1000L, after)
         assertTrue(open().hasUnsentWriting(1))
     }
 
