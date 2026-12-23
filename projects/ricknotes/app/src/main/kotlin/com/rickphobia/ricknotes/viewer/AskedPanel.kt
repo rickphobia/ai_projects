@@ -60,13 +60,13 @@ internal class AskedPanel private constructor(
     /** Goes round the page, to tell when the pen is at work there. */
     val penWatch: Modifier get() = pen.modifier
 
-    /** Looks and asks while the panel is open and the app is on the screen. */
+    /** Looks and asks while the app is on the screen. [then] runs after each look, as in [AskedState.watch]. */
     @Composable
-    fun Watch() {
+    fun Watch(then: suspend (Long?) -> Unit) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(state, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { state.watch() }
+                launch { state.watch(then) }
                 launch { poll.keepAsking(receiver) }
             }
         }

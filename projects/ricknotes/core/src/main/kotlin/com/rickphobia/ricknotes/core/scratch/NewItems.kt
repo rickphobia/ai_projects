@@ -15,7 +15,7 @@ internal class NewItem(
     val text: String?,
     val png: ByteArray?,
 ) {
-    enum class Kind { ASKED, REPLY }
+    enum class Kind { ASKED, REPLY, LESSON }
 }
 
 /** The receiver's answer: the [items] since the last one, and what to ask with [next] time. */
@@ -139,6 +139,7 @@ private fun ItemMessage.checked(): NewItem? {
     val type =
         when (kind) {
             "asked" -> NewItem.Kind.ASKED.takeIf { askedKey(id + WORDS) != null }
+            "lesson" -> NewItem.Kind.LESSON.takeIf { askedKey(id + WORDS) != null }
             "reply" -> NewItem.Kind.REPLY.takeIf { replyKey(id + WORDS) != null }
             else -> null
         }

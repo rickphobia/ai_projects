@@ -21,6 +21,15 @@
   <string name="scratch_send_failed">Save failed. Couldn’t send Q%1$d.</string>
   <string name="replies">Claude’s replies · %1$d</string>
   <string name="loose_replies">Loose replies · %1$d</string>
+  <string name="ai">AI</string>
+  <string name="ai_empty">Explanations and answers from your study chat show here.</string>
+  <string name="ai_new">New · %1$d</string>
+  <string name="side_learning">Learning</string>
+  <string name="side_questions">Doing questions</string>
+  <string name="side_has_new">Something new</string>
+  <string name="lesson">Lesson</string>
+  <string name="lesson_unreadable">Can’t show this lesson. It may still be syncing.</string>
+  <string name="loose_reply">Q%1$d, no longer in the pad · reply %2$d</string>
   <string name="reply">Q%1$d · reply %2$d</string>
   <string name="reply_too_big">This picture is too big to show here.</string>
   <string name="reply_unreadable">Can’t show this reply. It may still be syncing.</string>

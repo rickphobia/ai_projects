@@ -181,6 +181,25 @@ class ScratchPanelStateTest {
     }
 
     @Test
+    fun `beside the AI panel the page or the pad shows, and comes back as it was left`() {
+        val first = panel()
+        first.toggleAi()
+        assertTrue(first.showsPage && first.wanted)
+        whileHeld(first) {
+            first.open()
+            assertFalse(first.showsPage)
+            first.keepView()
+        }
+        val again = panel()
+        assertTrue(again.aiOpen && !again.showsPage)
+        // Off again, both show.
+        again.toggleAi()
+        assertTrue(again.expanded && again.showsPage)
+        views.showPage(pdf.path)
+        assertTrue(panel().run { aiOpen && showsPage })
+    }
+
+    @Test
     fun `two Panes on one Document each come back as they were left`() {
         val left = panel(pane = 0)
         val right = panel(pane = 1)
@@ -205,7 +224,10 @@ class ScratchPanelStateTest {
     fun `unreadable views are ignored`() {
         val view = ScratchView(open = true, question = 3, scrollPt = 12.5f)
         assertEquals(view, ScratchView.decode(view.encode()))
-        for (text in listOf("", "true;3", "yes;3;1.0", "true;-1;1.0", "true;3;NaN", "true;3;-1.0", "true;3;1.0;4")) {
+        // As an app from before the AI panel left it.
+        assertEquals(view, ScratchView.decode("true;3;12.5"))
+        val bad = listOf("", "true;3", "yes;3;1.0", "true;-1;1.0", "true;3;NaN", "true;3;-1.0", "true;3;1.0;4")
+        for (text in bad + "true;3;1.0;true;1") {
             assertNull(text, ScratchView.decode(text))
         }
     }

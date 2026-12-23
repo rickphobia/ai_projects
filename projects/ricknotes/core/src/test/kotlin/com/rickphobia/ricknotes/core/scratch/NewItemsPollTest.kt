@@ -59,6 +59,35 @@ class NewItemsPollTest {
     }
 
     @Test
+    fun `a Lesson by the receiver and by the sync is one, and its files stay as they are`() {
+        assertTrue(ask { """{"v":1,"next":7,"items":[{"kind":"lesson","id":"1000","text":"Z = R","png":"$coded"}]}""" })
+        val lessons = Lessons(pdf, received.lessons)
+        assertEquals(listOf(1000L to "Z = R"), lessons.look().map { it.id to it.words })
+        val folder = temp.newFolder("Tutorial 3.pdf.scratch", "lessons")
+        val half = File(folder, "1000.png").apply { writeBytes(png.copyOf(png.size / 2)) }
+        File(folder, "1000.md").writeText("Z = R")
+        File(folder, "1000 (conflict).md").writeText("x")
+        assertEquals(
+            png.size.toLong(),
+            lessons
+                .look()
+                .single()
+                .picture
+                ?.bytes,
+        )
+        half.writeBytes(png)
+        assertEquals(
+            half.toPath(),
+            lessons
+                .look()
+                .single()
+                .picture
+                ?.path,
+        )
+        assertEquals(listOf("1000 (conflict).md", "1000.md", "1000.png"), folder.list().orEmpty().sorted())
+    }
+
+    @Test
     fun `a cursor of nothing stored yet, or of a time in ms, goes back as it came`() {
         assertTrue(ask { """{"v":1,"next":0,"items":[]}""" })
         assertTrue(ask { """{"v":1,"next":1797950000000,"items":[]}""" })
@@ -85,6 +114,7 @@ class NewItemsPollTest {
             listOf(
                 asked("../../1000"),
                 asked("01"),
+                """{"kind":"lesson","id":"2-1","text":"x"}""",
                 """{"kind":"asked","id":"5","png":"%%"}""",
                 """{"kind":"asked","id":"6"}""",
                 """{"kind":"other","id":"7","text":"x"}""",

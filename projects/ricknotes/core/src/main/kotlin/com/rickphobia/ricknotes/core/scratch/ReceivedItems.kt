@@ -22,6 +22,10 @@ class ReceivedItems(
 
     val asked: Path = folder.resolve(AskedQuestions.FOLDER)
     val replies: Path = folder.resolve(Replies.FOLDER)
+    val lessons: Path = folder.resolve(Lessons.FOLDER)
+
+    /** Where [AiItems] keeps what was read. */
+    val aiRecord: Path = folder.resolve("ai-panel.json")
 
     /** Where the receiver's last answer said to go on from, or null to ask for everything it has. */
     fun cursor(): Long? =
@@ -43,7 +47,12 @@ class ReceivedItems(
         // Two Panes can show one Document, and both then ask for it.
         synchronized(lock) {
             for (item in answer.items) {
-                val own = if (item.kind == NewItem.Kind.ASKED) asked else replies
+                val own =
+                    when (item.kind) {
+                        NewItem.Kind.ASKED -> asked
+                        NewItem.Kind.REPLY -> replies
+                        NewItem.Kind.LESSON -> lessons
+                    }
                 item.png?.let { keep(own, item.id + PICTURE, it) }
                 item.text?.let { keep(own, item.id + WORDS, it.encodeToByteArray()) }
             }
