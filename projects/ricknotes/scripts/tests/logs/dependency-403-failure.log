@@ -1,0 +1,7 @@
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not determine the dependencies of task ':app:compileDebugKotlin'.
+> Could not resolve org.example:lib:1.0.
+   > Could not get resource 'https://repo.maven.apache.org/maven2/org/example/lib/1.0/lib-1.0.pom'.
+      > Could not GET 'https://repo.maven.apache.org/maven2/org/example/lib/1.0/lib-1.0.pom'. Received status code 403 from server: Forbidden
