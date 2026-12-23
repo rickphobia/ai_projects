@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Base64
 
-/** Posts one Send's or Next's body to the receiver. The app's adapter uses HTTP and tests record the call. */
+/** Posts one Send's, Next's or Ask's body to the receiver. The app's adapter uses HTTP and tests record the call. */
 fun interface SendPost {
     /** The answer's HTTP status. @throws java.io.IOException when there is no answer in time. */
     fun post(
@@ -49,6 +49,32 @@ class InstantSend(
         deliver(address, "instant Next") {
             val message = NextMessage(1, document, NEXT, next.timestamp, next.questionId, next.after)
             messageJson.encodeToString(message).encodeToByteArray()
+        }
+
+    /** Slow as well. [picture] draws the whole page with its ink, or gives null as for a Send. */
+    fun deliver(
+        address: ReceiverAddress,
+        document: String,
+        sent: SentAsk,
+        picture: () -> ByteArray?,
+    ): Delivery =
+        deliver(address, "instant Ask") {
+            picture()?.let { png ->
+                val ask = sent.ask
+                val message =
+                    AskMessage(
+                        v = 1,
+                        document = document,
+                        kind = ASK_KIND,
+                        timestamp = sent.timestamp,
+                        pageId = ask.pageId.value,
+                        pageNumber = ask.pageNumber,
+                        boxPt = ask.boxNumbers(),
+                        pageSizePt = ask.sizeNumbers(),
+                        png = Base64.getEncoder().encodeToString(png),
+                    )
+                messageJson.encodeToString(message).encodeToByteArray()
+            }
         }
 
     @Suppress("TooGenericExceptionCaught") // Whatever goes wrong, the marker stands and the student is told.
@@ -125,5 +151,18 @@ private data class NextMessage(
     val after: Long?,
 )
 
-// Skip and Stuck leave Confidence out instead of sending null, and a page nobody asked for its askedId.
+@Serializable
+private data class AskMessage(
+    val v: Int,
+    val document: String,
+    val kind: String,
+    val timestamp: Long,
+    val pageId: String,
+    val pageNumber: Int,
+    val boxPt: List<Float>?,
+    val pageSizePt: List<Float>,
+    val png: String,
+)
+
+// Skip, Stuck and Ask leave Confidence out instead of sending null, and a page nobody asked for its askedId.
 private val messageJson = Json { explicitNulls = false }

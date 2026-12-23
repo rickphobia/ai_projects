@@ -126,7 +126,7 @@ An explanation from the study chat, in the pad's `lessons/` folder: a picture, i
 _Avoid_: explanation, message, tutorial
 
 **AI panel**:
-The left side of the Document screen, when it is on: the Document's Lessons and Replies in one list, oldest first. Beside it only one side can be written on: **Learning** is the Document's page and **Doing questions** its Scratch pad.
+The left side of the Document screen, when it is on: the Document's Lessons, Replies and Asks in one list, oldest first. Beside it only one side can be written on: **Learning** is the Document's page and **Doing questions** its Scratch pad.
 _Avoid_: chat, AI tab, tutor panel
 
 **Instant Send**:
@@ -143,6 +143,10 @@ The two send buttons on a Question. Done means "check my working", and asks for 
 **Next**:
 The button that tells the waiting study chat to go on to the next concept, example or question. It leaves a marker of its own in the pad's `sent/` folder.
 _Avoid_: continue, skip, advance
+
+**Ask**:
+The button that sends the student's own handwritten question, from a Question or from the Document's page. The study chat answers it and never marks it: an Ask is no answer. The AI panel lists it as **You asked**.
+_Avoid_: query, help, asked question (that one is the study chat's)
 
 **Confidence**:
 How sure the owner is of a Done answer: Guess 25%, Unsure 50%, Fairly sure 75% or Sure 100%, or left out. The tutor treats a miss at 75% or more as a misconception and a right answer at 50% or less as a guess.

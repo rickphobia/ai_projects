@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.scratch.AiItems
+import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.SideTurns
 import com.rickphobia.ricknotes.core.scratch.WritingSide
@@ -14,10 +15,13 @@ import java.io.File
 internal class AiStateTest : AskedStateSetup() {
     private val turns = SideTurns()
     private val pad get() = File(temp.root, "Week 1.pdf.scratch")
+    private val asks by lazy {
+        Asks(File(temp.root, "Week 1.pdf").toPath(), File(temp.root, "private/you-asked").toPath())
+    }
 
     private fun Opened.ai(busy: () -> Boolean = { penIsBusy }): AiState {
         val pdf = File(temp.root, "Week 1.pdf")
-        val source = AiSource(Lessons(pdf.toPath()), AiItems(File(temp.root, "private/ai.json").toPath()))
+        val source = AiSource(Lessons(pdf.toPath()), asks, AiItems(File(temp.root, "private/ai.json").toPath()))
         return AiState(panel, ReplyShelfState(pdf.path) { _, _ -> }, source, turns, busy) { _, _ -> }
     }
 
@@ -26,7 +30,10 @@ internal class AiStateTest : AskedStateSetup() {
 
     private fun teach(id: Long) = put("lessons/$id.md")
 
-    private fun put(name: String) = File(pad, name).apply { parentFile?.mkdirs() }.writeText("Z = R")
+    private fun put(
+        name: String,
+        text: String = "Z = R",
+    ) = File(pad, name).apply { parentFile?.mkdirs() }.writeText(text)
 
     @Test
     fun `a Lesson turns to the page and a question to the pad, on a page of its own`() =
@@ -165,12 +172,32 @@ internal class AiStateTest : AskedStateSetup() {
             assertFalse("a Reply is no reason to go on", ai.look(null))
         }
 
+    @Test
+    fun `an own question shows once its picture is there, or late without one, and turns nothing`() =
+        open {
+            panel.toggleAi()
+            panel.open()
+            val ai = ai()
+            look(ai)
+            put("sent/ask-$NOW.json", ASK_MARKER)
+            look(ai)
+            assertEquals(emptyList<String>(), ai.seen?.items?.map { it.key })
+            asks.keep(NOW, byteArrayOf(1))
+            put("sent/1-$FIRST.json", ASK_MARKER)
+            assertFalse(ai.look(null))
+            assertEquals(listOf("ask-$FIRST", "ask-$NOW"), ai.seen?.items?.map { it.key })
+            assertEquals(emptySet<String>(), ai.seen?.unread)
+            assertEquals(NOW, ai.seen?.latestMs)
+            assertEquals(WritingSide.SCRATCH_PAD, panel.side)
+        }
+
     private fun teachBoth() {
         teach(FIRST)
         teach(SECOND)
     }
 
     private companion object {
+        const val ASK_MARKER = """{"kind":"ask","pageNumber":3}"""
         const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 }

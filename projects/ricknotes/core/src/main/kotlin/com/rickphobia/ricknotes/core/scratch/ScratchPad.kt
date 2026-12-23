@@ -27,7 +27,7 @@ class ScratchPad private constructor(
         var question: Question,
         /** On disk, or about to be: only then is its number taken for good. */
         var kept: Boolean,
-        /** As it was when last sent. The save thread takes it back if that Send fails. */
+        /** As it was when last sent as an answer. The save thread takes it back if that Send fails. */
         @Volatile var sent: Question? = null,
     ) {
         val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
@@ -76,11 +76,12 @@ class ScratchPad private constructor(
         val sent = open.getValue(id)
         val question = sent.question
         val before = sent.sent
+        val isAnswer = choice != ScratchSend.ASK
         sent.kept = true
-        sent.sent = question
+        if (isAnswer) sent.sent = question
         saves.send(question, choice) { result ->
             // Not sent after all, so its page must not give way to the next question.
-            if (result.isFailure && sent.sent === question) sent.sent = before.takeIf { it !== question }
+            if (isAnswer && result.isFailure && sent.sent === question) sent.sent = before.takeIf { it !== question }
             complete(result)
         }
     }
@@ -208,5 +209,19 @@ interface ScratchSavingSession : SavingSession {
         questionId: Int?,
         how: GoOn,
         complete: (Result<SentNext>) -> Unit,
+    )
+
+    /** When the student last asked something here, on a Question or a page, since the pad was opened. 0: never. */
+    val lastAskMs: Long
+
+    /**
+     * Asks about a page of the Document. [saveInk] saves that page's ink first, on the save thread, and
+     * tells whether it is on disk: without it there is no marker. [complete] runs as for a Send, never
+     * for a double tap.
+     */
+    fun askPage(
+        ask: PageAsk,
+        saveInk: () -> Boolean,
+        complete: (Result<SentAsk>) -> Unit,
     )
 }

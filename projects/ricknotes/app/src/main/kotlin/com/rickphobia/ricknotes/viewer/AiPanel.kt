@@ -32,11 +32,15 @@ import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.AiItem
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
+import com.rickphobia.ricknotes.core.scratch.Ask
 import com.rickphobia.ricknotes.core.scratch.Reply
 import com.rickphobia.ricknotes.core.scratch.WritingSide
 import kotlinx.coroutines.launch
 
-/** What the study chat wrote for this Document, read-only. Tapping a Reply shows its Question in [panel]. */
+/**
+ * What the study chat wrote for this Document and what the student asked, read-only. Tapping a Reply
+ * shows its Question in [panel].
+ */
 @Composable
 internal fun AiPanel(
     state: AiState,
@@ -50,15 +54,21 @@ internal fun AiPanel(
     LaunchedEffect(state) { snapshotFlow { state.list.layoutInfo.ended() }.collect(state::passed) }
     LazyColumn(Modifier.fillMaxSize().mouseWheel(state.list), state.list) {
         items(seen.items, key = AiItem::key) { item ->
-            val reply = item.reply
-            if (reply == null) {
-                ArrivedItem(stringResource(R.string.lesson), item.content, R.string.lesson_unreadable)
-            } else {
-                ReplyWithQuestion(reply, state, panel)
+            when (val content = item.content) {
+                is Reply -> ReplyWithQuestion(content, state, panel)
+                is Ask -> ArrivedItem(content.title(), content, R.string.you_asked_no_picture)
+                else -> ArrivedItem(stringResource(R.string.lesson), content, R.string.lesson_unreadable)
             }
         }
     }
     NewButton(state, seen, Modifier.align(Alignment.BottomCenter))
+}
+
+@Composable
+private fun Ask.title(): String {
+    val page = pageNumber?.let { stringResource(R.string.ask_page, it) }
+    val question = questionId?.let { stringResource(R.string.scratch_question, it) }
+    return stringResource(R.string.you_asked, page ?: question.orEmpty())
 }
 
 @Composable

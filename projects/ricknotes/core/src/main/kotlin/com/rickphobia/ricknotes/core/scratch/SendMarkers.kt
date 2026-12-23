@@ -12,7 +12,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 
-/** The `sent` folder of the scratch pad [pad]: one small file for each Send and each Next, never replaced. */
+/** The `sent` folder of the scratch pad [pad]: one small file for each Send, each Next and each Ask, never replaced. */
 internal class SendMarkers(
     private val pad: Path,
 ) {
@@ -32,6 +32,14 @@ internal class SendMarkers(
             file("$NEXT-${next.timestamp}"),
             markerJson.encodeToString(NextMarker(NEXT, next.timestamp, next.questionId, next.after)),
         )
+
+    // Passed over in the same way.
+    fun write(sent: SentAsk) {
+        val ask = sent.ask
+        val record =
+            AskMarker(ASK_KIND, sent.timestamp, ask.pageId.value, ask.pageNumber, ask.boxNumbers(), ask.sizeNumbers())
+        write(file("$ASK_KIND-${sent.timestamp}"), markerJson.encodeToString(record))
+    }
 
     private fun write(
         marker: Path,
@@ -101,6 +109,21 @@ private data class NextMarker(
     val questionId: Int?,
     val after: Long?,
 )
+
+@Serializable
+private data class AskMarker(
+    val kind: String,
+    val timestamp: Long,
+    val pageId: String,
+    val pageNumber: Int,
+    val boxPt: List<Float>?,
+    val pageSizePt: List<Float>,
+)
+
+/** Left, top, right and bottom, as the contract has them. */
+internal fun PageAsk.boxNumbers(): List<Float>? = boxPt?.run { listOf(left, top, right, bottom) }
+
+internal fun PageAsk.sizeNumbers(): List<Float> = listOf(widthPt, heightPt)
 
 private val markerJson =
     Json {

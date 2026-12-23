@@ -29,6 +29,16 @@
   <string name="next_by_sync">Next goes by sync. It couldn’t go straight to your computer.</string>
   <string name="next_saved">Next saved. It goes with the folder sync.</string>
   <string name="next_failed">Couldn’t save Next. Try again.</string>
+  <string name="ask">Ask</string>
+  <string name="ask_page">page %1$d</string>
+  <string name="ask_sent">Asked · %1$s</string>
+  <string name="ask_sending">Question on %1$s saved. Sending…</string>
+  <string name="ask_by_sync">Asked by sync · %1$s. It couldn’t go straight to your computer.</string>
+  <string name="ask_by_sync_too_big">Asked by sync · %1$s. The page is too big to go straight to your computer.</string>
+  <string name="ask_saved">Asked · %1$s. It goes with the folder sync.</string>
+  <string name="ask_failed">Couldn’t save your question on %1$s. Try again.</string>
+  <string name="you_asked">You asked · %1$s</string>
+  <string name="you_asked_no_picture">There is no picture of this question on this tablet.</string>
   <string name="ai">AI</string>
   <string name="ai_empty">Explanations and answers from your study chat show here.</string>
   <string name="ai_new">New · %1$d</string>

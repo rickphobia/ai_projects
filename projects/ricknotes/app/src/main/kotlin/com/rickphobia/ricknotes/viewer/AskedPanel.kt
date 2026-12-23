@@ -116,6 +116,9 @@ internal class AskedPanel private constructor(
         return head
     }
 
+    /** When the newest question was asked, 0 if there is none. */
+    val latestMs: Long get() = state.seen?.maxOfOrNull { it.id } ?: 0
+
     /** Next went on from the page showing. */
     suspend fun skip() = state.skip()
 

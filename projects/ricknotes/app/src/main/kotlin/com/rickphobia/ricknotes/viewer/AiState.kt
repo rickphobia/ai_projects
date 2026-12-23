@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.scratch.AiItems
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
+import com.rickphobia.ricknotes.core.scratch.Ask
+import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Lesson
 import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.Reply
@@ -29,9 +31,14 @@ internal fun sideTurnsOf(
     path: String,
 ): SideTurns = turnsByTab.getOrPut(pane to path) { SideTurns() }
 
-/** The Lessons of one Document, and the order the AI panel lists them in with the Replies. */
+// The picture of an Ask is drawn right after its marker. Shown without it before then, the row would
+// grow later and push its end, and so the answer, out of view.
+private const val PICTURE_COMES_MS = 10_000L
+
+/** One Document's Lessons and the student's own Asks, and the order the AI panel lists them in with the Replies. */
 internal class AiSource(
     val lessons: Lessons,
+    val asks: Asks,
     val order: AiItems,
 )
 
@@ -95,7 +102,8 @@ internal class AiState(
             val (lessons, now) =
                 withContext(Dispatchers.IO) {
                     val lessons = source.lessons.look()
-                    lessons to source.order.list(lessons, answers, noted)
+                    val asks = source.asks.look().filter { it.picture != null || isOld(it) }
+                    lessons to source.order.list(lessons, answers, noted, asks)
                 }
             read = read - noted
             val taught = arrived(lessons)
@@ -109,6 +117,8 @@ internal class AiState(
             return false
         }
     }
+
+    private fun isOld(ask: Ask) = panel.clock.nowMs() - ask.timestamp >= PICTURE_COMES_MS
 
     private fun arrived(lessons: List<Lesson>): Boolean {
         val ids = lessons.mapTo(mutableSetOf()) { it.id }

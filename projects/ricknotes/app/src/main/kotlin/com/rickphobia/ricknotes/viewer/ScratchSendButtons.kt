@@ -83,7 +83,12 @@ internal fun choiceNote(
     choice: ScratchSend,
     text: (Int, Array<Any>) -> String,
 ): String {
-    val action = if (choice == ScratchSend.STUCK) R.string.scratch_stuck else R.string.scratch_done
+    val action =
+        when (choice) {
+            ScratchSend.STUCK -> R.string.scratch_stuck
+            ScratchSend.ASK -> R.string.ask
+            else -> R.string.scratch_done
+        }
     val percent = choice.confidence?.let { " $it%" }.orEmpty()
     return text(note, arrayOf(id, text(action, emptyArray()) + percent))
 }

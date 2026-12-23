@@ -70,8 +70,9 @@ internal class NextState(
     }
 }
 
-/** The two ways to tell the study chat something: a Question with [sender], and [next]. */
+/** The ways to tell the study chat something: a Question with [sender], the student's own with [ask], and [next]. */
 internal class Sending(
     val sender: QuestionSender,
+    val ask: AskSender,
     val next: NextState,
 )

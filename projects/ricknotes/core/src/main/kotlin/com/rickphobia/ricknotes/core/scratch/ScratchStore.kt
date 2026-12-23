@@ -86,6 +86,12 @@ class ScratchStore(
         markers.write(next)
     }
 
+    /** Tells the study chat of a question on a page of the Document, whose ink is on disk already. */
+    fun send(ask: SentAsk) {
+        checkDocument()
+        markers.write(ask)
+    }
+
     fun sentChoice(
         questionId: Int,
         timestamp: Long,

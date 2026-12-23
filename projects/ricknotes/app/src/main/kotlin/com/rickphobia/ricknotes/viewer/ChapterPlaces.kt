@@ -42,6 +42,13 @@ internal class ChapterPosition(
         return currentPage(visiblePages(list.layoutInfo), viewportHeight, wentToIndex) ?: list.firstVisibleItemIndex
     }
 
+    /** The places in [pages] of those on the screen, the current one first. Compose reads it again as they move. */
+    fun inView(pages: List<DocumentPage>): List<Int> {
+        val info = list.layoutInfo
+        val current = currentPage(pages, info.viewportSize.height)
+        return (listOf(current) + visiblePages(info).map { it.index }).distinct().filter { it in pages.indices }
+    }
+
     // The screen the pages were last laid out on.
     private var screen: ViewportSize? = null
 
