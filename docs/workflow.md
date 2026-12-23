@@ -50,7 +50,7 @@ It reads the tickets from `origin/main` and starts a ticket when:
 Limits keep the home server usable (4 cores, 15 GB):
 
 - At most 5 ticket sessions run at once across all projects (`NEXT_TICKETS_MAX_SESSIONS` changes that).
-- A project can set its own limit in `docs/tickets/.max-parallel`. RickNotes sets 3: builds run on the laptop and VMs, and builders take turns on the one test tablet.
+- A project can set its own limit in `docs/tickets/.max-parallel`. RickNotes sets 3: builds run on the laptop and VMs, and builders take turns on the test tablets.
 
 Each one runs as `claude --bg` with Opus 5.6 in auto permission mode, at the ticket's **Effort** (default: medium for 01, low otherwise), and moves into its own worktree before it edits anything. Each is started in its own systemd user scope (`systemd-run --user --scope -p OOMPolicy=continue`; `NEXT_TICKETS_OWN_SCOPE=0` turns that off): the first `claude --bg` starts the background service that hosts every session, and without its own scope that service dies with whatever started it, such as the after-merge timer's run or a restarted remote-control session.
 
@@ -183,9 +183,11 @@ Builders and the timer must share the same OS user, default tmux socket and `$AF
 - A builder counts as asleep only when its `.sleep` file is a regular non-symlink file holding a single whole number (at most 18 digits after stripping leading zeros) strictly in the future; anything else counts as awake. Orphan `.sleep` files with no `.pid` file are ignored.
 - `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock`. `stop-idle-vm.sh` reads the session inventory and builder markers inside that lock, so a stop cannot land on a VM a builder just woke.
 
-**Taking turns.** One chat at a time holds the VM emulator, through `.agents/skills/verify-ricknotes/helpers/emulator-lock.sh` (`acquire [NAME [WAIT_S]]`, `release [NAME]`, `who`).
+**A second tablet.** Each `emulator-vm-2.env` (to `-9`) beside that file adds a tablet on its own VM ([setup and use](../.agents/skills/verify-ricknotes/emulator-vm.md#a-second-tablet)). The rules above are for the first VM. A further one goes by its own lock: `stop-idle-vm.sh` stops it once nobody has held that tablet, or waited while it could be handed out, for `EMULATOR_VM_IDLE_GRACE` seconds (default 600). Passes run every five minutes, so it is off 10 to 20 minutes after its last turn. Its flock is `$AFTER_MERGE_STATE/emulator-vm-2.lock`, and trouble with one VM doesn't keep the pass from the others.
 
-- The line is first come, first served. The helpers that change the emulator (boot, install, tap, push a PDF, shut down) refuse a chat that doesn't hold the lock. Reading ones don't, and a local emulator needs no lock.
+**Taking turns.** One chat at a time holds each VM emulator, through `.agents/skills/verify-ricknotes/helpers/emulator-lock.sh` (`acquire [NAME [WAIT_S]]`, `release [NAME]`, `who`, `waits`, `run COMMAND`).
+
+- The line is first come, first served. The helpers that change the emulator (boot, install, tap, push a PDF, shut down) refuse a chat that doesn't hold the lock. Reading ones don't, unless there are several tablets: then nothing else says which one to read. A local emulator needs no lock.
 - A chat's name is its worktree folder's name, unless `EMULATOR_LOCK_NAME` says otherwise.
 - A holder whose chat has closed loses the lock to the next in line. An open chat never does, however quiet. A person in a terminal has no chat to watch, so a forgotten lock needs `release NAME`, and until then it keeps the VM running.
 - The lock lives in `$AFTER_MERGE_STATE/emulator-lock`, with every turn in its `emulator.log`. `EMU_LOCK_STATE` moves it: chats and the timer must all see the same folder.
