@@ -31,6 +31,7 @@ import com.rickphobia.ricknotes.viewer.PageSize
 import com.rickphobia.ricknotes.viewer.PdfPages
 import com.rickphobia.ricknotes.viewer.RED_MARK_OUTLINE_MARGIN_PT
 import com.rickphobia.ricknotes.viewer.documentPages
+import com.rickphobia.ricknotes.viewer.overPage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -153,13 +154,11 @@ internal class RevisionLogAdder(
             AppLog.w("Add to Revision log: the selection on page ${pageIndex + 1} is off the page")
             return
         }
-        // Read here, on the main thread: the meshes are drawn again on the render thread.
-        val onPage = ink.on(selection.pageId)
-        val strokes = onPage.map { it.mesh }
+        val over = ink.overPage(selection.pageId)
         // A Mistake logs the red ink in its loop, so the same question isn't offered as a Red mark too.
         val redStrokeIds =
             if (kind == EntryKind.MISTAKE) {
-                RedMarks.redInk(onPage.map { it.stroke }.filter { it.id in selection.ids })
+                RedMarks.redInk(ink.on(selection.pageId).map { it.stroke }.filter { it.id in selection.ids })
             } else {
                 emptyList()
             }
@@ -173,7 +172,7 @@ internal class RevisionLogAdder(
                         course,
                         kind,
                         source,
-                        renderSnips(pages, page, snip, strokes),
+                        renderSnips(pages, page, snip, over),
                         FromRedInk(redStrokeIds, box = null),
                     )
                 } catch (e: PageRenderException) {
@@ -213,15 +212,14 @@ internal class RevisionLogAdder(
     ) {
         val area = PageRect(0f, 0f, page.size.widthPt.toFloat(), page.size.heightPt.toFloat())
         val snip = checkNotNull(SnipRegion.of(area, page.size)) { "a whole page is on the page" }
-        // Read here, on the main thread: the meshes are drawn again on the render thread.
-        val strokes = ink.on(mark.pageId).map { it.mesh }
+        val over = ink.overPage(mark.pageId)
         val source = EntrySource(document.treePath, mark.pageId, pageNumber, area)
         val outline = mark.box.grownBy(RED_MARK_OUTLINE_MARGIN_PT)
         note = RevisionLogNote.Adding(course.name)
         scope.launch {
             val result =
                 try {
-                    val snips = renderSnips(pages, page, snip, strokes, outline)
+                    val snips = renderSnips(pages, page, snip, over, outline)
                     added(course, EntryKind.MISTAKE, source, snips, FromRedInk(mark.strokeIds, mark.box))
                 } catch (e: PageRenderException) {
                     AppLog.e("Mistake not added to ${course.name} from a Red mark: its Snips couldn't be drawn", e)

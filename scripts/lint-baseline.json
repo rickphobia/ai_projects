@@ -77,7 +77,7 @@
     "projects/pawn-swarm/tests/battle/power-ups.test.ts": 331,
     "projects/pawn-swarm/tests/battle/rare-pawns.test.ts": 306,
     "projects/ricknotes/app/src/main/kotlin/com/rickphobia/ricknotes/home/StudyFolderTree.kt": 326,
-    "projects/ricknotes/app/src/main/kotlin/com/rickphobia/ricknotes/revisionlog/RevisionLogAdder.kt": 316,
+    "projects/ricknotes/app/src/main/kotlin/com/rickphobia/ricknotes/revisionlog/RevisionLogAdder.kt": 314,
     "projects/ricknotes/core/src/main/kotlin/com/rickphobia/ricknotes/core/revisionlog/RevisionLogSession.kt": 375,
     "projects/ricknotes/core/src/main/kotlin/com/rickphobia/ricknotes/core/session/DocumentSession.kt": 375,
     "projects/ricknotes/core/src/test/kotlin/com/rickphobia/ricknotes/core/revisionlog/RevisionLogSessionTest.kt": 660,

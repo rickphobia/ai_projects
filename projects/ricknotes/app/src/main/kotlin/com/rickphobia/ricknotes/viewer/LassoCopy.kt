@@ -60,9 +60,5 @@ internal class LassoCopy(
     private suspend fun draw(
         page: DocumentPage,
         snip: SnipRegion,
-    ): AreaPicture {
-        // Read here, on the main thread: the meshes are drawn again on the render thread.
-        val strokes = ink.on(page.id).map { it.mesh }
-        return renderArea(pages, page, snip, PagePictureFiles(ink.picturesOn(page.id), ink.assetsFolder), strokes)
-    }
+    ): AreaPicture = renderArea(pages, page, snip, ink.overPage(page.id))
 }
