@@ -13,7 +13,10 @@ class ClosingMomentTest {
         tap()
         assertFalse(moment.isNow)
 
-        moment.pageCame()
+        val drawn = moment.pageCame()
+        assertFalse("the new page isn't drawn", moment.isNow)
+
+        drawn()
 
         assertTrue(moment.isNow)
     }
@@ -21,7 +24,7 @@ class ClosingMomentTest {
     @Test
     fun `not between the strokes on the new page`() {
         tap()
-        moment.pageCame()
+        moment.pageCame()()
         moment.touched(lifted = false)
         assertFalse(moment.isNow)
         moment.touched(lifted = true)
@@ -31,6 +34,15 @@ class ClosingMomentTest {
         nowMs += 1
 
         assertTrue(moment.isNow)
+    }
+
+    @Test
+    fun `not once the next tap came before the page was drawn`() {
+        val drawn = moment.pageCame()
+        tap()
+        drawn()
+
+        assertFalse(moment.isNow)
     }
 
     @Test

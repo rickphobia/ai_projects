@@ -71,7 +71,10 @@ private class SafeSurfaceListener(
         )
 
     // Ink does nothing with this one, so it can't come too early for a close still waiting.
-    override fun surfaceCreated(holder: SurfaceHolder) = inkClosingMoment.pageCame()
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        val drawn = inkClosingMoment.pageCame()
+        internals.shapes.viewTreeObserver.registerFrameCommitCallback(drawn)
+    }
 
     override fun surfaceChanged(
         holder: SurfaceHolder,
