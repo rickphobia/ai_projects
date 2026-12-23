@@ -104,6 +104,18 @@ class StudyNotebooksTest {
         assertEquals("$CIRCUIT/Study notes (2).pdf", of())
     }
 
+    // The receiver tells a course by the files in it, and passes over exactly these names.
+    @Test
+    fun `it is only ever named Study notes, or with a number behind it`() {
+        folder(CIRCUIT)
+        val names =
+            List(11) {
+                Settings.stored.clear()
+                of().also { File(study, it).delete() }.substringAfterLast('/')
+            }
+        assertEquals(listOf("Study notes.pdf") + (2..11).map { "Study notes ($it).pdf" }, names)
+    }
+
     @Test
     fun `a scratch pad left behind isn't taken over`() {
         folder("$CIRCUIT/Study notes.pdf.scratch")

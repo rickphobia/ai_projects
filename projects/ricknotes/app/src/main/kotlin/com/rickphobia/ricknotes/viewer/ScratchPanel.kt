@@ -109,7 +109,7 @@ internal class BesideAi(
 
 /** Selection and scroll positions belong to this Tab. The Questions and undo histories are shared. */
 internal class ScratchPanel(
-    private val state: ScratchPanelState,
+    val state: ScratchPanelState,
     private val replies: ReplyShelfState,
     private val asked: AskedPanel,
     private val tab: DocumentTab,

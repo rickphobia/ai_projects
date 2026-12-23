@@ -49,7 +49,9 @@ class StartsTest {
             answer()
         }, { now }, log::add).send(address, start)
 
-    private fun lost(): Int = throw SocketTimeoutException("example.test")
+    private fun fail(error: IOException): Int = throw error
+
+    private fun lost(): Int = fail(SocketTimeoutException("example.test"))
 
     private fun timestamps() =
         bodies.map {
@@ -108,11 +110,12 @@ class StartsTest {
 
     @Test
     fun `only a Start that never got there says nothing was started`() {
-        assertEquals(StartAnswer.NOT_REACHED, send { throw UnknownHostException("example.test") })
-        assertEquals("nor did the first", StartAnswer.NOT_REACHED, send { throw ConnectException("example.test") })
+        assertEquals(StartAnswer.NOT_REACHED, send { fail(UnknownHostException("example.test")) })
+        assertEquals("nor did the first", StartAnswer.NOT_REACHED, send { fail(ConnectException("example.test")) })
         assertEquals(StartAnswer.NO_ANSWER, send { lost() })
-        assertEquals("the one before may have", StartAnswer.NO_ANSWER, send { throw ConnectException("example.test") })
-        assertEquals(StartAnswer.NO_ANSWER, send(carryOn.copy(about = "y1s1/circuit/a.pdf")) { throw IOException("reset") })
+        assertEquals("the one before may have", StartAnswer.NO_ANSWER, send { fail(ConnectException("example.test")) })
+        val other = carryOn.copy(about = "y1s1/circuit/a.pdf")
+        assertEquals("cut off midway", StartAnswer.NO_ANSWER, send(other) { fail(IOException("example.test")) })
         assertFalse(log.any { "example" in it || "circuit" in it })
     }
 

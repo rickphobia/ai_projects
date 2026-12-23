@@ -19,6 +19,7 @@ import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.home.LocalNewNotebook
 import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.start.StartButton
 import com.rickphobia.ricknotes.toolbar.BackButton
 import com.rickphobia.ricknotes.toolbar.SidebarButton
 import com.rickphobia.ricknotes.toolbar.SplitButton
@@ -42,6 +43,7 @@ internal fun DocumentTopBar(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            StartButton()
             NotebookButton(LocalNewNotebook.current)
             tools()
         }
