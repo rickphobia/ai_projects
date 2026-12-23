@@ -9,7 +9,8 @@
 # against the session limits and stop-merged.sh stops it after the merge. A ticket session still
 # working on the PR is left alone; an idle or blocked one is stopped first (its conversation is
 # kept: claude attach <id>). Each PR head commit gets one try: if the session can't resolve it,
-# pr-alerts.sh's conflict alert stays the owner's cue.
+# the PR waits for the lead session. A PR that GitHub calls conflicting but git merges cleanly
+# (merges_cleanly in ticket-checks.sh) gets no session; pr-alerts.sh logs it.
 #
 # Usage: scripts/fix-conflicts.sh <project>...
 #
@@ -85,18 +86,23 @@ main() {
   touch "$tried_file"
   local -a scope=()
   if [[ $own_scope == 1 ]] && command -v systemd-run >/dev/null; then
-    scope=(systemd-run --user --scope --quiet --collect)
+    # By default systemd stops a whole scope when the kernel kills one process in it for memory,
+    # and the first scope hosts every session: on 2026-12-23 one killed Gradle ended a session.
+    scope=(systemd-run --user --scope --quiet --collect -p OOMPolicy=continue)
   fi
-  # A chat's shell sets its own effort, and these variables beat --effort.
-  unset CLAUDE_CODE_EFFORT_LEVEL CLAUDE_EFFORT
+  # A chat's shell sets its own effort, and these variables beat --effort. The
+  # timer's BOARD_OWNER would make each session count as the timer's job on the task board.
+  unset CLAUDE_CODE_EFFORT_LEVEL CLAUDE_EFFORT BOARD_OWNER
 
   local number sha branch project nn key name id session_state failed=0
   while IFS=$'\t' read -r number sha branch project nn; do
     key="$number $sha"
     if grep -qxF "$key" "$tried_file"; then
-      echo "fix-conflicts: #$number already tried at this commit; it needs the owner"
+      echo "fix-conflicts: #$number already tried at this commit; it needs the lead session"
       continue
     fi
+    # Silent, because pr-alerts.sh logs it in the same pass.
+    if merges_cleanly "$number" "$sha"; then continue; fi
     name="$project-$nn"
     id="" session_state=""
     IFS=$'\t' read -r id _ session_state < <(background_sessions | awk -F'\t' -v n="$name" '$2 == n' | head -1) || true

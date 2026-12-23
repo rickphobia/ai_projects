@@ -8,7 +8,8 @@ expect() {
   else echo "FAIL missing $2"; ((++failures)); fi
 }
 alerts=$(sed -n '/^\*\*Hearing when a PR needs you/,/^\*\*Which scripts/p' docs/workflow.md)
-for phrase in needs-owner 'stuck as a draft' 'needs your check'; do
+for phrase in needs-owner 'needs a step from you' 'tested, lands without you' 'not tested yet' \
+  'stuck as a draft' 'CI failed' 'has a merge conflict'; do
   expect "$alerts" "$phrase"
 done
 before_install=$(sed -n '/^\*\*Doing it without being told/,/^scripts\/after-merge.sh install$/p' docs/workflow.md)
