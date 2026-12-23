@@ -74,7 +74,8 @@ class SideBySideTest : InstrumentationTestCase() {
         onSides {
             tap(pen(QUESTION_X))
             assertEquals("the pen", WritingSide.SCRATCH_PAD, used())
-            drag(FINGER.copy(x = PAGE_X), by = STEP_PX * STEPS)
+            // It lifts off the side, as a lift on it would be a tap.
+            drag(FINGER.copy(x = PAGE_X), by = QUESTION_X - PAGE_X)
             assertEquals("a finger that only moves", WritingSide.SCRATCH_PAD, used())
             tap(FINGER.copy(x = PAGE_X))
             assertEquals("a finger that changes the ink", WritingSide.PAGE, used())

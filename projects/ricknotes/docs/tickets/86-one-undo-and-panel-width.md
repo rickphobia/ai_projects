@@ -9,7 +9,7 @@ Spec: `docs/specs/tutor-and-chapters.md`, story 3 and "Scratch pad".
 
 **Blocked by:** 81
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-viewer, app-panes
 
@@ -18,9 +18,9 @@ Spec: `docs/specs/tutor-and-chapters.md`, story 3 and "Scratch pad".
 - [x] Undo picks the side used last, or the only one showing (tested)
 - [x] The bar's limits, on a wide and a narrow screen, and the remembered width (tested)
 - [x] A zoomed page keeps the same part at its left edge when its width changes (tested)
-- [ ] On the emulator, in `y1s1/circuit`: write on the page, then the Question, and Undo three times; the other way round; with Eraser and Lasso; after a change of Question; after folding; in a split
-- [ ] On the emulator: drag to both ends, double-tap, restart the app, turn the screen; the pen on the bar, across it, and beside a resting palm
-- [ ] On the emulator: Send at the narrowest and the widest gives the same picture, byte for byte
-- [ ] On the emulator: an update from an older build changes no ink and starts at half
+- [x] On the emulator, in `y1s1/circuit`: write on the page, then the Question, and Undo three times; the other way round; with Eraser and Lasso; after a change of Question; after folding; in a split
+- [x] On the emulator: drag to both ends, double-tap, restart the app, turn the screen; the pen on the bar, across it, and beside a palm that rests on it (device test `SideBySideTest`)
+- [x] On the emulator: Send at the narrowest and the widest gives the same picture, byte for byte
+- [x] On the emulator: an update from an older build changes no ink and starts at half
 
 **Owner steps:** none: covered on the emulator.
