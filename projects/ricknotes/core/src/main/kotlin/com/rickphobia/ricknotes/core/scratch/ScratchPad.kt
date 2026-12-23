@@ -7,6 +7,7 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.FileReading
 import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
 import com.rickphobia.ricknotes.core.session.SaveListener
@@ -161,7 +162,7 @@ class ScratchPad private constructor(
             clock: Clock,
             listener: SaveListener = object : SaveListener {},
         ): ScratchPad {
-            val store = ScratchStore(pdf)
+            val store = ScratchStore(pdf, FileReading.DISK, listener::readAgain)
             return ScratchPad(store, ScratchSaves(store, clock, listener))
         }
     }

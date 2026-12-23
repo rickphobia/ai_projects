@@ -323,7 +323,7 @@ class DocumentSession private constructor(
         ): DocumentSession {
             val (contents, loaded) =
                 try {
-                    load(store)
+                    load(store) { listener.readAgain(store.fileName, it) }
                 } catch (e: InkFileDamaged) {
                     // No Version of a damaged file: it would push a good Version out of the newest 10.
                     return readOnly(store, clock, listener, pdfPageCount, e)
@@ -346,10 +346,13 @@ class DocumentSession private constructor(
         }
 
         /** The Ink file as read, and its ink, or null if there is none. */
-        private fun load(store: InkFileStore): Pair<FileContents, InkFile?> {
+        private fun load(
+            store: InkFileStore,
+            readAgain: (IOException) -> Unit = {},
+        ): Pair<FileContents, InkFile?> {
             val contents =
                 try {
-                    store.read()
+                    store.read(readAgain)
                 } catch (e: IOException) {
                     throw InkFileDamaged(store.fileName, "can't read it", e)
                 }

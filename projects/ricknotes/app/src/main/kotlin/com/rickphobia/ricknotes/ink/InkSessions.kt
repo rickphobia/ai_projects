@@ -6,10 +6,12 @@ import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
+import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.core.session.VersionFailed
 import com.rickphobia.ricknotes.logging.AppLog
 import java.io.File
+import java.io.IOException
 
 /**
  * A Document session and its save status as Compose state, shared by every Tab of the Document.
@@ -34,7 +36,9 @@ internal object InkSessions {
         sessions.open(pdf.toPath()) {
             val status = SaveStatusState(pdf.name)
             val session = DocumentSession.open(pdf.toPath(), pageCount, SaveThread, status)
-            session.warnings.forEach { AppLog.w("${pdf.name}: $it") }
+            session.warnings.forEach {
+                AppLog.w("${pdf.name}: $it", (it as? SessionWarning.InkFileUnreadable)?.error)
+            }
             session.conflictCopy?.let { AppLog.w("${pdf.name}: found Conflict copy $it; writing waits for a choice") }
             HeldSession(session, status)
         }
@@ -83,6 +87,11 @@ internal class SaveStatusState(
     override fun statusChanged(status: SaveStatus) {
         current.value = status
     }
+
+    override fun readAgain(
+        fileName: String,
+        error: IOException,
+    ) = AppLog.w("couldn't read $fileName at first; read it again and it worked", error)
 
     override fun saved(
         fileName: String,

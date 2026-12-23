@@ -63,12 +63,18 @@ internal class SeenFile private constructor(
         /**
          * Reads [file], or finds there is none. Its size and time are taken before its bytes, so a
          * change made while reading shows as a different time and is then settled by the bytes.
+         * Bytes that can't be read are read again (see [FileReading]); [readAgain] gets the first
+         * error if that worked.
          *
          * @throws java.io.IOException if the file is there but can't be read.
          */
-        fun read(file: Path): FileContents {
+        fun read(
+            file: Path,
+            reading: FileReading = FileReading.DISK,
+            readAgain: (IOException) -> Unit = {},
+        ): FileContents {
             val stamp = stampOf(file)
-            val bytes = stamp?.let { readOrNull(file) }
+            val bytes = stamp?.let { readOrNull(file, reading, readAgain) }
             return FileContents(bytes, SeenFile(stamp.takeIf { bytes != null }, bytes?.let(::digestOf)))
         }
 
@@ -100,9 +106,13 @@ internal class SeenFile private constructor(
                 null
             }
 
-        private fun readOrNull(file: Path): ByteArray? =
+        private fun readOrNull(
+            file: Path,
+            reading: FileReading = FileReading.DISK,
+            readAgain: (IOException) -> Unit = {},
+        ): ByteArray? =
             try {
-                Files.readAllBytes(file)
+                reading.read(file, readAgain)
             } catch (_: NoSuchFileException) {
                 null
             }

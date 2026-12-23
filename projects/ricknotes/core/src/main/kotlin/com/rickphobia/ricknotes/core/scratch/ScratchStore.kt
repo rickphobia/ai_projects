@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.session.AutoSave
+import com.rickphobia.ricknotes.core.session.FileReading
 import com.rickphobia.ricknotes.core.session.SeenFile
 import com.rickphobia.ricknotes.core.session.VersionStore
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
@@ -17,9 +18,13 @@ class SendMarkerFailed(
 ) : IOException("couldn't write the Send marker of Q$questionId: ${cause.message}", cause)
 
 /** One pad per Document. Run its reads, saves and sends serially off the UI thread. */
-class ScratchStore(
+class ScratchStore internal constructor(
     private val pdf: Path,
+    private val reading: FileReading,
+    private val readAgain: (fileName: String, error: IOException) -> Unit = { _, _ -> },
 ) {
+    constructor(pdf: Path) : this(pdf, FileReading.DISK)
+
     internal val folder = pdf.resolveSibling("${pdf.fileName}$SUFFIX")
     private val links = AskedLinks(folder)
     private val markers = SendMarkers(folder)
@@ -103,7 +108,11 @@ class ScratchStore(
     private fun read(
         id: Int,
         file: Path,
-    ): Question = decodeQuestion(id, readText(file), file.fileName.toString()).copy(asked = links.read(id))
+    ): Question {
+        val name = file.fileName.toString()
+        val text = readText(file, reading) { readAgain("${folder.fileName}/$name", it) }
+        return decodeQuestion(id, text, name).copy(asked = links.read(id))
+    }
 
     private fun checkDocument() {
         require(pdf.fileName.toString().endsWith(".pdf", ignoreCase = true))

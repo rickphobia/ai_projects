@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.session
 
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -12,12 +13,16 @@ import java.nio.file.Path
 internal class InkFileStore(
     val pdf: Path,
     private val listing: FolderListing = FolderListing.DISK,
+    private val reading: FileReading = FileReading.DISK,
 ) {
     val inkFile: Path = pdf.resolveSibling("${pdf.fileName}$INK_SUFFIX")
     val fileName: String = inkFile.fileName.toString()
 
-    /** The Ink file's bytes, or null if this Document has none yet, and the file as they were read. */
-    fun read(): FileContents = SeenFile.read(inkFile)
+    /**
+     * The Ink file's bytes, or null if this Document has none yet, and the file as they were read.
+     * [readAgain] gets the first error when only a later read worked.
+     */
+    fun read(readAgain: (IOException) -> Unit = {}): FileContents = SeenFile.read(inkFile, reading, readAgain)
 
     /**
      * The Conflict copies of the Ink file, by name: the files beside it named exactly as a copy of
