@@ -10,7 +10,7 @@ Contract and rules: `docs/how-it-works.md`, "Replies from the study chat" and "T
 
 **Blocked by:** 81, 86, and 85 for landing (a stroke followed at once by the switch)
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** core-scratch, app-viewer, app-panes, app-main
 
@@ -21,10 +21,10 @@ Contract and rules: `docs/how-it-works.md`, "Replies from the study chat" and "T
 - [x] What turns the writing side and what is only a dot, with the pen near and in the middle of an answer (tested)
 - [x] The panel and the side showing come back as they were left; what an older app saved is read (tested)
 - [x] A Lesson by the receiver, by the sync or by both is one; a half-synced picture waits (tested)
-- [ ] On the emulator, in `y1s1/circuit`, on a Notebook and on a PDF, with a stand-in receiver: Lessons, questions and Replies mixed, on each side, in the middle of writing, and with the panel off
-- [ ] On the emulator: by the sync only; hundreds of items; a restart; a split; a turned screen
-- [ ] On the emulator: page, zoom and Question kept across the switch; Undo on the side showing; number keys only while the pad shows
-- [ ] On the emulator: strokes followed by a switch within 0.3 s are all kept, both ways
-- [ ] On the emulator: an update from an older build with Replies already there
+- [x] On the emulator, in `y1s1/circuit`, on a Notebook and on a PDF, with a stand-in receiver: Lessons, questions and Replies mixed, on each side, in the middle of writing, and with the panel off
+- [x] On the emulator: by the sync only; hundreds of items; a restart; a split; a turned screen
+- [x] On the emulator: page, zoom and Question kept across the switch; Undo on the side showing; number keys only while the pad shows
+- [x] On the emulator: strokes followed by a switch within 0.3 s are all kept, both ways: 160 of 160
+- [x] On the emulator: an update from an older build with Replies already there
 
 **Owner steps:** none: covered on the emulator.

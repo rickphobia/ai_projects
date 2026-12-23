@@ -380,7 +380,7 @@ An item is read once its end was on the screen. A new one scrolls into view only
 | an asked question | the scratch pad |
 | a Reply | nothing |
 
-Only if nothing was written, on either side, since the last Done or Stuck, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on.
+Only if nothing was written, on either side, since the last Done or Stuck, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on. With one Document in both Panes only one of them turns to a new question, as they share the scratch pad.
 
 An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the receiver.
 
