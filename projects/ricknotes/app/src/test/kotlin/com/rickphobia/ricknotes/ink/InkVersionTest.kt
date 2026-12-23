@@ -19,4 +19,25 @@ class InkVersionTest {
             "ink = \"1.0.0\"" in versions,
         )
     }
+
+    // InkInternals reads these by name. The page itself can only be opened on a device.
+    @Test
+    fun `Jetpack Ink has the private fields InkInternals reads`() {
+        val ink = "androidx.ink.authoring"
+        val helper = "$ink.internal.CanvasInProgressStrokesRenderHelperV33"
+        val read =
+            mapOf(
+                "$ink.InProgressStrokesView" to listOf("inProgressShapesView"),
+                "$ink.InProgressShapesView" to listOf("initializedState"),
+                "$ink.InProgressShapesView\$InitializedState" to listOf("renderHelper"),
+                helper to listOf("surfaceListener", "renderThreadExecutor", "currentViewport"),
+                "$helper\$ScheduledExecutorImpl" to listOf("thread"),
+                "$helper\$Viewport" to listOf("buffersState"),
+            )
+
+        for ((name, fields) in read) {
+            val declared = Class.forName(name, false, javaClass.classLoader).declaredFields.map { it.name }
+            assertTrue("$name has $declared", declared.containsAll(fields))
+        }
+    }
 }
