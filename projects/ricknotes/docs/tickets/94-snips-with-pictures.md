@@ -8,18 +8,18 @@ Spec: `docs/specs/revision-log-and-polish.md`, stories 9 and 22; `docs/specs/red
 
 **Blocked by:** 74
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-snip, app-revisionlog, app-viewer
 
 **Effort:** medium
 
-- [ ] A Picture is on the front and the back of an Entry, under the ink, with overlapping ones in the page's order (device test)
-- [ ] A Picture partly inside the loop is cut at the edge, and one on an Inserted page shows (device test)
-- [ ] An Entry from a Red mark shows its whole page with the Pictures (device test)
-- [ ] The Red ink list shows the Picture behind a mark, sharp for a page-wide scan (device test)
-- [ ] On the emulator, in `y1s1/circuit`: Add mistake and Add key point with a Picture under and beside the ink, then the Revision log, Review and the Log PDF show it
-- [ ] On the emulator: the Red ink list shows it, and its Add mistake too
-- [ ] On the emulator: an update from an older build leaves its Entries, Snips and ink as they were
+- [x] A Picture is on the front and the back of an Entry, under the ink, with overlapping ones in the page's order (device test)
+- [x] A Picture partly inside the loop is cut at the edge, and one on an Inserted page shows (device test)
+- [x] An Entry from a Red mark shows its whole page with the Pictures (device test)
+- [x] The Red ink list shows the Picture behind a mark, sharp for a page-wide scan (device test)
+- [x] On the emulator, in `y1s1/circuit`: Add mistake and Add key point with a Picture under and beside the ink, then the Revision log, Review and the Log PDF show it
+- [x] On the emulator: the Red ink list shows it, and its Add mistake too
+- [x] On the emulator: an update from an older build leaves its Entries, Snips and ink as they were
 
 **Owner steps:** none: covered on the emulator.
