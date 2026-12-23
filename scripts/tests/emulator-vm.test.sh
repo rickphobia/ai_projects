@@ -136,6 +136,9 @@ echo 'ok   incomplete VM settings fail before any launch'
 # On the dedicated VM, a second boot releases adb for the home server again.
 mkdir -p "$ANDROID_HOME/platform-tools"
 cp "$work/bin/adb" "$ANDROID_HOME/platform-tools/"
+# A script given to `run` gets the SDK's adb, as the helpers do, not another one on PATH.
+[[ $(bash "$helpers/emulator-lock.sh" run bash -c 'command -v adb') == "$ANDROID_HOME/platform-tools/adb" ]]
+echo 'ok   run puts the SDK adb first'
 mkdir -p "$HOME/Android"
 ln -s "$ANDROID_HOME" "$HOME/Android/Sdk"
 bash "$root/.agents/skills/verify-ricknotes/boot-emu.sh" >"$work/result"
