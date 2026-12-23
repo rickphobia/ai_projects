@@ -106,8 +106,12 @@ internal class AiState(
             val (lessons, now) =
                 withContext(Dispatchers.IO) {
                     val lessons = source.lessons.look()
-                    val asks = source.asks.look().filter { it.picture != null || isOld(it) }
-                    lessons to source.order.list(lessons, answers, noted, asks)
+                    val asks = source.asks.look()
+                    val shown = asks.filter { it.picture != null || isOld(it) }
+                    val listed = source.order.list(lessons, answers, noted, shown)
+                    // One not shown yet was asked all the same: new ink is what comes after it.
+                    val latestMs = maxOf(listed.latestMs, asks.lastOrNull()?.timestamp ?: 0)
+                    lessons to listed.copy(latestMs = latestMs)
                 }
             read = read - noted
             val taught = arrived(lessons)

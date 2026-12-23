@@ -182,6 +182,7 @@ internal class AiStateTest : AskedStateSetup() {
             put("sent/ask-$NOW.json", ASK_MARKER)
             look(ai)
             assertEquals(emptyList<String>(), ai.seen?.items?.map { it.key })
+            assertEquals("the next box starts after it all the same", NOW, ai.seen?.latestMs)
             asks.keep(NOW, byteArrayOf(1))
             put("sent/1-$FIRST.json", ASK_MARKER)
             assertFalse(ai.look(null))
