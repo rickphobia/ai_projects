@@ -4,7 +4,12 @@ package com.rickphobia.ricknotes.ink
 
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
 import java.util.concurrent.CountDownLatch
 
 /**
@@ -26,6 +31,19 @@ internal class PenUpTest : PenPageTest() {
     fun testDocumentKeepsAStrokeWhosePageClosesFirst() = onDocument(::keptWhenThePageCloses)
 
     fun testRedoKeepsAStrokeWhosePadClosesFirst() = onRedoPad(::keptWhenThePageCloses)
+
+    fun testRedoKeepsEachCardsStrokesWithThatCard() {
+        val cards = List(2) { mutableStateListOf<DrawnStroke>() }
+        var card by mutableIntStateOf(0)
+        show { RedoPad(cards[card]) }
+        write()
+        instrumentation.runOnMainSync { card = 1 }
+        SystemClock.sleep(NEXT_CARD_MS)
+        write()
+        var kept = emptyList<Int>()
+        instrumentation.runOnMainSync { kept = cards.map { it.size } }
+        assertEquals("strokes on each card", listOf(1, 1), kept)
+    }
 
     fun testUndoRemovesAStrokeInkHasNotHandedBack() =
         onDocument { kept ->
@@ -68,4 +86,8 @@ internal class PenUpTest : PenPageTest() {
             .filterIsInstance<HandlerThread>()
             .filter { it.name.endsWith("_Render") }
             .forEach { Handler(it.looper).post(inkGoesOn::await) }
+
+    private companion object {
+        const val NEXT_CARD_MS = 500L
+    }
 }

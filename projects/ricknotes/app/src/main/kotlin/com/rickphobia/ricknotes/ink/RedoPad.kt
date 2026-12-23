@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -45,13 +46,15 @@ internal fun RedoPad(
 ) {
     val renderer = remember { CanvasStrokeRenderer.create() }
     val landings = remember { PenLandings() }
+    // Review shows the next card in the same pad, and the view, made once, must then write on that card.
+    val current = rememberUpdatedState(strokes)
     Box(modifier = modifier.clipToBounds().background(Color.White)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawStrokes(strokes, renderer, Matrix().apply { setScale(density, density) })
         }
         AndroidView(
             modifier = Modifier.fillMaxSize().then(landings.modifier),
-            factory = { context -> RedoPadView(context, landings, ShownStrokes(strokes)) },
+            factory = { context -> RedoPadView(context, landings, ShownStrokes { current.value }) },
         )
     }
 }
@@ -180,11 +183,11 @@ private class RedoPadView(
 }
 
 private class ShownStrokes(
-    private val strokes: SnapshotStateList<DrawnStroke>,
+    private val current: () -> SnapshotStateList<DrawnStroke>,
 ) : StrokeList {
     override fun add(stroke: DrawnStroke) {
-        strokes.add(stroke)
+        current().add(stroke)
     }
 
-    override fun dry(stroke: DrawnStroke): Boolean = strokes.replaceWet(stroke)
+    override fun dry(stroke: DrawnStroke): Boolean = current().replaceWet(stroke)
 }

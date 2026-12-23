@@ -57,6 +57,12 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ## docs/how-it-works.md
 
+### Touch and ink: when a stroke is kept
+
+- **2026-12-23 (ticket 85): a stroke is kept when the pen lifts.** Was "Once finished, Ink hands it back; it becomes a
+  `core` Stroke kept in `ink/DocumentInk`". Why: Ink hands nothing back to a page that has gone, so on the emulator only
+  1 of 20 last strokes was kept when the Tab was closed at once.
+
 ### When ink is saved
 
 - **2026-12-22 (ticket 84): a save also starts at most 10 seconds after the oldest unsaved change.** Was "A save runs 2
