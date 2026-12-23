@@ -17,7 +17,7 @@ Contract and rules: `docs/how-it-works.md`, "Start". Spec: `docs/specs/tutor-and
 - The Notebook opens before the answer comes, and stays open if the Start fails.
 - The PDF or folder picked is always sent as `about`: its name is what tells the receiver which course it is, the first time.
 
-**Also fixed here:** a new Notebook no longer takes the name of a deleted PDF whose ink or scratch pad is still there. That ink would have been written over. With a name that is always the same, this would have happened to someone.
+**Also fixed here:** a new Notebook no longer takes the name of a deleted PDF whose ink or scratch pad is still there. That ink would have been written over. With a name that is the same every time, that is far more likely.
 
 **Also here:** a Next within 2 minutes of an Ask names it in `after`, as it does a Done or Stuck, so the study chat answers first and then goes on.
 
