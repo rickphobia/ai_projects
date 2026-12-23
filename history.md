@@ -102,6 +102,10 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-23: no "stuck as a draft" alert while the ticket's own session works.** The alert table said "A green draft, over two hours after its head commit."
+  - Why: a long build passes two hours with its session busy, and the owner's phone called it stuck.
+  - Only the state `working` holds the alert back. A `blocked` session waits for an answer, so its draft is stuck. An unreadable session list still alerts.
+
 - **2026-12-23: alerts say who acts, and a conflict only GitHub sees starts nothing.** No PR waits for the owner's yes since 22 Dec, but the alerts still read as if one did.
   - "Hearing when a PR needs you" said: "A ready, green PR without a valid `app-tested` label alerts “needs your check”. A tested one is ready to try and merge." And: "If automatic conflict repair fails, ask a session to merge `main` in."
   - PR #431 had two merge bases on 23 Dec 2026. GitHub called it conflicting, `git merge-tree` found nothing, and a full session and a phone alert went out for it. A script that merges `main` in was left out: it had happened once, and the timer may not push.

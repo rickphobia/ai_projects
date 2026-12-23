@@ -144,7 +144,7 @@ Before pushing again, including a conflict fix, return to draft and remove the o
 | needs a step from you | Green, mergeable and labelled `needs-owner`, even in draft. It names the step and the reason. | You |
 | tested, lands without you | Ready, green and with a valid `app-tested` label. | The timer, or the lead session |
 | not tested yet | Ready and green, but without a valid `app-tested` label. | A session tests it |
-| stuck as a draft | A green draft, over two hours after its head commit. | The lead session |
+| stuck as a draft | A green draft, over two hours after its head commit, whose own session isn't working. | The lead session |
 | CI failed | `ci-gate` failed. | A session fixes it |
 | has a merge conflict | A conflict git finds too, or one it couldn't check. | A session merges `main` in |
 
