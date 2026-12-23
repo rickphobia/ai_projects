@@ -248,8 +248,8 @@ internal class ScratchPanel(
         val id = state.selected
         val ids = remember(current.revision) { pad.ids }
         TakeNumberKeys(pad)
-        QuestionRow(ids, state) {
-            asked.Badge(current)
+        QuestionRow(ids, state) { narrow ->
+            asked.Badge(current, narrow)
             TextButton(onClick = { state.startQuestion() }) { Text(stringResource(R.string.new_question)) }
             // Beside the AI panel the switch above does this.
             if (!state.aiOpen) ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), state::fold)

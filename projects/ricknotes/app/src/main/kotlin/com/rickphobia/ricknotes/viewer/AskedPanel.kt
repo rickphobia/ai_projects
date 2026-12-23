@@ -72,15 +72,23 @@ internal class AskedPanel private constructor(
         }
     }
 
-    /** Shows while a question has no page yet. [current] is read so an edit or another page shows it anew. */
+    /** Shows while a question has no page yet, in few letters where it is [narrow]. [current] is read so an edit or another page shows it anew. */
     @Composable
-    fun Badge(current: OpenPad) {
+    fun Badge(
+        current: OpenPad,
+        narrow: Boolean,
+    ) {
         val waiting = current.revision.let { state.waiting().size }
         if (waiting == 0) return
         val scope = rememberCoroutineScope()
         FilledTonalButton(onClick = { scope.launch { state.openNext() } }) {
-            val one = stringResource(R.string.asked_waiting)
-            Text(if (waiting == 1) one else stringResource(R.string.asked_waiting_many, waiting))
+            Text(
+                when {
+                    narrow -> stringResource(R.string.ai_new, waiting)
+                    waiting == 1 -> stringResource(R.string.asked_waiting)
+                    else -> stringResource(R.string.asked_waiting_many, waiting)
+                },
+            )
         }
     }
 
