@@ -156,6 +156,7 @@ internal fun DocumentScreen(
                         sharedImage = shared?.placement,
                         redInk = checkNotNull(redInk),
                         switches = tab.switches,
+                        pickLasso = { kind.value = PenKind.LASSO },
                     ) { kind.value.mode(tool.value) },
                 )
             }

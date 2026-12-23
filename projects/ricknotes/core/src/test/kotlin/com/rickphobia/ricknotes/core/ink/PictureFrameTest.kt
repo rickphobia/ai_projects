@@ -64,7 +64,9 @@ class PictureFrameTest {
 
     @Test
     fun `a copied area goes at the top of a new page at its own size, in the middle`() {
-        assertEquals(PictureFrame(200f, 28f, 200f, 100f), topOfPage(200f, 100f, pageWidthPt = 600f, pageHeightPt = 800f))
+        val frame = topOfPage(200f, 100f, pageWidthPt = 600f, pageHeightPt = 800f)
+
+        assertEquals(PictureFrame(200f, 28f, 200f, 100f), frame)
     }
 
     @Test

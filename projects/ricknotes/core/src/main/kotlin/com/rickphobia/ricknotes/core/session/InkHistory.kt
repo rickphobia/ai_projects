@@ -115,8 +115,7 @@ internal class InkHistory(
     }
 
     /** False, and no undo step, if the page [picture] goes on isn't here. */
-    fun place(picture: Picture): Boolean =
-        content.pages.any { it.id == picture.pageId } && make(Change.Placed(picture))
+    fun place(picture: Picture): Boolean = content.pages.any { it.id == picture.pageId } && make(Change.Placed(picture))
 
     /** False, and no undo step, if the Picture isn't here or is at [frame] already. */
     fun reframe(

@@ -8,6 +8,16 @@ data class PictureFrame(
     val heightPt: Float,
 )
 
+/**
+ * Where a new Picture goes: at [frame] on page [pageId] or, with [newPage], on a page with that
+ * background made right after it.
+ */
+data class PictureSpot(
+    val pageId: PageId,
+    val frame: PictureFrame,
+    val newPage: PageBackground? = null,
+)
+
 // A dropped image takes at most this share of the page's width and of its height, so it lands
 // beside the question instead of covering it.
 private const val MAX_PAGE_SHARE = 0.5f

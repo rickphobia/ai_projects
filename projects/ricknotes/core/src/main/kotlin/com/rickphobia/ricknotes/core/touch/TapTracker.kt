@@ -40,6 +40,12 @@ internal class TapTracker(
         spoiled = true
     }
 
+    /** Whether one finger, and never more, has been down and still since at least [holdMs] before [timeMs]. */
+    fun heldStill(
+        timeMs: Long,
+        holdMs: Long,
+    ): Boolean = !spoiled && mostFingersDown == 1 && timeMs - startMs >= holdMs
+
     /** The last finger lifted at [timeMs]: how many fingers tapped, or 0 if it wasn't a tap. */
     fun fingersTapped(timeMs: Long): Int = if (spoiled || timeMs - startMs > maxMs) 0 else mostFingersDown
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.runtime.State
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.ink.TouchNavigation
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +14,7 @@ import kotlinx.coroutines.launch
 /**
  * Moves the page list the way the fingers on the ink layer say: one finger scrolls up and down (and
  * sideways when zoomed) and flings when let go, two fingers pinch-zoom about the point between them,
- * or only scroll while [zoomLocked].
+ * or only scroll while [zoomLocked]. [onHeld] gets where one finger is held still.
  */
 internal class PageNavigation(
     private val position: ChapterPosition,
@@ -21,6 +22,7 @@ internal class PageNavigation(
     private val scope: CoroutineScope,
     private val flingBehavior: FlingBehavior,
     private val zoomLocked: State<Boolean>,
+    private val onHeld: (ScreenPoint) -> Unit,
 ) : TouchNavigation {
     private val view = position.view
     private val listState = position.list
@@ -62,6 +64,8 @@ internal class PageNavigation(
         view.value = step.view
         listState.dispatchRawDelta(step.scrollY)
     }
+
+    override fun held(at: ScreenPoint) = onHeld(at)
 
     override fun scrollEnd() {
         val fingerVelocity = velocity.calculateVelocity().y

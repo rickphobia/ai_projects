@@ -29,6 +29,9 @@ class TouchInterpreter(
     // is near, so a finger that carries on after the pen has gone moves the view from where it is.
     private val fingers = LinkedHashMap<Int, Position>()
 
+    /** Tells when a finger is held still. With Finger erase on, one finger erases and is never held. */
+    val heldFinger = HeldFinger(fingers, tap, hand, thresholds.holdMs.takeUnless { gestures.fingerErase })
+
     // The finger erasing with Finger erase on, if one is.
     private var eraser: Int? = null
 

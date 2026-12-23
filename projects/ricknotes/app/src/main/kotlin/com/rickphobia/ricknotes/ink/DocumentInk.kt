@@ -8,6 +8,7 @@ import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.PictureId
+import com.rickphobia.ricknotes.core.ink.PictureSpot
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.inkfile.Chapter
@@ -121,16 +122,15 @@ internal class DocumentInk private constructor(
     }
 
     /**
-     * Copies [image] off the main thread and places it, as one undo step.
+     * Copies [image] off the main thread and places it at [spot], as one undo step.
      * @throws com.rickphobia.ricknotes.core.session.PictureNotPlaced if the image can't be copied.
      */
     suspend fun place(
         image: File,
         extension: String,
-        pageId: PageId,
-        frame: PictureFrame,
+        spot: PictureSpot,
     ): Picture {
-        val copy = { session.placePicture(image.toPath(), extension, pageId, frame) }
+        val copy = { session.placePicture(image.toPath(), extension, spot.pageId, spot.frame, spot.newPage) }
         return InkSessions.keepOpen(pdf) { withContext(Dispatchers.IO) { copy() }.also { followSession() } }
     }
 

@@ -36,6 +36,9 @@ internal interface TouchNavigation {
     fun pinch(action: TouchAction.Pinch)
 
     fun scrollEnd()
+
+    /** One finger is being held still at [at]; it may still scroll. */
+    fun held(at: ScreenPoint) = Unit
 }
 
 /**

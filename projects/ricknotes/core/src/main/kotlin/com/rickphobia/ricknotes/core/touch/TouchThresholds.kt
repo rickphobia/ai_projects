@@ -12,6 +12,8 @@ data class TouchThresholds(
     val maxFingertipMm: Float = 15f,
     /** A tap lasts at most this long, from the first finger down to the last one up. */
     val tapMaxMs: Long = 300,
+    /** One finger kept still for this long is held, not about to scroll. */
+    val holdMs: Long = 500,
     /** A tap's fingers each move at most this far. */
     val tapSlopMm: Float = 3f,
     /**

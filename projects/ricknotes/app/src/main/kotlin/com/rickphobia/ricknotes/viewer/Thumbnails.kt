@@ -81,7 +81,7 @@ internal class Thumbnails(
                 val scale = widthPx / page.size.widthPt.toFloat()
                 val pageToThumbnail = Matrix().apply { setScale(scale, scale) }
                 Canvas(copy).withMatrix(pageToThumbnail) {
-                    pictures.forEach { drawPicture(it, assetsFolder) }
+                    drawPictures(PagePictureFiles(pictures, assetsFolder), widthPx)
                     val renderer = CanvasStrokeRenderer.create()
                     // The renderer uses the transform to pick its detail but leaves applying it to us.
                     strokes.forEach { renderer.draw(this, it.mesh, pageToThumbnail) }
@@ -94,16 +94,5 @@ internal class Thumbnails(
         val background = page.background ?: return pdf.renderThumbnail(checkNotNull(page.pdfIndex), page.size, widthPx)
         val whole = PixelRect(0, 0, widthPx, page.size.heightPx(widthPx))
         return withContext(Dispatchers.Default) { renderPaperPart(background, page.size, widthPx, whole) }
-    }
-
-    // Decoded small and not kept: the page's own cache holds the big image, for the page on screen.
-    private fun Canvas.drawPicture(
-        picture: Picture,
-        assetsFolder: File,
-    ) {
-        val image = decodePicture(File(assetsFolder, picture.imageFile), widthPx) ?: return
-        val right = picture.left + picture.widthPt
-        val bottom = picture.top + picture.heightPt
-        drawBitmap(image, null, RectF(picture.left, picture.top, right, bottom), Paint(Paint.FILTER_BITMAP_FLAG))
     }
 }

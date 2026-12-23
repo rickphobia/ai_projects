@@ -154,12 +154,13 @@ class DocumentSessionPicturesTest {
         val session = open()
         val before = session.pages
         val gone = PageId("inserted-gone")
+        val noImage = screenshot.resolveSibling("none.png")
 
         assertThrows(PictureNotPlaced::class.java) {
             session.placePicture(screenshot, "png", gone, frame, PageBackground.BLANK)
         }
         assertThrows(PictureNotPlaced::class.java) {
-            session.placePicture(screenshot.resolveSibling("none.png"), "png", before[0].id, frame, PageBackground.BLANK)
+            session.placePicture(noImage, "png", before[0].id, frame, PageBackground.BLANK)
         }
 
         assertEquals(before to emptyList<Picture>(), session.pages to session.pictures)
