@@ -27,9 +27,10 @@ crash is possible again. It depends on how Ink works inside: the thread's name e
 in the way 1.0.0 does it. If the thread isn't found, the log says "no Ink thread to hold". Android 12 and older use another
 part of Ink, so there the log says that too.
 
-**When Jetpack Ink changes** (`InkVersionTest` fails):
+**When Jetpack Ink changes** (`InkVersionTest` fails), first run `PenInputsTest` on the emulator: `ink/PenInputs` reads the
+pen as Ink 1.0.0 does. Then:
 
 1. With a stable version that has the 1.1.0-alpha01 change, put `eagerInit()` back in place of `initSafely()`, and run
    `InkCloseTest`'s two `testTheAppSurvives...` tests on the emulator. If they pass, delete `SafeInkClose`, the other
-   tests of `InkCloseTest`, `InkVersionTest` and this decision.
+   tests of `InkCloseTest` and this decision, and let `InkVersionTest` ask for `PenInputsTest` only.
 2. With any other version, run all of `InkCloseTest` on the emulator. If it passes, put the new version in `InkVersionTest`.

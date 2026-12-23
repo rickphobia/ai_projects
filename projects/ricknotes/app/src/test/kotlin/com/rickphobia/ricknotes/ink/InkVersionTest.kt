@@ -4,10 +4,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** `ink/SafeInkClose` depends on how one version of Jetpack Ink works inside, and only device tests can check that. */
+/**
+ * `ink/SafeInkClose` and `ink/PenInputs` depend on how one version of Jetpack Ink works inside, and only device tests
+ * can check that.
+ */
 class InkVersionTest {
     @Test
-    fun `Jetpack Ink is the version SafeInkClose was checked with`() {
+    fun `Jetpack Ink is the version SafeInkClose and PenInputs were checked with`() {
         val versions = File("../gradle/libs.versions.toml").readLines()
 
         assertTrue(

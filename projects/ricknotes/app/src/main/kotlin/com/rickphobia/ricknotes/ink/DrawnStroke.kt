@@ -30,16 +30,34 @@ internal fun inkBrush(
 /**
  * A finished Stroke, with the mesh Jetpack Ink built for it so it isn't rebuilt every frame.
  * [onFirstDraw] runs once, after its page has drawn it for the first time.
+ * While it [isWet], the wet layer still shows it and its page must not draw it as well.
  */
-internal class DrawnStroke(
+internal class DrawnStroke private constructor(
     val stroke: Stroke,
-    val mesh: InkStroke,
-    private var onFirstDraw: (() -> Unit)? = null,
+    private val lazyMesh: Lazy<InkStroke>,
+    val isWet: Boolean,
+    private var onFirstDraw: (() -> Unit)?,
 ) {
+    constructor(stroke: Stroke, mesh: InkStroke, onFirstDraw: (() -> Unit)? = null) :
+        this(stroke, lazyOf(mesh), isWet = false, onFirstDraw)
+
+    val mesh: InkStroke by lazyMesh
+
+    /** The same Stroke for its page to draw, with the wet layer gone. */
+    fun dried() = DrawnStroke(stroke, lazyMesh, isWet = false, onFirstDraw = null)
+
     fun drawn() {
         val firstDraw = onFirstDraw ?: return
         onFirstDraw = null
         firstDraw()
+    }
+
+    companion object {
+        /** A Stroke still in the wet layer. [mesh] is built only if something else draws it, such as a thumbnail. */
+        fun wet(
+            stroke: Stroke,
+            mesh: () -> InkStroke,
+        ) = DrawnStroke(stroke, lazy(LazyThreadSafetyMode.SYNCHRONIZED, mesh), isWet = true, onFirstDraw = null)
     }
 }
 
