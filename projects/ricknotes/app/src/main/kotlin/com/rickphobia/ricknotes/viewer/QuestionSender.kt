@@ -33,7 +33,7 @@ internal class InstantRoute(
 )
 
 // Both Panes, and a panel made anew when the screen turns, post in one order.
-private val postOrder = PostOrder()
+internal val postOrder = PostOrder()
 
 /**
  * Sends the Questions of the PDF at [document] inside the Study folder, and its Nexts. The marker comes first,

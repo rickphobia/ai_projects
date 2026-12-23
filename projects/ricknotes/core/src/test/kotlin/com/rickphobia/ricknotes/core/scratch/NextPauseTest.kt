@@ -28,9 +28,21 @@ class NextPauseTest {
     fun `something new turns it on, but never within a double tap`() {
         pause.arrived()
         assertTrue("what came before the tap counts for nothing", pause.tap(0) && pause.isOff(2_000))
+        pause.ended(sent = true)
         pause.arrived()
         assertTrue(pause.isOff(ScratchPad.DOUBLE_TAP_MS - 1))
         assertFalse(pause.isOff(ScratchPad.DOUBLE_TAP_MS))
+    }
+
+    @Test
+    fun `something new doesn't turn it on while the last one is still on its way`() {
+        pause.tap(0)
+        pause.arrived()
+        assertTrue(pause.isOff(1_200))
+        assertFalse(pause.tap(1_300))
+        assertTrue(pause.isOff(NextPause.OFF_MS * 2))
+        pause.ended(sent = true)
+        assertFalse(pause.isOff(1_400))
     }
 
     @Test

@@ -26,8 +26,16 @@ internal class NextStateTest : AskedStateSetup() {
 
     private fun Opened.next(
         receiver: Boolean = true,
+        taps: NextTaps = this@NextStateTest.taps,
+        order: PostOrder = PostOrder(),
         answer: (String) -> Int = { 200 },
-    ): NextState {
+    ) = NextState(panel, sender(receiver, order, answer), taps)
+
+    private fun sender(
+        receiver: Boolean = true,
+        order: PostOrder = PostOrder(),
+        answer: (String) -> Int = { 200 },
+    ): QuestionSender {
         val post =
             SendPost { _, body ->
                 val kind = if ("\"kind\":\"next\"" in body.decodeToString()) "next" else "send"
@@ -36,11 +44,10 @@ internal class NextStateTest : AskedStateSetup() {
             }
         val address = checkNotNull(ReceiverAddress.parse("https://example.test"))
         val route =
-            InstantRoute(address, InstantSend(post) {}, threads::add) { byteArrayOf(1) }.takeIf { receiver }
+            InstantRoute(address, InstantSend(post) {}, threads::add, order) { byteArrayOf(1) }.takeIf { receiver }
         val text = { id: Int, _: Array<Any> -> "$id" }
-        val sender =
-            QuestionSender("Week 1.pdf", route, text, { tapped++ }) { note, _ -> note.toIntOrNull()?.let(notes::add) }
-        return NextState(panel, sender, taps)
+        val show = { note: String, _: Boolean -> note.toIntOrNull()?.let(notes::add).let {} }
+        return QuestionSender("Week 1.pdf", route, text, { tapped++ }, show)
     }
 
     private fun markers() = sent.list().orEmpty().sorted()
@@ -97,22 +104,41 @@ internal class NextStateTest : AskedStateSetup() {
     }
 
     @Test
+    fun `a turned screen makes the button anew, and a second tap still doesn't count`() =
+        open {
+            val path = "a turned screen.pdf"
+            assertTrue(next(taps = nextTapsOf(path)).goOn())
+            assertFalse(next(taps = nextTapsOf(path)).goOn())
+            assertTrue("another Document", next(taps = nextTapsOf("another.pdf")).goOn())
+        }
+
+    @Test
     fun `Done and then Next by hand keep that order too, from another panel as well`() =
         open {
             panel.open()
             pad.write(1)
-            val order = PostOrder()
-            val ran = mutableListOf<String>()
-            order.send(threads::add) { ran.add("send") }
-            order.send(threads::add) { ran.add("stuck") }
-            order.afterSends(threads::add) { ran.add("next") }
-            assertEquals(2, threads.size)
-            threads.removeLast().run()
-            assertEquals("one Send still hangs", 1, threads.size)
+            sender(order = postOrder).send(pad, 1, ScratchSend.SURE)
+            assertTrue(next(order = postOrder).goOn())
+            assertEquals("the Send still hangs", 1, threads.size)
             threads.removeFirst().run()
             threads.removeFirst().run()
-            assertEquals(listOf("stuck", "send", "next"), ran)
+            assertEquals(listOf("send", "next"), posted)
         }
+
+    @Test
+    fun `a Next waits for every Send before it`() {
+        val order = PostOrder()
+        val ran = mutableListOf<String>()
+        order.send(threads::add) { ran.add("send") }
+        order.send(threads::add) { ran.add("stuck") }
+        order.afterSends(threads::add) { ran.add("next") }
+        assertEquals(2, threads.size)
+        threads.removeLast().run()
+        assertEquals("one Send still hangs", 1, threads.size)
+        threads.removeFirst().run()
+        threads.removeFirst().run()
+        assertEquals(listOf("stuck", "send", "next"), ran)
+    }
 
     @Test
     fun `an answer that couldn't be sent stays, and Next can be tapped again at once`() =

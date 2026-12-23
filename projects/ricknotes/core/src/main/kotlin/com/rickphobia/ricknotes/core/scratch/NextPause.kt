@@ -36,7 +36,7 @@ class NextPause {
     @Synchronized
     fun isOff(nowMs: Long): Boolean {
         val sinceMs = nowMs - (tappedMs ?: return false)
-        return if (arrived) sinceMs < ScratchPad.DOUBLE_TAP_MS else onItsWay || sinceMs < OFF_MS
+        return onItsWay || sinceMs < if (arrived) ScratchPad.DOUBLE_TAP_MS else OFF_MS
     }
 
     companion object {

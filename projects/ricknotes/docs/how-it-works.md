@@ -304,7 +304,7 @@ Only `https` works, with a certificate Android trusts: decision [0013](decisions
 - **Unsent writing** on the Question showing makes Next ask: **Send it** or **Skip it**. Unsent is ink the last Send didn't have. After a restart, any Question with ink that changed after its last Send counts.
 - **Send it** writes the Send's marker, then the Next's with `after`. The Next is posted once every earlier Send has ended, well or badly (`viewer/PostOrder`). If the Send can't be saved, no Next goes.
 - **Right after Done or Stuck,** for 2 minutes, a Next names that Send in `after` too. **Skip it** never does.
-- **A double tap** counts once. After a tap Next is off until a Lesson or question arrives, or for 5 seconds, and while it is still on its way (`core`'s `scratch/NextPause`).
+- **A double tap** counts once. After a tap Next is off until a Lesson or question arrives, or for 5 seconds, and in any case while it is still on its way (`core`'s `scratch/NextPause`).
 - **A palm** resting on the row does nothing while the pen writes and for half a second after. The pen itself always works there.
 
 An older receiver answers a Next with an error. The note then says it goes by sync, as when nothing answers.
