@@ -135,24 +135,38 @@ class SharedSessionsTest {
     }
 
     @Test
-    fun `a Tab handed over keeps its session and undo history until it opens in its new place`() {
+    fun `a Tab handed over keeps its session and undo history until it leaves its new place`() {
         val session = openTab()
         session.addStroke(stroke)
 
-        sessions.handOver(pdf)
+        assertTrue(sessions.handOver(pdf))
         closeTab()
         assertTrue(sessions.isOpen(pdf))
         assertSame(session, openTab())
         assertTrue(session.canUndo)
 
-        // The new place's Tab is the only one left: closing it ends the session.
+        // The new place's Tab closes, and with it what kept the session for it.
+        closeTab()
         closeTab()
         assertFalse(sessions.isOpen(pdf))
     }
 
     @Test
-    fun `handing over a Document that isn't open does nothing`() {
+    fun `a Tab handed over and closed before it opened leaves nothing open, with its ink saved`() {
+        openTab().addStroke(stroke)
+
         sessions.handOver(pdf)
+        closeTab()
+        closeTab()
+
+        assertFalse(sessions.isOpen(pdf))
+        assertEquals(listOf(true), closed)
+        assertEquals(listOf(stroke), openTab().strokes)
+    }
+
+    @Test
+    fun `handing over a Document that isn't open does nothing`() {
+        assertFalse(sessions.handOver(pdf))
 
         assertFalse(sessions.isOpen(pdf))
         openTab()

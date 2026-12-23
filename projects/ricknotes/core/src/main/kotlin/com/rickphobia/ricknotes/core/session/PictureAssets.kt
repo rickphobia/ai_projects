@@ -4,10 +4,14 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** An image that couldn't be put in [target], the Document's `.assets` folder or Ink file, so no Picture was placed. */
+/**
+ * An image that couldn't be put in [target], the Document's `.assets` folder or Ink file, so no Picture was placed.
+ * [pageGone] when the page it was for was removed meanwhile, and not for a fault in saving it.
+ */
 class PictureNotPlaced(
     val target: String,
     cause: Exception,
+    val pageGone: Boolean = false,
 ) : Exception("couldn't put the image in $target: ${cause.message}", cause)
 
 /**

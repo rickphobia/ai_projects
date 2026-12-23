@@ -40,7 +40,8 @@ internal class WindowTouches(
         action: Int,
         vararg touches: Touch,
         flags: Int = 0,
-    ) = dispatch(event(action, touches, flags))
+        then: () -> Unit = {},
+    ) = dispatch(event(action, touches, flags), then)
 
     /** Sends one move that brings all of [path], as Android batches a fast pen's points between two frames. */
     fun sendBatched(path: List<Touch>) {
@@ -83,8 +84,15 @@ internal class WindowTouches(
         )
     }
 
-    private fun dispatch(event: MotionEvent) {
-        instrumentation.runOnMainSync { activity.window.decorView.dispatchTouchEvent(event) }
+    // [then] runs before the next frame, so before anything the touch changed is drawn.
+    private fun dispatch(
+        event: MotionEvent,
+        then: () -> Unit = {},
+    ) {
+        instrumentation.runOnMainSync {
+            activity.window.decorView.dispatchTouchEvent(event)
+            then()
+        }
         event.recycle()
         SystemClock.sleep(FRAME_MS)
     }

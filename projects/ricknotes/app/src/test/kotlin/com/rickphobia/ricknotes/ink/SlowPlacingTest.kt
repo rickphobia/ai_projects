@@ -1,10 +1,12 @@
 package com.rickphobia.ricknotes.ink
 
+import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.PictureSpot
 import com.rickphobia.ricknotes.core.session.PictureNotPlaced
+import com.rickphobia.ricknotes.viewer.reason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -77,7 +79,8 @@ class SlowPlacingTest {
                 ink.removePage(inserted.id)
                 slow.write(byteArrayOf(1, 2, 3))
             }
-            assertTrue("told", placing.await().exceptionOrNull() is PictureNotPlaced)
+            val told = placing.await().exceptionOrNull() as PictureNotPlaced
+            assertEquals("told", R.string.picture_drop_page_gone, told.reason)
         }
         ink.close()
         waitForSaves()

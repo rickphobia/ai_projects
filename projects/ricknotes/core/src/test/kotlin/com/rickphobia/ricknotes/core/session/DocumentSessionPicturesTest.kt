@@ -156,12 +156,16 @@ class DocumentSessionPicturesTest {
         val gone = PageId("inserted-gone")
         val noImage = screenshot.resolveSibling("none.png")
 
-        assertThrows(PictureNotPlaced::class.java) {
-            session.placePicture(screenshot, "png", gone, frame, PageBackground.BLANK)
-        }
-        assertThrows(PictureNotPlaced::class.java) {
-            session.placePicture(noImage, "png", before[0].id, frame, PageBackground.BLANK)
-        }
+        val noPage =
+            assertThrows(PictureNotPlaced::class.java) {
+                session.placePicture(screenshot, "png", gone, frame, PageBackground.BLANK)
+            }
+        assertTrue("page gone", noPage.pageGone)
+        val notCopied =
+            assertThrows(PictureNotPlaced::class.java) {
+                session.placePicture(noImage, "png", before[0].id, frame, PageBackground.BLANK)
+            }
+        assertFalse("page gone", notCopied.pageGone)
 
         assertEquals(before to emptyList<Picture>(), session.pages to session.pictures)
         assertFalse(session.canUndo)

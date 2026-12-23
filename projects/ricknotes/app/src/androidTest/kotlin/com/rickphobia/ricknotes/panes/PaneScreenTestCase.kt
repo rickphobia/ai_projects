@@ -35,6 +35,7 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
     protected lateinit var activity: MainActivity
     internal lateinit var layout: LayoutSetting<*>
     internal val shared = mutableStateOf<SharedImage?>(null)
+    internal var gestures = FingerGestures()
 
     override fun setUp() {
         super.setUp()
@@ -83,7 +84,7 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
             sources =
                 PaneSources(
                     settings = {
-                        DocumentSettings(FavouritePens.DEFAULT, FingerGestures(), null, folder.path, receiver = null)
+                        DocumentSettings(FavouritePens.DEFAULT, gestures, null, folder.path, receiver = null)
                     },
                     tree = TreeSource({ emptyList() }, courses) { 0 },
                 ),

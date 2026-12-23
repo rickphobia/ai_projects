@@ -104,7 +104,7 @@ internal class PicturePlacer(
             false
         } catch (e: PictureNotPlaced) {
             AppLog.e("image not placed", e)
-            tell(R.string.picture_drop_not_saved)
+            tell(e.reason)
             false
         } catch (e: IOException) {
             AppLog.e("image not placed: no room for it in the cache", e)
@@ -117,6 +117,10 @@ internal class PicturePlacer(
         }
     }
 }
+
+@get:StringRes
+internal val PictureNotPlaced.reason: Int
+    get() = if (pageGone) R.string.picture_drop_page_gone else R.string.picture_drop_not_saved
 
 @get:StringRes
 private val ImageProblem.message: Int

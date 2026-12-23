@@ -24,7 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
-// The line is thin; the strip around it is wide enough to catch a finger or the pen.
+// The line is thin; the strip around it is wide enough to catch a finger.
 private val HANDLE_SIZE = 16.dp
 
 // With a grip there is something to aim a finger at.
