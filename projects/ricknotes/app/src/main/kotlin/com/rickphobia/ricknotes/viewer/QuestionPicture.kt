@@ -18,8 +18,14 @@ private const val PIXELS_PER_POINT = 2f
 // About 20 A4 pages, 160 MB while it is drawn. A taller Question is left to the sync.
 private const val MAX_PIXELS = 40_000_000L
 
-/** The whole page of [question] as a PNG, as the panel draws it, or null when it is too tall. Slow. */
-internal fun questionPicture(question: Question): ByteArray? {
+/**
+ * The whole page of [question] as a PNG, as the panel draws it, or null when it is too tall. Slow.
+ * [head] is the asked question it answers, if any.
+ */
+internal fun questionPicture(
+    question: Question,
+    head: AskedHead?,
+): ByteArray? {
     val width = ceil(Paper.WIDTH_PT * PIXELS_PER_POINT).toInt()
     val height = ceil(question.heightPt * PIXELS_PER_POINT).toInt()
     if (width.toLong() * height > MAX_PIXELS) return null
@@ -30,6 +36,7 @@ internal fun questionPicture(question: Question): ByteArray? {
         val renderer = CanvasStrokeRenderer.create()
         val pageToPicture = Matrix().apply { setScale(PIXELS_PER_POINT, PIXELS_PER_POINT) }
         canvas.withMatrix(pageToPicture) {
+            question.asked?.let { head?.draw(canvas, it.headPt) }
             for (stroke in question.drawingOrder()) {
                 stroke.toMesh()?.let { renderer.draw(canvas, it, pageToPicture) }
             }

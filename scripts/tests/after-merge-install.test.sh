@@ -96,6 +96,8 @@ scripts/after-merge.sh automerge off ricknotes
 out=$(scripts/after-merge.sh install)
 echo "$out"
 before=${out%%systemctl --user enable*}
+check "the unit tells the merge guard which job it is" \
+  "$(grep -Fx "Environment=BOARD_OWNER=job:ai-projects-after-merge" "$HOME/.config/systemd/user/ai-projects-after-merge.service" || true)" "BOARD_OWNER"
 check "install lists starts before enabling the timer" "$before" "Starts tickets for: active"
 check "install lists merges before enabling the timer" "$before" "Merges ticket PRs by itself for: active"
 check "the installed service starts the active CI project" "$out" "next-tickets active --yes"

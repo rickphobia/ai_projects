@@ -9,10 +9,7 @@ import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
-import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.SaveListener
-import com.rickphobia.ricknotes.core.session.SaveSchedule
-import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.StrokeEdit
 import java.nio.file.Path
@@ -28,6 +25,9 @@ class ScratchPad private constructor(
 ) : ScratchSavingSession by saves {
     private inner class OpenQuestion(
         var question: Question,
+        /** On disk, or about to be: only then is its number taken for good. */
+        var kept: Boolean,
+        var sent: Question? = null,
     ) {
         val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
 
@@ -36,14 +36,23 @@ class ScratchPad private constructor(
             change: (InkHistory) -> Boolean,
         ): Boolean {
             if (!change(history)) return false
-            question = Question(question.id, height, history.strokes)
+            question = question.copy(heightPt = height, strokes = history.strokes)
+            kept = true
             saves.changed(question)
             return true
         }
     }
 
-    private val open = store.questions().associateTo(sortedMapOf()) { it.id to OpenQuestion(it) }
+    private val open =
+        store.sentAsSaved().let { sent ->
+            store.questions().associateTo(sortedMapOf()) {
+                it.id to OpenQuestion(it, kept = true, sent = it.takeIf { it.id in sent })
+            }
+        }
     val ids: List<Int> get() = open.keys.toList()
+
+    /** The Questions that were sent as they are now. */
+    val sent: Set<Int> get() = open.filterValues { it.sent === it.question }.keys
 
     fun question(id: Int): Question = open.getValue(id).question
 
@@ -55,12 +64,30 @@ class ScratchPad private constructor(
         id: Int,
         choice: ScratchSend,
         complete: (Result<SentQuestion>) -> Unit,
-    ) = saves.send(question(id), choice, complete)
+    ) {
+        val sent = open.getValue(id)
+        sent.kept = true
+        sent.sent = sent.question
+        saves.send(sent.question, choice, complete)
+    }
 
     /** Kept only in memory until its first stroke or send. */
     fun newQuestion(): Int {
         val id = (open.keys.lastOrNull() ?: 0) + 1
-        open[id] = OpenQuestion(Question(id, START_HEIGHT_PT, emptyList()))
+        open[id] = OpenQuestion(Question(id, START_HEIGHT_PT, emptyList()), kept = false)
+        return id
+    }
+
+    /**
+     * The page that answers the asked question of [link], made if it has none yet. Like any page it
+     * is in memory only until its first stroke or send, so there is one such page at most: another
+     * asked question takes its place, and null leaves it blank.
+     */
+    fun ask(link: AskedLink?): Int {
+        val answering = open.values.firstOrNull { link != null && it.question.asked?.askedId == link.askedId }
+        if (answering?.kept == true) return answering.question.id
+        val id = open.entries.lastOrNull { !it.value.kept }?.key ?: newQuestion()
+        open.getValue(id).question = Question(id, START_HEIGHT_PT + (link?.headPt ?: 0f), emptyList(), link)
         return id
     }
 
@@ -125,9 +152,11 @@ class ScratchPad private constructor(
     }
 }
 
+/** Whether Question [id] is a page with nothing on it, not even an asked question. */
+fun ScratchPad.isBlank(id: Int): Boolean = question(id).run { strokes.isEmpty() && asked == null }
+
 /** The empty Question to go on to from [id]: itself or the last one if either is empty, or a new one. */
-fun ScratchPad.emptyQuestion(id: Int): Int =
-    listOf(id, ids.last()).firstOrNull { question(it).strokes.isEmpty() } ?: newQuestion()
+fun ScratchPad.emptyQuestion(id: Int): Int = listOf(id, ids.last()).firstOrNull(::isBlank) ?: ask(null)
 
 /** The Question a panel left at [id] shows again. An empty one was never saved, so it is made again. */
 fun ScratchPad.reopen(id: Int): Int {
@@ -147,138 +176,4 @@ data class QuestionHistoryState(
 interface ScratchSavingSession : SavingSession {
     /** Release the Document now if clean, otherwise on the save thread after a successful write. */
     fun whenSaved(close: () -> Unit)
-}
-
-private class ScratchSaves(
-    private val store: ScratchStore,
-    private val clock: Clock,
-    private val listener: SaveListener,
-) : ScratchSavingSession {
-    private val unsaved = mutableMapOf<Int, Question>()
-    private val sends = mutableListOf<() -> Unit>()
-    private val waiting = mutableListOf<() -> Unit>()
-    private var lastSend: Sent? = null
-
-    // Guarded by [unsaved], like the lists above.
-    private val schedule = SaveSchedule(clock, ::saveNow)
-
-    private class Sent(
-        val question: Question,
-        val choice: ScratchSend,
-        val tappedMs: Long,
-        val timestamp: Long,
-    ) {
-        var failed = false
-
-        fun isDoubleTap(next: Sent): Boolean =
-            !failed && next.question === question && next.choice == choice &&
-                next.tappedMs - tappedMs in 0 until ScratchPad.DOUBLE_TAP_MS
-    }
-
-    @Volatile
-    override var status = SaveStatus.SAVED
-        private set(value) {
-            if (field != value) {
-                field = value
-                listener.statusChanged(value)
-            }
-        }
-
-    fun changed(question: Question) =
-        synchronized(unsaved) {
-            unsaved[question.id] = question
-            if (status != SaveStatus.FAILED) status = SaveStatus.PENDING
-            schedule.changed()
-        }
-
-    fun send(
-        question: Question,
-        choice: ScratchSend,
-        complete: (Result<SentQuestion>) -> Unit,
-    ) {
-        val now = clock.nowMs()
-        synchronized(unsaved) {
-            val last = lastSend
-            // The timestamp names the marker, so two sends in one millisecond need two.
-            val sent = Sent(question, choice, now, maxOf(now, (last?.timestamp ?: -1) + 1))
-            if (last?.isDoubleTap(sent) == true) return
-            lastSend = sent
-            sends.add { publish(sent, complete) }
-        }
-        clock.schedule(0, ::sendNow)
-    }
-
-    @Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
-    private fun publish(
-        sent: Sent,
-        complete: (Result<SentQuestion>) -> Unit,
-    ) {
-        val result =
-            runCatching {
-                store.send(sent.question, sent.timestamp, sent.choice)
-                SentQuestion(sent.question, sent.choice, sent.timestamp)
-            }
-        if (result.isFailure) synchronized(unsaved) { sent.failed = true }
-        try {
-            complete(result)
-        } catch (e: Throwable) {
-            // As a task of its own it reaches the clock's error report without stopping the saves.
-            clock.schedule(0) { throw e }
-        }
-    }
-
-    @Synchronized
-    private fun sendNow() {
-        val outgoing = synchronized(unsaved) { takeSends() }
-        outgoing.forEach { it() }
-    }
-
-    private fun takeSends() = sends.toList().also { sends.clear() }
-
-    override fun whenSaved(close: () -> Unit) {
-        synchronized(unsaved) {
-            if (unsaved.isNotEmpty()) {
-                waiting.add(close)
-                return
-            }
-        }
-        close()
-    }
-
-    // Serialize writers. Remove only the exact snapshot saved, preserving edits made during IO.
-    @Synchronized
-    @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
-    override fun saveNow() {
-        // Even a previously queued fold save must publish tap-time snapshots before newer ink.
-        // Take both lists together and retry only edits, never sends.
-        val (outgoing, batch) =
-            synchronized(unsaved) {
-                schedule.started()
-                takeSends() to unsaved.values.toList()
-            }
-        outgoing.forEach { it() }
-        var failed = false
-        for (question in batch) {
-            try {
-                store.save(question, clock.nowMs())
-                synchronized(unsaved) {
-                    if (unsaved[question.id] === question) unsaved.remove(question.id)
-                }
-            } catch (e: Throwable) {
-                failed = true
-                listener.saveFailed(InkSaveFailed("${store.folder.fileName}/${question.id}.json", e))
-            }
-        }
-        val ready =
-            synchronized(unsaved) {
-                if (unsaved.isNotEmpty()) {
-                    if (failed) schedule.failed()
-                    status = if (failed) SaveStatus.FAILED else SaveStatus.PENDING
-                    return
-                }
-                status = SaveStatus.SAVED
-                waiting.toList().also { waiting.clear() }
-            }
-        ready.forEach { it() }
-    }
 }

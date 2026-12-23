@@ -60,10 +60,11 @@ notify() {
   echo "pr-alerts: sent: $1"
 }
 
-# Prints "<number>\t<head sha>\t<kind>\t<message>\t<url>\t<try url>" for each open ticket PR that
-# needs the owner: kind is ready, check, draft, owner, failed or conflict. A PR still running CI, or whose merge state
-# GitHub hasn't worked out yet, prints nothing until a later pass.
-needing_owner() {
+# Prints "<number>\t<head sha>\t<kind>\t<message>\t<url>\t<try url>" for each open ticket PR with
+# something to say. kind is ready, check, draft, owner, failed or conflict; only owner asks the
+# owner for a step. A PR still running CI, or whose merge state GitHub hasn't worked out yet, prints
+# nothing until a later pass.
+alerts_due() {
   gh pr list --state open --limit 200 \
     --json number,title,url,headRefName,headRefOid,isDraft,labels,mergeable,statusCheckRollup,body |
     jq -r "$(ticket_filters)"'
@@ -101,6 +102,10 @@ cmd_pass() {
       fi
     fi
     key="$number $sha $kind"
+    if [[ $kind == conflict ]] && merges_cleanly "$number" "$sha"; then
+      echo "pr-alerts: #$number: GitHub reports a conflict, git finds none. See 'A conflict only GitHub sees' in docs/workflow.md"
+      continue
+    fi
     grep -qxF "$key" "$sent_file" && continue
     case $kind in
       draft)
@@ -109,15 +114,15 @@ cmd_pass() {
           continue
         fi
         (( $(date +%s) - committed > 7200 )) || continue
-        notify "PR #$number stuck as a draft" "$message" "$url" "$try" ;;
-      check) notify "PR #$number needs your check" "$message. Could not verify app-tested for this commit." "$url" "$try" ;;
-      ready) notify "PR #$number ready to try and merge" "$message" "$url" "$try" ;;
-      owner) notify "PR #$number needs the owner's check" "$message" "$url" "$try" ;;
-      failed) notify "PR #$number: CI failed" "$message" "$url" ;;
-      conflict) notify "PR #$number has a merge conflict" "$message. Its session stops once CI is green, so ask one to merge main in." "$url" ;;
+        notify "PR #$number stuck as a draft" "$message. Nothing for you to do: the lead session picks it up." "$url" "$try" ;;
+      check) notify "PR #$number not tested yet" "$message. This commit has no valid app-tested label. Nothing for you to do: a session has to test it." "$url" "$try" ;;
+      ready) notify "PR #$number tested, lands without you" "$message. Nothing for you to do. Try it if you like." "$url" "$try" ;;
+      owner) notify "PR #$number needs a step from you" "$message" "$url" "$try" ;;
+      failed) notify "PR #$number: CI failed" "$message. Nothing for you to do: a session has to fix it." "$url" ;;
+      conflict) notify "PR #$number has a merge conflict" "$message. Nothing for you to do: a session has to merge main in." "$url" ;;
     esac
     echo "$key" >>"$sent_file"
-  done < <(needing_owner)
+  done < <(alerts_due)
   tail -n "$sent_keep" "$sent_file" >"$sent_file.new"
   mv "$sent_file.new" "$sent_file"
 }
@@ -140,7 +145,7 @@ main() {
   case ${1:-} in
     "") cmd_pass ;;
     setup) cmd_setup ;;
-    test) notify "ai_projects alerts work" "Ticket PRs will show up here when they need you." "https://github.com" ;;
+    test) notify "ai_projects alerts work" "Ticket PRs show up here. Each alert says whether you have to do something." "https://github.com" ;;
     send)
       [[ $# -eq 4 ]] || usage 1
       notify "$2" "$3" "$4"

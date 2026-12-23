@@ -22,6 +22,7 @@ import com.rickphobia.ricknotes.imports.IncomingShare
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
+import com.rickphobia.ricknotes.viewer.receivedFolder
 import java.io.File
 import java.io.IOException
 
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
             AppStorage(
                 settings = SharedPreferencesSettingsSource.open(this),
                 readingPositions = SharedPreferencesReadingPositions.open(this),
+                receivedFolder = receivedFolder(this),
             )
 
         // After a rotation the share was already taken.

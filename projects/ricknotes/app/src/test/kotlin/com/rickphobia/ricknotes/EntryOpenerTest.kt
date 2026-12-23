@@ -31,7 +31,7 @@ class EntryOpenerTest {
         pdfAt(study, "y1s1/circuit/notes.pdf").also { File(it.path).run { checkNotNull(parentFile).mkdirs() } }
     }
     private val inkFile by lazy { File("${pdf.path}.ink.json") }
-    private val storage = AppStorage(MapSettings(), NoPositions)
+    private val storage by lazy { AppStorage(MapSettings(), NoPositions, temp.newFolder("received")) }
     private val went = mutableListOf<Screen>()
     private val logged = mutableListOf<Throwable?>()
 

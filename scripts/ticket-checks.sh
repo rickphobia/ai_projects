@@ -77,6 +77,30 @@ allowed_authors() {
   done
 }
 
+# Succeeds when git merges main into a PR head without a conflict, though GitHub calls the PR
+# conflicting. GitHub can do that when the two have more than one merge base, which happens once a
+# ticket's branch was merged into another before it reached main. Only merge-tree's exit 0 counts:
+# a real conflict, a failed fetch and a commit git can't read all fail, and the last two say why on
+# stderr, so the caller handles the PR as a conflict. It changes no branch and no working file.
+merges_cleanly() { # merges_cleanly <PR number> <head SHA>
+  local why main code=0
+  # Not the caller's stdin, which holds the rest of its PR list: ssh would read it.
+  if ! why=$(git fetch -q --no-tags origin "+refs/heads/main:refs/remotes/origin/main" \
+    "refs/pull/$1/head" 2>&1 </dev/null); then
+    echo "ticket-checks: #$1: counted as a conflict, could not fetch it: ${why%%$'\n'*}" >&2
+    return 1
+  fi
+  if ! main=$(git rev-parse -q --verify "refs/remotes/origin/main^{commit}") ||
+    ! git cat-file -e "$2^{commit}" 2>/dev/null; then
+    echo "ticket-checks: #$1: counted as a conflict, could not read main or $2" >&2
+    return 1
+  fi
+  why=$(git merge-tree --write-tree "$main" "$2" 2>&1) || code=$?
+  ((code <= 1)) ||
+    echo "ticket-checks: #$1: counted as a conflict, the local try failed: ${why%%$'\n'*}" >&2
+  return "$code"
+}
+
 # Common jq predicates for the PR snapshots. An incomplete list could hide needs-owner.
 ticket_filters() {
   cat <<'JQ'

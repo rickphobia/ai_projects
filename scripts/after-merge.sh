@@ -236,7 +236,7 @@ cmd_install() {
   print_projects
   mkdir -p "$state" "$units"
   [[ $source_dir == "$state" ]] || install -m 755 "$source_dir/"{after-merge.sh,ci-jobs.py,stale-timer.sh} "$state/"
-  # The timer runs without a login shell, so it gets this shell's PATH (claude, gh, jq).
+  # No login shell, so pass PATH on. BOARD_OWNER tells the server's merge guard which job this is.
   cat >"$units/$timer.service" <<EOF
 [Unit]
 Description=Stop merged ticket sessions, start the next ai_projects tickets, alert on ticket PRs
@@ -247,6 +247,7 @@ Environment=PATH=$PATH
 Environment=AFTER_MERGE_REPO=$repo
 Environment=AFTER_MERGE_STATE=$state
 Environment=AFTER_MERGE_TAG=$tag
+Environment=BOARD_OWNER=job:ai-projects-after-merge
 ExecStart=$state/after-merge.sh run
 EOF
   cat >"$units/$timer.timer" <<EOF

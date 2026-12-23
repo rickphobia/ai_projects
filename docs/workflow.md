@@ -52,7 +52,9 @@ Limits keep the home server usable (4 cores, 15 GB):
 - At most 3 ticket sessions run at once across all projects (`NEXT_TICKETS_MAX_SESSIONS` changes that).
 - A project can set its own limit in `docs/tickets/.max-parallel`. RickNotes sets 1: each Android build takes 2–4 GB and most of the CPU, and two at once beside web tickets fill the swap.
 
-Each one runs as `claude --bg` with Opus 5.6 in auto permission mode, at the ticket's **Effort** (default: medium for 01, low otherwise), and moves into its own worktree before it edits anything. Each is started in its own systemd user scope (`systemd-run --user --scope`; `NEXT_TICKETS_OWN_SCOPE=0` turns that off): the first `claude --bg` starts the background service that hosts every session, and without its own scope that service dies with whatever started it, such as the after-merge timer's run or a restarted remote-control session.
+Each one runs as `claude --bg` with Opus 5.6 in auto permission mode, at the ticket's **Effort** (default: medium for 01, low otherwise), and moves into its own worktree before it edits anything. Each is started in its own systemd user scope (`systemd-run --user --scope -p OOMPolicy=continue`; `NEXT_TICKETS_OWN_SCOPE=0` turns that off): the first `claude --bg` starts the background service that hosts every session, and without its own scope that service dies with whatever started it, such as the after-merge timer's run or a restarted remote-control session.
+
+`OOMPolicy=continue` keeps the scope, and so every session in it, alive when the kernel kills one process in it for memory.
 
 **Answering them.** Run `claude agents` (agent view). A session that needs you is under **Needs input** with the question or permission prompt on its row: press `Space` to reply in place, or `Enter` to open the full session. While agent view is open, Claude Code sends a terminal notification when a session needs input, finishes or fails; in any other session the footer shows `← N agents` waiting. Sessions stop and wait for the guardrail prompts (force-push, `rm -rf` …) and for questions `/implement` asks.
 
@@ -106,18 +108,47 @@ One outside file may change too: `scripts/lint-baseline.json`, when the PR only 
 
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
-Conflict sessions run only for projects with auto-merge on and use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first. It merges `main` into the branch and repeats the checks. Deployments still wait for you to run `deploy/update-site.sh`.
+Conflict sessions run only for projects with auto-merge on and use the same author and repository rules. For a conflict, even in draft, `fix-conflicts.sh` starts a session under the ticket's name once per head commit, stopping an idle or blocked session first.
+
+It merges `main` into the branch and repeats the checks. If that fails, the PR waits for the lead session. Deployments still wait for you to run `deploy/update-site.sh`.
+
+**A conflict only GitHub sees.** GitHub can report a conflict where git finds none. It happens when a ticket's branch was merged into another one before it reached `main`, which gives the PR two merge bases.
+
+So `fix-conflicts.sh` and `pr-alerts.sh` first try the merge with `git merge-tree`, which changes no branch or working file. If it is clean, no session starts and no alert is sent; each pass logs one line with the PR's number. If the try fails, the log says so and the PR counts as a real conflict.
+
+The PR still can't land until `main` is merged in. The session that leads the work does that. First take the PR back to draft and remove the label (skip a step that is already so):
+
+```bash
+gh pr ready <N> --undo
+gh api -X DELETE "repos/{owner}/{repo}/issues/<N>/labels/app-tested"
+```
+
+Once both are done, merge in the ticket's own worktree and push, never forced:
+
+```bash
+git fetch origin main
+git merge --no-edit origin/main
+git push
+```
+
+The new commit needs its app checks and any outside check again.
 
 **App checks before ready.** `/implement` opens ticket PRs as drafts. The session runs every ticket check in the app on that commit and posts the evidence in the PR body. Android uses `/verify-ricknotes` on the emulator. Web uses Playwright against the built page. Only after every check passes and the evidence is posted does the session apply `app-tested` and mark the PR ready.
 
 Before pushing again, including a conflict fix, return to draft and remove the old label. Test the new head and apply the label again. Failed or pending checks keep the PR in draft. For a step the session cannot drive, it records `Needs owner: <step> — <why>`, completes the other checks and adds `needs-owner`. The owner does the missing step; then the lead session merges.
 
-**Hearing when a PR needs you.** Each pass runs `scripts/pr-alerts.sh`. Expect one notification of each kind per ticket PR head commit.
+**Hearing when a PR needs you.** Each pass runs `scripts/pr-alerts.sh`. Expect one notification of each kind per ticket PR head commit. Only “needs a step from you” asks you to do something; every other one says there is nothing for you to do.
 
-- A green, mergeable PR with `needs-owner` names the missing step and reason, even in draft.
-- A green draft left for over two hours since its head commit alerts “stuck as a draft”.
-- A ready, green PR without a valid `app-tested` label alerts “needs your check”. A tested one is ready to try and merge. The alert includes the preview button when available.
-- A failed `ci-gate` or a merge conflict also sends an alert. If automatic conflict repair fails, ask a session to merge `main` in.
+| Alert | When | Who acts |
+|---|---|---|
+| needs a step from you | Green, mergeable and labelled `needs-owner`, even in draft. It names the step and the reason. | You |
+| tested, lands without you | Ready, green and with a valid `app-tested` label. | The timer, or the lead session |
+| not tested yet | Ready and green, but without a valid `app-tested` label. | A session tests it |
+| stuck as a draft | A green draft, over two hours after its head commit. | The lead session |
+| CI failed | `ci-gate` failed. | A session fixes it |
+| has a merge conflict | A conflict git finds too, or one it couldn't check. | A session merges `main` in |
+
+The alert includes the preview button when there is a preview, except for failed CI and conflicts.
 
 For phone alerts, run `scripts/pr-alerts.sh setup` on the home server to create a random [ntfy](https://ntfy.sh) topic. Keep it private. Anyone who knows the topic can read it. Subscribe in the ntfy app and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log.
 
@@ -129,7 +160,11 @@ When the tag includes `stop-idle-vm.sh`, it also installs `stop-idle-vm.sh` and 
 git fetch origin main && git tag -f server-scripts origin/main && git push -f origin server-scripts
 ```
 
-The installed timer, its workflow reader `ci-jobs.py` and its own check `stale-timer.sh` come from your checkout. When any of them changes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag. It starts a pass immediately. Until then, each new tag commit gives one log warning and one phone alert, and the installed copy keeps running.
+The installed timer, its workflow reader `ci-jobs.py` and its own check `stale-timer.sh` come from your checkout. When any of them changes, or the service unit that `install` writes, run `scripts/after-merge.sh install` from the updated checkout after moving the tag.
+
+It starts a pass immediately. Until then, each new tag commit gives one log warning and one phone alert, and the installed copy keeps running.
+
+The unit sets `BOARD_OWNER=job:ai-projects-after-merge`, the name by which the home server's merge guard lets the timer land tested ticket PRs. A timer installed before that line existed needs a reinstall to get it. The sessions the timer starts don't inherit it.
 
 The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks a required file, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
 

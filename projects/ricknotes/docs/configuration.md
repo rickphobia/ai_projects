@@ -6,8 +6,8 @@ App settings live in the app's private `settings` SharedPreferences file (`adapt
 
 - `core/.../settings/SettingsLoader.kt`: Study folder (`study_folder`), Favourite pens (`favourite_pens`), and the Finger erase, two-finger tap and three-finger tap switches (`finger_erase`, `two_finger_tap_undo`, `three_finger_tap_redo`), validated strictly.
 - `core/.../settings/CourseFoldersLoader.kt`: manual Course folder marks and unmarks (`course_marks`, `course_unmarks`), validated strictly, and `course_three_levels_kept`, set once the Course folders of the old three-level default that hold a Revision log have been marked (decision [0011](decisions/0011-course-folders-two-levels-in.md)).
-- `core/.../settings/ReceiverAddress.kt`: where instant Send posts to (`receiver_address`), such as `https://example.test`. Missing or empty means off, and an unusable value turns it off with a warning.
-  It must start with `https://` and have no user name, `?` or `#` part. It may have a port and a path; `/send` is added to it. The address is never logged.
+- `core/.../settings/ReceiverAddress.kt`: where instant Send posts to, and new questions and Replies are asked for (`receiver_address`), such as `https://example.test`. Missing or empty means off, and an unusable value turns it off with a warning.
+  It must start with `https://` and have no user name, `?` or `#` part. It may have a port and a path; `/send` or `/new` is added to it. The address is never logged.
 - `core/.../layout/LayoutLoader.kt`: open Panes, Tabs, Focused Pane and divider as JSON (`layout`); an unreadable value starts empty with a warning in the log.
 - `core/.../studyfolder/RecentDocuments.kt`: the last 8 Documents opened (`recent_documents`), read leniently.
 - `core/.../studyfolder/UnnamedNotebook.kt`: a new Notebook whose name dialog is still open (`unnamed_notebook`), so a rotation or restart can show it again.
@@ -17,6 +17,8 @@ Each Document's last page and zoom are kept separately in the private file `read
 
 How each Document's scratch panel was left (open or folded, its Question and that Question's scroll) is kept the same way for each Pane in the private file `scratch_views` (`adapters/settings/SharedPreferencesScratchViews.kt`).
 A renamed Document starts with the panel closed.
+
+What the receiver sent for a Document waits in the app's private `received` folder, with the cursor to ask on from, until the sync brings the same files (`core/.../scratch/ReceivedItems.kt`). It isn't in Android's backup.
 
 The Study folder is checked on every start: if it is missing, not a folder or unreadable, the app goes back to the folder picker and says which folder and why. Only folders on the tablet's own storage can be picked, not an SD card or USB drive. Send to Presets live in `_ricknotes/presets.json` in the Study folder (`core/.../presets/PresetsFile.kt`).
 
