@@ -104,7 +104,9 @@ Known limit: the gate reads the earliest check suite GitHub made for the head SH
 
 The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for the lead session to review, including PRs with 100 or more files (`gh` lists at most 100).
 
-One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, another project's, or a file it can't read waits for the lead session, and the log says why.
+One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, a deleted 0, another project's, or a file it can't read waits for the lead session, and the log says why.
+
+A limit no longer needed drops to 0 and keeps its line, so two PRs that lower different files' limits merge without a conflict; 0 means the normal limit applies.
 
 By default the allowed author is the account signed into `gh`. Set `ALLOWED_PR_AUTHORS` to a list of logins separated by spaces or commas to override it. With no allowed login, nothing merges and the log explains why.
 
@@ -144,7 +146,7 @@ Before pushing again, including a conflict fix, return to draft and remove the o
 | needs a step from you | Green, mergeable and labelled `needs-owner`, even in draft. It names the step and the reason. | You |
 | tested, lands without you | Ready, green and with a valid `app-tested` label. | The timer, or the lead session |
 | not tested yet | Ready and green, but without a valid `app-tested` label. | A session tests it |
-| stuck as a draft | A green draft, over two hours after its head commit. | The lead session |
+| stuck as a draft | A green draft, over two hours after its head commit, whose own session isn't working. | The lead session |
 | CI failed | `ci-gate` failed. | A session fixes it |
 | has a merge conflict | A conflict git finds too, or one it couldn't check. | A session merges `main` in |
 

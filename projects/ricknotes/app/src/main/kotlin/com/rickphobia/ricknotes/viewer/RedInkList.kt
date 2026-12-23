@@ -142,11 +142,10 @@ private fun redMarkPicture(
     redInk: RedInk,
 ): ImageBitmap? {
     val picture by produceState<ImageBitmap?>(null, mark, page) {
-        // Read here, on the main thread: the meshes are drawn again on the render thread.
-        val strokes = redInk.ink.on(mark.pageId).map { it.mesh }
+        val over = redInk.ink.overPage(mark.pageId)
         value =
             try {
-                renderRedMarkPicture(redInk.pages, page, mark.box, strokes).asImageBitmap()
+                renderRedMarkPicture(redInk.pages, page, mark.box, over).asImageBitmap()
             } catch (e: PageRenderException) {
                 AppLog.w("Red ink: the picture of a Red mark on page ${page.id.value} couldn't be drawn", e)
                 null

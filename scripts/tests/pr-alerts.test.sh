@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests scripts/pr-alerts.sh with gh replaced by a stub that prints a canned PR list and curl by
-# one that logs what it would send, so nothing reaches GitHub or ntfy.
+# Tests scripts/pr-alerts.sh with gh and claude replaced by stubs that print a canned PR list and
+# session list, and curl by one that logs what it would send, so nothing reaches GitHub or ntfy.
 # Run: scripts/tests/pr-alerts.test.sh
 set -euo pipefail
 
@@ -56,7 +56,12 @@ esac
 STUB
 # shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\nprintf "%%s " "$@" >>"$CURL_LOG"\necho >>"$CURL_LOG"\n' >"$work/bin/curl"
-chmod +x "$work/bin/gh" "$work/bin/curl"
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\n[[ $* == "agents --json" ]] && cat "$AGENTS"\n' >"$work/bin/claude"
+chmod +x "$work/bin/gh" "$work/bin/curl" "$work/bin/claude"
+export AGENTS="$work/agents.json"
+session() { printf '{"kind": "%s", "name": "%s", "state": "%s"}' "$1" "$2" "$3"; } # session <kind> <name> <state>
+echo "[$(session background alpha-10 working), $(session background alpha-11 blocked), $(session interactive alpha-03 working), {\"kind\": \"interactive\"}]" >"$AGENTS"
 export PATH="$work/bin:$PATH" GH_PRS="$work/prs.json" GH_LOG="$work/gh.log" CURL_LOG="$work/curl.log" \
   PR_ALERTS_STATE="$work/state" PR_ALERTS_NTFY_URL="https://ntfy.example/topic-abc" HOME="$work/home"
 
@@ -113,6 +118,8 @@ cat >"$GH_PRS" <<EOF
     jq '.labels += [range(99) | {name:"label-\(.)"}]'),
   $(pr 12 alpha/06-device pending MERGEABLE "$(gate COMPLETED SUCCESS)" |
     jq '.isDraft = true | .labels = [{name:"needs-owner"}] | .body += "Needs owner: Test the pen"'),
+  $(pr 18 alpha/10-busy busy MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
+  $(pr 19 alpha/11-asking asking MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
   $(pr 9 alpha/03-stale old MERGEABLE "$(gate COMPLETED SUCCESS)" | jq '.isDraft = true'),
   $(pr 8 alpha/02-device hhh MERGEABLE "$(gate COMPLETED SUCCESS)" |
     jq '.labels = [{name:"bug"}, {name:"needs-owner"}] | .body += "Needs owner: Pair the pen — requires Bluetooth hardware.\r\nOther text"')
@@ -124,6 +131,8 @@ sent="$(cat "$work/curl.log")"
 check "a green, mergeable ticket PR is sent as ready" "PR #1 tested, lands without you" "$out"
 refute "green drafts get no ready alert" "PR #7" "$out"
 check "a green draft older than two hours alerts" "PR #9 stuck as a draft" "$out"
+refute "a draft its own chat still works on is not stuck" "PR #18" "$out"
+check "a draft whose chat waits for an answer is stuck" "PR #19 stuck as a draft" "$out"
 check "the draft age uses its head commit" "commits/old" "$(cat "$GH_LOG")"
 check "the alert asks for the owner's check" "PR #8 needs a step from you" "$out"
 check "an owner step still flags missing app checks" "PR #8 not tested yet" "$out"
@@ -164,6 +173,15 @@ refute "a PR whose merge state is unknown yet is not sent" "PR #6" "$out"
 out="$("$script")"
 refute "nothing is sent twice for the same commit" "PR #" "$out"
 check "no second push either" "0" "$(grep -c . "$work/curl.log" || true)"
+
+echo '[]' >"$AGENTS"
+check "once its chat is gone, the same draft alerts" "PR #18 stuck as a draft" "$("$script")"
+rm "$AGENTS"
+sed -i 's/"headRefOid": "busy"/"headRefOid": "busy2"/' "$GH_PRS"
+out="$("$script" 2>&1)"
+check "without a session list the draft still alerts" "PR #18 stuck as a draft" "$out"
+check "and the log says why" "could not list sessions" "$out"
+echo '[]' >"$AGENTS"
 
 git remote set-url origin "$work/gone.git"
 out="$("$script" 2>&1)"
