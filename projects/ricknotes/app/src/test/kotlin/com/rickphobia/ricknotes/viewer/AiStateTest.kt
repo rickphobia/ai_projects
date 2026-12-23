@@ -191,6 +191,22 @@ internal class AiStateTest : AskedStateSetup() {
             assertEquals(WritingSide.SCRATCH_PAD, panel.side)
         }
 
+    @Test
+    fun `what comes while the list still has to scroll to something new doesn't lose that`() =
+        open {
+            teach(FIRST - 1)
+            panel.toggleAi()
+            val ai = ai()
+            look(ai)
+            assertEquals("it opens there", null, ai.bringing)
+            teach(FIRST)
+            look(ai)
+            assertEquals("$FIRST", ai.bringing)
+            teach(SECOND)
+            look(ai)
+            assertEquals("the older one first", "$FIRST", ai.bringing)
+        }
+
     private fun teachBoth() {
         teach(FIRST)
         teach(SECOND)

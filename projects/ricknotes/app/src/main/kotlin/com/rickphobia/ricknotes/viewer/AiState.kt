@@ -63,6 +63,10 @@ internal class AiState(
         private set
     val list = LazyListState()
 
+    // The first new item, until the list has it and is scrolled there.
+    internal var bringing: String? = null
+        private set
+
     // Read on the screen, but not yet noted on disk.
     private var read = emptySet<String>()
     private var known: Set<Long>? = null
@@ -134,15 +138,28 @@ internal class AiState(
     private fun show(now: AiItemsSeen) {
         val before = seen
         if (now == before) return
-        val atEnd = !list.canScrollForward
+        // One still to be scrolled to is the end the student was at.
+        val atEnd = bringing != null || !list.canScrollForward
         seen = now
         if (before == null) {
             list.requestScrollToItem(now.opensAt)
         } else if (atEnd) {
             val old = before.items.mapTo(mutableSetOf()) { it.key }
-            val end = now.items.takeLastWhile { it.key !in old }
-            if (end.isNotEmpty()) list.requestScrollToItem(now.items.size - end.size)
+            bringing = bringing ?: now.items
+                .takeLastWhile { it.key !in old }
+                .firstOrNull()
+                ?.key
         }
+    }
+
+    /**
+     * Scrolls to what is new. Only once the list shows [seen]: asked sooner, it looks for the item among
+     * the old ones if a frame comes in between, as while the pen writes, and stays where it is.
+     */
+    suspend fun bringNew() {
+        val index = seen?.items.orEmpty().indexOfFirst { it.key == bringing }
+        if (index >= 0) list.scrollToItem(index)
+        bringing = null
     }
 
     /** The ends of the items [keys] were on the screen. */

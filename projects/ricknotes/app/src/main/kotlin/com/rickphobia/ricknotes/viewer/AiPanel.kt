@@ -51,6 +51,8 @@ internal fun AiPanel(
         Text(stringResource(R.string.ai_empty), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
         return@Box
     }
+    // An effect runs once the list below has the items of this look.
+    LaunchedEffect(state, seen) { state.bringNew() }
     LaunchedEffect(state) { snapshotFlow { state.list.layoutInfo.ended() }.collect(state::passed) }
     LazyColumn(Modifier.fillMaxSize().mouseWheel(state.list), state.list) {
         items(seen.items, key = AiItem::key) { item ->
