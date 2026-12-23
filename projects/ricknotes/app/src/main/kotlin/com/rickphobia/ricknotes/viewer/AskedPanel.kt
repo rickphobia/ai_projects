@@ -105,6 +105,9 @@ internal class AskedPanel private constructor(
         return head
     }
 
+    /** Next went on from the page showing. */
+    suspend fun skip() = state.skip()
+
     /** The question [askedId] as it is on disk now, for the picture a Send takes along. Slow. */
     fun find(askedId: Long): Asked? = folder().look().firstOrNull { it.id == askedId }
 
@@ -122,7 +125,7 @@ internal class AskedPanel private constructor(
             val pdf = tab.pdf
             val path = File(pdf.path).toPath()
             val folder = {
-                AskedQuestions(path, received.asked) { file, e ->
+                AskedQuestions(path, received.asked, received.skipRecord) { file, e ->
                     AppLog.w("couldn't read asked question ${file.path.fileName}", e)
                 }
             }

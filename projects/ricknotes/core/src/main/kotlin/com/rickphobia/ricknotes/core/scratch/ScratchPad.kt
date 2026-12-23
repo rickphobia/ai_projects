@@ -58,20 +58,9 @@ class ScratchPad private constructor(
     /** The Questions whose numbers are taken for good. */
     val kept: Set<Int> get() = open.filterValues { it.kept }.keys
 
-    /**
-     * Whether Question [id] has ink its last Send didn't have. After a restart one changed since then
-     * counts whole, as only the time of its last Send is known.
-     */
-    fun hasUnsentWriting(id: Int): Boolean {
-        val had =
-            open
-                .getValue(id)
-                .sent
-                ?.strokes
-                .orEmpty()
-                .associateBy { it.id }
-        return question(id).strokes.any { had[it.id] != it }
-    }
+    /** Each Question as it was last sent. After a restart, only those still as they were then. */
+    val lastSent: Map<Int, Question>
+        get() = open.mapNotNull { (id, it) -> it.sent?.let { sent -> id to sent } }.toMap()
 
     fun question(id: Int): Question = open.getValue(id).question
 
@@ -179,6 +168,15 @@ class ScratchPad private constructor(
 
 /** Whether Question [id] is a page with nothing on it, not even an asked question. */
 fun ScratchPad.isBlank(id: Int): Boolean = question(id).run { strokes.isEmpty() && asked == null }
+
+/**
+ * Whether Question [id] has ink its last Send didn't have. After a restart one changed since then
+ * counts whole, as only the time of its last Send is known.
+ */
+fun ScratchPad.hasUnsentWriting(id: Int): Boolean {
+    val had = lastSent[id]?.strokes.orEmpty().associateBy { it.id }
+    return question(id).strokes.any { had[it.id] != it }
+}
 
 /** The empty Question to go on to from [id]: itself or the last one if either is empty, or a new one. */
 fun ScratchPad.emptyQuestion(id: Int): Int = listOf(id, ids.last()).firstOrNull(::isBlank) ?: ask(null)

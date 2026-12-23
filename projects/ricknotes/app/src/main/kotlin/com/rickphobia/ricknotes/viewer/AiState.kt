@@ -61,15 +61,18 @@ internal class AiState(
     private var known: Set<Long>? = null
     private var failed = false
 
-    /** Looks once, right after the asked questions, of which the one asked at [askedMs] just arrived. */
-    suspend fun look(askedMs: Long?) {
+    /**
+     * Looks once, right after the asked questions, of which the one asked at [askedMs] just arrived.
+     * Returns whether a Lesson arrived.
+     */
+    suspend fun look(askedMs: Long?): Boolean {
         if (!panel.aiOpen) {
             // What arrives while the panel is off is read there later, and turns nothing.
             known = null
-            return
+            return false
         }
         askedMs?.let { turns.arrived(WritingSide.SCRATCH_PAD, it) }
-        if (replies.look()) list()
+        val taught = replies.look() && list()
         when (turns.turn(panel.side, penIsBusy())) {
             WritingSide.PAGE -> {
                 panel.fold()
@@ -82,9 +85,10 @@ internal class AiState(
             null -> {}
         }
         dots = turns.dots
+        return taught
     }
 
-    private suspend fun list() {
+    private suspend fun list(): Boolean {
         val answers = replies.seen.replies
         val noted = read
         try {
@@ -94,24 +98,26 @@ internal class AiState(
                     lessons to source.order.list(lessons, answers, noted)
                 }
             read = read - noted
-            arrived(lessons)
+            val taught = arrived(lessons)
             show(now.copy(unread = now.unread - read))
             failed = false
+            return taught
         } catch (e: IOException) {
             // What was seen stays. Logged once, not at every look.
             if (!failed) log("couldn't list what the study chat wrote", e)
             failed = true
+            return false
         }
     }
 
-    private fun arrived(lessons: List<Lesson>) {
+    private fun arrived(lessons: List<Lesson>): Boolean {
         val ids = lessons.mapTo(mutableSetOf()) { it.id }
         val new = known?.let { ids - it }.orEmpty().filter { panel.clock.nowMs() - it < RECENT_MS }
         known = ids
-        new.maxOrNull()?.let {
-            log("a Lesson arrived", null)
-            turns.arrived(WritingSide.PAGE, it)
-        }
+        val newest = new.maxOrNull() ?: return false
+        log("a Lesson arrived", null)
+        turns.arrived(WritingSide.PAGE, newest)
+        return true
     }
 
     // A new item comes into view by itself only if the last one was read to its end.

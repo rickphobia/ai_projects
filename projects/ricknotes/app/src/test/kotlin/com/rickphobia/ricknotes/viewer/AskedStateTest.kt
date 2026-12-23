@@ -5,6 +5,7 @@ import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 internal class AskedStateTest : AskedStateSetup() {
     @Test
@@ -209,5 +210,82 @@ internal class AskedStateTest : AskedStateSetup() {
             pad.write(1)
             state.fits(FIRST, 400f)
             assertEquals(250f, panel.link?.headPt)
+        }
+
+    @Test
+    fun `an unanswered question passed with Next leaves its badge for good and gives way`() {
+        open {
+            arrive(FIRST)
+            state.look()
+            panel.pass()
+            state.skip()
+            state.fits(FIRST, 250f)
+            arrive(SECOND)
+            state.look()
+            assertEquals(SECOND, askedOn(1))
+            assertEquals(emptyList<Long>(), waiting())
+        }
+        open {
+            state.look()
+            assertEquals("also after a restart", SECOND, askedOn(1))
+            assertEquals(emptyList<Long>(), waiting())
+        }
+    }
+
+    @Test
+    fun `an answer passed with Skip it gives way, stays saved, and can be gone back to`() =
+        open {
+            arrive(FIRST)
+            state.look()
+            pad.write(1)
+            panel.pass()
+            state.skip()
+            arrive(SECOND)
+            state.look()
+            assertEquals(2 to SECOND, panel.selected to askedOn(2))
+            pad.saveNow()
+            panel.selected = 1
+            assertEquals(FIRST to 1, askedOn(1) to pad.question(1).strokes.size)
+        }
+
+    @Test
+    fun `any change after Skip it puts the next question behind the badge`() {
+        val changes =
+            listOf<ScratchPad.(Int) -> Unit>(
+                { write(it) },
+                { undo(it) },
+                { erase(it, setOf(question(it).strokes.first().id)) },
+                {
+                    undo(it)
+                    redo(it)
+                },
+            )
+        for (change in changes) {
+            open {
+                panel.startQuestion()
+                val id = panel.selected
+                pad.write(id)
+                panel.pass()
+                pad.change(id)
+                arrive(SECOND)
+                state.look()
+                assertEquals(id, panel.selected)
+                assertEquals(listOf(SECOND), waiting())
+            }
+        }
+    }
+
+    @Test
+    fun `a page whose Send failed doesn't give way`() =
+        open {
+            pad.write(1)
+            val sent = File(temp.root, "Week 1.pdf.scratch/sent")
+            sent.parentFile?.mkdirs()
+            sent.writeText("in the way")
+            pad.send(1, ScratchSend.SURE) {}
+            arrive(FIRST)
+            state.look()
+            assertEquals(1, panel.selected)
+            assertEquals(listOf(FIRST), waiting())
         }
 }

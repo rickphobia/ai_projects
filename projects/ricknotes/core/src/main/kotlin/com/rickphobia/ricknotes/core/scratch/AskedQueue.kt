@@ -23,7 +23,8 @@ class AskedQueue(
         waiting: List<Long>,
         current: Long?,
     ): Long? {
-        val inTurn = (waiting + listOfNotNull(current)).distinct().sorted().partition(::isRecent).let { it.first + it.second }
+        val all = (waiting + listOfNotNull(current)).distinct().sorted()
+        val inTurn = all.filter(::isRecent) + all.filterNot(::isRecent)
         val place = inTurn.indexOf(current) + 1
         return (inTurn.drop(place) + inTurn.take(place)).firstOrNull { it in waiting }
     }
