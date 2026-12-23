@@ -38,7 +38,7 @@ class CopyPasteTest : AndroidTestCase() {
         var copied: ByteArray? = null
         override val holdsPicture get() = uri != null
 
-        override fun read() = uri
+        override fun read() = uri?.let { PictureToPaste(it) }
 
         override suspend fun put(png: ByteArray) {
             if (broken) throw IOException("no room")

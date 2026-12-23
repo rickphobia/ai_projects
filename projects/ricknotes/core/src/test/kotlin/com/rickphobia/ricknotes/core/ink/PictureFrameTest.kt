@@ -63,6 +63,16 @@ class PictureFrameTest {
     }
 
     @Test
+    fun `a copied area is pasted at the size it was, or half the page if it was bigger`() {
+        val page = PagePoint(300f, 400f)
+        val small = fitPicture(PictureSize(100f, 50f), page, pageWidthPt = 600f, pageHeightPt = 800f)
+        val big = fitPicture(PictureSize(500f, 250f), page, pageWidthPt = 600f, pageHeightPt = 800f)
+
+        assertEquals(PictureFrame(250f, 375f, 100f, 50f), small)
+        assertEquals(PictureFrame(150f, 325f, 300f, 150f), big)
+    }
+
+    @Test
     fun `a copied area goes at the top of a new page at its own size, in the middle`() {
         val frame = topOfPage(200f, 100f, pageWidthPt = 600f, pageHeightPt = 800f)
 

@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.snip.SNIP_PIXELS_PER_PT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -16,13 +17,19 @@ import java.util.UUID
 // Must match res/xml/shared_files.xml.
 private const val COPIED_FOLDER = "copied"
 
+/** A picture to paste: where it is, and how big its pixels may be on a page. */
+internal class PictureToPaste(
+    val uri: Uri,
+    val pointsPerPixel: Float = 1f,
+)
+
 /** The picture on Android's clipboard, if there is one. */
 internal interface PictureClip {
     /** Whether there is one to paste, from the clip's description: asking shows no Android notice. */
     val holdsPicture: Boolean
 
-    /** Where the picture is, or null if there is none. Android tells the student the app read the clipboard. */
-    fun read(): Uri?
+    /** The picture, or null if there is none. Android tells the student the app read the clipboard. */
+    fun read(): PictureToPaste?
 
     /**
      * Puts [png] on the clipboard, for this app and others to paste.
@@ -39,9 +46,12 @@ internal class AndroidPictureClip(
 
     override val holdsPicture: Boolean get() = clipboard.primaryClipDescription?.hasMimeType("image/*") == true
 
-    override fun read(): Uri? {
+    override fun read(): PictureToPaste? {
         val clip = clipboard.primaryClip ?: return null
-        return (0 until clip.itemCount).firstNotNullOfOrNull { clip.getItemAt(it).uri }
+        val uri = (0 until clip.itemCount).firstNotNullOfOrNull { clip.getItemAt(it).uri }
+        // Only a copied area is ever put on the clipboard under this app's own links.
+        val ours = uri?.authority == "${context.packageName}.files"
+        return uri?.let { if (ours) PictureToPaste(it, 1 / SNIP_PIXELS_PER_PT) else PictureToPaste(it) }
     }
 
     // The clipboard holds only a link, so the file stays until the next copy takes its place.

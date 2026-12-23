@@ -141,7 +141,7 @@ The Ink file (format version 2) lists each Picture's page, image name, position 
 Copy as picture writes it to the app's cache as `copied/<uuid>.png`, and `viewer/PictureClip` puts a link to it on the clipboard. Only the newest copy is kept.
 
 `viewer/PicturePaste` reads the clipboard only when Paste is tapped, since Android tells the student each time. It offers Paste from the clip's description, which shows no notice.
-A paste goes the way of a drop (`viewer/PicturePlacer`: the same checks, size and messages), then is selected with the Lasso. Every placed Picture is saved at once, not after the save delay.
+A paste goes the way of a drop (`viewer/PicturePlacer`: the same checks, size and messages, but a copied area is never bigger than it was on its page), then is selected with the Lasso. Every placed Picture is saved at once, not after the save delay.
 
 Copy to new page places the area at the size it was, or smaller to fit (`core`'s `topOfPage`). The page and its Picture are one `PageInserted` step, so one Undo takes both.
 

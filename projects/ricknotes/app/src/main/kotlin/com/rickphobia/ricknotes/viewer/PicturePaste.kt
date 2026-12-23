@@ -66,15 +66,15 @@ internal class PicturePaste(
         page: PagePlacement,
         point: ScreenPoint,
     ) {
-        val uri = clip.read()
-        if (uri == null) {
+        val picture = clip.read()
+        if (picture == null) {
             AppLog.w("nothing pasted: the clipboard holds no picture")
             placer.tell(R.string.paste_no_picture)
             return
         }
-        placer.place(uri, page, point) { picture ->
+        placer.place(picture, page, point) { placed ->
             pickLasso()
-            ink.lasso.clear(selecting = picture)
+            ink.lasso.clear(selecting = placed)
         }
     }
 

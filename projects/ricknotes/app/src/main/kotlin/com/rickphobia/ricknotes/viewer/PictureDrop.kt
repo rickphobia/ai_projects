@@ -145,7 +145,7 @@ internal class PictureDrop(
         val permissions = activity.requestDragAndDropPermissions(drag)
         scope.launch {
             try {
-                placer.place(uri, page, point)
+                placer.place(PictureToPaste(uri), page, point)
             } finally {
                 permissions?.release()
             }
@@ -167,7 +167,7 @@ internal class PictureDrop(
             return
         }
         val placed =
-            placer.place(shared.uri, page, point, shared.placing) { picture ->
+            placer.place(PictureToPaste(shared.uri), page, point, shared.placing) { picture ->
                 ink.lasso.clear(selecting = picture)
                 shared.placed(picture)
             }

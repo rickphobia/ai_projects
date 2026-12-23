@@ -1,7 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
 import android.content.Context
-import android.net.Uri
 import android.widget.Toast
 import androidx.annotation.StringRes
 import com.rickphobia.ricknotes.R
@@ -10,6 +9,7 @@ import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.ink.Picture
+import com.rickphobia.ricknotes.core.ink.PictureSize
 import com.rickphobia.ricknotes.core.ink.PictureSpot
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.fitPicture
@@ -41,19 +41,20 @@ internal class PicturePlacer(
     private val ink: DocumentInk,
 ) {
     /**
-     * Places the image at [uri] round [point] on [page]. False after telling the student why it wasn't
+     * Places [picture] round [point] on [page]. False after telling the student why it wasn't
      * placed. [placing] runs once the image is read.
      */
     suspend fun place(
-        uri: Uri,
+        picture: PictureToPaste,
         page: PagePlacement,
         point: ScreenPoint,
         placing: () -> Unit = {},
         placed: (Picture) -> Unit = {},
     ): Boolean =
         withTempFile { target ->
-            val image = withContext(Dispatchers.IO) { receiveImage(context.contentResolver, uri, target) }
-            val frame = fitPicture(image.widthPx, image.heightPx, page.toPage(point), page.widthPt, page.heightPt)
+            val image = withContext(Dispatchers.IO) { receiveImage(context.contentResolver, picture.uri, target) }
+            val size = PictureSize(image.widthPx * picture.pointsPerPixel, image.heightPx * picture.pointsPerPixel)
+            val frame = fitPicture(size, page.toPage(point), page.widthPt, page.heightPt)
             placing()
             finish(image, PictureSpot(page.pageId, frame), placed)
         }
