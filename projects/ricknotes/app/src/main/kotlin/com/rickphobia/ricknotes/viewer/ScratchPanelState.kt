@@ -13,6 +13,8 @@ import com.rickphobia.ricknotes.core.scratch.isBlank
 import com.rickphobia.ricknotes.core.scratch.reopen
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.ink.PagePlace
+import com.rickphobia.ricknotes.ink.PenHold
 import com.rickphobia.ricknotes.ink.SaveStatusState
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CancellationException
@@ -34,6 +36,9 @@ internal class OpenPad(
 internal class QuestionScrolls {
     private val offsets = mutableMapOf<Int, Float>()
     private var changes by mutableIntStateOf(0)
+
+    /** Where these Questions show, one at a time. */
+    val place = PagePlace()
 
     operator fun get(question: Int): Float = offsets[question] ?: 0f
 
@@ -83,8 +88,16 @@ internal class ScratchPanelState(
         private set
     var failed by mutableStateOf(false)
         private set
-    var selected by mutableIntStateOf(left?.question ?: 0)
+    private var question by mutableIntStateOf(left?.question ?: 0)
     val scrolls = QuestionScrolls()
+
+    /** The Question showing. Every switch to another comes through here. */
+    var selected: Int
+        get() = question
+        set(number) {
+            question = number
+            PenHold.switched(scrolls.place, number)
+        }
 
     init {
         left?.let { scrolls[it.question] = it.scrollPt }

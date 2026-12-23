@@ -38,6 +38,13 @@ Pane; `ink/PenLandings` tells the page to ignore a pen that came down elsewhere.
 first on something else (the other Pane, the toolbar, the tree) makes Compose send the page nothing, so `PenLandings`
 hands it the events of a pen that lands on it.
 
+A Question tapped, swiped to or started takes a few hundred ms to be laid out, and until then the pen would write on the
+page being left, or on nothing. So `MainActivity` passes every touch through `ink/PenHold` first, and `ink/HeldTouches`
+keeps the pen's strokes for the new page. It holds from the first pen that comes down where that page will be, and every
+touch after it too, so an Undo or a Next tapped then finds the stroke written. Once the page is laid out they are played in
+order, one gesture a frame, with the times they were made at. If no page comes, because the panel or its Tab closed or the
+app was left, they are dropped and the log says so. Switching Tabs or sides and turning the tablet aren't covered.
+
 The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a tap at most 300 ms with no finger moving over 3 mm, and two fingers zoom only once their distance apart has changed by 8 mm since they landed, so a two-finger swipe only scrolls); millimetres are turned into pixels with the screen's real density.
 
 `ink/DocumentTouch` carries that out: fingers move the list through `viewer/PageNavigation` (`ink/FingerTouch`), both the pen eraser and Finger erase go through `ink/StrokeEraser`, and a pen stroke goes to Jetpack Ink's `InProgressStrokesView`, which draws it straight to the screen's front buffer for the lowest lag. The stroke belongs to the page the pen went down on (`core`'s `pageAt`; none in the gap between pages), and its points are converted to that page's PDF points as it is drawn.

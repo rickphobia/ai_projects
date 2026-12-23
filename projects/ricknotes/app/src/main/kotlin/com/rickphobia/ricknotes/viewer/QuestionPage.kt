@@ -31,8 +31,10 @@ import com.rickphobia.ricknotes.core.touch.TouchThresholds
 import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
+import com.rickphobia.ricknotes.ink.follow
 import com.rickphobia.ricknotes.ink.initSafely
 import com.rickphobia.ricknotes.ink.inkBrush
+import com.rickphobia.ricknotes.ink.timeOf
 import com.rickphobia.ricknotes.ink.toMesh
 import kotlin.math.abs
 import androidx.ink.strokes.Stroke as InkStroke
@@ -55,7 +57,7 @@ internal fun QuestionPage(
     Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(scroll::by)) {
         AndroidView(
             modifier = Modifier.fillMaxSize().then(landings.modifier),
-            factory = { QuestionView(it, current, number, scroll, lasso, landings) },
+            factory = { scrolls.place.follow(QuestionView(it, current, number, scroll, lasso, landings), number) },
             update = { view ->
                 view.mode = penMode
                 view.switch = switch
@@ -277,7 +279,7 @@ private class QuestionView(
         val tool = (active as? PenMode.Draw)?.tool
         if (tool != null) {
             wet.finishStroke(event, pointer)
-            stroke.keep(tool, current.clock.nowMs())
+            stroke.keep(tool, current.clock.timeOf(event))
         } else if (active == PenMode.Lasso) {
             lasso.finish()
         } else if (erased.isNotEmpty()) {
