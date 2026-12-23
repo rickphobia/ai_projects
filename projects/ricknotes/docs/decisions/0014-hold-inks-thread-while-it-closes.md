@@ -37,8 +37,9 @@ threads fall in steps, not at each switch.
 **Trade-offs:** the UI thread waits for the draw being made: 6 ms on average and 328 ms at most in 669 closes on an
 emulator without a graphics chip. After 1 s it stops waiting and logs "closed an Ink page in the middle of a draw", and the
 crash is possible again. `ink/InkInternals` reads private fields of Ink: its listener, its thread and whether its buffers
-are open. If one isn't there, the log says "Jetpack Ink isn't built as expected" and Ink closes pages its own way, with all
-three faults.
+are open. If one isn't there, the log says "Jetpack Ink isn't built as expected" and Ink closes pages its own way: the
+protection from ticket 83's crash is gone too, not only the memory fix. The Ink version is pinned, and `InkVersionTest`
+fails in CI before such an Ink can ship.
 
 **When Jetpack Ink changes** (`InkVersionTest` fails), first run `PenInputsTest` on the emulator: `ink/PenInputs` reads the
 pen as Ink 1.0.0 does. Then:
