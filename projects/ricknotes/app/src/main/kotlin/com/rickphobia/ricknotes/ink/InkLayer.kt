@@ -59,7 +59,6 @@ internal fun InkLayer(
                         clockMs = System::currentTimeMillis,
                         penMode = { mode.value() },
                     )
-                layer.inProgress.addFinishedStrokesListener(touch)
                 layer.onTouch = { view, event ->
                     for (pointer in landings.touchesIn(event)) {
                         val action = interpreter.handle(pointer)

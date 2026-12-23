@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -21,34 +22,22 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.withMatrix
-import androidx.ink.authoring.InProgressStrokeId
-import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.strokes.StrokeInput
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.ink.PenColour
-import com.rickphobia.ricknotes.core.ink.Stroke
-import com.rickphobia.ricknotes.core.ink.StrokeId
-import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.revisionlog.Redo
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchPhase
-import com.rickphobia.ricknotes.logging.AppLog
-import java.util.UUID
-import androidx.ink.strokes.Stroke as InkStroke
 
 // A Redo is written in black pen: it is an attempt at the question, not notes on a page.
 private val REDO_PEN = InkTool.Pen(PenColour.BLACK)
 
-// How long a finished stroke may wait in the wet layer for the pad to draw it.
-private const val HANDOFF_TIMEOUT_MS = 250L
-
 /**
  * A blank white area where the pen writes a Redo, with the same low-latency Jetpack Ink renderer as
  * a Document. Only the pen writes; fingers and palms do nothing. Strokes are in points of
- * 1 dp from the area's top-left corner and are added to [strokes] as each is finished.
+ * 1 dp from the area's top-left corner and are added to [strokes] the moment the pen lifts.
  */
 @Composable
 internal fun RedoPad(
@@ -57,13 +46,15 @@ internal fun RedoPad(
 ) {
     val renderer = remember { CanvasStrokeRenderer.create() }
     val landings = remember { PenLandings() }
+    // Review shows the next card in the same pad, and the view, made once, must then write on that card.
+    val current = rememberUpdatedState(strokes)
     Box(modifier = modifier.clipToBounds().background(Color.White)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawStrokes(strokes, renderer, Matrix().apply { setScale(density, density) })
         }
         AndroidView(
             modifier = Modifier.fillMaxSize().then(landings.modifier),
-            factory = { context -> RedoPadView(context, landings) { strokes.add(it) } },
+            factory = { context -> RedoPadView(context, landings, ShownStrokes { current.value }) },
         )
     }
 }
@@ -100,7 +91,7 @@ internal fun DrawScope.drawStrokes(
 ) {
     drawIntoCanvas { canvas ->
         val native = canvas.nativeCanvas
-        strokes.forEach {
+        strokes.filterNot { it.isWet }.forEach {
             // The renderer uses the transform to pick its detail but leaves applying it to us.
             native.withMatrix(pointsToBox) { renderer.draw(native, it.mesh, pointsToBox) }
             it.drawn()
@@ -113,11 +104,10 @@ internal fun DrawScope.drawStrokes(
 private class RedoPadView(
     context: Context,
     private val landings: PenLandings,
-    private val onFinished: (DrawnStroke) -> Unit,
-) : FrameLayout(context),
-    InProgressStrokesFinishedListener {
+    strokes: StrokeList,
+) : FrameLayout(context) {
     private val inProgress = InProgressStrokesView(context)
-    private val handoff = WetInkHandoff<InProgressStrokeId>(inProgress::removeFinishedStrokes)
+    private val penStrokes = PenStrokes(inProgress, strokes, System::currentTimeMillis)
     private val pixelsToPoints =
         Matrix().apply {
             setScale(
@@ -125,15 +115,13 @@ private class RedoPadView(
                 1 / resources.displayMetrics.density,
             )
         }
-    private val drawing = mutableMapOf<InProgressStrokeId, Long>()
 
-    // The pen's pointer and the stroke it is drawing, while it is down.
-    private var pen: Pair<Int, InProgressStrokeId>? = null
+    // The pen's pointer, while it is down.
+    private var pen: Int? = null
 
     init {
         addView(inProgress, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         inProgress.initSafely()
-        inProgress.addFinishedStrokesListener(this)
         landings.onPen = ::onTouchEvent
     }
 
@@ -151,11 +139,9 @@ private class RedoPadView(
         event: MotionEvent,
         touch: TouchEvent,
     ) {
-        val (id, stroke) =
+        val id =
             pen ?: run {
-                if (touch.kind == PointerKind.PEN && touch.phase == TouchPhase.DOWN) {
-                    pen = touch.pointerId to start(event, touch.pointerId)
-                }
+                if (touch.kind == PointerKind.PEN && touch.phase == TouchPhase.DOWN) start(event, touch.pointerId)
                 return
             }
         when {
@@ -166,11 +152,11 @@ private class RedoPadView(
             touch.pointerId != id -> {}
 
             touch.phase == TouchPhase.MOVE -> {
-                inProgress.addToStroke(event, id, stroke)
+                penStrokes.extend(event, id)
             }
 
             touch.phase == TouchPhase.UP -> {
-                inProgress.finishStroke(event, id, stroke)
+                penStrokes.finish(event, id)
                 pen = null
             }
 
@@ -181,55 +167,27 @@ private class RedoPadView(
     }
 
     private fun cancel(event: MotionEvent) {
-        val (_, stroke) = pen ?: return
-        drawing.remove(stroke)
-        inProgress.cancelStroke(stroke, event)
+        pen?.let { penStrokes.cancel(event, it) }
         pen = null
     }
 
     private fun start(
         event: MotionEvent,
         pointerId: Int,
-    ): InProgressStrokeId {
+    ) {
         // Without this Android batches pen samples once per frame, which the pen tip shows as lag.
         requestUnbufferedDispatch(event)
-        val brush = inkBrush(REDO_PEN.tool, REDO_PEN.colourArgb, REDO_PEN.widthPt)
-        val id = inProgress.startStroke(event, pointerId, brush, pixelsToPoints)
-        drawing[id] = System.currentTimeMillis()
-        return id
-    }
-
-    override fun onStrokesFinished(strokes: Map<InProgressStrokeId, InkStroke>) {
-        for ((id, mesh) in strokes) {
-            val drawnAtMs = drawing.remove(id)
-            if (drawnAtMs == null || mesh.inputs.isEmpty()) {
-                AppLog.w("dropped a Redo stroke with no points")
-                inProgress.removeFinishedStrokes(setOf(id))
-                continue
-            }
-            // Posted, so it runs after the pad's draw and the wet copy is gone from the next frame.
-            onFinished(DrawnStroke(mesh.toRedoStroke(drawnAtMs), mesh) { inProgress.post { handoff.drawnByPage(id) } })
-            handoff.handedOff(id)
-            inProgress.postDelayed({ handoff.timedOut(id) }, HANDOFF_TIMEOUT_MS)
-        }
+        penStrokes.start(event, pointerId, Redo.PAGE, REDO_PEN, pixelsToPoints)
+        pen = pointerId
     }
 }
 
-private fun InkStroke.toRedoStroke(drawnAtMs: Long): Stroke {
-    val input = StrokeInput()
-    val points =
-        List(inputs.size) { index ->
-            inputs.populate(index, input)
-            val pressure = if (input.hasPressure) input.pressure.coerceIn(0f, 1f) else 1f
-            StrokePoint(input.x, input.y, pressure, input.elapsedTimeMillis)
-        }
-    return Stroke(
-        id = StrokeId(UUID.randomUUID().toString()),
-        pageId = Redo.PAGE,
-        tool = REDO_PEN.tool,
-        colourArgb = REDO_PEN.colourArgb,
-        widthPt = REDO_PEN.widthPt,
-        drawnAtMs = drawnAtMs,
-        points = points,
-    )
+private class ShownStrokes(
+    private val current: () -> SnapshotStateList<DrawnStroke>,
+) : StrokeList {
+    override fun add(stroke: DrawnStroke) {
+        current().add(stroke)
+    }
+
+    override fun dry(stroke: DrawnStroke): Boolean = current().replaceWet(stroke)
 }

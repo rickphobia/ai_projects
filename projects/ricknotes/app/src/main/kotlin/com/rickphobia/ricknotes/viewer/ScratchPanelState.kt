@@ -148,6 +148,21 @@ internal class ScratchPanelState(
         current.revision++
     }
 
+    /** The undo history of the Question showing, or null while none is. */
+    fun history(): UndoHistory? {
+        val current = held?.takeIf { expanded } ?: return null
+        val id = selected
+        // Read so the buttons follow every change to the pad.
+        val state = current.revision.let { current.pad.historyState(id) }
+        return UndoHistory(state.canUndo, state.canRedo, {
+            current.pad.undo(id)
+            current.revision++
+        }, {
+            current.pad.redo(id)
+            current.revision++
+        })
+    }
+
     fun view() = ScratchView(expanded, selected, scrolls.watch(selected))
 
     fun keepView() = views.save(path, pane, view())

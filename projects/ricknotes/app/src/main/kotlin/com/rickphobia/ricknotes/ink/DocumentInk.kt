@@ -27,15 +27,14 @@ import java.io.File
  * session, which saves them to the Ink file beside [pdf] and keeps their undo history. [saveStatus]
  * follows the session, so the screen can show "Not saved".
  *
- * It is the screen's one way to change a Document's ink, so its operations stay together even past
- * detekt's function count.
+ * It is the screen's one way to change a Document's ink, so its operations stay together past detekt's function count.
  */
 @Suppress("TooManyFunctions")
 internal class DocumentInk private constructor(
     private val pdf: File,
     private val held: HeldSession,
     loaded: List<DrawnStroke>,
-) {
+) : StrokeList {
     private val session = held.session
     private val strokes = mutableStateListOf<DrawnStroke>().apply { addAll(loaded) }
     private val pictures = mutableStateListOf<Picture>().apply { addAll(session.pictures) }
@@ -79,11 +78,13 @@ internal class DocumentInk private constructor(
     /** The Document's pages, strokes and Pictures as saved in the session now, for an Export. */
     fun snapshot(): DocumentSnapshot = session.snapshot()
 
-    fun add(stroke: DrawnStroke) {
+    override fun add(stroke: DrawnStroke) {
         session.addStroke(stroke.stroke)
         strokes.add(stroke)
         changed()
     }
+
+    override fun dry(stroke: DrawnStroke): Boolean = strokes.replaceWet(stroke)
 
     /**
      * Hides these red strokes as not a mistake, for good; not an undo step. Every Tab of the

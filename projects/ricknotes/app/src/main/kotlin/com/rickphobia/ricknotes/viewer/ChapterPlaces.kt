@@ -58,10 +58,12 @@ internal class ChapterPosition(
         val old = screen
         screen = new
         if (old == null || old == new) return
+        val oldPageWidth = pageWidth(old)
+        view.value = view.value.afterResize(old.width.toFloat(), new.width.toFloat())
         val current = currentPage(pages, old.height)
         val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == current } ?: return
         wentTo = pages.getOrNull(current)?.id
-        list.requestScrollToItem(current, offsetAfterResize(-item.offset, pageWidth(old), pageWidth(new)))
+        list.requestScrollToItem(current, offsetAfterResize(-item.offset, oldPageWidth, pageWidth(new)))
     }
 
     /** The student moved the pages: the current page is whichever fills the screen again. */

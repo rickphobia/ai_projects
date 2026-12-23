@@ -42,7 +42,15 @@ The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a 
 
 `ink/DocumentTouch` carries that out: fingers move the list through `viewer/PageNavigation` (`ink/FingerTouch`), both the pen eraser and Finger erase go through `ink/StrokeEraser`, and a pen stroke goes to Jetpack Ink's `InProgressStrokesView`, which draws it straight to the screen's front buffer for the lowest lag. The stroke belongs to the page the pen went down on (`core`'s `pageAt`; none in the gap between pages), and its points are converted to that page's PDF points as it is drawn.
 
-Once finished, Ink hands it back; it becomes a `core` Stroke kept in `ink/DocumentInk`, and each page draws its own strokes scaled to its width (`PageInk`), so they stay put while scrolling and zooming. The wet copy stays in Ink's layer until the page has drawn the stroke once (`ink/WetInkHandoff`, at most 250 ms): removing it at handover, as Ink suggests, left a frame with the stroke nowhere, which flickered on pen up.
+The moment the pen lifts, the stroke is a `core` Stroke in `ink/DocumentInk` (`ink/PenStrokes`), so it is saved even
+if its page goes away at once. Ink hands its own copy back only some frames later, and never to a page that has gone,
+so the points come from the pen's events, read exactly as Ink reads them (`ink/PenInputs`; the device test
+`PenInputsTest` compares the two). The Redo pad works the same way.
+
+Until Ink hands the stroke back, only Ink's wet layer draws it: drawn twice, the see-through highlighter would show
+darker. Then each page draws its own strokes scaled to its width (`PageInk`), so they stay put while scrolling and
+zooming. The wet copy stays until the page has drawn the stroke once (`ink/WetInkHandoff`, at most 250 ms): removing
+it at handover, as Ink suggests, left a frame with the stroke nowhere, which flickered on pen up.
 
 A page that goes away (another Question, Tab or app) closes Ink's buffers. Jetpack Ink 1.0.0 does that while it may still be
 drawing, which crashed the app, so `ink/SafeInkClose` holds Ink's thread until they are closed (decision

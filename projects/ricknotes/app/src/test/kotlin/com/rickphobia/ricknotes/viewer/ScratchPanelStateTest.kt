@@ -132,6 +132,29 @@ class ScratchPanelStateTest {
     }
 
     @Test
+    fun `undo and redo go to the Question showing, while one is`() {
+        val panel = panel()
+        assertNull(panel.history())
+        panel.open()
+        whileHeld(panel) {
+            val pad = checkNotNull(panel.held).pad
+            pad.write(1, 10f)
+            panel.startQuestion()
+            assertFalse(checkNotNull(panel.history()).canUndo)
+            pad.write(2, 10f)
+            checkNotNull(panel.history()).undo()
+            assertEquals(listOf(1, 0), listOf(1, 2).map { pad.question(it).strokes.size })
+            checkNotNull(panel.history()).run { if (canRedo) redo() }
+            assertEquals(listOf(1, 1), listOf(1, 2).map { pad.question(it).strokes.size })
+            panel.selected = 1
+            checkNotNull(panel.history()).undo()
+            assertEquals(listOf(0, 1), listOf(1, 2).map { pad.question(it).strokes.size })
+            panel.fold()
+            assertNull(panel.history())
+        }
+    }
+
+    @Test
     fun `the panel comes back as it was left`() {
         val first = panel()
         first.open()

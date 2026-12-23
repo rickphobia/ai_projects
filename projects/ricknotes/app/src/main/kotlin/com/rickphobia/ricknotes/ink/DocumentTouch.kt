@@ -4,27 +4,15 @@ import android.graphics.Matrix
 import android.graphics.Path
 import android.view.MotionEvent
 import android.view.View
-import androidx.ink.authoring.InProgressStrokeId
-import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
-import androidx.ink.strokes.StrokeInput
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
-import com.rickphobia.ricknotes.core.ink.Stroke
-import com.rickphobia.ricknotes.core.ink.StrokeId
-import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.pageAt
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.logging.AppLog
-import java.util.UUID
-import androidx.ink.strokes.Stroke as InkStroke
-
-// How long a finished stroke may stay in the wet layer waiting for its page to draw it. Long enough
-// for a slow frame, short enough that a stroke whose page scrolled away doesn't linger on screen.
-private const val HANDOFF_TIMEOUT_MS = 250L
 
 /** What the touch layer asks of the page list when fingers move it. */
 internal interface TouchNavigation {
@@ -44,8 +32,8 @@ internal interface TouchNavigation {
 /**
  * Carries out what `core`'s touch interpreter makes of each touch on an open Document. The pen's
  * strokes, with whichever [penMode] is picked when each starts, are drawn by Jetpack Ink's
- * low-latency [InProgressStrokesView] in page coordinates, and handed to [ink] once finished, which
- * draws them with their page from then on and saves them. In [PenMode.Erase] the pen instead erases
+ * low-latency [InProgressStrokesView] in page coordinates, and are in [ink], which saves them, the
+ * moment the pen lifts ([PenStrokes]). In [PenMode.Erase] the pen instead erases
  * every stroke it touches on the page it went down on, as one undo step per gesture (a finger does the
  * same with Finger erase on), and in [PenMode.Lasso] it works [DocumentInk.lasso]. Neither pen nor
  * finger does anything on a read-only Document.
@@ -55,24 +43,15 @@ internal class DocumentTouch(
     private val ink: DocumentInk,
     private val placements: () -> List<PagePlacement>,
     private val navigation: TouchNavigation,
-    private val clockMs: () -> Long,
+    clockMs: () -> Long,
     private val penMode: () -> PenMode,
-) : InProgressStrokesFinishedListener {
-    // Strokes the pen is drawing, by pointer, and what each will need once Ink hands it back.
-    private val drawing = mutableMapOf<Int, InProgressStrokeId>()
-    private val started = mutableMapOf<InProgressStrokeId, StartedStroke>()
-    private val handoff = WetInkHandoff<InProgressStrokeId>(inProgress::removeFinishedStrokes)
+) {
+    private val strokes = PenStrokes(inProgress, ink, clockMs)
     private val eraser = StrokeEraser(ink, placements)
     private val fingers = FingerTouch(ink, placements, navigation, eraser)
 
     // The page each Lasso gesture went down on, by pointer: a loop or drag stays on that page.
     private val lassos = mutableMapOf<Int, PageId>()
-
-    private data class StartedStroke(
-        val pageId: PageId,
-        val tool: InkTool,
-        val drawnAtMs: Long,
-    )
 
     /** Does what [action] says; [event] is the Android event it came from. */
     fun carryOut(
@@ -138,17 +117,14 @@ internal class DocumentTouch(
         // A finished stroke is cut off at its page's edge, so the wet one is too: no tail that
         // vanishes on pen up.
         inProgress.maskPath = outside(page, view.width.toFloat(), view.height.toFloat())
-        val brush = inkBrush(tool.tool, tool.colourArgb, tool.widthPt)
-        val id = inProgress.startStroke(event, pointerId, brush, page.screenToPage())
-        drawing[pointerId] = id
-        started[id] = StartedStroke(page.pageId, tool, clockMs())
+        strokes.start(event, pointerId, page.pageId, tool, page.screenToPage())
     }
 
     private fun extend(
         event: MotionEvent,
         action: TouchAction.ExtendStroke,
     ) {
-        drawing[action.pointerId]?.let { inProgress.addToStroke(event, action.pointerId, it) }
+        strokes.extend(event, action.pointerId)
         lassos[action.pointerId]?.let { pageId ->
             placements().firstOrNull { it.pageId == pageId }?.let { page ->
                 ink.lasso.moveTo(page, page.toPage(ScreenPoint(action.x, action.y)))
@@ -161,7 +137,7 @@ internal class DocumentTouch(
         event: MotionEvent,
         pointerId: Int,
     ) {
-        drawing.remove(pointerId)?.let { inProgress.finishStroke(event, pointerId, it) }
+        strokes.finish(event, pointerId)
         eraser.end(pointerId)
         if (lassos.remove(pointerId) != null) ink.lasso.up()
     }
@@ -172,52 +148,7 @@ internal class DocumentTouch(
     ) {
         eraser.cancel(pointerId)
         if (lassos.remove(pointerId) != null) ink.lasso.cancel()
-        val id = drawing.remove(pointerId) ?: return
-        started.remove(id)
-        inProgress.cancelStroke(id, event)
-    }
-
-    override fun onStrokesFinished(strokes: Map<InProgressStrokeId, InkStroke>) {
-        for ((id, mesh) in strokes) {
-            val start = started.remove(id)
-            if (start != null && !mesh.inputs.isEmpty()) {
-                handOver(id, mesh, start)
-            } else {
-                start?.let { AppLog.w("dropped a stroke with no points on page ${it.pageId.value}") }
-                inProgress.removeFinishedStrokes(setOf(id))
-            }
-        }
-    }
-
-    /** Gives a finished stroke to its page, and takes it out of the wet layer once the page has drawn it. */
-    private fun handOver(
-        id: InProgressStrokeId,
-        mesh: InkStroke,
-        start: StartedStroke,
-    ) {
-        // Posted, so it runs after the page's draw and the wet copy is gone from the next frame.
-        ink.add(DrawnStroke(mesh.toStroke(start), mesh) { inProgress.post { handoff.drawnByPage(id) } })
-        handoff.handedOff(id)
-        inProgress.postDelayed({ handoff.timedOut(id) }, HANDOFF_TIMEOUT_MS)
-    }
-
-    private fun InkStroke.toStroke(start: StartedStroke): Stroke {
-        val input = StrokeInput()
-        val points =
-            List(inputs.size) { index ->
-                inputs.populate(index, input)
-                val pressure = if (input.hasPressure) input.pressure.coerceIn(0f, 1f) else 1f
-                StrokePoint(input.x, input.y, pressure, input.elapsedTimeMillis)
-            }
-        return Stroke(
-            id = StrokeId(UUID.randomUUID().toString()),
-            pageId = start.pageId,
-            tool = start.tool.tool,
-            colourArgb = start.tool.colourArgb,
-            widthPt = start.tool.widthPt,
-            drawnAtMs = start.drawnAtMs,
-            points = points,
-        )
+        strokes.cancel(event, pointerId)
     }
 }
 
