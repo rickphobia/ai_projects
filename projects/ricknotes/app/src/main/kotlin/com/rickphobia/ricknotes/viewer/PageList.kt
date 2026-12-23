@@ -29,19 +29,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.redink.RedMark
-import com.rickphobia.ricknotes.core.revisionlog.EntryKind
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.InkLayer
-import com.rickphobia.ricknotes.ink.LassoAction
 import com.rickphobia.ricknotes.ink.LassoMenu
 import com.rickphobia.ricknotes.ink.PageInk
 import com.rickphobia.ricknotes.ink.PenMode
@@ -77,6 +74,7 @@ internal data class OpenDocument(
     val sharedImage: SharedImagePlacement?,
     val redInk: RedInk,
     val switches: TabSwitches,
+    val pickLasso: () -> Unit,
     val penMode: () -> PenMode,
 ) {
     val revisionLog: RevisionLogAdder get() = redInk.adder
@@ -106,8 +104,7 @@ internal fun PageColumn(
     var settled by remember { mutableStateOf<SettledView?>(null) }
     val strokeRenderer = remember { CanvasStrokeRenderer.create() }
 
-    val background = MaterialTheme.colorScheme.surfaceVariant
-    val viewport = Modifier.fillMaxSize().background(background).clipToBounds()
+    val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds()
     BoxWithConstraints(modifier = viewport.mouseWheel(listState, position::moved)) {
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
@@ -153,12 +150,15 @@ internal fun PageColumn(
             }
         }
         val listView = PageListView(position, screen, gapPx) { pagesState.value }
+        val copyPaste = rememberCopyPaste(document, listView::placements)
         PictureDropArea(document, listView::placements)
-        TouchLayer(document, listView)
+        TouchLayer(document, listView, copyPaste.heldAt)
         RevisionLogNoteBar(document.revisionLog, Modifier.align(Alignment.BottomCenter).padding(16.dp))
-        PageControls(document, pages, current, position, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        val corner = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        PageControls(document, ShownPages(pages, current, screen), position, copyPaste, corner)
         // Over the page controls, which would otherwise take the taps on its last colours.
-        LassoMenu(ink, listView::placements, lassoActions(ink, document.revisionLog))
+        LassoMenu(ink, listView::placements, lassoActions(ink, document.revisionLog, copyPaste))
+        copyPaste.HeldMenu()
     }
 }
 
@@ -196,18 +196,19 @@ private class PageListView(
 
 /**
  * The ink layer over the pages: it takes every touch, writes with the pen and moves [list] with
- * fingers. [list] also moves to a Red mark picked in the Red ink list.
+ * fingers. [list] also moves to a Red mark picked in the Red ink list, and [onHeld] gets where a finger is held still.
  */
 @Composable
 private fun TouchLayer(
     document: OpenDocument,
     list: PageListView,
+    onHeld: (ScreenPoint) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val flingBehavior = ScrollableDefaults.flingBehavior()
     val navigation =
-        remember(list.position, list.screen, scope, flingBehavior, document.zoomLocked) {
-            PageNavigation(list.position, list.screen, scope, flingBehavior, document.zoomLocked)
+        remember(list.position, list.screen, scope, flingBehavior, document.zoomLocked, onHeld) {
+            PageNavigation(list.position, list.screen, scope, flingBehavior, document.zoomLocked, onHeld)
         }
     JumpToRedMark(document.redInk, list::scrollTo)
     InkLayer(
@@ -218,23 +219,6 @@ private fun TouchLayer(
         gestures = document.fingerGestures,
     )
 }
-
-/** What the Lasso menu offers for a selection: Delete only when it holds strokes or a Picture. */
-@Composable
-private fun lassoActions(
-    ink: DocumentInk,
-    revisionLog: RevisionLogAdder,
-): List<LassoAction> =
-    listOfNotNull(
-        LassoAction(R.drawable.ic_delete, stringResource(R.string.delete_selection), ink.lasso::delete)
-            .takeIf { ink.lasso.selection?.holdsSomething == true },
-        LassoAction(R.drawable.ic_add_mistake, stringResource(R.string.add_mistake)) {
-            revisionLog.add(EntryKind.MISTAKE)
-        },
-        LassoAction(R.drawable.ic_add_key_point, stringResource(R.string.add_key_point)) {
-            revisionLog.add(EntryKind.KEY_POINT)
-        },
-    )
 
 /** The page list's width at [view]'s zoom: the pages plus the gaps either side. */
 private fun zoomedListWidth(

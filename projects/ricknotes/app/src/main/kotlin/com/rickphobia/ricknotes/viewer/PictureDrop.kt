@@ -1,12 +1,9 @@
 package com.rickphobia.ricknotes.viewer
 
 import android.app.Activity
-import android.content.Context
 import android.net.Uri
 import android.view.DragEvent
-import android.widget.Toast
 import androidx.activity.compose.LocalActivity
-import androidx.annotation.StringRes
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,28 +28,16 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
-import com.rickphobia.ricknotes.core.ink.fitPicture
 import com.rickphobia.ricknotes.core.ink.pageAt
-import com.rickphobia.ricknotes.core.session.PictureNotPlaced
-import com.rickphobia.ricknotes.imports.ImageNotReceived
-import com.rickphobia.ricknotes.imports.ImageProblem
 import com.rickphobia.ricknotes.imports.PdfDrop
 import com.rickphobia.ricknotes.imports.carriesPdf
-import com.rickphobia.ricknotes.imports.receiveImage
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.UUID
 import kotlin.math.abs
-
-// Dropped content is read into here, then copied into the Document's `.assets` and deleted.
-private const val DROPS_FOLDER = "drops"
 
 /**
  * An image shared to RickNotes, for the middle of the page view. [placing] runs once it is read, or
@@ -126,6 +111,8 @@ internal class PictureDrop(
     private val placements: () -> List<PagePlacement>,
     private val viewOffset: () -> Offset,
 ) : DragAndDropTarget {
+    private val placer = PicturePlacer(activity, ink)
+
     override fun onDrop(event: DragAndDropEvent): Boolean {
         val drag = event.toAndroidDragEvent()
         return if (drag.carriesPdf()) pdfDrop.drop(drag) else dropImage(drag)
@@ -151,14 +138,14 @@ internal class PictureDrop(
                 "drop refused: read-only ${ink.readOnly}, content ${uri != null}, page ${page != null}, " +
                     "types ${drag.clipDescription?.mimeTypesText()}",
             )
-            refusal?.let { tell(activity, it) }
+            refusal?.let(placer::tell)
             return false
         }
         // Lets this app read content from another app; it ends when released or the activity goes.
         val permissions = activity.requestDragAndDropPermissions(drag)
         scope.launch {
             try {
-                receiveAndPlace(uri, page, point)
+                placer.place(PictureToPaste(uri), page, point)
             } finally {
                 permissions?.release()
             }
@@ -174,54 +161,19 @@ internal class PictureDrop(
         val page = pageAt(placements(), point) ?: nearestPage(placements(), point)
         if (ink.readOnly || page == null) {
             AppLog.w("shared image not placed: read-only ${ink.readOnly}, page ${page != null}")
-            tell(activity, if (ink.readOnly) R.string.picture_drop_read_only else R.string.picture_drop_no_page)
+            placer.tell(if (ink.readOnly) R.string.picture_drop_read_only else R.string.picture_drop_no_page)
             shared.placing()
             shared.placed(null)
             return
         }
         val placed =
-            receiveAndPlace(shared.uri, page, point, shared.placing) { picture ->
+            placer.place(PictureToPaste(shared.uri), page, point, shared.placing) { picture ->
                 ink.lasso.clear(selecting = picture)
                 shared.placed(picture)
             }
         if (!placed) {
             shared.placing()
             shared.placed(null)
-        }
-    }
-
-    // False after telling the student why it wasn't placed. [placing] runs once the image is read.
-    private suspend fun receiveAndPlace(
-        uri: Uri,
-        page: PagePlacement,
-        point: ScreenPoint,
-        placing: () -> Unit = {},
-        placed: (Picture) -> Unit = {},
-    ): Boolean {
-        val target = File(File(activity.cacheDir, DROPS_FOLDER), UUID.randomUUID().toString())
-        return try {
-            val image = withContext(Dispatchers.IO) { receiveImage(activity.contentResolver, uri, target) }
-            val frame = fitPicture(image.widthPx, image.heightPx, page.toPage(point), page.widthPt, page.heightPt)
-            placing()
-            // Finished even if the Tab goes now: stopped halfway, a shared image could be placed twice.
-            withContext(NonCancellable) {
-                val picture = ink.place(image.file, image.extension, page.pageId, frame)
-                AppLog.i("placed Picture ${picture.id.value} on ${page.pageId.value}")
-                placed(picture)
-            }
-            true
-        } catch (e: ImageNotReceived) {
-            AppLog.w("image not placed: ${e.message}", e)
-            tell(activity, e.problem.message)
-            false
-        } catch (e: PictureNotPlaced) {
-            AppLog.e("image not placed", e)
-            tell(activity, R.string.picture_drop_not_saved)
-            false
-        } finally {
-            // Not on the IO dispatcher: this also runs when the Document closes mid-drop, and
-            // deleting one small file is quick.
-            target.delete()
         }
     }
 }
@@ -239,19 +191,3 @@ private fun nearestPage(
 
 private fun android.content.ClipDescription.mimeTypesText(): String =
     (0 until mimeTypeCount).joinToString { getMimeType(it) }
-
-@get:StringRes
-private val ImageProblem.message: Int
-    get() =
-        when (this) {
-            ImageProblem.UNREADABLE -> R.string.picture_drop_unreadable
-            ImageProblem.NOT_AN_IMAGE -> R.string.picture_drop_not_image
-            ImageProblem.TOO_BIG -> R.string.picture_drop_too_big
-        }
-
-private fun tell(
-    context: Context,
-    @StringRes message: Int,
-) {
-    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-}

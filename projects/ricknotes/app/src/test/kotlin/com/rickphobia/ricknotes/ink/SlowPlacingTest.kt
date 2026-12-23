@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.ink
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PictureFrame
+import com.rickphobia.ricknotes.core.ink.PictureSpot
 import com.rickphobia.ricknotes.core.session.PictureNotPlaced
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -70,7 +71,8 @@ class SlowPlacingTest {
         val ink = DocumentInk.open(pdf, 1)
         val inserted = checkNotNull(ink.insertPageAfter(page, PageBackground.LINED))
         runBlocking {
-            val placing = async(Dispatchers.Default) { runCatching { ink.place(image, "png", inserted.id, frame) } }
+            val spot = PictureSpot(inserted.id, frame)
+            val placing = async(Dispatchers.Default) { runCatching { ink.place(image, "png", spot) } }
             image.outputStream().use { slow ->
                 ink.removePage(inserted.id)
                 slow.write(byteArrayOf(1, 2, 3))
@@ -90,7 +92,7 @@ class SlowPlacingTest {
     private fun closeWhilePlacing(meanwhile: () -> Unit) =
         runBlocking {
             val ink = DocumentInk.open(pdf, 1)
-            val placing = async(Dispatchers.Default) { ink.place(image, "png", page, frame) }
+            val placing = async(Dispatchers.Default) { ink.place(image, "png", PictureSpot(page, frame)) }
             // Opens once the copy has started reading.
             image.outputStream().use { slow ->
                 ink.close()

@@ -8,40 +8,71 @@ data class PictureFrame(
     val heightPt: Float,
 )
 
+/**
+ * Where a new Picture goes: at [frame] on page [pageId] or, with [newPage], on a page with that
+ * background made right after it.
+ */
+data class PictureSpot(
+    val pageId: PageId,
+    val frame: PictureFrame,
+    val newPage: PageBackground? = null,
+)
+
 // A dropped image takes at most this share of the page's width and of its height, so it lands
 // beside the question instead of covering it.
 private const val MAX_PAGE_SHARE = 0.5f
 
-// A small image is never blown up past one pixel per point, so it isn't blurry.
-private const val MAX_POINTS_PER_PIXEL = 1f
+/** How big a picture is with room to spare, in points: it is placed no bigger, so it isn't blurry. */
+data class PictureSize(
+    val widthPt: Float,
+    val heightPt: Float,
+)
 
 /**
- * Where an image [widthPx] x [heightPx] dropped at [centre] goes on a [pageWidthPt] x [pageHeightPt]
- * page: keeping its shape, at most half the page wide and half the page tall, centred where it was
- * let go and moved in so it is wholly on the page.
+ * Where a picture of [size] put at [centre] goes on a [pageWidthPt] x [pageHeightPt] page: keeping its
+ * shape, at most half the page wide and half the page tall, centred there and moved in so it is wholly
+ * on the page.
  */
 fun fitPicture(
-    widthPx: Int,
-    heightPx: Int,
+    size: PictureSize,
     centre: PagePoint,
     pageWidthPt: Float,
     pageHeightPt: Float,
 ): PictureFrame {
-    require(widthPx > 0 && heightPx > 0) { "image is ${widthPx}x$heightPx" }
+    require(size.widthPt > 0 && size.heightPt > 0) { "picture is $size" }
     val scale =
-        minOf(
-            pageWidthPt * MAX_PAGE_SHARE / widthPx,
-            pageHeightPt * MAX_PAGE_SHARE / heightPx,
-            MAX_POINTS_PER_PIXEL,
-        )
-    val width = widthPx * scale
-    val height = heightPx * scale
+        minOf(pageWidthPt * MAX_PAGE_SHARE / size.widthPt, pageHeightPt * MAX_PAGE_SHARE / size.heightPt, 1f)
+    val width = size.widthPt * scale
+    val height = size.heightPt * scale
     return PictureFrame(
         left = (centre.x - width / 2).coerceIn(0f, pageWidthPt - width),
         top = (centre.y - height / 2).coerceIn(0f, pageHeightPt - height),
         widthPt = width,
         heightPt = height,
     )
+}
+
+// The space left round a picture at the top of a new page.
+private const val NEW_PAGE_MARGIN_PT = 28f
+
+// A copied area takes at most this share of a new page's height, so there is room to work below it.
+private const val MAX_NEW_PAGE_SHARE = 0.6f
+
+/**
+ * Where a copied area [widthPt] x [heightPt] goes on a new [pageWidthPt] x [pageHeightPt] page: at the
+ * top, in the middle, at the size it was, or smaller if it needs to be to fit.
+ */
+fun topOfPage(
+    widthPt: Float,
+    heightPt: Float,
+    pageWidthPt: Float,
+    pageHeightPt: Float,
+): PictureFrame {
+    require(widthPt > 0 && heightPt > 0) { "area is ${widthPt}x$heightPt" }
+    val scale =
+        minOf(1f, (pageWidthPt - NEW_PAGE_MARGIN_PT * 2) / widthPt, pageHeightPt * MAX_NEW_PAGE_SHARE / heightPt)
+    val width = widthPt * scale
+    return PictureFrame((pageWidthPt - width) / 2, NEW_PAGE_MARGIN_PT, width, heightPt * scale)
 }
 
 // A Picture is never shrunk below this on its short side, in points, so it can still be tapped.

@@ -66,6 +66,11 @@ internal class ChapterPosition(
         list.requestScrollToItem(current, offsetAfterResize(-item.offset, oldPageWidth, pageWidth(new)))
     }
 
+    /** Pans sideways to the middle of the pages on [screen]. */
+    fun centre(screen: ViewportSize) {
+        view.value = view.value.centred(screen.width.toFloat())
+    }
+
     /** The student moved the pages: the current page is whichever fills the screen again. */
     fun moved() {
         wentTo = null

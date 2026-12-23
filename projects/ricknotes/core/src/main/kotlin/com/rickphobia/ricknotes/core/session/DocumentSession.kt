@@ -126,9 +126,9 @@ class DocumentSession private constructor(
     }
 
     /**
-     * Copies [image] into the Document's `.assets` folder under a new name ending in [extension]
-     * (such as "png"), then places it on page [pageId] at [frame], as one undo step. The copy is
-     * there before the Ink file can refer to it, and [image] itself is never changed.
+     * Copies [image] into `.assets` under a new name ending in [extension] (such as "png"), then places it on
+     * page [pageId] at [frame], or, with [newPage], on a page with that background made right after it. All one undo
+     * step. The copy is there before the Ink file can refer to it, and [image] itself is never changed.
      *
      * @throws PictureNotPlaced if the image can't be copied or the page is gone; nothing is placed then.
      */
@@ -137,15 +137,18 @@ class DocumentSession private constructor(
         extension: String,
         pageId: PageId,
         frame: PictureFrame,
+        newPage: PageBackground? = null,
     ): Picture {
         checkWritable()
         val id = UUID.randomUUID().toString()
         val name = "$id.$extension"
         // Copied outside the lock: a large image must not hold up the pen.
         assets.copyIn(image, name)
-        val picture = Picture(PictureId(id), pageId, name, frame.left, frame.top, frame.widthPt, frame.heightPt)
+        val page = newPage?.let(::newInkPage)
+        val on = page?.id ?: pageId
+        val picture = Picture(PictureId(id), on, name, frame.left, frame.top, frame.widthPt, frame.heightPt)
         // Checked after the copy: a Picture on a missing page makes the whole Ink file unreadable.
-        val placed = edit { history.pages.any { it.id == pageId } && history.place(picture) }
+        val placed = edit { page?.let { history.insertPage(it, setOf(pageId), picture) } ?: history.place(picture) }
         return if (placed) picture else throw PictureNotPlaced(store.fileName, IllegalStateException("page is gone"))
     }
 
@@ -199,7 +202,7 @@ class DocumentSession private constructor(
         change: (InkPage) -> Boolean,
     ): InkPage? {
         checkWritable()
-        val page = InkPage(PageId("$INSERTED_PAGE_PREFIX${UUID.randomUUID()}"), background)
+        val page = newInkPage(background)
         return page.takeIf { edit { change(page) } }
     }
 
@@ -300,9 +303,6 @@ class DocumentSession private constructor(
             val ink = load(InkFileStore(pdf)).second ?: return null
             return ink.pages.indexOfFirst { it.id == page }.takeIf { it >= 0 }
         }
-
-        // An Inserted page's ID is this and a random UUID, so it never clashes with `pdf-<number>`.
-        private const val INSERTED_PAGE_PREFIX = "inserted-"
 
         /**
          * Opens the ink of the Document at [pdf], which has [pdfPageCount] pages. A missing Ink file

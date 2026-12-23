@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.core.session
 
 import com.rickphobia.ricknotes.core.ink.InkTool
+import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.Picture
@@ -10,6 +11,7 @@ import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
+import com.rickphobia.ricknotes.core.inkfile.InkPage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,6 +127,45 @@ class DocumentSessionPicturesTest {
         assertEquals(listOf(picture), session.pictures)
         session.saveNow()
         assertEquals(listOf(picture), open().pictures)
+    }
+
+    @Test
+    fun `a Picture on a new page comes and goes with it in one undo step, and is there on reopening`() {
+        val session = open()
+        val before = session.pages
+
+        val picture = session.placePicture(screenshot, "png", PageId.ofPdfPage(0), frame, PageBackground.BLANK)
+        session.saveNow()
+
+        val added = InkPage(picture.pageId, PageBackground.BLANK)
+        val after = listOf(before[0], added, before[1], before[2])
+        assertEquals("right after the page it came from", after, session.pages)
+        assertEquals(after to listOf(picture), open().run { pages to pictures })
+        assertTrue(session.undo())
+        assertEquals(before to emptyList<Picture>(), session.pages to session.pictures)
+        assertFalse("one step", session.canUndo)
+        assertTrue(session.redo())
+        session.saveNow()
+        assertEquals(after to listOf(picture), open().run { pages to pictures })
+    }
+
+    @Test
+    fun `no new page is made when its image can't be copied or the page it goes after is gone`() {
+        val session = open()
+        val before = session.pages
+        val gone = PageId("inserted-gone")
+        val noImage = screenshot.resolveSibling("none.png")
+
+        assertThrows(PictureNotPlaced::class.java) {
+            session.placePicture(screenshot, "png", gone, frame, PageBackground.BLANK)
+        }
+        assertThrows(PictureNotPlaced::class.java) {
+            session.placePicture(noImage, "png", before[0].id, frame, PageBackground.BLANK)
+        }
+
+        assertEquals(before to emptyList<Picture>(), session.pages to session.pictures)
+        assertFalse(session.canUndo)
+        assertEquals(SaveStatus.SAVED, session.status)
     }
 
     @Test

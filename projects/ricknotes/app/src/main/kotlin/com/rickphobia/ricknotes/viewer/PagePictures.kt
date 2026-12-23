@@ -2,6 +2,8 @@ package com.rickphobia.ricknotes.viewer
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.RectF
 import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,7 @@ import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PageInk
+import com.rickphobia.ricknotes.ink.rect
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -116,4 +119,26 @@ internal fun decodePicture(
     val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     if (bitmap == null) AppLog.e("can't draw Picture image ${file.name}; it is kept but not shown")
     return bitmap
+}
+
+/** The [pictures] of one page, in drawing order, and the folder their images are in. */
+internal class PagePictureFiles(
+    val pictures: List<Picture>,
+    val assetsFolder: File,
+)
+
+/**
+ * Draws [files] in page points, their images decoded at most [maxLongSidePx] long and not kept: the
+ * page's own cache holds the big ones, for the page on screen.
+ */
+internal fun android.graphics.Canvas.drawPictures(
+    files: PagePictureFiles,
+    maxLongSidePx: Int,
+) {
+    val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+    for (picture in files.pictures) {
+        val image = decodePicture(File(files.assetsFolder, picture.imageFile), maxLongSidePx) ?: continue
+        val at = picture.rect()
+        drawBitmap(image, null, RectF(at.left, at.top, at.right, at.bottom), smooth)
+    }
 }

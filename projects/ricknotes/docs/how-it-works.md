@@ -145,6 +145,17 @@ Revision log sessions are held only while something uses them: the Revision log 
 
 The Ink file (format version 2) lists each Picture's page, image name, position and size in PDF points; a version 1 Ink file opens with no Pictures. Undo leaves the image in `.assets`, so redo and Versions still find it. Pictures are drawn over the page and under the ink (`viewer/PagePictures`), so the pen writes over them. The original file is only read. The `.assets` folders must sync with the `.ink.json` files.
 
+**Copy and paste pictures** (ticket 74): `viewer/LassoCopy` draws the Lasso's area with its Pictures and ink (`snip/SnipRenderer`'s `renderArea`, sized like a Snip).
+Copy as picture writes it to the app's cache as `copied/<uuid>.png`, and `viewer/PictureClip` puts a link to it on the clipboard. Only the newest copy is kept.
+
+`viewer/PicturePaste` reads the clipboard only when Paste is tapped, since Android tells the student each time. It offers Paste from the clip's description, which shows no notice.
+A paste goes the way of a drop (`viewer/PicturePlacer`: the same checks, size and messages, but a copied area is never bigger than it was on its page), then is selected with the Lasso. Every placed Picture is saved at once, not after the save delay.
+
+Copy to new page places the area at the size it was, or smaller to fit (`core`'s `topOfPage`). The page and its Picture are one `PageInserted` step, so one Undo takes both. The view scrolls to the page and pans to its middle, where the Picture is, or at 3x it would be off the screen.
+
+A held finger sends no event, so `ink/InkLayer` asks `core`'s `touch/HeldFinger` half a second after one lands. It says no for a palm, a finger that moved or erases, two fingers, and while the pen is near.
+The menu it opens lets touches beside it through to the page, so the pen never loses a stroke to it. With Finger erase on, only the page menu has Paste.
+
 **Inserted pages** (ticket 36): an Inserted page lives only in the Ink file's page list (format version 3), with an ID of its own (`inserted-<uuid>`) and its background, so inserting renumbers no stroke; the PDF is never changed. A version 1 or 2 Ink file opens unchanged, and an older app refuses a version 3 file rather than saving its Inserted pages back as PDF pages.
 
 `core`'s `ink/Paper` holds the paper geometry (A4, lines 8 mm, grid and dots 5 mm, light grey, 20 mm top margin) shared with Notebooks and Exports; `viewer/PaperDrawing` draws it as shapes, so it is sharp at any zoom. Insert and remove are Document session steps in the same undo history as strokes; removing a page keeps its strokes and Pictures in the step, so undo brings them back. `viewer/DocumentPage` turns the Ink file's pages into the list the viewer shows. A Revision log Entry displays its original page number. "Open in Document" (`EntryOpener`) finds its page by ID and falls back to the original number if the page was removed or the Ink file can't be read.
@@ -381,7 +392,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   theme/               Material 3 light and dark theme (pages stay white)
   toolbar/             Document toolbar icons: pens, highlighter, eraser, Lasso, undo/redo, back, tree and split buttons
   viewer/              open Document: PdfRenderer adapter, zoomable page list, Pictures and dropping them, finger navigation, page jump, reading position, open errors, the Red ink badge and list
-  snip/                renders a Lasso area of a page as front (no ink) and back (with ink) PNGs
+  snip/                renders a Lasso area of a page as front (no ink) and back (with ink) PNGs, or as one picture to copy
   revisionlog/         Add mistake / Add key point and the Revision log screen: one Revision log session per Course folder while a screen uses it, the "Added" note and edit dialog, Export PDF
   logpdf/              draws a Revision log's PDF pages with Android's PDF writer
   sendto/              Send to menu: Presets by target app, Both Panes, Export with ink and its progress dialog
