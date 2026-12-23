@@ -33,8 +33,6 @@ source "$script_dir/emulator-serial.sh"
 source "$script_dir/emulator-lock.sh"
 require_emulator_lock
 
-# shellcheck source=/dev/null
-source "$script_dir/../../../../scripts/emulator-vm.sh"
 if vm_configured; then
   close_emulator_tunnel
   echo "Disconnected. The timer stops the VM when idle."

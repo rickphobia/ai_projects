@@ -14,6 +14,7 @@ set -euo pipefail
 # pre-push.test.sh compares them with.
 shellcheck_spec='shellcheck-py==0.9.0.6'
 ci_scripts='.githooks/* .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh'
+ci_scripts+=' .agents/skills/verify-ricknotes/helpers/*.sh'
 ci_scripts+=' projects/ricknotes/scripts/*.sh projects/ricknotes/scripts/tests/*.sh'
 
 objects="$(git rev-parse --path-format=absolute --git-path objects)"

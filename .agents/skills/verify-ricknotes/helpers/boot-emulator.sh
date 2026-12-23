@@ -52,11 +52,12 @@ source "$script_dir/emulator-lock.sh"
 require_emulator_lock
 
 adb_bin="$(resolve_adb_bin)"
-# shellcheck source=/dev/null
-source "$script_dir/../../../../scripts/emulator-vm.sh"
 if vm_configured; then
-  boot_emulator_vm "$adb_bin" "$boot_timeout"
-  exit 0
+  rc=0
+  boot_emulator_vm "$adb_bin" "$boot_timeout" || rc=$?
+  # shellcheck disable=SC2154 # set in emulator-vm.sh
+  if ((rc == vm_not_started)); then give_back_tablet; fi
+  exit "$rc"
 fi
 
 emulator_bin="$sdk/emulator/emulator"
