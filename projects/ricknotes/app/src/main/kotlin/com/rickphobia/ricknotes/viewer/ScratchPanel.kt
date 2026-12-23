@@ -1,26 +1,20 @@
 package com.rickphobia.ricknotes.viewer
 
 import android.content.Context
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +42,7 @@ import com.rickphobia.ricknotes.panes.SideShare
 import com.rickphobia.ricknotes.toolbar.ToolIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import java.io.File
 
 private const val VIEW_SAVE_DELAY_MS = 300L
@@ -83,8 +78,9 @@ internal fun rememberScratchPanel(
         val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, tab.turns::sent, asked::find)
         val replies = ReplyShelfState(path, received.replies)
         val pen = PenNearby()
+        val next = NextState(state, sender, nextTapsOf(path))
         val ai = AiState(state, replies, aiSource(path, received), tab.turns, pen::isBusy)
-        ScratchPanel(state, replies, asked, tab, sender, BesideAi(ai, pen))
+        ScratchPanel(state, replies, asked, tab, Sending(sender, next), BesideAi(ai, pen))
     }
 }
 
@@ -98,10 +94,11 @@ private fun aiSource(
     AiItems(received.aiRecord) { AppLog.w("couldn't keep what was read", it) },
 )
 
-/** The AI panel's [state], and the [pen] on the writing side beside it. */
+/** The AI panel's [state], and the [pen] on the writing side beside it. [palms] keeps palms off the row there. */
 internal class BesideAi(
     val state: AiState,
     val pen: PenNearby,
+    val palms: PenNearby = PenNearby(PenNearby.PUT_AWAY_MS),
 )
 
 /** Selection and scroll positions belong to this Tab. The Questions and undo histories are shared. */
@@ -110,7 +107,7 @@ internal class ScratchPanel(
     private val replies: ReplyShelfState,
     private val asked: AskedPanel,
     private val tab: DocumentTab,
-    private val sender: QuestionSender,
+    private val sending: Sending,
     private val ai: BesideAi,
 ) {
     /** Whether the Document's page is on the screen, and not only the AI panel and the scratch pad. */
@@ -153,7 +150,12 @@ internal class ScratchPanel(
     fun Beside(document: OpenDocument) {
         val current = state.held
         val aiOpen = state.aiOpen
-        if (state.expanded || aiOpen) asked.Watch(ai.state::look)
+        if (state.expanded || aiOpen) {
+            asked.Watch { askedMs ->
+                val taught = ai.state.look(askedMs)
+                if (taught || askedMs != null) sending.next.taps.arrived()
+            }
+        }
         LaunchedEffect(aiOpen, state.side) { if (aiOpen) ai.state.shown(state.side) }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
@@ -175,13 +177,16 @@ internal class ScratchPanel(
     private fun WritingSides(
         document: OpenDocument,
         current: OpenPad?,
-    ) = Column(ai.pen.modifier) {
+    ) = Column(ai.pen.modifier.then(ai.palms.modifier)) {
         if (state.aiOpen) {
             SideSwitch(state.side, ai.state.dots) { if (it == WritingSide.PAGE) state.fold() else state.open() }
         }
         val page = @Composable {
-            Box(Modifier.noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
-                document.chapters.Pages(document)
+            Column {
+                Box(Modifier.weight(1f).noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
+                    document.chapters.Pages(document)
+                }
+                if (state.aiOpen) WritingRow(ai.palms, { NextButton(sending.next, shown = null) }) {}
             }
         }
         SideBySide(
@@ -195,12 +200,23 @@ internal class ScratchPanel(
     private fun Panel(
         current: OpenPad?,
         penMode: () -> PenMode,
-    ) = Column(Modifier.noteUse(tab.undoSides, WritingSide.SCRATCH_PAD) { state.held?.revision ?: 0 }) {
-        when {
-            state.failed -> Text(stringResource(R.string.scratch_failed))
-            current == null -> Text(stringResource(R.string.opening_document))
-            else -> Questions(current, penMode)
+    ) = Column {
+        val noteUse = Modifier.noteUse(tab.undoSides, WritingSide.SCRATCH_PAD) { state.held?.revision ?: 0 }
+        Column(Modifier.weight(1f).then(noteUse)) {
+            when {
+                state.failed -> Text(stringResource(R.string.scratch_failed))
+                current == null -> Text(stringResource(R.string.opening_document))
+                else -> Questions(current, penMode)
+            }
         }
+        val scope = rememberCoroutineScope()
+        val next = @Composable {
+            NextButton(sending.next, state.selected) {
+                state.pass()
+                scope.launch { asked.skip() }
+            }
+        }
+        WritingRow(ai.palms, next) { current?.let { ScratchSendButtons(it.pad, state.selected, sending.sender) } }
     }
 
     /** What the toolbar's Undo and Redo act on: [page], or the Question showing if that was used last. */
@@ -216,7 +232,7 @@ internal class ScratchPanel(
     @Composable
     private fun TakeNumberKeys(pad: ScratchPad) {
         DisposableEffect(pad) {
-            val send = { choice: ScratchSend -> sender.send(pad, state.selected, choice) }
+            val send = { choice: ScratchSend -> sending.sender.send(pad, state.selected, choice) }
             tab.scratchSends[tab.pane] = send
             // Another Tab of this Pane may have taken the keys already.
             onDispose { tab.scratchSends.remove(tab.pane, send) }
@@ -231,24 +247,10 @@ internal class ScratchPanel(
         val pad = current.pad
         val id = state.selected
         val ids = remember(current.revision) { pad.ids }
-        val list = rememberLazyListState()
         TakeNumberKeys(pad)
-        // Again when the row gets narrower, as the badge shows or the screen turns: it could hide this number.
-        val width by remember { derivedStateOf { list.layoutInfo.viewportSize.width } }
-        LaunchedEffect(id, width) { list.scrollToItem(ids.indexOf(id)) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(Modifier.weight(1f), state = list) {
-                items(ids) { number ->
-                    FilterChip(number == id, { state.selected = number }, {
-                        Text(stringResource(R.string.scratch_question, number))
-                    })
-                }
-            }
-            asked.Badge(current)
+        QuestionRow(ids, state) { narrow ->
+            asked.Badge(current, narrow)
             TextButton(onClick = { state.startQuestion() }) { Text(stringResource(R.string.new_question)) }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            ScratchSendButtons(pad, id, sender)
             // Beside the AI panel the switch above does this.
             if (!state.aiOpen) ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), state::fold)
         }

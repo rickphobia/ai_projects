@@ -30,4 +30,12 @@ class AskedQueueTest {
         assertEquals(all + all, shown.take(6).toList())
         assertNull(queue.next(emptyList(), now))
     }
+
+    @Test
+    fun `the badge also reaches one over a day old behind two of today`() {
+        val old = now - 3 * 24 * 60 * 60 * 1000L
+        val all = listOf(old, now - 20, now - 10)
+        val shown = generateSequence(queue.next(all, null)) { current -> queue.next(all - current, current) }
+        assertEquals(listOf(now - 20, now - 10, old, now - 20), shown.take(4).toList())
+    }
 }

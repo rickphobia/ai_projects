@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.scratch.AskedLink
+import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.WritingSide
 import com.rickphobia.ricknotes.core.scratch.emptyQuestion
@@ -140,9 +141,22 @@ internal class ScratchPanelState(
     /** The asked question the page showing answers, if any. */
     val link: AskedLink? get() = held?.pad?.question(selected)?.asked
 
-    /** Whether another page may take the place of this one: it is blank, or sent as it is. */
-    val hasNothingUnsent: Boolean
-        get() = held?.pad?.let { it.isBlank(selected) || selected in it.sent } == true
+    // As it was when Next passed it, so any change since makes it a page in use again.
+    private var passed: Question? = null
+
+    /** Whether another page may take the place of this one: it is blank, sent as it is, or passed so. */
+    val givesWay: Boolean
+        get() {
+            val pad = held?.pad ?: return false
+            return pad.isBlank(selected) || selected in pad.sent || pad.question(selected) === passed
+        }
+
+    val hasNoInk: Boolean get() = held?.run { pad.question(selected).strokes.isEmpty() } == true
+
+    /** Next goes on from the page showing, whatever is on it. */
+    fun pass() {
+        passed = held?.pad?.question(selected)
+    }
 
     /** Shows the page that answers the asked question of [link], from the top. */
     fun showAsked(link: AskedLink) {
@@ -155,23 +169,10 @@ internal class ScratchPanelState(
     /** The asked question on the page showing turned out another height. A page with ink stays as it is. */
     fun refit(link: AskedLink) {
         val current = held ?: return
+        val isPassed = current.pad.question(selected) === passed
         current.pad.ask(link)
+        if (isPassed) pass()
         current.revision++
-    }
-
-    /** The undo history of the Question showing, or null while none is. */
-    fun history(): UndoHistory? {
-        val current = held?.takeIf { expanded } ?: return null
-        val id = selected
-        // Read so the buttons follow every change to the pad.
-        val state = current.revision.let { current.pad.historyState(id) }
-        return UndoHistory(state.canUndo, state.canRedo, {
-            current.pad.undo(id)
-            current.revision++
-        }, {
-            current.pad.redo(id)
-            current.revision++
-        })
     }
 
     fun view() = ScratchView(expanded, selected, scrolls.watch(selected), aiOpen)
@@ -184,4 +185,19 @@ internal fun ScratchPanelState.startQuestion() {
     val current = held ?: return
     selected = current.pad.emptyQuestion(selected)
     current.revision++
+}
+
+/** The undo history of the Question showing, or null while none is. */
+internal fun ScratchPanelState.history(): UndoHistory? {
+    val current = held?.takeIf { expanded } ?: return null
+    val id = selected
+    // Read so the buttons follow every change to the pad.
+    val state = current.revision.let { current.pad.historyState(id) }
+    return UndoHistory(state.canUndo, state.canRedo, {
+        current.pad.undo(id)
+        current.revision++
+    }, {
+        current.pad.redo(id)
+        current.revision++
+    })
 }

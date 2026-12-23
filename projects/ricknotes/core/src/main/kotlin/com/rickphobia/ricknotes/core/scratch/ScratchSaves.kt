@@ -17,6 +17,7 @@ internal class ScratchSaves(
     private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
     private var lastSend: Sent? = null
+    private var lastTimestamp = -1L
 
     // Guarded by [unsaved], like the lists above.
     private val schedule = SaveSchedule(clock, ::saveNow)
@@ -57,17 +58,43 @@ internal class ScratchSaves(
     ) {
         val now = clock.nowMs()
         synchronized(unsaved) {
-            val last = lastSend
-            // The timestamp names the marker, so two sends in one millisecond need two.
-            val sent = Sent(question, choice, now, maxOf(now, (last?.timestamp ?: -1) + 1))
-            if (last?.isDoubleTap(sent) == true) return
+            val sent = Sent(question, choice, now, timestampAfter(now))
+            if (lastSend?.isDoubleTap(sent) == true) return
             lastSend = sent
+            lastTimestamp = sent.timestamp
             sends.add { publish(sent, complete) }
         }
         clock.schedule(0, ::sendNow)
     }
 
-    @Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
+    override fun next(
+        questionId: Int?,
+        how: GoOn,
+        complete: (Result<SentNext>) -> Unit,
+    ) {
+        val now = clock.nowMs()
+        synchronized(unsaved) {
+            val before = lastSend.takeIf { how != GoOn.SKIPPED }
+            val recent = before != null && now - before.tappedMs in 0 until SEND_IS_RECENT_MS
+            val timestamp = timestampAfter(now).also { lastTimestamp = it }
+            // Behind that Send in the same list, so by then it is known how it went.
+            sends.add {
+                val failed = synchronized(unsaved) { before?.failed == true }
+                val after = before?.timestamp?.takeIf { !failed && (recent || how == GoOn.SENT_FIRST) }
+                val result =
+                    runCatching {
+                        if (failed && how == GoOn.SENT_FIRST) throw AnswerNotSent()
+                        SentNext(questionId, after, timestamp).also(store::send)
+                    }
+                tell(result, complete)
+            }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
+    // It names the marker, so two in one millisecond need two.
+    private fun timestampAfter(nowMs: Long) = maxOf(nowMs, lastTimestamp + 1)
+
     private fun publish(
         sent: Sent,
         complete: (Result<SentQuestion>) -> Unit,
@@ -78,12 +105,19 @@ internal class ScratchSaves(
                 SentQuestion(sent.question, sent.choice, sent.timestamp)
             }
         if (result.isFailure) synchronized(unsaved) { sent.failed = true }
-        try {
-            complete(result)
-        } catch (e: Throwable) {
-            // As a task of its own it reaches the clock's error report without stopping the saves.
-            clock.schedule(0) { throw e }
-        }
+        tell(result, complete)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
+    private fun <T> tell(
+        result: Result<T>,
+        complete: (Result<T>) -> Unit,
+    ) = try {
+        complete(result)
+    } catch (e: Throwable) {
+        // As a task of its own it reaches the clock's error report without stopping the saves.
+        clock.schedule(0) { throw e }
+        Unit
     }
 
     @Synchronized
@@ -139,5 +173,10 @@ internal class ScratchSaves(
                 waiting.toList().also { waiting.clear() }
             }
         ready.forEach { it() }
+    }
+
+    companion object {
+        /** A reader waits this long for the Send a Next names, so an older one isn't worth naming. */
+        const val SEND_IS_RECENT_MS = 120_000L
     }
 }

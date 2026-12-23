@@ -21,6 +21,14 @@
   <string name="scratch_send_failed">Save failed. Couldn’t send Q%1$d.</string>
   <string name="replies">Claude’s replies · %1$d</string>
   <string name="loose_replies">Loose replies · %1$d</string>
+  <string name="next">Next</string>
+  <string name="next_send_first">Send it · %1$s</string>
+  <string name="next_send_plain">Send it, no percentage</string>
+  <string name="next_skip">Skip it</string>
+  <string name="next_sent">Next sent</string>
+  <string name="next_by_sync">Next goes by sync. It couldn’t go straight to your computer.</string>
+  <string name="next_saved">Next saved. It goes with the folder sync.</string>
+  <string name="next_failed">Couldn’t save Next. Try again.</string>
   <string name="ai">AI</string>
   <string name="ai_empty">Explanations and answers from your study chat show here.</string>
   <string name="ai_new">New · %1$d</string>

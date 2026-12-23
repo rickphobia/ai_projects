@@ -102,4 +102,32 @@ class InstantSendTest {
         assertEquals("too tall to draw", Delivery.TOO_BIG, deliver(picture = null))
         assertEquals(0, bodies.size)
     }
+
+    private fun next(
+        next: SentNext,
+        answer: () -> Int = { 200 },
+    ): Delivery =
+        InstantSend({ _, body ->
+            bodies.add(body)
+            answer()
+        }, log::add).deliver(address, "y1s1/circuit/Tutorial 3.pdf", next)
+
+    @Test
+    fun `a Next carries what the contract names and nothing else`() {
+        assertEquals(Delivery.DELIVERED, next(SentNext(null, null, 1_700_000_000_123)))
+        assertEquals(Delivery.DELIVERED, next(SentNext(3, 1_700_000_000_120, 1_700_000_000_123)))
+        val bare =
+            """{"v":1,"document":"y1s1/circuit/Tutorial 3.pdf","kind":"next","timestamp":1700000000123}"""
+        val full = bare.dropLast(1) + ""","questionId":3,"after":1700000000120}"""
+        assertEquals(listOf(bare, full), bodies.map { it.decodeToString() })
+    }
+
+    @Test
+    fun `a Next that is refused or unanswered is left to the sync`() {
+        val next = SentNext(null, null, 5)
+        assertEquals("an older receiver", Delivery.NOT_DELIVERED, next(next) { 400 })
+        assertEquals(Delivery.NOT_DELIVERED, next(next) { throw IOException("example.test refused") })
+        assertEquals("asked once each", 2, bodies.size)
+        assertFalse(log.any { "example" in it })
+    }
 }

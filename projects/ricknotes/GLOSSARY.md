@@ -140,6 +140,10 @@ _Avoid_: server, backend
 **Done / Stuck**:
 The two send buttons on a Question. Done means "check my working", and asks for a Confidence first. Stuck means "give me a hint".
 
+**Next**:
+The button that tells the waiting study chat to go on to the next concept, example or question. It leaves a marker of its own in the pad's `sent/` folder.
+_Avoid_: continue, skip, advance
+
 **Confidence**:
 How sure the owner is of a Done answer: Guess 25%, Unsure 50%, Fairly sure 75% or Sure 100%, or left out. The tutor treats a miss at 75% or more as a misconception and a right answer at 50% or less as a guess.
 _Avoid_: certainty, rating

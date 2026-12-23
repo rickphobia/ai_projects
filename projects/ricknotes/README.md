@@ -35,7 +35,8 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Questions from the study chat** (ticket 81) — A question your study chat asks shows at the top of a new page in the scratch pad. Write under it and tap **Done** or **Stuck**: the question goes along with your answer. It opens by itself when your page is blank or sent. Otherwise tap **New question**.
     With a receiver’s address set, questions and answers come within seconds. Without one they come with the sync.
   - **AI panel** (ticket 90) — Tap **AI** in the Document toolbar to read your study chat's lessons and answers on the left while you write on the right. **Learning** shows your page and **Doing questions** the scratch pad. Tap an answer to see its Question.
-    A new lesson or question turns the right side by itself, unless you have written since your last **Done** or **Stuck**: then a dot shows on the switch. Tap **AI** again for the screen as it was.
+    A new lesson or question turns the right side by itself, unless you have written since your last **Done**, **Stuck** or **Next**: then a dot shows on the switch. Tap **AI** again for the screen as it was.
+  - **Next** (ticket 88) — Tap **Next** under your writing to tell your study chat to go on. If your answer isn't sent yet it asks first: **Send it** or **Skip it**. A double tap counts once.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.
