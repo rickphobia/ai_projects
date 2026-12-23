@@ -16,6 +16,11 @@ There is no restore screen in the app. To bring back the ink a Document had earl
 - The app logs to Logcat with the tag `RickNotes` (`adb logcat -s RickNotes`) and to the rolling log file that Settings → "Share log" sends.
 - **The app crashes:** the crash is written to the log before the app closes (`logging/CrashRecorder`). Reopen the app, go to Settings → "Share log", and look for "crashed on thread": the full stack trace follows it.
 - **The app closes on its own and the log has no "crashed on thread":** it died in Android's own code; `adb logcat -b crash` has the trace. `RenderThread` in it, after "closed an Ink page in the middle of a draw" or "no Ink thread to hold" in the log, is decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)'s crash.
+- **Memory grows with every page opened:** `adb shell dumpsys meminfo com.rickphobia.ricknotes` shows it, and `adb
+  shell ps -T -p <pid>` lists the `CanvasIn...` threads Ink draws on. A handful is normal; one more with every switch
+  is decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)'s fault again. To see
+  what holds the pages, take a heap dump (`adb shell am dumpheap -g com.rickphobia.ricknotes /data/local/tmp/app.hprof`)
+  and look for the way from a GC root to `QuestionView`. An `InProgressStrokesView` without a parent is expected there.
 - **Stuck on the "All files access" screen:** turn the setting on for this app (RickNotes and RickNotes Preview are listed separately), then press Back.
 - **"The Study folder ... does not exist" on start:** the folder was renamed, moved or deleted; pick it again.
 - **A PDF shows "Can't open ...":** the message says why. "password-protected": remove the password in another app (RickNotes doesn't ask for one). "damaged or not a PDF": Android's PDF reader couldn't parse it; check it opens elsewhere. Logcat has the underlying error. Page open and render times are logged at debug level (`adb logcat RickNotes:D '*:S'`), with "(part)" for the sharp part of a zoomed page.

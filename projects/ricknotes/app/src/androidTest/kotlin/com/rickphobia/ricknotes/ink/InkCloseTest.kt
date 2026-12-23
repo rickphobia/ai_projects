@@ -7,6 +7,8 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,15 +16,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.viewer.QuestionPage
 import com.rickphobia.ricknotes.viewer.QuestionScrolls
 import com.rickphobia.ricknotes.viewer.ShownQuestion
+import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * A page that goes away while Jetpack Ink draws on it closes only between two draws (decision 0014).
+ * A page that goes away while Jetpack Ink draws on it closes only between two draws, and leaves neither itself nor
+ * its thread in memory (decision 0014).
  * CI doesn't run device tests, so run this on the emulator with every Jetpack Ink update.
  */
 internal class InkCloseTest : PenPageTest() {
@@ -59,6 +64,19 @@ internal class InkCloseTest : PenPageTest() {
         val number = open.pad.newQuestion()
         val shown = ShownQuestion(number)
         survivesClosingWhileWriting { QuestionPage(open, shown, QuestionScrolls(), { penMode }, switch = {}) }
+    }
+
+    fun testDocumentsClosedWhileOpeningLeaveMemory() {
+        ink = DocumentInk.open(documentFile(), pageCount = 1)
+        leavesMemory { DocumentPage() }
+        instrumentation.runOnMainSync(ink::close)
+    }
+
+    fun testQuestionsClosedWhileOpeningLeaveMemory() {
+        val open = openPad()
+        val number = open.pad.newQuestion()
+        val shown = ShownQuestion(number)
+        leavesMemory { QuestionPage(open, shown, QuestionScrolls(), { penMode }, switch = {}) }
     }
 
     @Composable
@@ -110,6 +128,53 @@ internal class InkCloseTest : PenPageTest() {
             instrumentation.runOnMainSync(::close)
         }
 
+    /** Closes pages at every stage of opening, then counts the pages and Ink threads that are left. */
+    private fun leavesMemory(content: @Composable () -> Unit) {
+        val threadsBefore = inkThreads().size
+        val pages =
+            (0 until CLOSES).map { round ->
+                instrumentation.runOnMainSync { activity.setContent { content() } }
+                val page = WeakReference(shownPage())
+                SystemClock.sleep(round * OPENING_STEP_MS)
+                instrumentation.runOnMainSync(::close)
+                page
+            }
+        // What Ink had begun to open is done by then.
+        SystemClock.sleep(OPENED_MS)
+        repeat(COLLECTIONS) {
+            Runtime.getRuntime().gc()
+            Runtime.getRuntime().runFinalization()
+            SystemClock.sleep(COLLECTION_MS)
+        }
+        // The next page ends the threads of those collected.
+        show(content)
+        instrumentation.runOnMainSync(::close)
+        SystemClock.sleep(THREADS_ENDED_MS)
+
+        val held = pages.count { it.get() != null }
+        assertTrue("$held of $CLOSES closed pages are still in memory", held <= FEW)
+        val threads = inkThreads().size - threadsBefore
+        assertTrue("$threads Ink threads are left of $CLOSES closed pages", threads <= FEW)
+    }
+
+    /** The view the ink view is in: Ink may keep the ink view itself. */
+    private fun shownPage(): View {
+        val deadline = SystemClock.uptimeMillis() + SHOWN_MS
+        while (true) {
+            var found: View? = null
+            instrumentation.runOnMainSync { found = inkView(activity.window.decorView)?.parent as View? }
+            found?.let { return it }
+            assertTrue("the page is shown", SystemClock.uptimeMillis() < deadline)
+        }
+    }
+
+    private fun inkView(view: View): View? =
+        when (view) {
+            is InProgressStrokesView -> view
+            is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { inkView(view.getChildAt(it)) }
+            else -> null
+        }
+
     // Takes the page out of the window at once, where Compose would wait for the next frame.
     private fun close() = activity.setContentView(View(activity))
 
@@ -124,5 +189,16 @@ internal class InkCloseTest : PenPageTest() {
         const val DRAW_MS = 300L
         const val CLOSES = 20
         const val MOVES = 10
+        const val OPENING_STEP_MS = 25L
+        const val OPENED_MS = 1_500L
+        const val SHOWN_MS = 5_000L
+        const val COLLECTIONS = 3
+        const val COLLECTION_MS = 300L
+
+        // They end 5 s after their page is found collected.
+        const val THREADS_ENDED_MS = 5_500L
+
+        // The page showing last may still be held by the window, and its thread runs until the page after it.
+        const val FEW = 3
     }
 }

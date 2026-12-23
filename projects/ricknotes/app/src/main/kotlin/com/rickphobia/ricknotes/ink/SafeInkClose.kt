@@ -18,14 +18,24 @@ private const val INK_THREAD = "_Render"
 // driver gets here, and then the app must not hang with it.
 private const val LONGEST_DRAW_MS = 1_000L
 
+private val threads = InkThreads()
+
 /**
  * Sets up the low-latency renderer now rather than on the first stroke, so it isn't late, and makes it safe to close.
  *
  * Jetpack Ink 1.0.0 draws on a thread of its own, but closes its buffers on the UI thread as soon as its surface goes
  * or changes size. Closing one while it is being drawn into crashes the app in Android's render thread. So Ink's
- * thread is held between two draws while the buffers close. Decision 0014 says when this can go.
+ * thread is held between two draws while the buffers close.
+ *
+ * It also never ends that thread, and keeps a page that closes while its buffers are still opening. So the thread is
+ * ended for it, and the page is cut loose from its ink view. Decision 0014 says when all this can go.
+ *
+ * Call it once the view is in its page.
  */
 internal fun InProgressStrokesView.initSafely() {
+    val page = parent as ViewGroup
+    page.letGoOf(this)
+    threads.endCollected()
     val before = inkThreads()
     eagerInit()
     val thread = (inkThreads() - before).singleOrNull()
@@ -33,6 +43,7 @@ internal fun InProgressStrokesView.initSafely() {
         AppLog.w("no Ink thread to hold: closing a page while writing may crash")
         return
     }
+    threads.endWithIts(page, thread)
     val hold = InkThreadHold(thread)
     // Android calls a surface's callbacks in the order they were added, so one goes in before Ink's and one after.
     val beforeInk = OnSurfaceGone(hold::take)
@@ -51,6 +62,21 @@ internal fun InProgressStrokesView.initSafely() {
         )
     }
 }
+
+/**
+ * Takes [ink] out of this page while the page is in no window. Ink may keep the ink view for good, and through its
+ * parent that would keep the page and all its strokes.
+ */
+private fun ViewGroup.letGoOf(ink: View) =
+    addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                if (ink.parent == null) addView(ink)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) = removeView(ink)
+        },
+    )
 
 private fun inkThreads(): Set<HandlerThread> {
     val group = checkNotNull(Thread.currentThread().threadGroup)
