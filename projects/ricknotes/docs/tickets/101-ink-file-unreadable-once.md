@@ -6,16 +6,16 @@ A file that gives an I/O error is now read again at once, then after 50 ms and 2
 
 **Blocked by:** 97
 
-**Status:** ready
+**Status:** done
 
 **Touches:** core-session, core-scratch, core-revisionlog, app-ink (`InkSessions.kt` only), app-revisionlog (`RevisionLogSessions.kt` only)
 
 **Effort:** medium
 
-- [ ] An Ink file that fails twice and then reads opens with its ink and no warning; the first error is in the log (tested)
-- [ ] One that always fails still opens read-only, is never written, and its cause is in the log (tested)
-- [ ] A missing or damaged file, and one that reads at once, are read at most once (tested)
-- [ ] A Question is read again too; one that never can be read is never saved over (tested)
-- [ ] On the emulator, in `y1s1/circuit`: 10 stops inside the save's rename, up to 20 until the re-read was used 3 times, and no warning
+- [x] An Ink file that fails twice and then reads opens with its ink and no warning; the first error is in the log (tested)
+- [x] One that always fails still opens read-only, is never written, and its cause is in the log (tested)
+- [x] A missing or damaged file, and one that reads at once, are read at most once (tested)
+- [x] A Question is read again too; one that never can be read is never saved over (tested)
+- [x] On the emulator, in `y1s1/circuit`: 10 stops inside the save's rename, up to 20 until the re-read was used 3 times, and no warning
 
 **Owner steps:** none: covered on the emulator.
