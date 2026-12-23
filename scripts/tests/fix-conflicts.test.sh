@@ -35,6 +35,32 @@ pr() {
       isCrossRepository: false, author: {login:"owner-login"}}'
 }
 
+# A real repo with its origin. PR 13's head and main have two merge bases and merge cleanly; PR
+# 14's really conflicts. PR 1's head is a commit that isn't there, so it can't be tried.
+git init -q --bare -b main "$work/origin.git"
+git clone -q "$work/origin.git" "$work/repo" 2>/dev/null
+cd "$work/repo"
+git config user.name t
+git config user.email t@t
+put() { echo "$2" >"$1" && git add "$1" && git commit -qm "$1: $2"; } # put <file> <text>
+git checkout -qb main
+put base 1
+git checkout -qb one
+put first 1
+git checkout -qb two main
+put second 1
+one=$(git rev-parse one) two=$(git rev-parse two)
+git merge -q --no-edit "$one"
+crossed=$(git rev-parse HEAD)
+git checkout -q main
+git merge -q --no-ff --no-edit "$two"
+git merge -q --no-ff --no-edit "$one"
+git checkout -qb clash "$one"
+put second other
+clash=$(git rev-parse HEAD)
+git push -q origin main "$crossed:refs/pull/13/head" "$clash:refs/pull/14/head" "$one:refs/pull/1/head"
+[[ $(git merge-base --all main "$crossed" | wc -l) == 2 ]] || { echo "FAIL the scratch repo needs two merge bases"; exit 1; }
+
 mkdir -p "$work/bin"
 {
   pr 1 alpha/03-free CONFLICTING false
@@ -47,6 +73,8 @@ mkdir -p "$work/bin"
   pr 8 alpha/100-hundredth CONFLICTING false
   pr 10 alpha/10-fork CONFLICTING true | jq '.isCrossRepository = true'
   pr 11 alpha/11-outsider CONFLICTING true | jq '.author.login = "outsider"'
+  pr 13 alpha/13-two-bases CONFLICTING false | jq --arg s "$crossed" '.headRefOid = $s'
+  pr 14 alpha/14-clash CONFLICTING false | jq --arg s "$clash" '.headRefOid = $s'
   pr 12 alpha/12-missing CONFLICTING false | jq 'del(.author)'
 } | jq -s . >"$work/prs.json"
 echo '[{"kind":"background","id":"w4","name":"alpha-04","state":"working"},
@@ -61,16 +89,19 @@ printf '%s\n' '#!/usr/bin/env bash' \
   'case $1 in' \
   '  agents) cat "$SESSIONS" ;;' \
   '  stop) echo "stop $2" >>"$LOG" ;;' \
-  '  *) echo "start effort-env:${CLAUDE_CODE_EFFORT_LEVEL:-}${CLAUDE_EFFORT:-} $*" >>"$LOG" ;;' \
+  '  *) echo "start caller-env:${CLAUDE_CODE_EFFORT_LEVEL:-}${CLAUDE_EFFORT:-}${BOARD_OWNER:-} $*" >>"$LOG" ;;' \
   'esac' >"$work/bin/claude"
-printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/git"
-chmod +x "$work/bin/gh" "$work/bin/claude" "$work/bin/git"
+# shellcheck disable=SC2016
+printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>"$SCOPE_LOG"' \
+  'while [[ $1 != claude ]]; do shift; done' 'exec "$@"' >"$work/bin/systemd-run"
+chmod +x "$work/bin/"*
+export SCOPE_LOG="$work/scope.log"
 export ALLOWED_PR_AUTHORS=owner-login PATH="$work/bin:$PATH" PRS="$work/prs.json" SESSIONS="$work/sessions.json" LOG="$work/log" \
   GH_LOG="$work/gh.log" FIX_CONFLICTS_STATE="$work/state" NEXT_TICKETS_OWN_SCOPE=0 NEXT_TICKETS_MAX_SESSIONS=10
 
-out="$(CLAUDE_CODE_EFFORT_LEVEL=high "$script" alpha)"
+out="$(CLAUDE_CODE_EFFORT_LEVEL=high BOARD_OWNER=job:timer "$script" alpha 2>"$work/err")"
 log="$(cat "$work/log")"
-check "a conflicting ticket PR gets a session under the ticket's name" "start effort-env: --bg --name alpha-03 --model claude-opus-5-6 --effort medium --permission-mode auto" "$log"
+check "a conflicting ticket PR gets a session under the ticket's name" "start caller-env: --bg --name alpha-03 --model claude-opus-5-6 --effort medium --permission-mode auto" "$log"
 check "the session is told to merge main into the PR's branch" "PR #1 (branch alpha/03-free" "$log"
 check "conflict fixes return to draft before pushing" "gh pr ready 1 --undo" "$log"
 refute "a fork draft cannot start a fix" "--name alpha-10 " "$log"
@@ -79,6 +110,10 @@ refute "missing author data blocks a fix" "--name alpha-12 " "$log"
 check "remove stale evidence before conflict pushes" "remove any app-tested label before pushing" "$log"
 check "conflict fixes repeat the app checks" "step 7 of /implement" "$log"
 check "the session is told not to merge the PR itself" "Don't open a PR and don't merge it" "$log"
+refute "a conflict git doesn't find gets no session" "--name alpha-13 " "$log"
+check "a real conflict still gets one" "--name alpha-14 " "$log"
+refute "a real conflict is no failed try" "#14" "$(cat "$work/err")"
+check "a head git can't read counts as a conflict, and the log says so" "#1: counted as a conflict, could not read" "$(cat "$work/err")"
 check "the start is reported" "started alpha-03 to merge main into #1" "$out"
 refute "a ticket session still working on its PR is left alone" "--name alpha-04" "$log"
 check "and the run says so" "#2 left to alpha-04, which is still working" "$out"
@@ -90,12 +125,13 @@ check "a conflicted draft gets a fix session" "--name alpha-07" "$log"
 check "a draft stays in draft before the fix push" "if already a draft" "$log"
 
 refute "a branch that isn't a ticket's is left" "night-spec" "$log"
-refute "the caller's effort variables don't reach the session" "effort-env:high" "$log"
+refute "the caller's effort variables don't reach the session" "caller-env:high" "$log"
+refute "the timer's BOARD_OWNER doesn't reach the session" "job:timer" "$log"
 
 : >"$work/log"
 out="$("$script" alpha)"
 refute "each PR head commit gets one try" "start" "$(cat "$work/log")"
-check "a second pass says it needs the owner" "#1 already tried at this commit; it needs the owner" "$out"
+check "a second pass says it needs the lead session" "#1 already tried at this commit; it needs the lead session" "$out"
 
 rm -rf "$work/state"
 : >"$work/log"
@@ -123,6 +159,12 @@ echo '[{"kind":"background","id":"w9","name":"alpha-09","state":"working"}]' >"$
 out=$("$script" alpha)
 check "a draft in progress keeps its working session" "#9 left to alpha-09" "$out"
 refute "a draft with a working session is left alone" "--name alpha-09" "$(cat "$LOG")"
+
+pr 14 alpha/14-clash CONFLICTING false | jq -s --arg s "$clash" '.[0].headRefOid = $s' >"$PRS"
+echo '[]' >"$SESSIONS"
+rm -rf "$work/state"
+NEXT_TICKETS_OWN_SCOPE=1 "$script" alpha >/dev/null
+check "one process killed for memory doesn't stop the session's scope" "--scope --quiet --collect -p OOMPolicy=continue claude --bg" "$(cat "$SCOPE_LOG")"
 
 help_out="$("$script" --help)"
 check "--help prints Usage:" "Usage: scripts/fix-conflicts.sh <project>..." "$help_out"

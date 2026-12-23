@@ -58,7 +58,7 @@ else
   # Record anything the session would read from stdin: it would land in its prompt.
   if IFS= read -r -t 1 line; then printf 'stdin:%s|' "$line" >>"$CLAUDE_STUB_LOG"; fi
   # An effort variable in the session's environment would beat its --effort flag.
-  printf 'effort-env:%s%s|' "${CLAUDE_CODE_EFFORT_LEVEL:-}" "${CLAUDE_EFFORT:-}" >>"$CLAUDE_STUB_LOG"
+  printf 'caller-env:%s%s%s|' "${CLAUDE_CODE_EFFORT_LEVEL:-}" "${CLAUDE_EFFORT:-}" "${BOARD_OWNER:-}" >>"$CLAUDE_STUB_LOG"
   echo >>"$CLAUDE_STUB_LOG"
 fi
 EOF
@@ -75,7 +75,7 @@ EOF
 cat >"$work/bin/systemd-run" <<'EOF'
 #!/usr/bin/env bash
 options=()
-while [[ $1 == --* ]]; do options+=("$1"); shift; done
+while [[ $1 != claude ]]; do options+=("$1"); shift; done
 printf 'scope:%s|' "${options[*]}" >>"$CLAUDE_STUB_LOG"
 exec "$@"
 EOF
@@ -126,20 +126,20 @@ only="$("$script" fixture 3 --dry-run)"
 check "naming a ticket considers only that ticket" "03 beta                                     START (effort low)" "$only"
 
 # Started from a chat whose shell sets its own effort, as Remote Control sessions do.
-CLAUDE_CODE_EFFORT_LEVEL=high CLAUDE_EFFORT=high "$script" fixture --yes >/dev/null
+CLAUDE_CODE_EFFORT_LEVEL=high CLAUDE_EFFORT=high BOARD_OWNER=job:timer "$script" fixture --yes >/dev/null
 launched="$(cat "$CLAUDE_STUB_LOG")"
-if [[ $launched == *"effort-env:high"* ]]; then
-  echo "FAIL the caller's effort variables reach the ticket session"
+if [[ $launched != *"caller-env:|"* ]]; then
+  echo "FAIL the caller's effort or BOARD_OWNER variables reach the ticket session"
   failures=$((failures + 1))
 else
-  echo "ok   the caller's effort variables don't reach the ticket session"
+  echo "ok   the caller's effort and BOARD_OWNER variables don't reach the ticket session"
 fi
 check "--yes launches ticket 02 in the background" "--bg|--name|fixture-02|--model|claude-opus-5-6|--effort|low|--permission-mode|auto|/implement projects/fixture/docs/tickets/02-alpha.md (work on branch fixture/02-alpha)|" "$launched"
 check "--yes launches ticket 04 at medium" "--name|fixture-04|--model|claude-opus-5-6|--effort|medium|" "$launched"
 check "--yes launches ticket 09" "--name|fixture-09|" "$launched"
 count=$(grep -c . "$CLAUDE_STUB_LOG")
 check "exactly 3 sessions were launched" "3" "$count"
-check "each session starts in its own systemd scope" "scope:--user --scope --quiet --collect|--bg|--name|fixture-02|" "$launched"
+check "each session starts in its own systemd scope" "scope:--user --scope --quiet --collect -p OOMPolicy=continue|--bg|--name|fixture-02|" "$launched"
 
 rm "$CLAUDE_STUB_LOG"
 NEXT_TICKETS_OWN_SCOPE=0 "$script" fixture 2 --yes >/dev/null

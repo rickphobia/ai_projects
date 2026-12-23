@@ -102,6 +102,12 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-23: alerts say who acts, and a conflict only GitHub sees starts nothing.** No PR waits for the owner's yes since 22 Dec, but the alerts still read as if one did.
+  - "Hearing when a PR needs you" said: "A ready, green PR without a valid `app-tested` label alerts “needs your check”. A tested one is ready to try and merge." And: "If automatic conflict repair fails, ask a session to merge `main` in."
+  - PR #431 had two merge bases on 23 Dec 2026. GitHub called it conflicting, `git merge-tree` found nothing, and a full session and a phone alert went out for it. A script that merges `main` in was left out: it had happened once, and the timer may not push.
+  - The same night the kernel killed a Gradle process in a session's scope and systemd stopped the whole scope, hence `OOMPolicy=continue`.
+  - `BOARD_OWNER` names the timer to the merge guard. The task board reads it before a chat's own ID, so the scripts that start sessions unset it.
+
 - **2026-12-22: "Merging without you" covers every PR.** Was "Spec, docs and repo PRs always wait for you."
   - Also: `automerge off` was "Leave merges to the owner"; "The timer leaves incomplete information for you to review"; an outside file "waits for you"; for `needs-owner`, "The owner handles the missing check and merge." Why: see `AGENTS.md` › Safety, 2026-12-22.
 
