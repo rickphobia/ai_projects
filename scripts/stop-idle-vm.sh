@@ -61,7 +61,7 @@ read_active_sessions() {
 # Return 0 if the VM must stay running (active ticket session, lock holder or awake/malformed builder),
 # 1 if it is safe to stop, or 2 if the session inventory could not be read.
 ricknotes_busy() {
-  local builders_dir=$1 sessions name holder pid_file sleep_file pid wake now
+  local builders_dir=$1 sessions name tablet holder pid_file sleep_file pid wake now
   if ! sessions=$(read_active_sessions); then
     return 2
   fi
@@ -72,11 +72,14 @@ ricknotes_busy() {
     fi
   done <<<"$sessions"
 
-  holder=$(emulator_lock_holder)
-  if [[ -n $holder ]] && ! emulator_lock_gone; then
-    echo "Keeping VM running: the emulator is held by $holder."
-    return 0
-  fi
+  # shellcheck disable=SC2154 # set in emulator-vm.sh
+  for tablet in "${emulator_tablets[@]}"; do
+    holder=$(emulator_lock_holder "$tablet")
+    if [[ -n $holder ]] && ! emulator_lock_gone "$tablet"; then
+      echo "Keeping VM running: $tablet is held by $holder."
+      return 0
+    fi
+  done
 
   [[ -d $builders_dir ]] || return 1
   now=$(date +%s)

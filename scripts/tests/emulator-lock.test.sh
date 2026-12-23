@@ -76,7 +76,7 @@ assert_has "the log keeps the turns" "released by one" "$(cat "$EMU_LOCK_STATE/e
 touch -d '3 days ago' "$owner"
 run bash "$lock" acquire three 0
 assert_eq "quiet live holder: the next one waits" "1" "$st"
-assert_has "quiet live holder: names it" "held by two" "$out"
+assert_has "quiet live holder: names it" "ricknotes-tablet: two, since" "$out"
 
 # 3. A holder whose chat closed is cleared, and the log says from whom.
 reset
@@ -159,6 +159,21 @@ touch -d '1 minute ago' "$EMU_LOCK_STATE/emulator.queue/1000000000000000000.rick
 run bash "$lock" acquire next 0
 assert_eq "old waiter stopped looking: passed over" "0" "$st"
 
+# A second name in the list is a second lock: the third chat waits, and each release frees its own.
+reset
+export EMU_TABLETS="ricknotes-tablet second"
+run bash "$lock" acquire one 0
+assert_has "two tablets: the first free one" "acquired by one: ricknotes-tablet" "$out"
+run bash "$lock" acquire two 0
+assert_has "two tablets: then the other" "acquired by two: second" "$out"
+run bash "$lock" acquire three 0
+assert_eq "two tablets: the third chat waits" "1" "$st"
+run bash "$lock" release two
+run bash "$lock" who
+assert_has "two tablets: who lists each" "ricknotes-tablet: one, since" "$out"
+assert_has "two tablets: only the released one is free" "second: free" "$out"
+unset EMU_TABLETS
+
 # 8. Names.
 for bad in 'a b' 'a.b' '../x' '*'; do
   run bash "$lock" acquire "$bad" 0
@@ -228,7 +243,7 @@ assert_has "a helper's name defaults to its worktree folder" "acquire $(basename
 reset
 drive tap
 assert_eq "nobody holds it: still refused" "1" "$st"
-assert_has "nobody holds it: says so" "nobody holds" "$out"
+assert_has "nobody holds it: says so" "ricknotes-tablet: free" "$out"
 bash "$lock" acquire mine 0 >/dev/null
 for helper in boot install tap push shutdown; do
   drive "$helper"

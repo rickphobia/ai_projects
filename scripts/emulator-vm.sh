@@ -49,15 +49,21 @@ emulator_vm_state_dir() {
   printf '%s\n' "${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 }
 
-# --- whose turn it is on the shared emulator ---
-# emulator.lock/owner in this folder holds one name. emulator.holder beside it records that chat's
-# process, for exactly that owner file. A lock without a matching record counts as held.
-emulator_lock_dir() {
-  printf '%s\n' "${EMU_LOCK_STATE:-$(emulator_vm_state_dir)/emulator-lock}"
+# --- whose turn it is on a shared emulator ---
+# The tablets, one lock each. The boot and tap helpers only know the first.
+read -ra emulator_tablets <<<"${EMU_TABLETS:-ricknotes-tablet}"
+
+# The first tablet's lock is in the folder itself, beside the line and the log all tablets share.
+# emulator.lock/owner holds one name. emulator.holder beside it records that chat's process, for
+# exactly that owner file. A lock without a matching record counts as held.
+emulator_lock_dir() { # [TABLET]
+  local dir=${EMU_LOCK_STATE:-$(emulator_vm_state_dir)/emulator-lock}
+  [[ ${1:-${emulator_tablets[0]}} == "${emulator_tablets[0]}" ]] || dir+="/$1"
+  printf '%s\n' "$dir"
 }
 
 emulator_lock_owner() {
-  cat "$(emulator_lock_dir)/emulator.lock/owner" 2>/dev/null || true
+  cat "$(emulator_lock_dir "$1")/emulator.lock/owner" 2>/dev/null || true
 }
 
 # Prints "<boot id> <pid> <start time>", which no later process repeats. Fails when PID is gone.
@@ -73,14 +79,14 @@ process_identity() {
 
 # Which lock this is: inode numbers are reused, so with the time the file was made.
 emulator_lock_id() {
-  stat -c '%i-%.9W' "$(emulator_lock_dir)/emulator.lock/owner" 2>/dev/null
+  stat -c '%i-%.9W' "$(emulator_lock_dir "$1")/emulator.lock/owner" 2>/dev/null
 }
 
 # Prints the identity recorded for the chat that holds this very lock. Fails when there is none.
 emulator_lock_chat() {
   local id recorded chat
-  id=$(emulator_lock_id) || return 1
-  read -r recorded chat 2>/dev/null <"$(emulator_lock_dir)/emulator.holder" || return 1
+  id=$(emulator_lock_id "$1") || return 1
+  read -r recorded chat 2>/dev/null <"$(emulator_lock_dir "$1")/emulator.holder" || return 1
   [[ $recorded == "$id" && $chat =~ ^[0-9a-f-]+\ [0-9]+\ [0-9]+$ ]] || return 1
   printf '%s\n' "$chat"
 }
@@ -88,17 +94,17 @@ emulator_lock_chat() {
 # True only when the holder's chat was recorded and its process has ended.
 emulator_lock_gone() {
   local chat pid
-  chat=$(emulator_lock_chat) || return 1
+  chat=$(emulator_lock_chat "$1") || return 1
   read -r _ pid _ <<<"$chat"
   [[ $(process_identity "$pid") != "$chat" ]]
 }
 
-# "ricknotes-12, since 2026-12-23 13:16 (48 min)", or nothing when the lock is free.
+# "ricknotes-12, since 2026-12-23 13:16 (48 min)", or nothing when that tablet is free.
 emulator_lock_holder() {
   local owner since
-  owner=$(emulator_lock_owner)
+  owner=$(emulator_lock_owner "$1")
   [[ -n $owner ]] || return 0
-  since=$(stat -c '%Y' "$(emulator_lock_dir)/emulator.lock/owner" 2>/dev/null) || return 0
+  since=$(stat -c '%Y' "$(emulator_lock_dir "$1")/emulator.lock/owner" 2>/dev/null) || return 0
   printf '%s, since %s (%d min)\n' "$owner" "$(date -d "@$since" '+%F %H:%M')" \
     $((($(date +%s) - since) / 60))
 }

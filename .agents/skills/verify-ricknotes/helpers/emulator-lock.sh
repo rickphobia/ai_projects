@@ -11,7 +11,8 @@
 # watch: that lock stays until somebody runs `release NAME`.
 #
 # Settings: EMU_LOCK_STATE (folder every chat and the timer must share, default emulator-lock/ in
-# the after-merge timer's state folder), EMU_LOCK_POLL (seconds between looks, default 5).
+# the after-merge timer's state folder), EMU_LOCK_POLL (seconds between looks, default 5),
+# EMU_TABLETS (names to share out, default ricknotes-tablet; the other helpers only drive the first).
 set -euo pipefail
 
 lock_helpers="$(CDPATH='' cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd -P)"
@@ -57,9 +58,9 @@ log_turn() {
 # Beside the lock folder, not in it: the script this grew from removes that folder with rmdir.
 record_chat() {
   local dir chat
-  dir=$(emulator_lock_dir)
+  dir=$(emulator_lock_dir "$1")
   if chat=$(chat_process); then
-    printf '%s %s\n' "$(emulator_lock_id)" "$chat" >"$dir/emulator.holder"
+    printf '%s %s\n' "$(emulator_lock_id "$1")" "$chat" >"$dir/emulator.holder"
   else
     rm -f "$dir/emulator.holder"
   fi
@@ -67,41 +68,60 @@ record_chat() {
 
 free_lock() {
   local dir
-  dir=$(emulator_lock_dir)
+  dir=$(emulator_lock_dir "$1")
   rm -f "$dir/emulator.holder" "$dir/emulator.lock/owner"
   rmdir "$dir/emulator.lock"
 }
 
-# Succeeds when NAME holds the lock. Watches this chat from now on if the recorded one has closed.
+# Prints the tablet NAME holds, or fails.
+held_tablet() {
+  local tablet
+  # shellcheck disable=SC2154 # set in emulator-vm.sh
+  for tablet in "${emulator_tablets[@]}"; do
+    if [[ $(emulator_lock_owner "$tablet") == "$1" ]]; then echo "$tablet"; return 0; fi
+  done
+  return 1
+}
+
+# The same, and watches this chat from now on if the recorded one has closed.
 keep_lock() {
-  [[ $(emulator_lock_owner) == "$1" ]] || return 1
-  if ! emulator_lock_chat >/dev/null || emulator_lock_gone; then record_chat; fi
+  local tablet
+  tablet=$(held_tablet "$1") || return 1
+  if ! emulator_lock_chat "$tablet" >/dev/null || emulator_lock_gone "$tablet"; then record_chat "$tablet"; fi
+  echo "$tablet"
 }
 
 waiting() {
   find "$(emulator_lock_dir)/emulator.queue" -type f -newermt '-20 seconds' -printf '%f\n' | sort
 }
 
-# One look: clear a closed holder, then take the lock if it is free and PLACE is first in line.
+# One look: clear closed holders, then take the first free tablet if PLACE is first in line.
 try_lock() {
-  local name=$1 place=$2 dir holder
-  dir=$(emulator_lock_dir)
-  if emulator_lock_gone; then
-    holder=$(emulator_lock_holder)
-    free_lock
-    log_turn "cleared $holder: its chat is closed"
-  fi
+  local name=$1 place=$2 tablet dir holder
+  for tablet in "${emulator_tablets[@]}"; do
+    if emulator_lock_gone "$tablet"; then
+      holder=$(emulator_lock_holder "$tablet")
+      free_lock "$tablet"
+      log_turn "cleared $holder from $tablet: its chat is closed"
+    fi
+  done
   [[ $(waiting | head -n 1) == "$place" ]] || return 1
-  mkdir "$dir/emulator.lock" 2>/dev/null || return 1
-  echo "$name" >"$dir/emulator.lock/owner"
-  record_chat
-  rm -f "$dir/emulator.queue/$place"
-  log_turn "acquired by $name"
+  for tablet in "${emulator_tablets[@]}"; do
+    dir=$(emulator_lock_dir "$tablet")
+    mkdir -p "$dir"
+    mkdir "$dir/emulator.lock" 2>/dev/null || continue
+    echo "$name" >"$dir/emulator.lock/owner"
+    record_chat "$tablet"
+    rm -f "$(emulator_lock_dir)/emulator.queue/$place"
+    log_turn "acquired by $name: $tablet"
+    return 0
+  done
+  return 1
 }
 
 acquire_lock() {
-  local name=$1 wait_s=$2 dir place end
-  if in_turn keep_lock "$name"; then echo "already yours"; return 0; fi
+  local name=$1 wait_s=$2 dir place end tablet
+  if tablet=$(in_turn keep_lock "$name"); then echo "already yours: $tablet"; return 0; fi
   dir=$(emulator_lock_dir)
   end=$(($(date +%s) + wait_s))
   # A place is a file named by arrival time, touched at every look, so one that stopped looking
@@ -113,7 +133,7 @@ acquire_lock() {
     touch "$dir/emulator.queue/$place"
     if in_turn try_lock "$name" "$place"; then return 0; fi
     if (($(date +%s) >= end)); then
-      echo "busy: held by $(emulator_lock_holder); in line: $(waiting | sed 's/^[0-9]*\.//' | tr '\n' ' ')" >&2
+      echo "busy: $(list_holders); in line: $(waiting | sed 's/^[0-9]*\.//' | tr '\n' ' ')" >&2
       return 1
     fi
     sleep "${EMU_LOCK_POLL:-5}"
@@ -121,38 +141,38 @@ acquire_lock() {
 }
 
 release_lock() {
-  local owner
-  owner=$(emulator_lock_owner)
-  [[ $owner == "$1" ]] || { echo "not yours: ${owner:-nobody} holds it" >&2; return 1; }
-  free_lock
-  log_turn "released by $1"
+  local tablet
+  tablet=$(held_tablet "$1") || { echo "not yours: $(list_holders)" >&2; return 1; }
+  free_lock "$tablet"
+  log_turn "released by $1: $tablet"
+}
+
+list_holders() {
+  local tablet holder note
+  for tablet in "${emulator_tablets[@]}"; do
+    holder=$(emulator_lock_holder "$tablet") note=""
+    if emulator_lock_gone "$tablet"; then
+      note="; its chat is closed, so the next in line takes it"
+    elif [[ -n $holder ]] && ! emulator_lock_chat "$tablet" >/dev/null; then
+      note="; no chat to watch, so release it by hand if it is forgotten"
+    fi
+    echo "$tablet: ${holder:-free}$note"
+  done
 }
 
 show_lock() {
-  local holder note=""
-  holder=$(emulator_lock_holder)
-  if [[ -z $holder ]]; then
-    echo free
-  else
-    if emulator_lock_gone; then
-      note="; its chat is closed, so the next in line takes it"
-    elif ! emulator_lock_chat >/dev/null; then
-      note="; no chat to watch, so release it by hand if it is forgotten"
-    fi
-    echo "$holder$note"
-  fi
+  list_holders
   waiting | sed 's/^[0-9]*\./in line: /'
 }
 
 # For the helpers that change the emulator. A local emulator belongs to whoever runs it: no lock.
 require_emulator_lock() {
   vm_configured || return 0
-  local name holder
+  local name
   name=$(emulator_lock_name)
-  if in_turn keep_lock "$name"; then return 0; fi
-  holder=$(emulator_lock_holder)
-  printf 'error: %s has no turn on the shared emulator: %s. Get in line first:\n  bash %s acquire %s\n' \
-    "$name" "${holder:-nobody holds it}" "$lock_helpers/emulator-lock.sh" "$name" >&2
+  if [[ $(in_turn keep_lock "$name") == "${emulator_tablets[0]}" ]]; then return 0; fi
+  printf 'error: %s has no turn on the shared emulator (%s). Get in line first:\n  bash %s acquire %s\n' \
+    "$name" "$(list_holders)" "$lock_helpers/emulator-lock.sh" "$name" >&2
   return 1
 }
 
