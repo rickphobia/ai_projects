@@ -12,7 +12,6 @@ import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
 import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
 import com.rickphobia.ricknotes.core.inkfile.InkPage
-import java.io.IOException
 import java.nio.file.Path
 import java.util.UUID
 
@@ -300,7 +299,7 @@ class DocumentSession private constructor(
             pdf: Path,
             page: PageId,
         ): Int? {
-            val ink = load(InkFileStore(pdf)).second ?: return null
+            val ink = InkFileStore(pdf).load().second ?: return null
             return ink.pages.indexOfFirst { it.id == page }.takeIf { it >= 0 }
         }
 
@@ -323,7 +322,7 @@ class DocumentSession private constructor(
         ): DocumentSession {
             val (contents, loaded) =
                 try {
-                    load(store)
+                    store.load { listener.readAgain(store.fileName, it) }
                 } catch (e: InkFileDamaged) {
                     // No Version of a damaged file: it would push a good Version out of the newest 10.
                     return readOnly(store, clock, listener, pdfPageCount, e)
@@ -343,17 +342,6 @@ class DocumentSession private constructor(
                 // The folder couldn't be listed for Conflict copies (InkConflicts.pending).
                 readOnly(store, clock, listener, pdfPageCount, e)
             }
-        }
-
-        /** The Ink file as read, and its ink, or null if there is none. */
-        private fun load(store: InkFileStore): Pair<FileContents, InkFile?> {
-            val contents =
-                try {
-                    store.read()
-                } catch (e: IOException) {
-                    throw InkFileDamaged(store.fileName, "can't read it", e)
-                }
-            return contents to contents.bytes?.let { InkFileCodec.decode(String(it, Charsets.UTF_8), store.fileName) }
         }
 
         private fun readOnly(

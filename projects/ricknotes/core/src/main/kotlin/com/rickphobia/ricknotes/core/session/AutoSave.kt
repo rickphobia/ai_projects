@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.session
 
+import java.io.IOException
 import java.nio.file.Path
 
 enum class SaveStatus {
@@ -26,6 +27,12 @@ class InkSaveFailed(
  */
 interface SaveListener {
     fun statusChanged(status: SaveStatus) {}
+
+    /** [fileName] couldn't be read on open because of [error], and then it could: nothing is missing. */
+    fun readAgain(
+        fileName: String,
+        error: IOException,
+    ) {}
 
     fun saved(
         fileName: String,

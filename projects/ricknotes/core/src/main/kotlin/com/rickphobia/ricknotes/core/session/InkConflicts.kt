@@ -79,12 +79,17 @@ internal class InkConflicts(
     private fun read(copy: Path): KeptOther {
         val copyName = copy.fileName.toString()
         return try {
-            val contents = SeenFile.read(copy)
+            val contents = SeenFile.read(copy, READ_AT_ONCE)
             KeptOther(InkFileCodec.decode(String(contents.existing(copyName), Charsets.UTF_8), copyName), contents.seen)
         } catch (e: IOException) {
             throw ConflictNotResolved(copyName, "can't read it", e)
         } catch (e: InkFileDamaged) {
             throw ConflictNotResolved(copyName, e.reason, e)
         }
+    }
+
+    private companion object {
+        // No pauses: the session's lock is held, and the screen waits for it.
+        val READ_AT_ONCE = FileReading(pausesMs = listOf(0L))
     }
 }

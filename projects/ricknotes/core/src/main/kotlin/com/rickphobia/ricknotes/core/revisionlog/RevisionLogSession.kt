@@ -288,7 +288,7 @@ class RevisionLogSession private constructor(
             val contents =
                 try {
                     conflicts = conflictCopiesIn(folder, listing)
-                    read(folder.resolve(LOG_FILE))
+                    readLog(folder.resolve(LOG_FILE)) { listener.readAgain(LOG_FILE, it) }
                 } catch (e: RevisionLogDamaged) {
                     // No Version of a damaged file: it would push a good Version out of the newest 10.
                     // A folder that can't be listed is never written either: a save could skip a Conflict copy.
@@ -333,25 +333,8 @@ class RevisionLogSession private constructor(
 
         private fun notListed(cause: Exception) =
             RevisionLogDamaged(LOG_FILE, "can't list its folder for Conflict copies", cause)
-
-        // The log, or null if there is no log yet, and the file as it was read.
-        private fun read(file: Path): ReadLog {
-            val contents =
-                try {
-                    SeenFile.read(file)
-                } catch (e: IOException) {
-                    throw RevisionLogDamaged(LOG_FILE, "can't read it", e)
-                }
-            val log = contents.bytes?.let { RevisionLogCodec.decode(String(it, Charsets.UTF_8), LOG_FILE) }
-            return ReadLog(log, contents.seen)
-        }
     }
 }
-
-private class ReadLog(
-    val log: RevisionLog?,
-    val seen: SeenFile,
-)
 
 /** The date at [epochMs] in [zone]. */
 private fun dayIn(

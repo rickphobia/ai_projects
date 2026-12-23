@@ -157,9 +157,9 @@
     "projects/ricknotes/app/src/main/kotlin/com/rickphobia/ricknotes/revisionlog/RevisionLogAdder.kt":
       314,
     "projects/ricknotes/core/src/main/kotlin/com/rickphobia/ricknotes/core/revisionlog/RevisionLogSession.kt":
-      375,
+      358,
     "projects/ricknotes/core/src/main/kotlin/com/rickphobia/ricknotes/core/session/DocumentSession.kt":
-      375,
+      363,
     "projects/ricknotes/core/src/test/kotlin/com/rickphobia/ricknotes/core/revisionlog/RevisionLogSessionTest.kt":
       660,
     "projects/ricknotes/core/src/test/kotlin/com/rickphobia/ricknotes/core/session/AutoSaveTest.kt":
