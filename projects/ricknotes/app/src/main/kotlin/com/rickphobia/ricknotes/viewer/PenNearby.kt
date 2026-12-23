@@ -64,7 +64,7 @@ private fun Modifier.keepOff(
         while (true) {
             val changes = awaitPointerEvent(PointerEventPass.Initial).changes
             if (changes.all { it.changedToDownIgnoreConsumed() }) keptOff = false
-            keptOff = keptOff || pen.isBusy || penToo && changes.any { it.isPen() }
+            keptOff = keptOff || pen.isBusy || (penToo && changes.any { it.isPen() })
             if (keptOff) changes.filter { penToo || !it.isPen() }.forEach { it.consume() }
         }
     }

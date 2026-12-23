@@ -65,7 +65,13 @@ internal fun NextButton(
     }
     Box {
         Button(
-            onClick = { if (state.asksFirst()) asking = true else if (state.goOn()) passed() },
+            onClick = {
+                if (state.asksFirst()) {
+                    asking = true
+                } else if (state.goOn()) {
+                    passed()
+                }
+            },
             enabled = state.isReady && !off,
         ) { Text(stringResource(R.string.next)) }
         DropdownMenu(expanded = asking, onDismissRequest = { asking = false }) {

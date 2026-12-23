@@ -61,6 +61,8 @@ internal class AskedState(
         if (panel.held == null || !read()) return null
         val waiting = waiting()
         val arrived = queue.arrived(waiting.map { it.id })
+        // It has its page, so it must not hold back one that comes right behind it.
+        if (waiting.none { it.id == arriving }) arriving = null
         arrived?.let {
             log("a question arrived, ${waiting.size} waiting", null)
             if (arriving == null) arriving = it

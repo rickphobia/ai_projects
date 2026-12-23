@@ -264,7 +264,7 @@ internal class AskedStateTest : AskedStateSetup() {
             open {
                 panel.startQuestion()
                 val id = panel.selected
-                pad.write(id)
+                repeat(2) { pad.write(id) }
                 panel.pass()
                 pad.change(id)
                 arrive(SECOND)

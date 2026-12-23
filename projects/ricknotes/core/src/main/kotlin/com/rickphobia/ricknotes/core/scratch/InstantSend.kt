@@ -35,11 +35,10 @@ class InstantSend(
         document: String,
         sent: SentQuestion,
         picture: (Question) -> ByteArray?,
-    ): Delivery {
-        return deliver(address, "instant Send of Q${sent.question.id}") {
+    ): Delivery =
+        deliver(address, "instant Send of Q${sent.question.id}") {
             picture(sent.question)?.let { body(document, sent, it) }
         }
-    }
 
     /** Slow as well. A Next has no picture. */
     fun deliver(
