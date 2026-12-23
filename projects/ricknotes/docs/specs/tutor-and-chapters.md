@@ -77,6 +77,12 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 43. As a student, I want my question and then its answer in the AI panel, so that I read them together.
 44. As a student, I want an Ask never to count as my answer, so that nothing is marked by accident and Next still reminds me to send it.
 
+### Start
+
+45. As a student, I want a Start button on the home screen and in a Document, so that I begin revising a course without opening a chat.
+46. As a student, I want to carry on where I stopped or pick a folder or PDF to be taught, so that the session is about what I need.
+47. As a student, I want to be told at once when no session could be started, and never to get two, so that I don't wait for nothing.
+
 ### Chapters in a Notebook
 
 12. As a student, I want + Chapter on a Notebook to add a new Chapter at the end, starting with one blank page in the Notebook's background and named "Chapter N", so that each chapter gets its own column of pages.

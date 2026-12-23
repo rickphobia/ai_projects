@@ -310,12 +310,12 @@ Only `https` works, with a certificate Android trusts: decision [0013](decisions
 | `kind` | `next` | `next` |
 | `timestamp` | when it was tapped, in ms | the same |
 | `questionId` | the Question on the screen; left out on Learning and on a page nothing was written on | the same |
-| `after` | the `timestamp` of the Send to read first; otherwise left out | the same |
+| `after` | the `timestamp` of the Send or Ask to read first; otherwise left out | the same |
 
 - **No Question is needed.** A Next can be the first thing in a pad, and then makes its folder.
 - **Unsent writing** on the Question showing makes Next ask: **Send it** or **Skip it**. Unsent is ink the last Send didn't have. After a restart, any Question with ink that changed after its last Send counts.
 - **Send it** writes the Send's marker, then the Next's with `after`. The Next is posted once every earlier Send has ended, well or badly (`viewer/PostOrder`). If the Send can't be saved, no Next goes.
-- **Right after Done or Stuck,** for 2 minutes, a Next names that Send in `after` too. **Skip it** never does.
+- **Right after Done, Stuck or Ask,** for 2 minutes, a Next names the last of them in `after` too. **Skip it** never does.
 - **A double tap** counts once. After a tap Next is off until a Lesson or question arrives, or for 5 seconds, and in any case while it is still on its way (`core`'s `scratch/NextPause`).
 - **A palm** resting on the row does nothing while the pen writes and for half a second after. The pen itself always works there.
 
@@ -344,11 +344,36 @@ An older receiver answers a Next with an error. The note then says it goes by sy
 - **The box** counts from the top left corner of the page as it shows, so a place on the picture is `boxPt` × (picture width ÷ `width`). New is the ink drawn since the last Lesson, Reply or asked question, or since the last Ask if that is later. Pasted and moved ink keeps its old time.
 - **Which page:** the one on the screen last written on since then, or else the first with ink, the current page before the others (`viewer/PageToAsk`). With no ink on any of them Ask is grey.
 - **The ink is saved first,** on the save thread, and only then the marker. If the save fails there is no marker, and the note says so.
-- **It is no answer.** Next still asks about the writing, the page doesn't give way to a new question, and a Next never names an Ask in `after`. A request for a Next still waits until that of an Ask before it has ended.
+- **It is no answer.** Next still asks about the writing, and the page doesn't give way to a new question. A request for a Next still waits until that of an Ask before it has ended.
 - **A double tap** on the same page or Question within a second counts once.
 - **"You asked"** in the AI panel comes from the markers (`core`'s `scratch/Asks`). Its picture is only the part asked about, kept in the app's private folder for the Document (`you-asked/`), the newest 100.
 
 An older receiver refuses the kind, and the note says it went by sync. An older RickNotes passes over `ask-` markers, but takes a Question's Ask for an answer after a restart.
+
+## Start
+
+**Start** opens a revise session for a Course folder (`start/SessionStart`, wired in `StartRoute`). It is on home and in the Document toolbar, and asks with `start/StartDialog` whether to carry on or what to be taught.
+
+1. `core`'s `studyfolder/StudyNotebooks` finds the course's study Notebook: the last one used with the AI panel on that is still in the course, or else "Study notes", which `Notebooks` makes if it isn't there. The list of used ones is in the app's settings and follows a rename or move in the app.
+2. The Notebook opens in the Focused Pane, and `viewer/StudyTurn` turns that Tab to the AI panel with the page beside it.
+3. `core`'s `scratch/Starts` posts the Start once, to the same address as a Send. **There is no marker:** a Start never goes by the sync.
+
+| Field | Request |
+|---|---|
+| `v` | 1 |
+| `document` | the Notebook's path inside the Study folder: this session's Lessons and questions go there |
+| `kind` | `start` |
+| `timestamp` | when it was tapped, in ms |
+| `course` | the Course folder's path inside the Study folder; `document` is inside it |
+| `about` | the folder or PDF picked, inside `course`; left out for **Carry on** |
+
+- **A 2xx means stored, not started.** If the session can't open, the receiver sends a Lesson that says why.
+- **A refusal,** any other status, means no session. **Not reached** (no such address, nothing listening, no secure connection) means the same. The note says so.
+- **No answer** in 5 seconds may mean either, so the note says only that. The Start is kept in the app's settings: the same one tapped again within 10 minutes has the same `timestamp`, and the receiver opens no second session. Any answer ends that.
+- **A double tap** is one Start: a new one waits until the last has its answer.
+- **It counts as a send** for what turns the side: the first question or Lesson turns it, unless the student has written since.
+
+An older receiver refuses the kind.
 
 ## Replies from the study chat
 
