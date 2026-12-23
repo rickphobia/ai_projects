@@ -9,11 +9,22 @@ import java.nio.file.NotDirectoryException
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 
-/** What the study chat wrote under one name: a [picture], [words], or both. [size] as in [Reply]. */
+/**
+ * Something the study chat wrote: a [picture], its [words], or both. [size] is null while the picture
+ * has no readable header, and [words] while there is no text.
+ */
+interface Arrived {
+    val picture: ReplyFile?
+    val size: PngSize?
+    val words: String?
+}
+
+/** What the study chat wrote under one name, and the oldest time its files have, in ms. */
 internal class ArrivedItem(
     val picture: ReplyFile?,
     val size: PngSize?,
     val words: String?,
+    val arrivedMs: Long,
 )
 
 /**
@@ -42,7 +53,12 @@ internal class ArrivedItems<K : Any>(
         texts = words.associateWith { if (it in texts) texts[it] else read(it, ReplyFile::words) }
         return found.groupBy({ it.first }, { it.second }).mapValues { (_, files) ->
             val picture = files.firstOrNull { it in sizes }
-            ArrivedItem(picture, sizes[picture], files.firstNotNullOfOrNull(texts::get))
+            ArrivedItem(
+                picture,
+                sizes[picture],
+                files.firstNotNullOfOrNull(texts::get),
+                files.minOf { it.modifiedMs },
+            )
         }
     }
 

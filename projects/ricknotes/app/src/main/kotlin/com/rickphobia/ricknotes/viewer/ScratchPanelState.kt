@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.scratch.AskedLink
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.scratch.WritingSide
 import com.rickphobia.ricknotes.core.scratch.emptyQuestion
 import com.rickphobia.ricknotes.core.scratch.isBlank
 import com.rickphobia.ricknotes.core.scratch.reopen
@@ -48,7 +49,9 @@ internal class QuestionScrolls {
 
 /**
  * The scratch panel of [pane]'s Tab on the Document at [path]: open or folded, its Question and scrolls,
- * restored from [views]. The pad itself is shared with the Document's other Tabs.
+ * and whether the AI panel is on, restored from [views]. Beside the AI panel the scratch panel takes the
+ * page's place when open, and gives it back when folded.
+ * The pad itself is shared with the Document's other Tabs.
  */
 internal class ScratchPanelState(
     private val path: String,
@@ -61,6 +64,14 @@ internal class ScratchPanelState(
     private val left = views.load(path, pane)
     var expanded by mutableStateOf(left?.open == true)
         private set
+
+    var aiOpen by mutableStateOf(left?.aiOpen == true)
+        private set
+
+    /** The side showing beside the AI panel. */
+    val side: WritingSide get() = if (expanded) WritingSide.SCRATCH_PAD else WritingSide.PAGE
+
+    val showsPage: Boolean get() = !aiOpen || side == WritingSide.PAGE
 
     /** Whether the pad should be held: from the first opening on, folded too. */
     var wanted by mutableStateOf(left != null)
@@ -87,6 +98,12 @@ internal class ScratchPanelState(
         expanded = false
         // Opening the panel again then tries a pad that failed to load once more.
         if (failed) wanted = false
+    }
+
+    fun toggleAi() {
+        aiOpen = !aiOpen
+        // An asked question needs the pad, also while the page shows.
+        if (aiOpen) wanted = true
     }
 
     /** Opens the pad and holds it until cancelled. */
@@ -118,12 +135,6 @@ internal class ScratchPanelState(
         selected = opened.pad.reopen(selected)
         opened.revision++
         held = opened
-    }
-
-    fun startQuestion() {
-        val current = held ?: return
-        selected = current.pad.emptyQuestion(selected)
-        current.revision++
     }
 
     /** The asked question the page showing answers, if any. */
@@ -163,7 +174,14 @@ internal class ScratchPanelState(
         })
     }
 
-    fun view() = ScratchView(expanded, selected, scrolls.watch(selected))
+    fun view() = ScratchView(expanded, selected, scrolls.watch(selected), aiOpen)
 
     fun keepView() = views.save(path, pane, view())
+}
+
+/** Goes on to an empty Question. */
+internal fun ScratchPanelState.startQuestion() {
+    val current = held ?: return
+    selected = current.pad.emptyQuestion(selected)
+    current.revision++
 }

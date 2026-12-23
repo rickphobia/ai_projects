@@ -30,15 +30,19 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
+import com.rickphobia.ricknotes.core.scratch.AiItems
+import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.core.scratch.WritingSide
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SaveThread
+import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.SideBySide
 import com.rickphobia.ricknotes.panes.SideShare
 import com.rickphobia.ricknotes.toolbar.ToolIcon
@@ -50,12 +54,14 @@ private const val VIEW_SAVE_DELAY_MS = 300L
 
 private val pads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
 
-// One width for every Document and both Panes. Made on the main thread, at the first panel.
-private var sharedWidth: SideShare<*>? = null
+// By name, each one width for every Document and both Panes. Touched only on the main thread.
+private val sharedWidths = mutableMapOf<String, SideShare<*>>()
 
-private fun sideShare(context: Context): SideShare<*> =
-    sharedWidth ?: SideShare("scratch", SharedPreferencesSettingsSource.open(context.applicationContext))
-        .also { sharedWidth = it }
+private fun sideShare(
+    name: String,
+    context: Context,
+): SideShare<*> =
+    sharedWidths.getOrPut(name) { SideShare(name, SharedPreferencesSettingsSource.open(context.applicationContext)) }
 
 /** By Pane, what sends the Question its scratch panel shows. A Pane showing no Question has none. */
 internal typealias ScratchSends = MutableMap<Int, (ScratchSend) -> Unit>
@@ -74,10 +80,29 @@ internal fun rememberScratchPanel(
         val state = ScratchPanelState(path, pane, pads, SaveThread, views)
         val received = ReceivedItems(receivedFolder(context).toPath(), File(path).toPath())
         val asked = AskedPanel.of(context, tab, state, receiver, received)
-        val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, asked::find)
-        ScratchPanel(state, ReplyShelfState(path, received.replies), asked, tab, sender)
+        val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, tab.turns::sent, asked::find)
+        val replies = ReplyShelfState(path, received.replies)
+        val pen = PenNearby()
+        val ai = AiState(state, replies, aiSource(path, received), tab.turns, pen::isBusy)
+        ScratchPanel(state, replies, asked, tab, sender, BesideAi(ai, pen))
     }
 }
+
+private fun aiSource(
+    path: String,
+    received: ReceivedItems,
+) = AiSource(
+    Lessons(File(path).toPath(), received.lessons) { file, e ->
+        AppLog.w("couldn't read Lesson ${file.path.fileName}", e)
+    },
+    AiItems(received.aiRecord) { AppLog.w("couldn't keep what was read", it) },
+)
+
+/** The AI panel's [state], and the [pen] on the writing side beside it. */
+internal class BesideAi(
+    val state: AiState,
+    val pen: PenNearby,
+)
 
 /** Selection and scroll positions belong to this Tab. The Questions and undo histories are shared. */
 internal class ScratchPanel(
@@ -86,9 +111,19 @@ internal class ScratchPanel(
     private val asked: AskedPanel,
     private val tab: DocumentTab,
     private val sender: QuestionSender,
+    private val ai: BesideAi,
 ) {
+    /** Whether the Document's page is on the screen, and not only the AI panel and the scratch pad. */
+    val showsPage: Boolean get() = state.showsPage
+
+    /** Something wants to show on the Document's page. */
+    fun showPage() {
+        if (!showsPage) state.fold()
+    }
+
     @Composable
-    fun Button() {
+    fun Buttons() {
+        TextButton(onClick = state::toggleAi) { Text(stringResource(R.string.ai)) }
         TextButton(onClick = { if (state.expanded) state.fold() else state.open() }) {
             Text(stringResource(R.string.scratch))
         }
@@ -117,22 +152,43 @@ internal class ScratchPanel(
     @Composable
     fun Beside(document: OpenDocument) {
         val current = state.held
+        val aiOpen = state.aiOpen
+        if (state.expanded || aiOpen) asked.Watch(ai.state::look)
+        LaunchedEffect(aiOpen, state.side) { if (aiOpen) ai.state.shown(state.side) }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
+                // The same place in the layout with the AI panel on or off, so what shows isn't made anew.
                 SideBySide(
-                    sideShare(LocalContext.current),
-                    left = {
-                        Box(Modifier.noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
-                            document.chapters.Pages(document)
-                        }
-                    },
-                    right = if (state.expanded) ({ Panel(current, document.penMode) }) else null,
+                    sideShare("ai", LocalContext.current),
+                    left = if (aiOpen) ({ AiPanel(ai.state, state) }) else null,
+                    right = { WritingSides(document, current) },
                 )
             }
-            if (!state.expanded && current != null) {
+            if (!state.expanded && !aiOpen && current != null) {
                 TextButton(onClick = state::open) { Text(stringResource(R.string.unfold_scratch, state.selected)) }
             }
         }
+    }
+
+    /** The page and the scratch pad side by side, or beside the AI panel only the one picked. */
+    @Composable
+    private fun WritingSides(
+        document: OpenDocument,
+        current: OpenPad?,
+    ) = Column(ai.pen.modifier) {
+        if (state.aiOpen) {
+            SideSwitch(state.side, ai.state.dots) { if (it == WritingSide.PAGE) state.fold() else state.open() }
+        }
+        val page = @Composable {
+            Box(Modifier.noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
+                document.chapters.Pages(document)
+            }
+        }
+        SideBySide(
+            sideShare("scratch", LocalContext.current),
+            left = page.takeIf { showsPage },
+            right = if (state.expanded) ({ Panel(current, document.penMode) }) else null,
+        )
     }
 
     @Composable
@@ -151,7 +207,7 @@ internal class ScratchPanel(
     fun shownHistory(page: DocumentInk): UndoHistory =
         tab.undoSides.history(
             buildMap {
-                put(WritingSide.PAGE, UndoHistory(page.canUndo, page.canRedo, page::undo, page::redo))
+                if (showsPage) put(WritingSide.PAGE, UndoHistory(page.canUndo, page.canRedo, page::undo, page::redo))
                 state.history()?.let { put(WritingSide.SCRATCH_PAD, it) }
             },
         )
@@ -177,7 +233,6 @@ internal class ScratchPanel(
         val ids = remember(current.revision) { pad.ids }
         val list = rememberLazyListState()
         TakeNumberKeys(pad)
-        asked.Watch()
         // Again when the row gets narrower, as the badge shows or the screen turns: it could hide this number.
         val width by remember { derivedStateOf { list.layoutInfo.viewportSize.width } }
         LaunchedEffect(id, width) { list.scrollToItem(ids.indexOf(id)) }
@@ -190,11 +245,12 @@ internal class ScratchPanel(
                 }
             }
             asked.Badge(current)
-            TextButton(onClick = state::startQuestion) { Text(stringResource(R.string.new_question)) }
+            TextButton(onClick = { state.startQuestion() }) { Text(stringResource(R.string.new_question)) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             ScratchSendButtons(pad, id, sender)
-            ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), state::fold)
+            // Beside the AI panel the switch above does this.
+            if (!state.aiOpen) ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), state::fold)
         }
         if (current.status.current.value == SaveStatus.FAILED) {
             Text(stringResource(R.string.not_saved), color = MaterialTheme.colorScheme.error)
@@ -207,7 +263,8 @@ internal class ScratchPanel(
                     }
                 }
             }
-            ReplyShelf(replies, current, id)
+            // The AI panel has them all.
+            if (!state.aiOpen) ReplyShelf(replies, current, id)
         }
     }
 }

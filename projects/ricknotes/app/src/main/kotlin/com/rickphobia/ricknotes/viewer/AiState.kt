@@ -1,0 +1,155 @@
+package com.rickphobia.ricknotes.viewer
+
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.rickphobia.ricknotes.core.scratch.AiItems
+import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
+import com.rickphobia.ricknotes.core.scratch.Lesson
+import com.rickphobia.ricknotes.core.scratch.Lessons
+import com.rickphobia.ricknotes.core.scratch.Reply
+import com.rickphobia.ricknotes.core.scratch.SideTurns
+import com.rickphobia.ricknotes.core.scratch.WritingSide
+import com.rickphobia.ricknotes.logging.AppLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+// One that the sync brings later than this turns nothing: nobody is waiting for it.
+private const val RECENT_MS = 24 * 60 * 60 * 1000L
+
+// By Pane and Document, while the app runs, so a turned screen doesn't forget that the student is
+// writing. Touched only on the main thread.
+private val turnsByTab = mutableMapOf<Pair<Int, String>, SideTurns>()
+
+/** What turns the writing side of the Tab of [path] in the Pane at place [pane]. */
+internal fun sideTurnsOf(
+    pane: Int,
+    path: String,
+): SideTurns = turnsByTab.getOrPut(pane to path) { SideTurns() }
+
+/** The Lessons of one Document, and the order the AI panel lists them in with the Replies. */
+internal class AiSource(
+    val lessons: Lessons,
+    val order: AiItems,
+)
+
+/**
+ * The AI panel beside [panel]: what it lists, how far it is read, and which writing side what arrives
+ * [turns] to. While [penIsBusy] nothing turns.
+ */
+internal class AiState(
+    private val panel: ScratchPanelState,
+    private val replies: ReplyShelfState,
+    private val source: AiSource,
+    private val turns: SideTurns,
+    private val penIsBusy: () -> Boolean,
+    private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.w(text, e) },
+) {
+    /** Null until the first look. */
+    var seen by mutableStateOf<AiItemsSeen?>(null)
+        private set
+
+    /** The sides with something new that the student hasn't turned to. */
+    var dots by mutableStateOf(emptySet<WritingSide>())
+        private set
+    val list = LazyListState()
+
+    // Read on the screen, but not yet noted on disk.
+    private var read = emptySet<String>()
+    private var known: Set<Long>? = null
+    private var failed = false
+
+    /** Looks once, right after the asked questions, of which the one asked at [askedMs] just arrived. */
+    suspend fun look(askedMs: Long?) {
+        if (!panel.aiOpen) {
+            // What arrives while the panel is off is read there later, and turns nothing.
+            known = null
+            return
+        }
+        askedMs?.let { turns.arrived(WritingSide.SCRATCH_PAD, it) }
+        if (replies.look()) list()
+        when (turns.turn(panel.side, penIsBusy())) {
+            WritingSide.PAGE -> {
+                panel.fold()
+            }
+
+            WritingSide.SCRATCH_PAD -> {
+                panel.open()
+            }
+
+            null -> {}
+        }
+        dots = turns.dots
+    }
+
+    private suspend fun list() {
+        val answers = replies.seen.replies
+        val noted = read
+        try {
+            val (lessons, now) =
+                withContext(Dispatchers.IO) {
+                    val lessons = source.lessons.look()
+                    lessons to source.order.list(lessons, answers, noted)
+                }
+            read = read - noted
+            arrived(lessons)
+            show(now.copy(unread = now.unread - read))
+            failed = false
+        } catch (e: IOException) {
+            // What was seen stays. Logged once, not at every look.
+            if (!failed) log("couldn't list what the study chat wrote", e)
+            failed = true
+        }
+    }
+
+    private fun arrived(lessons: List<Lesson>) {
+        val ids = lessons.mapTo(mutableSetOf()) { it.id }
+        val new = known?.let { ids - it }.orEmpty().filter { panel.clock.nowMs() - it < RECENT_MS }
+        known = ids
+        new.maxOrNull()?.let {
+            log("a Lesson arrived", null)
+            turns.arrived(WritingSide.PAGE, it)
+        }
+    }
+
+    // A new item comes into view by itself only if the last one was read to its end.
+    private fun show(now: AiItemsSeen) {
+        val before = seen
+        if (now == before) return
+        val atEnd = !list.canScrollForward
+        seen = now
+        if (before == null) {
+            list.requestScrollToItem(now.opensAt)
+        } else if (atEnd) {
+            val old = before.items.mapTo(mutableSetOf()) { it.key }
+            val end = now.items.takeLastWhile { it.key !in old }
+            if (end.isNotEmpty()) list.requestScrollToItem(now.items.size - end.size)
+        }
+    }
+
+    /** The ends of the items [keys] were on the screen. */
+    fun passed(keys: Set<String>) {
+        val before = seen ?: return
+        val new = keys intersect before.unread
+        if (new.isEmpty()) return
+        read = read + new
+        seen = before.copy(unread = before.unread - new)
+    }
+
+    /** Whether the Question [reply] answers is still in the pad, and not a blank page with its number. */
+    fun hasQuestion(reply: Reply): Boolean {
+        val current = panel.held ?: return false
+        val pad = current.revision.let { current.pad }
+        val id = reply.questionId
+        return id in pad.ids && replies.seen.of(id, pad.question(id).strokes.isNotEmpty()).isNotEmpty()
+    }
+
+    /** The student sees [side] now. */
+    fun shown(side: WritingSide) {
+        log("beside the AI panel: $side", null)
+        turns.shown(side)
+        dots = turns.dots
+    }
+}

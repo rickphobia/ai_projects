@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.viewer
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.util.LruCache
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.scratch.Arrived
 import com.rickphobia.ricknotes.core.scratch.Reply
 import com.rickphobia.ricknotes.core.scratch.ReplyFile
 import com.rickphobia.ricknotes.logging.AppLog
@@ -37,25 +39,39 @@ import java.io.IOException
 
 private const val CACHE_BYTES = 64 * 1024 * 1024
 
-/** [reply]: its picture, or else its words, or else why neither. The picture is decoded only while in view. */
 @Composable
-internal fun ReplyItem(reply: Reply) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        val name = stringResource(R.string.reply, reply.questionId, reply.number)
+internal fun ReplyItem(reply: Reply) =
+    ArrivedItem(stringResource(R.string.reply, reply.questionId, reply.number), reply, R.string.reply_unreadable)
+
+/**
+ * [item] under its [name]: its picture, or else its words, or else that it is [unreadable]. The
+ * picture is decoded only while in view.
+ */
+@Composable
+internal fun ArrivedItem(
+    name: String,
+    item: Arrived,
+    @StringRes unreadable: Int,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Text(name, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
-        val file = reply.picture
-        val sample = reply.size?.sampling()
-        if (file != null && sample != null) Picture(reply, file, sample, name) else Words(reply)
+        val file = item.picture
+        val sample = item.size?.sampling()
+        if (file != null && sample != null) Picture(item, file, sample, name, unreadable) else Words(item, unreadable)
     }
 }
 
 @Composable
-private fun Words(reply: Reply) {
+private fun Words(
+    item: Arrived,
+    @StringRes unreadable: Int,
+) {
     // Broken, still being written by the sync, or too big.
-    val tooBig = reply.size != null && reply.size?.sampling() == null
-    val problem = if (tooBig) R.string.reply_too_big else R.string.reply_unreadable
+    val tooBig = item.size != null && item.size?.sampling() == null
+    val problem = if (tooBig) R.string.reply_too_big else unreadable
     Text(
-        reply.words ?: stringResource(problem),
+        item.words ?: stringResource(problem),
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         style = MaterialTheme.typography.bodyMedium,
     )
@@ -63,18 +79,19 @@ private fun Words(reply: Reply) {
 
 @Composable
 private fun Picture(
-    reply: Reply,
+    item: Arrived,
     file: ReplyFile,
     sample: Int,
     name: String,
+    @StringRes unreadable: Int,
 ) {
     var broken by remember(file) { mutableStateOf(false) }
     val bitmap by produceState(ReplyPictures.cached(file), file) {
         value = withContext(Dispatchers.IO) { ReplyPictures.load(file, sample) }
         broken = value == null
     }
-    if (broken) return Words(reply)
-    val size = checkNotNull(reply.size)
+    if (broken) return Words(item, unreadable)
+    val size = checkNotNull(item.size)
     // The picture's shape from the start, so the rows never jump as it arrives. White like a page: one
     // with a clear background would be dark on dark at night.
     Box(Modifier.fillMaxWidth().aspectRatio(size.width.toFloat() / size.height).background(Color.White)) {

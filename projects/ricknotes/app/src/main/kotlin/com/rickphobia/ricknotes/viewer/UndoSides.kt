@@ -7,12 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import com.rickphobia.ricknotes.core.scratch.WritingSide
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
-
-/** A side of the Document screen that can be written on. */
-internal enum class WritingSide { PAGE, SCRATCH_PAD }
 
 /** One side's undo history as it is now. */
 internal class UndoHistory(
@@ -22,16 +20,25 @@ internal class UndoHistory(
     val redo: () -> Unit,
 )
 
-/** Which side of one Tab the toolbar's Undo and Redo act on: the one used last. */
-internal class UndoSides {
+/** Which side of one Tab the toolbar's Undo and Redo act on: the one used last. [onUse] hears of each use. */
+internal class UndoSides(
+    private val onUse: () -> Unit = {},
+) {
     private var last by mutableStateOf(WritingSide.PAGE)
 
     fun used(side: WritingSide) {
         last = side
+        onUse()
     }
 
     /** The history of the side used last, or of the first one [showing] when that side isn't. */
-    fun history(showing: Map<WritingSide, UndoHistory>): UndoHistory = showing[last] ?: showing.values.first()
+    fun history(showing: Map<WritingSide, UndoHistory>): UndoHistory =
+        showing[last] ?: showing.values.firstOrNull() ?: nothing
+
+    private companion object {
+        // The scratch pad shows alone and is still opening.
+        val nothing = UndoHistory(canUndo = false, canRedo = false, undo = {}, redo = {})
+    }
 }
 
 /**

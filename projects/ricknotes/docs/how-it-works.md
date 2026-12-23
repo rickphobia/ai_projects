@@ -298,7 +298,7 @@ The study chat answers a Question by writing files into the Document's scratch p
 
 **Names:** `question-id` is the Question's number and `n` counts up from 1, both without leading zeros, at most nine digits. The ending is lower case. Either file alone is a Reply too. Any other name is passed over, so a sync app's temporary and conflicting copies never show, and so are links.
 
-**What shows:** `core`'s `scratch/Replies` lists the folder, and `viewer/ReplyShelf` shows it below the Question, newest last. While the panel is open and the app on screen it lists again every 2 seconds, since nothing reliably tells an app what a sync app wrote.
+**What shows:** `core`'s `scratch/Replies` lists the folder, and `viewer/ReplyShelf` shows it below the Question, newest last, or the AI panel does when it is on. While the panel is open and the app on screen it lists again every 2 seconds, since nothing reliably tells an app what a sync app wrote.
 A Reply whose Question isn't in the pad goes in the **Loose replies** row. A blank new Question can take the number of one that is gone: the Reply stays loose until that page is written on or sent.
 
 **Pictures:** a listing reads only the size of a new picture, so each row has its full height from the start. Only those in view are decoded (`viewer/ReplyItem`), at most 1,600 pixels wide.
@@ -336,14 +336,14 @@ Once there is ink, `headPt` stays. A picture that comes after its text is made t
 **When it opens:** by itself if the page showing is blank, or sent and unchanged since, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`).
 A question asked over a day ago waits behind the badge.
 
-**The fast route:** while the panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).
+**The fast route:** while the scratch panel or the AI panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).
 `document` is the PDF's path inside the Study folder, percent-encoded. `since` is left out the first time. The answer, at most 32 MB (32,000,000 bytes) and within 15 seconds:
 
 | Field | Value |
 |-------|-------|
 | `v` | 1 |
 | `next` | a whole number, sent back as `since` next time |
-| `items` | each with `kind` (`asked` or `reply`), `id` (the file's name without its ending), `text`, `png` (base64), and `questionId` for a Reply |
+| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), and `questionId` for a Reply |
 
 Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
 The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, or a text at least as long.
@@ -358,6 +358,34 @@ Anything but a 200 with such an answer doubles the wait, up to a minute, and the
 | Export with ink, Send to, Log PDF | left out, like the rest of the pad |
 
 An older RickNotes reads neither folder. It shows such a page with blank space where the question is.
+
+## The AI panel
+
+With the AI panel on, the study chat's Lessons and Replies are on the left (`viewer/AiPanel`), and on the right the Document's page or its scratch pad, never both.
+
+| File in `<name>.pdf.scratch/` | Written by | Holds |
+|---|---|---|
+| `lessons/<id>.png`, `lessons/<id>.md` | the study chat only | the Lesson as a picture, as text, or both. `id` is when it was made, in ms |
+
+Names, links, broken and huge pictures, renames and exports are treated as in `replies/`, and both ways to the tablet are those of asked questions.
+
+**The switch** is the scratch panel's own state: open is **Doing questions**, folded is **Learning**. So the side that goes away closes as a hidden Tab or a folded panel does, and comes back at the same page, zoom and Question. A jump to a Red mark, **Open in Document** and a shared Picture turn to the page.
+
+**The order** is by time. A Reply's name has no time, so it keeps the one its files had when first seen. `core`'s `scratch/AiItems` writes that and what was read to `ai-panel.json` in the app's private folder for the Document. Losing that file loses only the reading place.
+An item is read once its end was on the screen. A new one scrolls into view only if the list was at its end. Otherwise **New** shows.
+
+**What an arriving item turns** (`core`'s `scratch/SideTurns`):
+
+| Arrives | Turns the right side to |
+|---|---|
+| a Lesson | the page |
+| an asked question | the scratch pad |
+| a Reply | nothing |
+
+Only if nothing was written, on either side, since the last Done or Stuck, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on.
+With one Document in both Panes only one of them turns to a new question, as they share the scratch pad.
+
+An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the receiver.
 
 ## Folder layout
 

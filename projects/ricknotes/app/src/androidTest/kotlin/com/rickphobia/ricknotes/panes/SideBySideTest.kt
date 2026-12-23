@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.MainActivity
+import com.rickphobia.ricknotes.core.scratch.WritingSide
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.ink.Touch
@@ -22,7 +23,6 @@ import com.rickphobia.ricknotes.ink.pen
 import com.rickphobia.ricknotes.ink.pointerAction
 import com.rickphobia.ricknotes.viewer.UndoHistory
 import com.rickphobia.ricknotes.viewer.UndoSides
-import com.rickphobia.ricknotes.viewer.WritingSide
 import com.rickphobia.ricknotes.viewer.noteUse
 
 // Two empty sides with the drag bar between them, on a screen wider than tall. A tap on a side changes its ink.

@@ -2,11 +2,13 @@ package com.rickphobia.ricknotes
 
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.layout.TabPosition
+import com.rickphobia.ricknotes.core.revisionlog.Entry
 import com.rickphobia.ricknotes.core.revisionlog.EntrySource
 import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.panes.pdfAt
 import com.rickphobia.ricknotes.panes.startPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,4 +69,15 @@ private fun pageIndexNow(
 ): Int? {
     val session = InkSessions.session(pdf) ?: return DocumentSession.savedPageIndex(pdf.toPath(), page)
     return session.pages.indexOfFirst { it.id == page }.takeIf { it >= 0 }
+}
+
+/** [entry]'s Document, or null when it has been renamed or moved. */
+internal fun entryDocument(
+    entry: Entry,
+    studyFolder: String,
+): PdfEntry? {
+    val pdf = pdfAt(studyFolder, entry.source.documentPath)
+    if (File(pdf.path).isFile) return pdf
+    AppLog.w("Open in Document: ${pdf.name} not found")
+    return null
 }

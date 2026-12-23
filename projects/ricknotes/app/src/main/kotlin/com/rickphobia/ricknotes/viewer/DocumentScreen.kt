@@ -68,7 +68,8 @@ internal class DocumentTab(
     val otherPane: () -> File?,
 ) {
     val chapters = ChapterNavigation()
-    val undoSides = UndoSides()
+    val turns = sideTurnsOf(pane, pdf.path)
+    val undoSides = UndoSides(turns::wrote)
 }
 
 /**
@@ -105,22 +106,23 @@ internal fun DocumentScreen(
     // Each Document opens with the first Favourite pen.
     val tool = remember(pdf.path) { mutableStateOf<InkTool>(InkTool.Pen(settings.favouritePens.colours.first())) }
     val kind = remember(pdf.path) { mutableStateOf(PenKind.INK) }
-    val pages = remember(pdf.path) { PdfPages(File(pdf.path)) }
+    val pages = rememberPages(pdf)
     val shared =
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
-    DisposableEffect(pages) { onDispose { pages.close() } }
     val opening by rememberOpening(pdf, pages)
     (opening as? Opening.Ready)?.let { InkUpkeep(it, tab, scratch, shown) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
+    ShowPageFor(redInk, shared, scratch)
     scratch.KeepOpen()
     if (!shown) return
 
     Column(modifier = Modifier.fillMaxSize()) {
-        DocumentTopBar(navigation, tab.switches.sidebarOpen.takeIf { opening is Opening.Ready }) {
-            (opening as? Opening.Ready)?.let { tab.chapters.AddButton(it.ink) }
+        val onPage = (opening as? Opening.Ready)?.takeIf { scratch.showsPage }
+        DocumentTopBar(navigation, tab.switches.sidebarOpen.takeIf { onPage != null }) {
+            onPage?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
-            if (opening is Opening.Ready) scratch.Button()
+            if (opening is Opening.Ready) scratch.Buttons()
             PenToolbar(tool, kind, settings.favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk, scratch.shownHistory(it.ink)) }
             // Last, so on a narrow screen it is this that needs a swipe to reach, not undo.
@@ -132,11 +134,7 @@ internal fun DocumentScreen(
             }
 
             is Opening.Failed -> {
-                Text(
-                    text = current.error.message.orEmpty(),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(24.dp),
-                )
+                OpeningFailed(current.error)
             }
 
             is Opening.Ready -> {
@@ -163,6 +161,15 @@ internal fun DocumentScreen(
             }
         }
     }
+}
+
+@Composable
+private fun OpeningFailed(error: DocumentOpenException) {
+    Text(
+        text = error.message.orEmpty(),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(24.dp),
+    )
 }
 
 private fun PenKind.mode(tool: InkTool): PenMode =
@@ -197,6 +204,24 @@ private fun rememberOpening(
         }
     }
 
+@Composable
+private fun rememberPages(pdf: PdfEntry): PdfPages {
+    val pages = remember(pdf.path) { PdfPages(File(pdf.path)) }
+    DisposableEffect(pages) { onDispose { pages.close() } }
+    return pages
+}
+
+/** The page comes back if the scratch pad has its place beside the AI panel, for a jump or a Picture to place. */
+@Composable
+private fun ShowPageFor(
+    redInk: RedInk?,
+    shared: SharedPicture?,
+    scratch: ScratchPanel,
+) {
+    val wantsPage = redInk?.pendingJump != null || shared?.placement != null
+    LaunchedEffect(wantsPage) { if (wantsPage) scratch.showPage() }
+}
+
 /** Keeps an open Document's ink saved, and drawing what its other Tabs change, even while hidden. */
 @Composable
 private fun InkUpkeep(
@@ -207,7 +232,7 @@ private fun InkUpkeep(
 ) {
     val ink = ready.ink
     FollowOtherTabs(ink)
-    if (!shown) tab.chapters.Hidden(tab, ink, ready.pageSizes)
+    if (!shown || !scratch.showsPage) tab.chapters.Hidden(tab, ink, ready.pageSizes)
     LifecycleStartEffect(ink) { onStopOrDispose { ink.saveInBackground() } }
     DisposableEffect(ink) { onDispose { scratch.closeWhenSaved(ink::close) } }
 }
