@@ -178,11 +178,11 @@ check "a non-number limit is refused" "NEXT_TICKETS_MAX_SESSIONS must be a numbe
 
 # Project limit: only this project's live session (fixture-07) counts against .max-parallel.
 echo 2 >projects/fixture/docs/tickets/.max-parallel
-git add projects/fixture/docs/tickets/.max-parallel
-git -c user.name=t -c user.email=t@t commit -q -m limit
-capped="$("$script" fixture --dry-run)"
+git add projects/fixture/docs/tickets/.max-parallel && git -c user.name=t -c user.email=t@t commit -q -m limit
+capped="$(env -u NEXT_TICKETS_MAX_SESSIONS "$script" fixture --dry-run)" # so the default, 5, applies
+check "RickNotes may run three" "3" "$(cat "${script%/*}/../projects/ricknotes/docs/tickets/.max-parallel")"
 check "the project limit starts what fits" "02 alpha                                    START (effort low)" "$capped"
-check "the project limit holds back the rest" "04 gamma                                    held back, machine busy (2 ticket session(s) running, limit 10; 1 of fixture's, limit 2)" "$capped"
+check "the project limit holds back the rest" "04 gamma                                    held back, machine busy (2 ticket session(s) running, limit 5; 1 of fixture's, limit 2)" "$capped"
 
 # gh pr list asks for --limit 200.
 check "gh pr list passes --limit 200" "--limit 200" "$(cat "$GH_STUB_LOG")"

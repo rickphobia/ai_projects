@@ -49,6 +49,60 @@ emulator_vm_state_dir() {
   printf '%s\n' "${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 }
 
+# --- whose turn it is on the shared emulator ---
+# emulator.lock/owner in this folder holds one name. emulator.holder beside it records that chat's
+# process, for exactly that owner file. A lock without a matching record counts as held.
+emulator_lock_dir() {
+  printf '%s\n' "${EMU_LOCK_STATE:-$(emulator_vm_state_dir)/emulator-lock}"
+}
+
+emulator_lock_owner() {
+  cat "$(emulator_lock_dir)/emulator.lock/owner" 2>/dev/null || true
+}
+
+# Prints "<boot id> <pid> <start time>", which no later process repeats. Fails when PID is gone.
+process_identity() {
+  local stat
+  local -a fields
+  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+  # The command name, in brackets, may hold spaces. After it come the state, then the parent.
+  read -ra fields <<<"${stat##*) }"
+  [[ ${fields[0]} != [ZX] ]] || return 1
+  printf '%s %s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" "$1" "${fields[19]}"
+}
+
+# Which lock this is: inode numbers are reused, so with the time the file was made.
+emulator_lock_id() {
+  stat -c '%i-%.9W' "$(emulator_lock_dir)/emulator.lock/owner" 2>/dev/null
+}
+
+# Prints the identity recorded for the chat that holds this very lock. Fails when there is none.
+emulator_lock_chat() {
+  local id recorded chat
+  id=$(emulator_lock_id) || return 1
+  read -r recorded chat 2>/dev/null <"$(emulator_lock_dir)/emulator.holder" || return 1
+  [[ $recorded == "$id" && $chat =~ ^[0-9a-f-]+\ [0-9]+\ [0-9]+$ ]] || return 1
+  printf '%s\n' "$chat"
+}
+
+# True only when the holder's chat was recorded and its process has ended.
+emulator_lock_gone() {
+  local chat pid
+  chat=$(emulator_lock_chat) || return 1
+  read -r _ pid _ <<<"$chat"
+  [[ $(process_identity "$pid") != "$chat" ]]
+}
+
+# "ricknotes-12, since 2026-12-23 13:16 (48 min)", or nothing when the lock is free.
+emulator_lock_holder() {
+  local owner since
+  owner=$(emulator_lock_owner)
+  [[ -n $owner ]] || return 0
+  since=$(stat -c '%Y' "$(emulator_lock_dir)/emulator.lock/owner" 2>/dev/null) || return 0
+  printf '%s, since %s (%d min)\n' "$owner" "$(date -d "@$since" '+%F %H:%M')" \
+    $((($(date +%s) - since) / 60))
+}
+
 _boot_emulator_vm_locked() {
   local adb=$1 seconds=$2
   local current rc=0
