@@ -38,7 +38,7 @@ class TreeEditState(
     private val scope: CoroutineScope,
     private val notebooks: NotebookMaking,
 ) {
-    // A rotation or a killed app closed the name dialog of a Notebook that was made: it comes back.
+    // A restarted screen or a killed app closed the name dialog of a Notebook that was made: it comes back.
     var dialog by mutableStateOf<TreeEditDialog?>(unnamedNotebook()?.let(TreeEditDialog::NameNotebook))
     var generation by mutableIntStateOf(0)
         private set

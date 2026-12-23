@@ -5,8 +5,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -120,22 +118,11 @@ internal fun PaneScreen(
                 doubleTap = { layout.change { makeEqual() } },
             )
         val shares = if (paneCount == 1) listOf(1f) else listOf(share, 1 - share)
-        if (sideBySide) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                repeat(paneCount) { index ->
-                    key(layout.layout.placeOf(index)) {
-                        if (index > 0) PaneDivider(sideBySide = true, divider)
-                        pane(index, Modifier.weight(shares[index]).fillMaxHeight())
-                    }
-                }
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxSize()) {
-                repeat(paneCount) { index ->
-                    key(layout.layout.placeOf(index)) {
-                        if (index > 0) PaneDivider(sideBySide = false, divider)
-                        pane(index, Modifier.weight(shares[index]).fillMaxWidth())
-                    }
+        PaneRow(sideBySide, Modifier.fillMaxSize()) {
+            repeat(paneCount) { index ->
+                key(layout.layout.placeOf(index)) {
+                    if (index > 0) PaneDivider(sideBySide, divider)
+                    pane(index, Modifier.paneShare(shares[index]))
                 }
             }
         }
