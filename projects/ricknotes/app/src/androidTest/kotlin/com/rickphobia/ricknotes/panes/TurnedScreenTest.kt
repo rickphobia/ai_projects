@@ -2,13 +2,14 @@ package com.rickphobia.ricknotes.panes
 
 import android.app.UiAutomation
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.ink.InkSessions
+import com.rickphobia.ricknotes.ink.Touch
 import com.rickphobia.ricknotes.ink.WindowTouches
 import com.rickphobia.ricknotes.ink.pen
 import java.io.File
@@ -121,17 +122,30 @@ class TurnedScreenTest : PaneScreenTestCase() {
         name: String,
         pane: Int = 0,
     ): AccessibilityNodeInfo {
-        fun found() = nodes().filter { it.isClickable && it.says(name) }
-        if (found().size <= pane) {
-            // On an upright screen the toolbar is wider than the Pane.
-            val right = AccessibilityAction.ACTION_SCROLL_RIGHT
-            nodes().filter { right in it.actionList }.forEach { it.performAction(right.id) }
-            SystemClock.sleep(SETTLE_MS)
-        }
-        return checkNotNull(found().getOrNull(pane)) { "no $name in Pane $pane" }
+        fun named(name: String) = nodes().filter { it.isClickable && it.says(name) }
+        // On an upright screen the toolbar is wider than the Pane.
+        if (named(name).size <= pane) named(FIRST_IN_TOOLBAR).forEach(::swipeToolbarFrom)
+        return checkNotNull(named(name).getOrNull(pane)) { "no $name in Pane $pane" }
     }
 
-    private fun nodes(): List<AccessibilityNodeInfo> = automation.rootInActiveWindow?.withChildren().orEmpty()
+    private fun swipeToolbarFrom(first: AccessibilityNodeInfo) {
+        val at = Rect().also(first::getBoundsInScreen)
+        val touches = WindowTouches(instrumentation, activity)
+        val from = activity.window.decorView.width * 0.9f
+
+        fun finger(step: Int) =
+            Touch(0, MotionEvent.TOOL_TYPE_FINGER, from * (1 - step.toFloat() / SWIPE_STEPS), at.exactCenterY())
+        touches.send(MotionEvent.ACTION_DOWN, finger(0))
+        for (step in 1..SWIPE_STEPS) touches.send(MotionEvent.ACTION_MOVE, finger(step))
+        touches.send(MotionEvent.ACTION_UP, finger(SWIPE_STEPS))
+        SystemClock.sleep(SETTLE_MS)
+    }
+
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        // Else it still has the toolbar as it was before a swipe.
+        automation.clearCache()
+        return automation.rootInActiveWindow?.withChildren().orEmpty()
+    }
 
     private fun AccessibilityNodeInfo.withChildren(): List<AccessibilityNodeInfo> =
         listOf(this) + (0 until childCount).flatMap { getChild(it)?.withChildren().orEmpty() }
@@ -154,6 +168,8 @@ class TurnedScreenTest : PaneScreenTestCase() {
         const val UNDO = "Undo"
         const val REDO = "Redo"
         const val SCRATCH_PAD = "Scratch pad"
+        const val FIRST_IN_TOOLBAR = "Back"
+        const val SWIPE_STEPS = 12
 
         // On the left and the right half of a screen wider than tall.
         const val PAGE_X = 400f
