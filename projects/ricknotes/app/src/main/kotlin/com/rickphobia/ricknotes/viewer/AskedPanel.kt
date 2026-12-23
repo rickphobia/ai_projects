@@ -72,7 +72,10 @@ internal class AskedPanel private constructor(
         }
     }
 
-    /** Shows while a question has no page yet, in few letters where it is [narrow]. [current] is read so an edit or another page shows it anew. */
+    /**
+     * Shows while a question has no page yet, in few letters where it is [narrow]. [current] is read so
+     * an edit or another page shows it anew.
+     */
     @Composable
     fun Badge(
         current: OpenPad,
