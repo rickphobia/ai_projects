@@ -7,9 +7,9 @@ import com.rickphobia.ricknotes.core.layout.placeOf
 import com.rickphobia.ricknotes.viewer.TabSwitches
 
 /**
- * The [TabSwitches] of each open Tab. Kept above the Panes, not in each Tab: turning the tablet lays
- * the Panes out anew, and a Tab's own state wouldn't find its way back. They aren't in the saved
- * Layout, so they go with their Tab.
+ * The [TabSwitches] of each open Tab. Kept above the Panes, not in each Tab: when Android restarts the
+ * screen, a Tab's own state wouldn't find its way back. They aren't in the saved Layout, so they go
+ * with their Tab.
  */
 internal class OpenTabSwitches(
     private val tabs: MutableMap<String, TabSwitches> = mutableMapOf(),

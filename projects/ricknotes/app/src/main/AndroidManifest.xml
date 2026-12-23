@@ -24,9 +24,12 @@
     android:supportsRtl="true"
     android:theme="@style/Theme.RickNotes">
     <!-- singleTask: a share while the app is open goes to the open screen (onNewIntent) instead of a
-         second copy of the app editing the same Document. -->
+         second copy of the app editing the same Document.
+         configChanges: Compose lays the screen out again by itself. A restart would close every Document and
+         with it the undo history (ticket 96). Not density: the Redo pad reads it once. -->
     <activity
       android:name=".MainActivity"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|fontScale|fontWeightAdjustment|keyboard|keyboardHidden|navigation|touchscreen|colorMode"
       android:exported="true"
       android:launchMode="singleTask">
       <intent-filter>

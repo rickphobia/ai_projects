@@ -32,6 +32,7 @@ import java.io.File
 // The Document screen on a Study folder of its own, driven by changing the Layout as a tap would.
 abstract class PaneScreenTestCase : InstrumentationTestCase() {
     protected lateinit var folder: File
+    protected lateinit var activity: MainActivity
     internal lateinit var layout: LayoutSetting<*>
     internal val shared = mutableStateOf<SharedImage?>(null)
 
@@ -54,7 +55,7 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         opened: Layout.() -> Layout = { open(FIRST, TOP) },
         test: () -> Unit,
     ) {
-        val activity = launchActivity(instrumentation.targetContext.packageName, MainActivity::class.java, null)
+        activity = launchActivity(instrumentation.targetContext.packageName, MainActivity::class.java, null)
         try {
             layout.change(opened)
             val context = context()
