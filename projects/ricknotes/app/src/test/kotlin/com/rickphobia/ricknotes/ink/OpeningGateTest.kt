@@ -5,11 +5,12 @@ import org.junit.Test
 
 class OpeningGateTest {
     private var opening = false
+    private var goodMoment = true
     private var nowMs = 0L
     private val waiting = ArrayDeque<() -> Unit>()
     private val heard = mutableListOf<String>()
     private val gate =
-        OpeningGate({ opening }, { nowMs }) { delayMs, task ->
+        OpeningGate({ opening }, { goodMoment }, { nowMs }) { delayMs, task ->
             waiting += {
                 nowMs += delayMs
                 task()
@@ -62,6 +63,56 @@ class OpeningGateTest {
         lookAgain()
 
         assertEquals(listOf("close"), heard)
+    }
+
+    @Test
+    fun `a close that had to wait also waits for a good moment`() {
+        opening = true
+        goodMoment = false
+        gate.close { heard += "close" }
+        opening = false
+        lookAgain()
+        assertEquals(emptyList<String>(), heard)
+
+        goodMoment = true
+        lookAgain()
+
+        assertEquals(listOf("close"), heard)
+        assertEquals(0, waiting.size)
+    }
+
+    @Test
+    fun `a page that is back gets its close at once`() {
+        opening = true
+        goodMoment = false
+        gate.close { heard += "close" }
+        opening = false
+        lookAgain()
+        gate.resize { heard += "size" }
+        lookAgain()
+
+        assertEquals(listOf("close", "size"), heard)
+    }
+
+    @Test
+    fun `an open page closes at once at any moment`() {
+        goodMoment = false
+        gate.close { heard += "close" }
+
+        assertEquals(listOf("close"), heard)
+    }
+
+    @Test
+    fun `a good moment that never comes is waited for no longer than an opening`() {
+        opening = true
+        goodMoment = false
+        gate.close { heard += "close" }
+        opening = false
+
+        while (waiting.isNotEmpty()) lookAgain()
+
+        assertEquals(listOf("close"), heard)
+        assertEquals(LONGEST_OPENING_MS.toDouble(), nowMs.toDouble(), 16.0)
     }
 
     @Test

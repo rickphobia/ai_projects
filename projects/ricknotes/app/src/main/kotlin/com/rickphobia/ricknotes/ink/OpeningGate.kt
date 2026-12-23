@@ -12,10 +12,13 @@ internal const val LONGEST_OPENING_MS = 10_000L
 /**
  * Passes a page's closing and its new sizes on to Jetpack Ink, but only once Ink has opened both of the page's
  * buffers: closed before that, Ink forgets the first one, and the page stays in memory for good (decision 0014).
- * Nothing waits on the UI thread: the call is passed on [later]. For the UI thread only.
+ * Nothing waits on the UI thread: the call is passed on [later]. A close that had to wait then also waits for a good
+ * moment, because it holds the UI thread up; not if the page is back, which needs its close first.
+ * For the UI thread only.
  */
 internal class OpeningGate(
     private val isOpening: () -> Boolean,
+    private val isGoodMoment: () -> Boolean,
     private val clockMs: () -> Long,
     private val later: (delayMs: Long, task: () -> Unit) -> Unit,
 ) {
@@ -36,15 +39,19 @@ internal class OpeningGate(
     }
 
     private fun passOn() {
-        if (isOpening()) {
+        val opening = isOpening()
+        val badMoment = waitingSinceMs != null && resize == null && !isGoodMoment()
+        if (opening || badMoment) {
             val since = waitingSinceMs ?: clockMs().also { waitingSinceMs = it }
             if (clockMs() - since < LONGEST_OPENING_MS) {
                 later(LOOK_AGAIN_MS, ::passOn)
                 return
             }
+        }
+        if (opening) {
             AppLog.w("an Ink page didn't finish opening in $LONGEST_OPENING_MS ms: it may stay in memory")
         } else {
-            waitingSinceMs?.let { AppLog.d("an Ink page was still opening: waited ${clockMs() - it} ms") }
+            waitingSinceMs?.let { AppLog.d("an Ink page was still opening: closed ${clockMs() - it} ms late") }
         }
         val waiting = listOfNotNull(close, resize)
         close = null

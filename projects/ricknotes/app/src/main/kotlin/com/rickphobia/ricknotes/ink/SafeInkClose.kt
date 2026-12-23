@@ -18,6 +18,9 @@ private const val LONGEST_DRAW_MS = 1_000L
 
 private val inkThreads = InkThreads()
 
+/** Hears of every touch from the app's window, and of every new page here. */
+internal val inkClosingMoment = ClosingMoment(SystemClock::uptimeMillis)
+
 /**
  * Sets up the low-latency renderer now rather than on the first stroke, so it isn't late, and makes it safe to close.
  *
@@ -62,12 +65,13 @@ private class SafeSurfaceListener(
     private val gate =
         OpeningGate(
             isOpening = internals::isOpening,
+            isGoodMoment = inkClosingMoment::isNow,
             clockMs = SystemClock::uptimeMillis,
             later = { delayMs, task -> main.postDelayed(task, delayMs) },
         )
 
     // Ink does nothing with this one, so it can't come too early for a close still waiting.
-    override fun surfaceCreated(holder: SurfaceHolder) = Unit
+    override fun surfaceCreated(holder: SurfaceHolder) = inkClosingMoment.pageCame()
 
     override fun surfaceChanged(
         holder: SurfaceHolder,
