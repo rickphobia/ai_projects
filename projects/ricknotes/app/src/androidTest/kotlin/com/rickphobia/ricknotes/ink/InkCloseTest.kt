@@ -134,12 +134,12 @@ internal class InkCloseTest : PenPageTest() {
         val pages =
             (0 until CLOSES).map { round ->
                 instrumentation.runOnMainSync { activity.setContent { content() } }
-                val page = WeakReference(shownInkView())
+                val page = WeakReference(shownPage())
                 SystemClock.sleep(round * OPENING_STEP_MS)
                 instrumentation.runOnMainSync(::close)
                 page
             }
-        // A page still opening is closed a moment later.
+        // What Ink had begun to open is done by then.
         SystemClock.sleep(OPENED_MS)
         repeat(COLLECTIONS) {
             Runtime.getRuntime().gc()
@@ -149,7 +149,7 @@ internal class InkCloseTest : PenPageTest() {
         // The next page ends the threads of those collected.
         show(content)
         instrumentation.runOnMainSync(::close)
-        SystemClock.sleep(COLLECTION_MS)
+        SystemClock.sleep(THREADS_ENDED_MS)
 
         val held = pages.count { it.get() != null }
         assertTrue("$held of $CLOSES closed pages are still in memory", held <= FEW)
@@ -157,11 +157,12 @@ internal class InkCloseTest : PenPageTest() {
         assertTrue("$threads Ink threads are left of $CLOSES closed pages", threads <= FEW)
     }
 
-    private fun shownInkView(): View {
+    /** The view the ink view is in: Ink may keep the ink view itself. */
+    private fun shownPage(): View {
         val deadline = SystemClock.uptimeMillis() + SHOWN_MS
         while (true) {
             var found: View? = null
-            instrumentation.runOnMainSync { found = inkView(activity.window.decorView) }
+            instrumentation.runOnMainSync { found = inkView(activity.window.decorView)?.parent as View? }
             found?.let { return it }
             assertTrue("the page is shown", SystemClock.uptimeMillis() < deadline)
         }
@@ -193,6 +194,9 @@ internal class InkCloseTest : PenPageTest() {
         const val SHOWN_MS = 5_000L
         const val COLLECTIONS = 3
         const val COLLECTION_MS = 300L
+
+        // They end 5 s after their page is found collected.
+        const val THREADS_ENDED_MS = 5_500L
 
         // The page showing last may still be held by the window, and its thread runs until the page after it.
         const val FEW = 3

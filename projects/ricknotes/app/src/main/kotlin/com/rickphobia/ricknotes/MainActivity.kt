@@ -7,8 +7,6 @@ import android.provider.DocumentsContract
 import android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.MotionEvent.ACTION_CANCEL
-import android.view.MotionEvent.ACTION_UP
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,7 +20,6 @@ import com.rickphobia.ricknotes.files.TreeDocumentPaths
 import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
 import com.rickphobia.ricknotes.ink.SteadyTouch
-import com.rickphobia.ricknotes.ink.inkClosingMoment
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.viewer.receivedFolder
@@ -78,10 +75,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        inkClosingMoment.touched(lifted = event.actionMasked == ACTION_UP || event.actionMasked == ACTION_CANCEL)
-        return SteadyTouch.dispatch(event) { super.dispatchTouchEvent(it) }
-    }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        SteadyTouch.dispatch(event) { super.dispatchTouchEvent(it) }
 
     override fun onKeyShortcut(
         keyCode: Int,
