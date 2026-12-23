@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 
 // A Picture's image is loaded no bigger than this on its long side: sharp on a full-width page at
 // 2x zoom, and a big photo doesn't fill the memory.
-private const val MAX_IMAGE_PX = 2048
+internal const val MAX_IMAGE_PX = 2048
 
 // Decoded images kept while the app runs, so scrolling back to a page doesn't flash its Pictures.
 private const val CACHE_BYTES = 64 * 1024 * 1024

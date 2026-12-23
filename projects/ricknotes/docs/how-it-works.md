@@ -149,6 +149,8 @@ Revision log sessions are held only while something uses them: the Revision log 
 The Ink file (format version 2) lists each Picture's page, image name, position and size in PDF points; a version 1 Ink file opens with no Pictures. Undo leaves the image in `.assets`, so redo and Versions still find it. Pictures are drawn over the page and under the ink (`viewer/PagePictures`), so the pen writes over them. The original file is only read. The `.assets` folders must sync with the `.ink.json` files.
 
 **Copy and paste pictures** (ticket 74): `viewer/LassoCopy` draws the Lasso's area with its Pictures and ink (`snip/SnipRenderer`'s `renderArea`, sized like a Snip).
+An Entry's Snips use the same drawing (ticket 94): the front has the Pictures, the back the ink over them too. `viewer/OverPage` reads both from the page.
+Entries saved before ticket 94 keep the Snips they have, without Pictures.
 Copy as picture writes it to the app's cache as `copied/<uuid>.png`, and `viewer/PictureClip` puts a link to it on the clipboard. Only the newest copy is kept.
 
 `viewer/PicturePaste` reads the clipboard only when Paste is tapped, since Android tells the student each time. It offers Paste from the clip's description, which shows no notice.
@@ -224,7 +226,7 @@ Default Presets are only written to a new Presets file, so an existing `_ricknot
 
 A stroke the Lasso made red was not written as a mistake, so it goes in the Ink file's list of hidden strokes (`hiddenStrokes`, shared with Not a mistake) until the recolour is undone.
 
-A group is offered once its last stroke ended more than 60 s ago (`SETTLE_MS`). `viewer/RedInk` reads the strokes on the main thread and groups them on a background one, half a second after the ink changes (in any Tab of the Document) and then once a minute, so ink written before this ticket counts too. `viewer/RedInkList` shows the badge and the list; each row's picture is drawn when it shows (`viewer/RedMarkPicture`, about 480 px on its long edge) and never saved; `viewer/RedMarkJump` scrolls to a picked row and outlines it until the ink changes.
+A group is offered once its last stroke ended more than 60 s ago (`SETTLE_MS`). `viewer/RedInk` reads the strokes on the main thread and groups them on a background one, half a second after the ink changes (in any Tab of the Document) and then once a minute, so ink written before this ticket counts too. `viewer/RedInkList` shows the badge and the list; each row's picture, with the page's Pictures and ink, is drawn when it shows (`viewer/RedMarkPicture`, about 480 px on its long edge) and never saved; `viewer/RedMarkJump` scrolls to a picked row and outlines it until the ink changes.
 
 Red marks leaves out the stroke IDs hidden as Not a mistake (kept in the Ink file) and those logged in the Revision log: once there are Red marks, `viewer/RedInk` opens the Course folder's Revision log, asks it for this Document's logged red stroke IDs (`revisionlog/loggedRedStrokes`) and groups again without them; it also hides the badge if the log is read-only.
 
@@ -423,7 +425,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   theme/               Material 3 light and dark theme (pages stay white)
   toolbar/             Document toolbar icons: pens, highlighter, eraser, Lasso, undo/redo, back, tree and split buttons
   viewer/              open Document: PdfRenderer adapter, zoomable page list, Pictures and dropping them, finger navigation, page jump, reading position, open errors, the Red ink badge and list
-  snip/                renders a Lasso area of a page as front (no ink) and back (with ink) PNGs, or as one picture to copy
+  snip/                renders a Lasso area of a page as front (with Pictures, no ink) and back (with ink too) PNGs, or as one picture to copy
   revisionlog/         Add mistake / Add key point and the Revision log screen: one Revision log session per Course folder while a screen uses it, the "Added" note and edit dialog, Export PDF
   logpdf/              draws a Revision log's PDF pages with Android's PDF writer
   sendto/              Send to menu: Presets by target app, Both Panes, Export with ink and its progress dialog
