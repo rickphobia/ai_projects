@@ -105,8 +105,12 @@ internal object PenHold {
             main.post(task)
         }
 
-        // Posted from inside the frame, so it runs when that frame is drawn and laid out.
-        override fun afterFrame(task: () -> Unit) = Choreographer.getInstance().postFrameCallback { main.post(task) }
+        // Compose may hear of a change only in the first frame, and then follows it in the second. Posted from inside
+        // that one, so it runs once it is laid out.
+        override fun afterFrame(task: () -> Unit) {
+            val frames = Choreographer.getInstance()
+            frames.postFrameCallback { frames.postFrameCallback { main.post(task) } }
+        }
 
         override fun after(
             ms: Long,
