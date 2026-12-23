@@ -1,16 +1,11 @@
 package com.rickphobia.ricknotes.core.scratch
 
-import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.SeenFile
 import com.rickphobia.ricknotes.core.session.VersionStore
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
 import com.rickphobia.ricknotes.core.session.writeSafely
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.IOException
-import java.nio.charset.CharacterCodingException
-import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
@@ -27,6 +22,7 @@ class ScratchStore(
 ) {
     internal val folder = pdf.resolveSibling("${pdf.fileName}$SUFFIX")
     private val links = AskedLinks(folder)
+    private val markers = SendMarkers(folder)
     private val versions = mutableMapOf<Int, QuestionVersions>()
 
     /** Only numbered files are Questions. Ignore temporary files, Versions and sync copies. */
@@ -78,52 +74,24 @@ class ScratchStore(
     ) {
         save(question, nowMs)
         try {
-            writeMarker(question, nowMs, choice)
+            markers.write(question, nowMs, choice)
         } catch (e: IOException) {
             throw SendMarkerFailed(question.id, e)
         }
     }
 
-    private fun writeMarker(
-        question: Question,
-        nowMs: Long,
-        choice: ScratchSend,
-    ) {
-        val marker = markerFile(question.id, nowMs)
-        Files.createDirectories(marker.parent)
-        if (!Files.notExists(marker, NOFOLLOW_LINKS)) throw FileAlreadyExistsException(marker.fileName.toString())
-        val askedId = question.asked?.askedId
-        val record = SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence, askedId)
-        refuseLink(temporaryFileFor(marker))
-        writeSafely(marker, markerJson.encodeToString(record).encodeToByteArray())
+    /** Tells the study chat to go on. No Question needs to exist yet. */
+    fun send(next: SentNext) {
+        checkDocument()
+        markers.write(next)
     }
 
-    /** Part 1 markers have neither kind nor Confidence, equivalent to Done then Skip. */
     fun sentChoice(
         questionId: Int,
         timestamp: Long,
     ): ScratchSend {
         checkDocument()
-        val file = markerFile(questionId, timestamp)
-        try {
-            val data = markerJson.decodeFromString<SendMarker>(readText(file))
-            require(data.questionId == questionId && data.timestamp == timestamp) { "Mismatched Send marker" }
-            val choice = ScratchSend.entries.singleOrNull { it.kind == data.kind && it.confidence == data.confidence }
-            return requireNotNull(choice) { "Invalid kind or Confidence" }
-        } catch (e: CharacterCodingException) {
-            throw InkFileDamaged(file.fileName.toString(), "invalid UTF-8 in Send marker", e)
-        } catch (e: IllegalArgumentException) {
-            throw InkFileDamaged(file.fileName.toString(), "invalid Send marker", e)
-        }
-    }
-
-    private fun markerFile(
-        questionId: Int,
-        timestamp: Long,
-    ): Path {
-        val sent = folder.resolve("sent")
-        refuseLink(sent)
-        return sent.resolve("$questionId-$timestamp.json")
+        return markers.choice(questionId, timestamp)
     }
 
     private fun read(
@@ -131,19 +99,10 @@ class ScratchStore(
         file: Path,
     ): Question = decodeQuestion(id, readText(file), file.fileName.toString()).copy(asked = links.read(id))
 
-    private fun readText(file: Path): String {
-        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) throw IOException("Expected a regular file: ${file.fileName}")
-        return Files.readAllBytes(file).decodeToString(throwOnInvalidSequence = true)
-    }
-
     private fun checkDocument() {
         require(pdf.fileName.toString().endsWith(".pdf", ignoreCase = true))
         if (!Files.isRegularFile(pdf, NOFOLLOW_LINKS)) throw IOException("Missing Document")
         refuseLink(folder)
-    }
-
-    private fun refuseLink(path: Path) {
-        if (Files.isSymbolicLink(path)) throw IOException("Unexpected link in scratch pad")
     }
 
     internal companion object {
@@ -176,19 +135,3 @@ private class QuestionVersions(
         written = SeenFile.written(file, bytes)
     }
 }
-
-@Serializable
-private data class SendMarker(
-    val questionId: Int,
-    val heightPt: Float,
-    val timestamp: Long,
-    val kind: String = "done",
-    val confidence: Int? = null,
-    val askedId: Long? = null,
-)
-
-private val markerJson =
-    Json {
-        encodeDefaults = true
-        explicitNulls = false
-    }

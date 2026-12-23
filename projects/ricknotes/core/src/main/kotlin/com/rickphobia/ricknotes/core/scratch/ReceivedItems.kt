@@ -27,6 +27,9 @@ class ReceivedItems(
     /** Where [AiItems] keeps what was read. */
     val aiRecord: Path = folder.resolve("ai-panel.json")
 
+    /** Where [AskedQuestions] notes those passed over. */
+    val skipRecord: Path = folder.resolve("skipped.json")
+
     /** Where the receiver's last answer said to go on from, or null to ask for everything it has. */
     fun cursor(): Long? =
         try {

@@ -72,15 +72,26 @@ internal class AskedPanel private constructor(
         }
     }
 
-    /** Shows while a question has no page yet. [current] is read so an edit or another page shows it anew. */
+    /**
+     * Shows while a question has no page yet, in few letters where it is [narrow]. [current] is read so
+     * an edit or another page shows it anew.
+     */
     @Composable
-    fun Badge(current: OpenPad) {
+    fun Badge(
+        current: OpenPad,
+        narrow: Boolean,
+    ) {
         val waiting = current.revision.let { state.waiting().size }
         if (waiting == 0) return
         val scope = rememberCoroutineScope()
         FilledTonalButton(onClick = { scope.launch { state.openNext() } }) {
-            val one = stringResource(R.string.asked_waiting)
-            Text(if (waiting == 1) one else stringResource(R.string.asked_waiting_many, waiting))
+            Text(
+                when {
+                    narrow -> stringResource(R.string.ai_new, waiting)
+                    waiting == 1 -> stringResource(R.string.asked_waiting)
+                    else -> stringResource(R.string.asked_waiting_many, waiting)
+                },
+            )
         }
     }
 
@@ -105,6 +116,9 @@ internal class AskedPanel private constructor(
         return head
     }
 
+    /** Next went on from the page showing. */
+    suspend fun skip() = state.skip()
+
     /** The question [askedId] as it is on disk now, for the picture a Send takes along. Slow. */
     fun find(askedId: Long): Asked? = folder().look().firstOrNull { it.id == askedId }
 
@@ -122,7 +136,7 @@ internal class AskedPanel private constructor(
             val pdf = tab.pdf
             val path = File(pdf.path).toPath()
             val folder = {
-                AskedQuestions(path, received.asked) { file, e ->
+                AskedQuestions(path, received.asked, received.skipRecord) { file, e ->
                     AppLog.w("couldn't read asked question ${file.path.fileName}", e)
                 }
             }

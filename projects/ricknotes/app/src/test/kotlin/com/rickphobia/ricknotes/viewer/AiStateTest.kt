@@ -153,6 +153,18 @@ internal class AiStateTest : AskedStateSetup() {
         }
     }
 
+    @Test
+    fun `a look tells of a Lesson that arrived, once`() =
+        open {
+            panel.toggleAi()
+            val ai = ai()
+            assertFalse(ai.look(null))
+            teach(FIRST)
+            assertTrue(ai.look(null))
+            put("replies/1-1.md")
+            assertFalse("a Reply is no reason to go on", ai.look(null))
+        }
+
     private fun teachBoth() {
         teach(FIRST)
         teach(SECOND)
