@@ -3,7 +3,7 @@ package com.rickphobia.ricknotes.ink
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.logging.AppLog
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
  * outlive its screen. It lives as long as the app.
  */
 internal object SaveThread : Clock {
-    private val executor = Executors.newSingleThreadScheduledExecutor { Thread(it, "ink-save") }
+    private val executor = ScheduledThreadPoolExecutor(1) { Thread(it, "ink-save") }
 
     override fun nowMs(): Long = System.currentTimeMillis()
 
@@ -26,6 +26,13 @@ internal object SaveThread : Clock {
 
     fun run(task: () -> Unit) {
         executor.execute(logged(task))
+    }
+
+    /** Runs every save and retry still waiting for its time, without waiting here. */
+    fun runWaitingNow() {
+        // Each stays queued too, and does nothing when its time comes: a task runs only once.
+        val waiting = executor.queue.toList()
+        executor.execute { waiting.forEach(Runnable::run) }
     }
 
     private fun logged(task: () -> Unit): Runnable = reportingFailures(task, AppLog::e)

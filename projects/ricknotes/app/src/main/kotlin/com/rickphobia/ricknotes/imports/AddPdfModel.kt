@@ -6,7 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
 
-/** Keeps [adding], and the copy it runs, going while the activity is recreated by a rotation. */
+/** Keeps [adding], and the copy it runs, going while Android restarts the activity. */
 class AddPdfModel(
     application: Application,
 ) : AndroidViewModel(application) {

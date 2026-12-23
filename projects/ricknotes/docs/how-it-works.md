@@ -21,7 +21,7 @@ It is shown by `viewer/PageJump`'s indicator, and saved with the zoom half a sec
 
 A page jump counts as the indicator does: in a Notebook with Chapters, within the Chapter shown. A saved page past the end opens a Notebook at its first page and any other PDF at its last.
 
-The Page sidebar (`viewer/PageSidebar`) sits beside the pages of the Chapter shown and takes some of their width, so it never covers ink. Whether it is open is kept with the zoom lock in `panes/OpenTabSwitches`, above the Panes, so turning the tablet keeps it. A tap goes through the page counter's jump (`ChapterNavigation.jumpTo`).
+The Page sidebar (`viewer/PageSidebar`) sits beside the pages of the Chapter shown and takes some of their width, so it never covers ink. Whether it is open is kept with the zoom lock in `panes/OpenTabSwitches`, above the Panes, so a restarted screen keeps it. A tap goes through the page counter's jump (`ChapterNavigation.jumpTo`).
 
 Its thumbnails (`viewer/Thumbnails`) are drawn only for rows in view, on the Document's one render thread, where `viewer/RenderQueue` lets every waiting page go first. They have their own 16 MB cache, so they never push a page out of the pages' cache. Ink and Pictures are drawn over a thumbnail in the background, half a second after the pen pauses.
 
@@ -176,11 +176,17 @@ The menu it opens lets touches beside it through to the page, so the pen never l
 With Documents open, the image goes to the Tab in view in the Focused Pane (ticket 78). `core`'s `layout/PictureTab` follows the Layout until the image has been read, so a Tab closed or switched before then doesn't take it along, and then stays with that Tab, so it is placed once.
 If the Tabs close before it is placed, or another image is shared first, a message says it wasn't added. Sharing the same picture again places it again.
 
-"Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. Turning the tablet while home asks for the Document asks again (`rememberScreen` in `ShareRoutes`). A share before a Study folder is picked, or of another type, shows a message.
+"Different Document…" takes the Picture off again (one undo step; the image stays in `.assets`) and goes home to pick another Document. If Android restarts the screen while home asks for the Document, it asks again (`rememberScreen` in `ShareRoutes`). A share before a Study folder is picked, or of another type, shows a message.
 
 **Add PDF** (ticket 68): the home screen's button opens Android's file picker, then `home/AddPdfDialog` asks for the folder, starting on the newest Recent Document's Course folder, and `PdfCopyIn` copies it in as for a drop.
 `imports/AddPdf` holds the pick. It is kept in the settings until the copy ends, so an app killed under the file picker or the dialog asks again.
-`imports/AddPdfModel` keeps the copy running through a rotation, so it is never made twice. A pick left when the app was closed is dropped, because Android's leave to read it ended.
+`imports/AddPdfModel` keeps the copy running if Android restarts the screen, so it is never made twice. A pick left when the app was closed is dropped, because Android's leave to read it ended.
+
+**Turning the tablet** (ticket 96) doesn't restart the screen, and neither do the split screen with another app, dark mode, the text size or a keyboard: `configChanges` in the manifest lists them, and Compose lays out again.
+A restart closes every Tab, and with the last Tab of a Document its session and undo history end.
+So whatever lays out by the screen's shape must keep its content in place, as `panes/PaneRow` does for the Panes, and nothing may read the size only once.
+A turn also runs the saves still waiting (`SaveThread.runWaitingNow`), so leaving the app right after it loses no more than before.
+A new display size or language still restarts it.
 
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 

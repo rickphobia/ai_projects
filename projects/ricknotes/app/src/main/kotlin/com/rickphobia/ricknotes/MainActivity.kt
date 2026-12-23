@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -19,6 +20,7 @@ import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSourc
 import com.rickphobia.ricknotes.files.TreeDocumentPaths
 import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
+import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
                 receivedFolder = receivedFolder(this),
             )
 
-        // After a rotation the share was already taken.
+        // After a restart the share was already taken.
         if (savedInstanceState == null) {
             share.value = IncomingShare.from(intent)
             // Android's leave to read a picked PDF ended with the closed app, so its folder isn't asked for.
@@ -73,6 +75,15 @@ class MainActivity : ComponentActivity() {
                 share = share.value,
             )
         }
+    }
+
+    // Turning the tablet, dark mode and the like come here and don't restart the screen (AndroidManifest.xml).
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The status bar's icons are dark or light as the tablet was set when this last ran.
+        enableEdgeToEdge()
+        // Before the student can leave and close the app: a save otherwise waits for a pause in the writing.
+        SaveThread.runWaitingNow()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =

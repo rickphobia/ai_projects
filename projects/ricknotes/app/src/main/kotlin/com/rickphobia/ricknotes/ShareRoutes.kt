@@ -84,7 +84,7 @@ internal fun TakeShare(
 }
 
 /**
- * The screen showing, from [first] on. Turning the tablet starts again at [first], except while home
+ * The screen showing, from [first] on. A screen Android restarts begins again at [first], except while home
  * asks for the Document a shared image goes on: it asks again, so the image isn't lost.
  */
 @Composable

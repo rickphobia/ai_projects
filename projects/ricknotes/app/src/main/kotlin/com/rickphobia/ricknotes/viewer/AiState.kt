@@ -21,7 +21,7 @@ import java.io.IOException
 // One that the sync brings later than this turns nothing: nobody is waiting for it.
 private const val RECENT_MS = 24 * 60 * 60 * 1000L
 
-// By Pane and Document, while the app runs, so a turned screen doesn't forget that the student is
+// By Pane and Document, while the app runs, so a restarted screen doesn't forget that the student is
 // writing. Touched only on the main thread.
 private val turnsByTab = mutableMapOf<Pair<Int, String>, SideTurns>()
 
