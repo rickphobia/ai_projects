@@ -44,19 +44,21 @@ internal class AskedState(
         return seen.orEmpty().filter { it.id !in onPages }
     }
 
-    /** Looks again and again until cancelled, as for Replies. */
-    suspend fun watch() {
+    /** Looks again and again until cancelled, as for Replies. [then] gets what each look returned. */
+    suspend fun watch(then: suspend (Long?) -> Unit) {
         while (true) {
-            look()
+            then(look())
             delay(LOOK_INTERVAL_MS)
         }
     }
 
-    internal suspend fun look() {
+    /** Looks once, and returns when the oldest question that just arrived was asked, or null for none. */
+    internal suspend fun look(): Long? {
         // Without the pad every question would look new.
-        if (panel.held == null || !read()) return
+        if (panel.held == null || !read()) return null
         val waiting = waiting()
-        queue.arrived(waiting.map { it.id })?.let {
+        val arrived = queue.arrived(waiting.map { it.id })
+        arrived?.let {
             log("a question arrived, ${waiting.size} waiting", null)
             if (arriving == null) arriving = it
         }
@@ -65,6 +67,7 @@ internal class AskedState(
         if (next == null || !panel.hasNothingUnsent) arriving = null
         if (next != null && mayOpen()) show(next) { mayOpen() }
         queue.showing = panel.link?.askedId ?: arriving
+        return arrived
     }
 
     private suspend fun read(): Boolean {

@@ -60,7 +60,20 @@ notify() {
   echo "pr-alerts: sent: $1"
 }
 
-# Prints "<number>\t<head sha>\t<kind>\t<message>\t<url>\t<try url>" for each open ticket PR with
+# Succeeds while the ticket's own chat, the background session "<project>-<NN>", is working. One that
+# waits for an answer is "blocked", so its draft is stuck. No session list counts as not working: an
+# alert too many beats a stuck PR nobody hears about.
+chat_works() { # chat_works <branch>
+  local project=${1%%/*} number=${1#*/} working
+  if ! working="$(claude agents --json </dev/null | jq -er '
+      [.[] | select(.kind == "background" and .state == "working") | .name // empty] | join("\n")')"; then
+    echo "pr-alerts: could not list sessions (claude agents --json), so $1 counts as stuck" >&2
+    return 1
+  fi
+  grep -qxF -- "$project-${number%%-*}" <<<"$working"
+}
+
+# Prints "<number>\t<head sha>\t<branch>\t<kind>\t<message>\t<url>\t<try url>" for each open ticket PR with
 # something to say. kind is ready, check, draft, owner, failed or conflict; only owner asks the
 # owner for a step. A PR still running CI, or whose merge state GitHub hasn't worked out yet, prints
 # nothing until a later pass.
@@ -88,14 +101,14 @@ alerts_due() {
              | ltrimstr("Needs owner: ") | select(length > 0)] | join(" / ")
              | if . == "" then "See the PR for the missing check." else . end)
          else .title end) as $message
-      | [.number, .headRefOid, $kind, $message, .url, $try] | @tsv'
+      | [.number, .headRefOid, .headRefName, $kind, $message, .url, $try] | @tsv'
 }
 
 cmd_pass() {
   mkdir -p "$state"
   touch "$sent_file"
-  local number sha kind message url try key committed
-  while IFS=$'\t' read -r number sha kind message url try; do
+  local number sha branch kind message url try key committed
+  while IFS=$'\t' read -r number sha branch kind message url try; do
     if [[ $kind == ready || $kind == owner-tested ]]; then
       if ! app_tested "$number" "$sha"; then kind=check
       elif [[ $kind == owner-tested ]]; then continue
@@ -114,6 +127,7 @@ cmd_pass() {
           continue
         fi
         (( $(date +%s) - committed > 7200 )) || continue
+        if chat_works "$branch"; then continue; fi
         notify "PR #$number stuck as a draft" "$message. Nothing for you to do: the lead session picks it up." "$url" "$try" ;;
       check) notify "PR #$number not tested yet" "$message. This commit has no valid app-tested label. Nothing for you to do: a session has to test it." "$url" "$try" ;;
       ready) notify "PR #$number tested, lands without you" "$message. Nothing for you to do. Try it if you like." "$url" "$try" ;;

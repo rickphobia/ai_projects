@@ -166,9 +166,9 @@ jobs:
           for test in scripts/tests/*.test.sh; do "$test"; done
       # Install the pinned SDK with the same script a developer uses, instead of the runner's own SDK.
       - run: echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
-      - run: scripts/setup-android-sdk.sh
-      # Gradle downloads plugins live: wait and retry on a download error (up to twice, 4 minutes of
-      # waiting in all), never on a real failure.
+      # This step and both Gradle steps download live: wait and retry on a download error (up to
+      # twice, 4 minutes of waiting in all), never on a real failure.
+      - run: scripts/retry-on-download-error.sh scripts/setup-android-sdk.sh
       # assembleDebugAndroidTest only compiles the device tests: no emulator runs here, and without
       # it a merge can break them unseen.
       - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug assembleDebugAndroidTest
@@ -197,7 +197,7 @@ jobs:
           export RICKNOTES_KEYSTORE_FILE="$RUNNER_TEMP/ricknotes.jks"
           trap 'rm -f "$RICKNOTES_KEYSTORE_FILE"' EXIT
           base64 --decode <<<"$RICKNOTES_KEYSTORE_BASE64" >"$RICKNOTES_KEYSTORE_FILE"
-          ./gradlew "assemble${build_type^}"
+          scripts/retry-on-download-error.sh ./gradlew "assemble${build_type^}"
           mkdir "$RUNNER_TEMP/apk"
           cp "app/build/outputs/apk/$build_type/app-$build_type.apk" "$RUNNER_TEMP/apk/$apk"
       - if: steps.signed.outcome == 'success'

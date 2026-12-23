@@ -40,7 +40,20 @@ internal class WindowTouches(
         action: Int,
         vararg touches: Touch,
         flags: Int = 0,
-    ) {
+    ) = dispatch(event(action, touches, flags))
+
+    /** Sends one move that brings all of [path], as Android batches a fast pen's points between two frames. */
+    fun sendBatched(path: List<Touch>) {
+        val move = event(MotionEvent.ACTION_MOVE, arrayOf(path.first()), flags = 0)
+        for (touch in path.drop(1)) move.addBatch(move.eventTime + 1, arrayOf(touch.coordinates()), 0)
+        dispatch(move)
+    }
+
+    private fun event(
+        action: Int,
+        touches: Array<out Touch>,
+        flags: Int,
+    ): MotionEvent {
         val now = SystemClock.uptimeMillis()
         if (action == MotionEvent.ACTION_DOWN) downMs = now
         val properties =
@@ -50,34 +63,36 @@ internal class WindowTouches(
                     toolType = touches[index].toolType
                 }
             }
-        val coordinates =
-            Array(touches.size) { index ->
-                MotionEvent.PointerCoords().apply {
-                    x = touches[index].x
-                    y = touches[index].y
-                    pressure = 1f
-                }
-            }
+        val coordinates = Array(touches.size) { index -> touches[index].coordinates() }
         val source = InputDevice.SOURCE_TOUCHSCREEN or InputDevice.SOURCE_STYLUS
-        val event =
-            MotionEvent.obtain(
-                downMs,
-                now,
-                action,
-                touches.size,
-                properties,
-                coordinates,
-                0,
-                0,
-                1f,
-                1f,
-                0,
-                0,
-                source,
-                flags,
-            )
+        return MotionEvent.obtain(
+            downMs,
+            now,
+            action,
+            touches.size,
+            properties,
+            coordinates,
+            0,
+            0,
+            1f,
+            1f,
+            0,
+            0,
+            source,
+            flags,
+        )
+    }
+
+    private fun dispatch(event: MotionEvent) {
         instrumentation.runOnMainSync { activity.window.decorView.dispatchTouchEvent(event) }
         event.recycle()
         SystemClock.sleep(FRAME_MS)
     }
 }
+
+private fun Touch.coordinates() =
+    MotionEvent.PointerCoords().also {
+        it.x = x
+        it.y = y
+        it.pressure = 1f
+    }

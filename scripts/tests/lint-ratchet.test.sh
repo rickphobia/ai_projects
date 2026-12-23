@@ -132,24 +132,39 @@ fi
 
 run_case "shortened file passes locally and tightens baseline" 0 "TIGHTENED long_files src/already_long.py: baseline=320 current=310" \
   python3 "$script" --repo "$r1"
-if grep -q '"src/already_long.py": 310' "$r1/scripts/lint-baseline.json"; then
+limit() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["long_files"].get("src/already_long.py", "gone"))' "$r1/scripts/lint-baseline.json"; }
+if [[ $(limit) == 310 ]]; then
   pass "baseline JSON updated to 310"
 else
   fail "baseline JSON updated to 310" "unexpected baseline: $(cat "$r1/scripts/lint-baseline.json")"
 fi
 run_case "CI=true passes after baseline tightened" 0 "ok" env CI=true python3 "$script" --repo "$r1"
 
-# Deleted baselined file tightens and disappears from baseline.
+# A file back under the normal limit keeps its line, at 0. That is no exception: the normal limit
+# holds, as if the line were gone.
+write_lines "$r1/src/already_long.py" 250
+run_case "file back under the limit tightens" 0 "TIGHTENED long_files src/already_long.py: baseline=310 current=0" \
+  python3 "$script" --repo "$r1"
+if [[ $(limit) == 0 ]]; then pass "its limit drops to 0"; else fail "its limit drops to 0" "got: $(limit)"; fi
+run_case "a file at 0 with 250 lines passes in CI" 0 "ok" env CI=true python3 "$script" --repo "$r1"
+write_lines "$r1/src/already_long.py" 300
+run_case "a file at 0 with 300 lines passes" 0 "ok" env CI=true python3 "$script" --repo "$r1"
+write_lines "$r1/src/already_long.py" 301
+run_case "a file at 0 with 301 lines fails" 1 "FAIL long_files src/already_long.py: baseline=0 current=301" \
+  python3 "$script" --repo "$r1"
+write_lines "$r1/src/already_long.py" 310
+python3 "$script" --repo "$r1" --write-baseline >/dev/null
+
+# Deleted baselined file tightens to 0; --write-baseline clears the line.
 git -C "$r1" rm -qf src/already_long.py
 run_case "deleted baselined file fails with CI=true" 1 "TIGHTENED long_files src/already_long.py: baseline=310 current=0" \
   env CI=true python3 "$script" --repo "$r1"
 run_case "deleted baselined file tightens locally" 0 "TIGHTENED long_files src/already_long.py: baseline=310 current=0" \
   python3 "$script" --repo "$r1"
-if ! grep -q 'already_long.py' "$r1/scripts/lint-baseline.json"; then
-  pass "deleted file removed from baseline"
-else
-  fail "deleted file removed from baseline" "still present in baseline"
-fi
+if [[ $(limit) == 0 ]]; then pass "deleted file's limit drops to 0"; else fail "deleted file's limit drops to 0" "got: $(limit)"; fi
+run_case "a file at 0 that no longer exists passes in CI" 0 "ok" env CI=true python3 "$script" --repo "$r1"
+python3 "$script" --repo "$r1" --write-baseline >/dev/null
+if [[ $(limit) == gone ]]; then pass "--write-baseline clears a limit of 0"; else fail "--write-baseline clears a limit of 0" "got: $(limit)"; fi
 
 # File names with spaces and a trailing newline.
 write_lines "$r1/src/my spaced file.py" 305
@@ -179,10 +194,10 @@ printf '{"long_files": {}}\n' >"$work/missing_keys.json"
 run_case "baseline missing required keys fails" 1 "must be a JSON object with keys" \
   python3 "$script" --repo "$r1" --baseline "$work/missing_keys.json"
 printf '{"long_files": {"a.py": true}, "long_markdown_lines": {}, "switch_offs": {}}\n' >"$work/bool_val.json"
-run_case "baseline boolean count fails" 1 "positive integer" \
+run_case "baseline boolean count fails" 1 "whole number, 0 or more" \
   python3 "$script" --repo "$r1" --baseline "$work/bool_val.json"
 printf '{"long_files": {"a.py": -5}, "long_markdown_lines": {}, "switch_offs": {}}\n' >"$work/neg_val.json"
-run_case "baseline negative count fails" 1 "positive integer" \
+run_case "baseline negative count fails" 1 "whole number, 0 or more" \
   python3 "$script" --repo "$r1" --baseline "$work/neg_val.json"
 
 # 3. Odd inputs: empty/whitespace args, relative paths, ~, symlinks, .. after symlink,

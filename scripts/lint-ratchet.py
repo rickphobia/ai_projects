@@ -2,6 +2,9 @@
 """Lint ratchet for file length (>300 lines), Markdown line length (>400 chars), and size switch-offs.
 
 Usage: python3 scripts/lint-ratchet.py [--write-baseline] [--repo DIR] [--baseline PATH]
+
+A file that needs its limit no longer keeps its line in the baseline, at 0: the normal limit holds,
+as if the line were gone. --write-baseline clears those lines.
 """
 
 from __future__ import annotations
@@ -180,18 +183,23 @@ def load_baseline(path: Path) -> dict[str, dict[str, int]]:
         for rel_path, count in entries.items():
             if not isinstance(rel_path, str) or not rel_path:
                 raise RatchetError(f"baseline section '{section}' has an invalid file key")
-            if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
-                raise RatchetError(f"baseline entry {section}[{rel_path!r}] must be a positive integer")
+            if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                raise RatchetError(f"baseline entry {section}[{rel_path!r}] must be a whole number, 0 or more")
             clean_entries[rel_path] = count
         validated[section] = clean_entries
     return validated
 
 
 def write_baseline(path: Path, data: dict[str, dict[str, int]]) -> None:
-    """Atomically write the baseline JSON with sorted keys."""
+    """Atomically write the baseline JSON with sorted keys, each number on a line of its own.
+
+    Git can't merge changes to touching lines. Here a file name always stands between two numbers, so
+    two branches that lower different files' limits merge.
+    """
     if path.exists() and path.is_dir():
         raise RatchetError(f"baseline path is a directory: {path}")
     payload = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    payload = re.sub(r'^(    ".*":) (\d+,?)$', r"\1\n      \2", payload, flags=re.MULTILINE)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp_name = tempfile.mkstemp(prefix=".lint-baseline-", suffix=".tmp", dir=str(path.parent))
@@ -264,7 +272,9 @@ def main(argv: list[str]) -> int:
             )
             return 1
         try:
-            write_baseline(baseline_path, current)
+            write_baseline(baseline_path, {
+                section: {**dict.fromkeys(baseline[section], 0), **current[section]} for section in SECTIONS
+            })
         except RatchetError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1

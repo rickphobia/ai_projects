@@ -5,13 +5,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
 import com.rickphobia.ricknotes.core.layout.renamed
-import com.rickphobia.ricknotes.core.revisionlog.Entry
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
@@ -52,6 +52,7 @@ import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
 import com.rickphobia.ricknotes.viewer.DocumentSettings
 import com.rickphobia.ricknotes.viewer.ReadingPositions
+import com.rickphobia.ricknotes.viewer.showPage
 import java.io.File
 import java.io.IOException
 
@@ -157,26 +158,19 @@ private fun RevisionLogRoute(
 ) {
     val scope = rememberCoroutineScope()
     val opener = remember(route) { EntryOpener(storage, route, scope, go) }
+    val context = LocalContext.current
     RevisionLogScreen(
         courseFolder = File(route.studyFolder, route.courseFolder),
         onOpenDocument = { entry ->
             val pdf = entryDocument(entry, route.studyFolder)
-            if (pdf != null) opener.open(pdf, entry.source)
+            if (pdf != null) {
+                SharedPreferencesScratchViews.open(context).showPage(pdf.path)
+                opener.open(pdf, entry.source)
+            }
             pdf != null
         },
         onBack = { go(Screen.Home(route.studyFolder)) },
     )
-}
-
-/** [entry]'s Document, or null when it has been renamed or moved. */
-private fun entryDocument(
-    entry: Entry,
-    studyFolder: String,
-): PdfEntry? {
-    val pdf = pdfAt(studyFolder, entry.source.documentPath)
-    if (File(pdf.path).isFile) return pdf
-    AppLog.w("Open in Document: ${pdf.name} not found")
-    return null
 }
 
 /** What the Settings screen [route] can do, going to other screens with [go]. */

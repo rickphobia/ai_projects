@@ -57,6 +57,9 @@ for Jetpack Ink 1.0.0, which gets it wrong: it holds Ink's thread meanwhile, or 
 the page has finished opening, or the page would stay in memory. A closed page's thread ends once the page is garbage
 collected (decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)).
 
+A fast pen's points come several to one event. `DocumentTouch` gives a Lasso loop every one of them, up to where the pen
+lifts, so its corners aren't cut; dragging a selection only follows the newest.
+
 The Lasso (`ink/LassoTool`, `ink/LassoMenu`) changes the strokes it holds with one `core` `session/StrokeEdit`: move, recolour or resize, each one undo step that keeps the strokes' IDs. A recolour leaves the alpha as it was, so the highlighter stays see-through.
 
 A resize scales points and width from the box's top-left corner. `session/StrokeResize` keeps it on the page, its longer side at least 10 pt and every width between 0.3 and 48 pt. A loop never selects Pictures, so neither touches one; a tapped Picture has its own corner (`core`'s `resizedPicture`) and no colours.
@@ -147,6 +150,8 @@ Revision log sessions are held only while something uses them: the Revision log 
 The Ink file (format version 2) lists each Picture's page, image name, position and size in PDF points; a version 1 Ink file opens with no Pictures. Undo leaves the image in `.assets`, so redo and Versions still find it. Pictures are drawn over the page and under the ink (`viewer/PagePictures`), so the pen writes over them. The original file is only read. The `.assets` folders must sync with the `.ink.json` files.
 
 **Copy and paste pictures** (ticket 74): `viewer/LassoCopy` draws the Lasso's area with its Pictures and ink (`snip/SnipRenderer`'s `renderArea`, sized like a Snip).
+An Entry's Snips use the same drawing (ticket 94): the front has the Pictures, the back the ink over them too. `viewer/OverPage` reads both from the page.
+Entries saved before ticket 94 keep the Snips they have, without Pictures.
 Copy as picture writes it to the app's cache as `copied/<uuid>.png`, and `viewer/PictureClip` puts a link to it on the clipboard. Only the newest copy is kept.
 
 `viewer/PicturePaste` reads the clipboard only when Paste is tapped, since Android tells the student each time. It offers Paste from the clip's description, which shows no notice.
@@ -222,7 +227,7 @@ Default Presets are only written to a new Presets file, so an existing `_ricknot
 
 A stroke the Lasso made red was not written as a mistake, so it goes in the Ink file's list of hidden strokes (`hiddenStrokes`, shared with Not a mistake) until the recolour is undone.
 
-A group is offered once its last stroke ended more than 60 s ago (`SETTLE_MS`). `viewer/RedInk` reads the strokes on the main thread and groups them on a background one, half a second after the ink changes (in any Tab of the Document) and then once a minute, so ink written before this ticket counts too. `viewer/RedInkList` shows the badge and the list; each row's picture is drawn when it shows (`viewer/RedMarkPicture`, about 480 px on its long edge) and never saved; `viewer/RedMarkJump` scrolls to a picked row and outlines it until the ink changes.
+A group is offered once its last stroke ended more than 60 s ago (`SETTLE_MS`). `viewer/RedInk` reads the strokes on the main thread and groups them on a background one, half a second after the ink changes (in any Tab of the Document) and then once a minute, so ink written before this ticket counts too. `viewer/RedInkList` shows the badge and the list; each row's picture, with the page's Pictures and ink, is drawn when it shows (`viewer/RedMarkPicture`, about 480 px on its long edge) and never saved; `viewer/RedMarkJump` scrolls to a picked row and outlines it until the ink changes.
 
 Red marks leaves out the stroke IDs hidden as Not a mistake (kept in the Ink file) and those logged in the Revision log: once there are Red marks, `viewer/RedInk` opens the Course folder's Revision log, asks it for this Document's logged red stroke IDs (`revisionlog/loggedRedStrokes`) and groups again without them; it also hides the badge if the log is read-only.
 
@@ -297,7 +302,7 @@ The study chat answers a Question by writing files into the Document's scratch p
 
 **Names:** `question-id` is the Question's number and `n` counts up from 1, both without leading zeros, at most nine digits. The ending is lower case. Either file alone is a Reply too. Any other name is passed over, so a sync app's temporary and conflicting copies never show, and so are links.
 
-**What shows:** `core`'s `scratch/Replies` lists the folder, and `viewer/ReplyShelf` shows it below the Question, newest last. While the panel is open and the app on screen it lists again every 2 seconds, since nothing reliably tells an app what a sync app wrote.
+**What shows:** `core`'s `scratch/Replies` lists the folder, and `viewer/ReplyShelf` shows it below the Question, newest last, or the AI panel does when it is on. While the panel is open and the app on screen it lists again every 2 seconds, since nothing reliably tells an app what a sync app wrote.
 A Reply whose Question isn't in the pad goes in the **Loose replies** row. A blank new Question can take the number of one that is gone: the Reply stays loose until that page is written on or sent.
 
 **Pictures:** a listing reads only the size of a new picture, so each row has its full height from the start. Only those in view are decoded (`viewer/ReplyItem`), at most 1,600 pixels wide.
@@ -335,14 +340,14 @@ Once there is ink, `headPt` stays. A picture that comes after its text is made t
 **When it opens:** by itself if the page showing is blank, or sent and unchanged since, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`).
 A question asked over a day ago waits behind the badge.
 
-**The fast route:** while the panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).
+**The fast route:** while the scratch panel or the AI panel is open, the app on screen and a receiver's address set, the app asks `GET <address>/new?document=<path>&since=<cursor>` every 3 seconds (`core`'s `scratch/NewItems`, `adapters/receiver/HttpNewItems`).
 `document` is the PDF's path inside the Study folder, percent-encoded. `since` is left out the first time. The answer, at most 32 MB (32,000,000 bytes) and within 15 seconds:
 
 | Field | Value |
 |-------|-------|
 | `v` | 1 |
 | `next` | a whole number, sent back as `since` next time |
-| `items` | each with `kind` (`asked` or `reply`), `id` (the file's name without its ending), `text`, `png` (base64), and `questionId` for a Reply |
+| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), and `questionId` for a Reply |
 
 Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
 The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, or a text at least as long.
@@ -357,6 +362,34 @@ Anything but a 200 with such an answer doubles the wait, up to a minute, and the
 | Export with ink, Send to, Log PDF | left out, like the rest of the pad |
 
 An older RickNotes reads neither folder. It shows such a page with blank space where the question is.
+
+## The AI panel
+
+With the AI panel on, the study chat's Lessons and Replies are on the left (`viewer/AiPanel`), and on the right the Document's page or its scratch pad, never both.
+
+| File in `<name>.pdf.scratch/` | Written by | Holds |
+|---|---|---|
+| `lessons/<id>.png`, `lessons/<id>.md` | the study chat only | the Lesson as a picture, as text, or both. `id` is when it was made, in ms |
+
+Names, links, broken and huge pictures, renames and exports are treated as in `replies/`, and both ways to the tablet are those of asked questions.
+
+**The switch** is the scratch panel's own state: open is **Doing questions**, folded is **Learning**. So the side that goes away closes as a hidden Tab or a folded panel does, and comes back at the same page, zoom and Question. A jump to a Red mark, **Open in Document** and a shared Picture turn to the page.
+
+**The order** is by time. A Reply's name has no time, so it keeps the one its files had when first seen. `core`'s `scratch/AiItems` writes that and what was read to `ai-panel.json` in the app's private folder for the Document. Losing that file loses only the reading place.
+An item is read once its end was on the screen. A new one scrolls into view only if the list was at its end. Otherwise **New** shows.
+
+**What an arriving item turns** (`core`'s `scratch/SideTurns`):
+
+| Arrives | Turns the right side to |
+|---|---|
+| a Lesson | the page |
+| an asked question | the scratch pad |
+| a Reply | nothing |
+
+Only if nothing was written, on either side, since the last Done or Stuck, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on.
+With one Document in both Panes only one of them turns to a new question, as they share the scratch pad.
+
+An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the receiver.
 
 ## Folder layout
 
@@ -393,7 +426,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   theme/               Material 3 light and dark theme (pages stay white)
   toolbar/             Document toolbar icons: pens, highlighter, eraser, Lasso, undo/redo, back, tree and split buttons
   viewer/              open Document: PdfRenderer adapter, zoomable page list, Pictures and dropping them, finger navigation, page jump, reading position, open errors, the Red ink badge and list
-  snip/                renders a Lasso area of a page as front (no ink) and back (with ink) PNGs, or as one picture to copy
+  snip/                renders a Lasso area of a page as front (with Pictures, no ink) and back (with ink too) PNGs, or as one picture to copy
   revisionlog/         Add mistake / Add key point and the Revision log screen: one Revision log session per Course folder while a screen uses it, the "Added" note and edit dialog, Export PDF
   logpdf/              draws a Revision log's PDF pages with Android's PDF writer
   sendto/              Send to menu: Presets by target app, Both Panes, Export with ink and its progress dialog
@@ -403,7 +436,7 @@ app/src/test/kotlin/   JUnit tests for app code that runs on the JVM
 app/src/preview/res/   the Preview app's label
 config/detekt.yml      detekt rules on top of the defaults
 gradle/                version catalog, wrapper, pinned daemon JDK, dependency verification metadata
-scripts/               setup-android-sdk.sh; pr-try-link.sh (CI's PR-body link); retry-on-download-error.sh (CI's build retries, after a wait), with tests in scripts/tests/
+scripts/               setup-android-sdk.sh; pr-try-link.sh (CI's PR-body link); retry-on-download-error.sh (CI's retries of the SDK setup and the builds after a download error), with tests in scripts/tests/
 docs/                  spec, specs, tickets, decisions, history
 ```
 
