@@ -22,6 +22,7 @@ import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.viewer.OpenPad
 import com.rickphobia.ricknotes.viewer.QuestionPage
 import com.rickphobia.ricknotes.viewer.QuestionScrolls
+import com.rickphobia.ricknotes.viewer.ShownQuestion
 import java.io.File
 import java.nio.file.Files
 
@@ -95,7 +96,8 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     ) {
         val open = openPad()
         val number = open.pad.newQuestion()
-        show { around { QuestionPage(open, number, QuestionScrolls(), { penMode }, switch = {}) } }
+        val shown = ShownQuestion(number)
+        show { around { QuestionPage(open, shown, QuestionScrolls(), { penMode }, switch = {}) } }
         val pixelsPerPoint = activity.window.decorView.width * widthShare / Paper.WIDTH_PT.toFloat()
         check { count ->
             settled(count) {

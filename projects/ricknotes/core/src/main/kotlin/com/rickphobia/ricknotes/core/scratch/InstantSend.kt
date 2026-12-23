@@ -69,6 +69,7 @@ class InstantSend(
                 confidence = sent.choice.confidence,
                 heightPt = sent.question.heightPt,
                 timestamp = sent.timestamp,
+                askedId = sent.question.asked?.askedId,
                 png = Base64.getEncoder().encodeToString(png),
             )
         return messageJson.encodeToString(message).encodeToByteArray()
@@ -91,8 +92,9 @@ private data class SendMessage(
     val confidence: Int?,
     val heightPt: Float,
     val timestamp: Long,
+    val askedId: Long?,
     val png: String,
 )
 
-// Skip and Stuck leave Confidence out instead of sending null.
+// Skip and Stuck leave Confidence out instead of sending null, and a page nobody asked for its askedId.
 private val messageJson = Json { explicitNulls = false }

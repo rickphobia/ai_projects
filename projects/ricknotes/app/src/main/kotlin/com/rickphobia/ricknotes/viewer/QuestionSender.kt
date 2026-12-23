@@ -4,6 +4,7 @@ import android.content.Context
 import android.widget.Toast
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.receiver.HttpSendPost
+import com.rickphobia.ricknotes.core.scratch.Asked
 import com.rickphobia.ricknotes.core.scratch.Delivery
 import com.rickphobia.ricknotes.core.scratch.InstantSend
 import com.rickphobia.ricknotes.core.scratch.Question
@@ -11,11 +12,12 @@ import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.logging.AppLog
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
-/** Draws and posts Sends, apart from the save thread so a slow receiver never holds up a save. */
-private val sendThreads = Executors.newCachedThreadPool { Thread(it, "instant-send") }
+/** Talks to the receiver and draws Sends, apart from the save thread so a slow receiver never holds up a save. */
+internal val sendThreads = Executors.newCachedThreadPool { Thread(it, "instant-send") }
 
 /** Where a Send goes besides its marker: straight to the [receiver], as the Question [picture] draws. */
 internal class InstantRoute(
@@ -60,15 +62,24 @@ internal class QuestionSender(
     }
 
     companion object {
-        /** The app's own: notes as toasts, and HTTP to [receiver] unless that is null, which means off. */
+        /**
+         * The app's own: notes as toasts, and HTTP to [receiver] unless that is null, which means off.
+         * [asked] finds the asked question with an ID, to be drawn on the page that answers it.
+         */
         fun of(
             context: Context,
             document: String,
             receiver: ReceiverAddress?,
+            asked: (Long) -> Asked?,
         ): QuestionSender {
+            val unreadable = context.getString(R.string.asked_unreadable)
+            val picture = { question: Question ->
+                val head = question.asked?.let { runBlocking { AskedHead.load(asked(it.askedId), unreadable) } }
+                questionPicture(question, head)
+            }
             val route =
                 receiver?.let {
-                    InstantRoute(it, InstantSend(HttpSendPost(sendThreads), AppLog::i), sendThreads, ::questionPicture)
+                    InstantRoute(it, InstantSend(HttpSendPost(sendThreads), AppLog::i), sendThreads, picture)
                 }
 
             @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.

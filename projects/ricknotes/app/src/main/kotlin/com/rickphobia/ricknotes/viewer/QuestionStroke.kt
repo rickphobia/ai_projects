@@ -1,6 +1,9 @@
 package com.rickphobia.ricknotes.viewer
 
 import android.view.MotionEvent
+import androidx.ink.authoring.InProgressStrokeId
+import androidx.ink.authoring.InProgressStrokesFinishedListener
+import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Stroke
@@ -11,6 +14,7 @@ import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchPhase
 import java.util.UUID
+import androidx.ink.strokes.Stroke as InkStroke
 
 /** A Question is one page, however tall. */
 internal val QUESTION_PAGE = PageId.ofPdfPage(0)
@@ -58,3 +62,12 @@ internal fun endingPen(
  */
 internal val TouchEvent.penComes: Boolean
     get() = kind == PointerKind.PEN && (phase == TouchPhase.DOWN || phase == TouchPhase.HOVER)
+
+/** The page draws a finished stroke itself, so this view lets go of it at once. */
+internal fun InProgressStrokesView.dropFinished() =
+    addFinishedStrokesListener(
+        object : InProgressStrokesFinishedListener {
+            override fun onStrokesFinished(strokes: Map<InProgressStrokeId, InkStroke>) =
+                removeFinishedStrokes(strokes.keys)
+        },
+    )

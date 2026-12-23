@@ -13,11 +13,16 @@ import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** A numbered Question is a single page, measured in PDF points like the ink on a Document. */
+/**
+ * A numbered Question is a single page, measured in PDF points like the ink on a Document. One that
+ * answers an [asked] question shows it at the top. That link is a file of its own: an older app
+ * refuses a Question file with a field it doesn't know.
+ */
 data class Question(
     val id: Int,
     val heightPt: Float,
     val strokes: List<Stroke>,
+    val asked: AskedLink? = null,
 ) {
     init {
         require(id > 0)

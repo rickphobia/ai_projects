@@ -117,12 +117,16 @@ _Avoid_: signal, ping, notification
 The study chat's answer to a Question: a picture, its text or both, in the pad's `replies/` folder. Only the study chat writes them, and RickNotes only shows them, under the Question. One whose Question is gone is a loose Reply.
 _Avoid_: answer, message, comment
 
+**Asked question**:
+A question the study chat asked, in the pad's `asked/` folder: a picture, its text or both. It shows read-only at the top of the Question that answers it. Only the study chat writes them.
+_Avoid_: prompt, exercise, incoming question
+
 **Instant Send**:
 A Send that also goes straight to a receiver, once its Send marker is written. It is off until a receiver's address is set.
 _Avoid_: push, upload
 
 **Receiver**:
-A program the owner runs on their own computer that takes instant Sends. RickNotes only knows its address.
+A program the owner runs on their own computer that takes instant Sends and hands out new asked questions and Replies. RickNotes only knows its address.
 _Avoid_: server, backend
 
 **Done / Stuck**:

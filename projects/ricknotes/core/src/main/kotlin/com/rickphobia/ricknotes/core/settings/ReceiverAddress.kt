@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.core.settings
 
 import java.net.URI
 import java.net.URISyntaxException
+import java.net.URLEncoder
 
 /**
  * Where a receiver the owner runs takes Sends directly: an `https` address, checked and without a
@@ -11,6 +12,16 @@ class ReceiverAddress private constructor(
     val text: String,
 ) {
     val sendUrl: String get() = "$text/send"
+
+    /** Where to ask what is new for [document], the PDF's path inside the Study folder, since the cursor [since]. */
+    fun newItemsUrl(
+        document: String,
+        since: Long?,
+    ): String {
+        // URLEncoder writes a space as +, which only a form reads back as a space.
+        val path = URLEncoder.encode(document, Charsets.UTF_8.name()).replace("+", "%20")
+        return "$text/new?document=$path" + since?.let { "&since=$it" }.orEmpty()
+    }
 
     override fun equals(other: Any?): Boolean = other is ReceiverAddress && other.text == text
 
