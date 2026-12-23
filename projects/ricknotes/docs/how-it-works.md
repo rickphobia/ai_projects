@@ -285,8 +285,8 @@ With a receiver's address in Settings, `viewer/QuestionSender` then also hands t
 | `v` | 1 |
 | `document` | the PDF's path inside the Study folder |
 | `questionId`, `questionNumber` | the Question's number, twice: today they are the same |
-| `kind` | `done` or `stuck` |
-| `confidence` | 25, 50, 75 or 100; left out for Skip and Stuck |
+| `kind` | `done`, `stuck` or `ask` |
+| `confidence` | 25, 50, 75 or 100; left out for Skip, Stuck and Ask |
 | `heightPt` | the page's height in PDF points |
 | `timestamp` | the same as in the Send marker |
 | `askedId` | on a page that answers an asked question, that question's ID; otherwise left out |
@@ -320,6 +320,35 @@ Only `https` works, with a certificate Android trusts: decision [0013](decisions
 - **A palm** resting on the row does nothing while the pen writes and for half a second after. The pen itself always works there.
 
 An older receiver answers a Next with an error. The note then says it goes by sync, as when nothing answers.
+
+## Ask
+
+**Ask** sends the student's own handwritten question (`viewer/AskSender`). The study chat answers it and never marks it.
+
+**On a Question** it is a Send of kind `ask`: the same marker and request, without Confidence. The answer is a Reply to that Question.
+
+**On the Document's page** (Learning) there is no Question, so it has a marker and a request of its own. The answer is a Lesson:
+
+| Field | Marker `sent/ask-<timestamp>.json` | Request |
+|---|---|---|
+| `v` | – | 1 |
+| `document` | – | the PDF's path inside the Study folder |
+| `kind` | `ask` | `ask` |
+| `timestamp` | when it was tapped, in ms | the same |
+| `pageId` | the page's `id` in the Ink file | the same |
+| `pageNumber` | from 1 through the whole Document, for showing only | the same |
+| `boxPt` | `[left, top, right, bottom]` round the new ink, in PDF points; left out when there is none | the same |
+| `pageSizePt` | `[width, height]` of the page as it shows, after rotation and cropping | the same |
+| `png` | – | the whole page with its Pictures and ink, in base64 |
+
+- **The box** counts from the top left corner of the page as it shows, so a place on the picture is `boxPt` × (picture width ÷ `width`). New is the ink drawn since the last Lesson, Reply or asked question, or since the last Ask if that is later. Pasted and moved ink keeps its old time.
+- **Which page:** the one on the screen last written on since then, or else the first with ink, the current page before the others (`viewer/PageToAsk`). With no ink on any of them Ask is grey.
+- **The ink is saved first,** on the save thread, and only then the marker. If the save fails there is no marker, and the note says so.
+- **It is no answer.** Next still asks about the writing, the page doesn't give way to a new question, and a Next never names an Ask in `after`. A request for a Next still waits until that of an Ask before it has ended.
+- **A double tap** on the same page or Question within a second counts once.
+- **"You asked"** in the AI panel comes from the markers (`core`'s `scratch/Asks`). Its picture is only the part asked about, kept in the app's private folder for the Document (`you-asked/`), the newest 100.
+
+An older receiver refuses the kind, and the note says it went by sync. An older RickNotes passes over `ask-` markers, but takes a Question's Ask for an answer after a restart.
 
 ## Replies from the study chat
 
@@ -398,7 +427,7 @@ An older RickNotes reads neither folder. It shows such a page with blank space w
 
 ## The AI panel
 
-With the AI panel on, the study chat's Lessons and Replies are on the left (`viewer/AiPanel`), and on the right the Document's page or its scratch pad, never both.
+With the AI panel on, the study chat's Lessons and Replies, and what the student asked, are on the left (`viewer/AiPanel`), and on the right the Document's page or its scratch pad, never both.
 
 | File in `<name>.pdf.scratch/` | Written by | Holds |
 |---|---|---|
@@ -409,7 +438,7 @@ Names, links, broken and huge pictures, renames and exports are treated as in `r
 **The switch** is the scratch panel's own state: open is **Doing questions**, folded is **Learning**. So the side that goes away closes as a hidden Tab or a folded panel does, and comes back at the same page, zoom and Question. A jump to a Red mark, **Open in Document** and a shared Picture turn to the page.
 
 **The order** is by time. A Reply's name has no time, so it keeps the one its files had when first seen. `core`'s `scratch/AiItems` writes that and what was read to `ai-panel.json` in the app's private folder for the Document. Losing that file loses only the reading place.
-An item is read once its end was on the screen. A new one scrolls into view only if the list was at its end. Otherwise **New** shows.
+An item is read once its end was on the screen. A new one scrolls into view only if the list was at its end. Otherwise **New** shows. The student's own question always scrolls into view: it is never unread, so no **New** would tell of it.
 
 **What an arriving item turns** (`core`'s `scratch/SideTurns`):
 
@@ -419,7 +448,7 @@ An item is read once its end was on the screen. A new one scrolls into view only
 | an asked question | the scratch pad |
 | a Reply | nothing |
 
-Only if nothing was written, on either side, since the last Done, Stuck or Next, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on.
+Only if nothing was written, on either side, since the last Done, Stuck, Ask or Next, and once the pen has been away for 2 seconds. Otherwise that side of the switch gets a dot. Of several at once the newest decides. A Lesson or question over a day old turns nothing, and nor does one that was there before the panel was turned on.
 With one Document in both Panes only one of them turns to a new question, as they share the scratch pad.
 
 An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the receiver.

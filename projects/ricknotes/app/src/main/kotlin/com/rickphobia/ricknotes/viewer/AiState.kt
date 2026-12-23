@@ -4,8 +4,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rickphobia.ricknotes.core.scratch.AiItem
 import com.rickphobia.ricknotes.core.scratch.AiItems
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
+import com.rickphobia.ricknotes.core.scratch.Ask
+import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Lesson
 import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.Reply
@@ -29,9 +32,14 @@ internal fun sideTurnsOf(
     path: String,
 ): SideTurns = turnsByTab.getOrPut(pane to path) { SideTurns() }
 
-/** The Lessons of one Document, and the order the AI panel lists them in with the Replies. */
+// The picture of an Ask is drawn right after its marker. Shown without it before then, the row would
+// grow later and push its end, and so the answer, out of view.
+private const val PICTURE_COMES_MS = 10_000L
+
+/** One Document's Lessons and the student's own Asks, and the order the AI panel lists them in with the Replies. */
 internal class AiSource(
     val lessons: Lessons,
+    val asks: Asks,
     val order: AiItems,
 )
 
@@ -55,6 +63,10 @@ internal class AiState(
     var dots by mutableStateOf(emptySet<WritingSide>())
         private set
     val list = LazyListState()
+
+    // The first new item, until the list has it and is scrolled there.
+    internal var bringing: String? = null
+        private set
 
     // Read on the screen, but not yet noted on disk.
     private var read = emptySet<String>()
@@ -95,7 +107,12 @@ internal class AiState(
             val (lessons, now) =
                 withContext(Dispatchers.IO) {
                     val lessons = source.lessons.look()
-                    lessons to source.order.list(lessons, answers, noted)
+                    val asks = source.asks.look()
+                    val shown = asks.filter { it.picture != null || isOld(it) }
+                    val listed = source.order.list(lessons, answers, noted, shown)
+                    // One not shown yet was asked all the same: new ink is what comes after it.
+                    val latestMs = maxOf(listed.latestMs, asks.lastOrNull()?.timestamp ?: 0)
+                    lessons to listed.copy(latestMs = latestMs)
                 }
             read = read - noted
             val taught = arrived(lessons)
@@ -110,6 +127,8 @@ internal class AiState(
         }
     }
 
+    private fun isOld(ask: Ask) = panel.clock.nowMs() - ask.timestamp >= PICTURE_COMES_MS
+
     private fun arrived(lessons: List<Lesson>): Boolean {
         val ids = lessons.mapTo(mutableSetOf()) { it.id }
         val new = known?.let { ids - it }.orEmpty().filter { panel.clock.nowMs() - it < RECENT_MS }
@@ -120,19 +139,27 @@ internal class AiState(
         return true
     }
 
-    // A new item comes into view by itself only if the last one was read to its end.
     private fun show(now: AiItemsSeen) {
         val before = seen
         if (now == before) return
-        val atEnd = !list.canScrollForward
+        // One still to be scrolled to is the end the student was at.
+        val atEnd = bringing != null || !list.canScrollForward
         seen = now
         if (before == null) {
             list.requestScrollToItem(now.opensAt)
-        } else if (atEnd) {
-            val old = before.items.mapTo(mutableSetOf()) { it.key }
-            val end = now.items.takeLastWhile { it.key !in old }
-            if (end.isNotEmpty()) list.requestScrollToItem(now.items.size - end.size)
+        } else {
+            bringing = bringing ?: itemToBring(before.items, now.items, atEnd)
         }
+    }
+
+    /**
+     * Scrolls to what is new. Only once the list shows [seen]: asked sooner, it looks for the item among
+     * the old ones if a frame comes in between, as while the pen writes, and stays where it is.
+     */
+    suspend fun bringNew() {
+        val index = seen?.items.orEmpty().indexOfFirst { it.key == bringing }
+        if (index >= 0) list.scrollToItem(index)
+        bringing = null
     }
 
     /** The ends of the items [keys] were on the screen. */
@@ -158,4 +185,18 @@ internal class AiState(
         turns.shown(side)
         dots = turns.dots
     }
+}
+
+/**
+ * The key of the item of [now] to scroll to, if any. What is new comes into view by itself only if the
+ * list was at its end, but an own question always does: nothing else tells where it went.
+ */
+internal fun itemToBring(
+    before: List<AiItem>,
+    now: List<AiItem>,
+    atEnd: Boolean,
+): String? {
+    val old = before.mapTo(mutableSetOf()) { it.key }
+    val new = now.takeLastWhile { it.key !in old }
+    return (if (atEnd) new.firstOrNull() else new.lastOrNull { it.content is Ask })?.key
 }

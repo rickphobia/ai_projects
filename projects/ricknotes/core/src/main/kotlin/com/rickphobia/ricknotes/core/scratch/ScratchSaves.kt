@@ -16,24 +16,14 @@ internal class ScratchSaves(
     private val unsaved = mutableMapOf<Int, Question>()
     private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
-    private var lastSend: Sent? = null
-    private var lastTimestamp = -1L
+    private val taps = LastTaps()
 
-    // Guarded by [unsaved], like the lists above.
+    // Guarded by [unsaved], like the lists and [taps] above.
     private val schedule = SaveSchedule(clock, ::saveNow)
 
-    private class Sent(
-        val question: Question,
-        val choice: ScratchSend,
-        val tappedMs: Long,
-        val timestamp: Long,
-    ) {
-        var failed = false
-
-        fun isDoubleTap(next: Sent): Boolean =
-            !failed && next.question === question && next.choice == choice &&
-                next.tappedMs - tappedMs in 0 until ScratchPad.DOUBLE_TAP_MS
-    }
+    @Volatile
+    override var lastAskMs = 0L
+        private set
 
     @Volatile
     override var status = SaveStatus.SAVED
@@ -58,11 +48,31 @@ internal class ScratchSaves(
     ) {
         val now = clock.nowMs()
         synchronized(unsaved) {
-            val sent = Sent(question, choice, now, timestampAfter(now))
-            if (lastSend?.isDoubleTap(sent) == true) return
-            lastSend = sent
-            lastTimestamp = sent.timestamp
-            sends.add { publish(sent, complete) }
+            val sent = taps.tap(question, null, choice, now) ?: return
+            sends.add {
+                publish(sent, complete) {
+                    store.send(question, sent.timestamp, choice)
+                    SentQuestion(question, choice, sent.timestamp)
+                }
+            }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
+    override fun askPage(
+        ask: PageAsk,
+        saveInk: () -> Boolean,
+        complete: (Result<SentAsk>) -> Unit,
+    ) {
+        val now = clock.nowMs()
+        synchronized(unsaved) {
+            val sent = taps.tap(null, ask.pageId, ScratchSend.ASK, now) ?: return
+            sends.add {
+                publish(sent, complete) {
+                    if (!saveInk()) throw PageNotSaved()
+                    SentAsk(ask, sent.timestamp).also(store::send)
+                }
+            }
         }
         clock.schedule(0, ::sendNow)
     }
@@ -74,9 +84,9 @@ internal class ScratchSaves(
     ) {
         val now = clock.nowMs()
         synchronized(unsaved) {
-            val before = lastSend.takeIf { how != GoOn.SKIPPED }
+            val before = taps.answer.takeIf { how != GoOn.SKIPPED }
             val recent = before != null && now - before.tappedMs in 0 until SEND_IS_RECENT_MS
-            val timestamp = timestampAfter(now).also { lastTimestamp = it }
+            val timestamp = taps.timestamp(now)
             // Behind that Send in the same list, so by then it is known how it went.
             sends.add {
                 val failed = synchronized(unsaved) { before?.failed == true }
@@ -92,19 +102,17 @@ internal class ScratchSaves(
         clock.schedule(0, ::sendNow)
     }
 
-    // It names the marker, so two in one millisecond need two.
-    private fun timestampAfter(nowMs: Long) = maxOf(nowMs, lastTimestamp + 1)
-
-    private fun publish(
-        sent: Sent,
-        complete: (Result<SentQuestion>) -> Unit,
+    private fun <T> publish(
+        sent: Tap,
+        complete: (Result<T>) -> Unit,
+        write: () -> T,
     ) {
-        val result =
-            runCatching {
-                store.send(sent.question, sent.timestamp, sent.choice)
-                SentQuestion(sent.question, sent.choice, sent.timestamp)
-            }
-        if (result.isFailure) synchronized(unsaved) { sent.failed = true }
+        val result = runCatching(write)
+        if (result.isFailure) {
+            synchronized(unsaved) { sent.failed = true }
+        } else if (sent.choice == ScratchSend.ASK) {
+            lastAskMs = sent.timestamp
+        }
         tell(result, complete)
     }
 

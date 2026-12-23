@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.scratch.AiItems
+import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.SideTurns
 import com.rickphobia.ricknotes.core.scratch.WritingSide
@@ -14,10 +15,13 @@ import java.io.File
 internal class AiStateTest : AskedStateSetup() {
     private val turns = SideTurns()
     private val pad get() = File(temp.root, "Week 1.pdf.scratch")
+    private val asks by lazy {
+        Asks(File(temp.root, "Week 1.pdf").toPath(), File(temp.root, "private/you-asked").toPath())
+    }
 
     private fun Opened.ai(busy: () -> Boolean = { penIsBusy }): AiState {
         val pdf = File(temp.root, "Week 1.pdf")
-        val source = AiSource(Lessons(pdf.toPath()), AiItems(File(temp.root, "private/ai.json").toPath()))
+        val source = AiSource(Lessons(pdf.toPath()), asks, AiItems(File(temp.root, "private/ai.json").toPath()))
         return AiState(panel, ReplyShelfState(pdf.path) { _, _ -> }, source, turns, busy) { _, _ -> }
     }
 
@@ -26,7 +30,10 @@ internal class AiStateTest : AskedStateSetup() {
 
     private fun teach(id: Long) = put("lessons/$id.md")
 
-    private fun put(name: String) = File(pad, name).apply { parentFile?.mkdirs() }.writeText("Z = R")
+    private fun put(
+        name: String,
+        text: String = "Z = R",
+    ) = File(pad, name).apply { parentFile?.mkdirs() }.writeText(text)
 
     @Test
     fun `a Lesson turns to the page and a question to the pad, on a page of its own`() =
@@ -165,12 +172,89 @@ internal class AiStateTest : AskedStateSetup() {
             assertFalse("a Reply is no reason to go on", ai.look(null))
         }
 
+    @Test
+    fun `an own question shows once its picture is there, or late without one, and turns nothing`() =
+        open {
+            panel.toggleAi()
+            panel.open()
+            val ai = ai()
+            look(ai)
+            put("sent/ask-$NOW.json", ASK_MARKER)
+            look(ai)
+            assertEquals(emptyList<String>(), ai.seen?.items?.map { it.key })
+            assertEquals("the next box starts after it all the same", NOW, ai.seen?.latestMs)
+            asks.keep(NOW, byteArrayOf(1))
+            put("sent/1-$FIRST.json", ASK_MARKER)
+            assertFalse(ai.look(null))
+            assertEquals(listOf("ask-$FIRST", "ask-$NOW"), ai.seen?.items?.map { it.key })
+            assertEquals(emptySet<String>(), ai.seen?.unread)
+            assertEquals(NOW, ai.seen?.latestMs)
+            assertEquals(WritingSide.SCRATCH_PAD, panel.side)
+        }
+
+    @Test
+    fun `what comes while the list still has to scroll to something new doesn't lose that`() =
+        open {
+            teach(FIRST - 1)
+            panel.toggleAi()
+            val ai = ai()
+            look(ai)
+            assertEquals("it opens there", null, ai.bringing)
+            teach(FIRST)
+            look(ai)
+            assertEquals("$FIRST", ai.bringing)
+            teach(SECOND)
+            look(ai)
+            assertEquals("the older one first", "$FIRST", ai.bringing)
+        }
+
+    @Test
+    fun `further up in the list only an own question is scrolled to`() =
+        open {
+            teach(FIRST)
+            panel.toggleAi()
+            val ai = ai()
+            look(ai)
+            val before = ai.seen?.items.orEmpty()
+            teach(SECOND)
+            look(ai)
+            val lesson = ai.seen?.items.orEmpty()
+            assertEquals("New shows instead", null, itemToBring(before, lesson, atEnd = false))
+            assertEquals("$SECOND", itemToBring(before, lesson, atEnd = true))
+            asks.keep(NOW, byteArrayOf(1))
+            put("sent/ask-$NOW.json", ASK_MARKER)
+            look(ai)
+            val asked = ai.seen?.items.orEmpty()
+            assertEquals("ask-$NOW", itemToBring(lesson, asked, atEnd = false))
+            assertEquals("not again", null, itemToBring(asked, asked, atEnd = false))
+            assertTrue("the Lesson passed over stays unread", "$SECOND" in ai.seen?.unread.orEmpty())
+        }
+
+    @Test
+    fun `an own question is not scrolled to when the panel opens, nor when its picture comes later`() =
+        open {
+            put("sent/ask-$FIRST.json", ASK_MARKER)
+            panel.toggleAi()
+            val ai = ai()
+            look(ai)
+            assertEquals(listOf("ask-$FIRST"), ai.seen?.items?.map { it.key })
+            assertNull("there when it opened", ai.bringing)
+            val without = ai.seen?.items.orEmpty()
+            asks.keep(FIRST, byteArrayOf(1))
+            look(ai)
+            val with = ai.seen?.items.orEmpty()
+            assertFalse("it has its picture now", without == with)
+            assertNull(itemToBring(without, with, atEnd = false))
+            assertNull(ai.bringing)
+        }
+
     private fun teachBoth() {
         teach(FIRST)
         teach(SECOND)
     }
 
     private companion object {
+        const val ASK_MARKER = """{"kind":"ask","pageNumber":3}"""
         const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 }

@@ -71,6 +71,12 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 40. As a student, I want a double tap to count once, so that nothing is skipped.
 41. As a student, I want a question I skip to leave the badge, so that the badge only shows what is new.
 
+### Ask
+
+42. As a student, I want to write a question of my own and tap Ask, on my page or on a Question, so that I ask without typing in the chat.
+43. As a student, I want my question and then its answer in the AI panel, so that I read them together.
+44. As a student, I want an Ask never to count as my answer, so that nothing is marked by accident and Next still reminds me to send it.
+
 ### Chapters in a Notebook
 
 12. As a student, I want + Chapter on a Notebook to add a new Chapter at the end, starting with one blank page in the Notebook's background and named "Chapter N", so that each chapter gets its own column of pages.
@@ -108,6 +114,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
   What an arriving item turns is one rule in `core` (`scratch/SideTurns`): a default, not the owner's pick, so it may change. The panel can be on for any Document. The rules are in `docs/how-it-works.md`, "The AI panel".
 - **Next (ticket 88)** leaves a marker of its own, `sent/next-<timestamp>.json`, and is posted like a Send. "Ask me first" about unsent writing is the owner's pick. The rules are in `docs/how-it-works.md`, "Next".
   Two are the lead's choices, not his picks, so they may change: a page passed with Skip it gives way to the next question while nothing on it changes, and a Next within 2 minutes of a Send names it in `after`.
+- **Ask (ticket 91)** is a Send of kind `ask` on a Question. On the Document's page it leaves a marker of its own, `sent/ask-<timestamp>.json`, with the page and a box round the new ink. The rules are in `docs/how-it-works.md`, "Ask", and the choices made in the ticket.
 - **The `~/ee` side** (not this repo): `ink_view.py` gets a way to render the newest sent Question of a paired course with its kind and Confidence. It is asked for in `~/ee`, and the revise quiz rule there already grades with Confidence.
 
 ### Keys and mouse

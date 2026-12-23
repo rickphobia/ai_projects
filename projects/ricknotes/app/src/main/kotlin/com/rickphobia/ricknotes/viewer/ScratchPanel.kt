@@ -25,6 +25,7 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
 import com.rickphobia.ricknotes.core.scratch.AiItems
+import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
@@ -76,21 +77,26 @@ internal fun rememberScratchPanel(
         val received = ReceivedItems(receivedFolder(context).toPath(), File(path).toPath())
         val asked = AskedPanel.of(context, tab, state, receiver, received)
         val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, tab.turns::sent, asked::find)
+        val asks = Asks(File(path).toPath(), received.asks) { file, e -> AppLog.w("couldn't read ${file.fileName}", e) }
+        val shelf = AskShelf(asks, sendThreads, questionPictures(context, asked::find), ::cutPicture)
+        val ask = AskSender.of(context, tab.pdf.treePath, receiver, shelf, tab.turns::sent)
         val replies = ReplyShelfState(path, received.replies)
         val pen = PenNearby()
         val next = NextState(state, sender, nextTapsOf(path))
-        val ai = AiState(state, replies, aiSource(path, received), tab.turns, pen::isBusy)
-        ScratchPanel(state, replies, asked, tab, Sending(sender, next), BesideAi(ai, pen))
+        val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, pen::isBusy)
+        ScratchPanel(state, replies, asked, tab, Sending(sender, ask, next), BesideAi(ai, pen))
     }
 }
 
 private fun aiSource(
     path: String,
     received: ReceivedItems,
+    asks: Asks,
 ) = AiSource(
     Lessons(File(path).toPath(), received.lessons) { file, e ->
         AppLog.w("couldn't read Lesson ${file.path.fileName}", e)
     },
+    asks,
     AiItems(received.aiRecord) { AppLog.w("couldn't keep what was read", it) },
 )
 
@@ -186,7 +192,13 @@ internal class ScratchPanel(
                 Box(Modifier.weight(1f).noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
                     document.chapters.Pages(document)
                 }
-                if (state.aiOpen) WritingRow(ai.palms, { NextButton(sending.next, shown = null) }) {}
+                if (state.aiOpen) {
+                    WritingRow(ai.palms, { NextButton(sending.next, shown = null) }) {
+                        AskPageButton(document, current != null, { newSinceMs }) { page ->
+                            state.held?.let { sending.ask.page(it.pad, page) }
+                        }
+                    }
+                }
             }
         }
         SideBySide(
@@ -195,6 +207,10 @@ internal class ScratchPanel(
             right = if (state.expanded) ({ Panel(current, document.penMode) }) else null,
         )
     }
+
+    /** Ink drawn after this is what an Ask is about: since the study chat last sent something, or the last Ask. */
+    private val newSinceMs: Long
+        get() = maxOf(ai.state.seen?.latestMs ?: 0, asked.latestMs, state.held?.pad?.lastAskMs ?: 0)
 
     @Composable
     private fun Panel(
@@ -216,7 +232,13 @@ internal class ScratchPanel(
                 scope.launch { asked.skip() }
             }
         }
-        WritingRow(ai.palms, next) { current?.let { ScratchSendButtons(it.pad, state.selected, sending.sender) } }
+        WritingRow(ai.palms, next) {
+            if (current != null) {
+                ScratchSendButtons(current.pad, state.selected, sending.sender)
+                val isWritten = current.revision.let { !state.hasNoInk }
+                AskButton(isWritten) { sending.ask.question(current.pad, state.selected) }
+            }
+        }
     }
 
     /** What the toolbar's Undo and Redo act on: [page], or the Question showing if that was used last. */

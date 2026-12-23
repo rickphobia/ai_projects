@@ -24,6 +24,9 @@ class ReceivedItems(
     val replies: Path = folder.resolve(Replies.FOLDER)
     val lessons: Path = folder.resolve(Lessons.FOLDER)
 
+    /** Where [Asks] keeps the pictures of what the student asked. */
+    val asks: Path = folder.resolve(Asks.FOLDER)
+
     /** Where [AiItems] keeps what was read. */
     val aiRecord: Path = folder.resolve("ai-panel.json")
 

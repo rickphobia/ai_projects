@@ -33,6 +33,15 @@ internal class ChapterNavigation {
     private val places = ChapterPlaces()
     private var requestedPage by mutableStateOf<PageId?>(null)
 
+    // The open Chapter's pages, and where they are scrolled to.
+    private var showing by mutableStateOf<Pair<List<DocumentPage>, ChapterPosition>?>(null)
+
+    /** The pages on the screen, the current one first. */
+    fun inView(): List<PageId> {
+        val (pages, position) = showing ?: return emptyList()
+        return position.inView(pages).map { pages[it].id }
+    }
+
     fun jumpTo(page: PageId) {
         requestedPage = page
     }
@@ -107,6 +116,7 @@ internal class ChapterNavigation {
             select(ink, index)
         }
         val shownPages = pages.slice(shown.pages)
+        SideEffect { showing = shownPages to shown.position }
         BesidePageSidebar(document, shownPages, shown.position) {
             Column {
                 if (shown.hasBar) {

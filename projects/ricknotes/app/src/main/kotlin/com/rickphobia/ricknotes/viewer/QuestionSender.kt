@@ -131,7 +131,7 @@ internal class QuestionSender(
     companion object {
         /**
          * The app's own: notes as toasts, and HTTP to [receiver] unless that is null, which means off.
-         * [asked] finds the asked question with an ID, to be drawn on the page that answers it.
+         * [asked] is as in [questionPictures].
          */
         fun of(
             context: Context,
@@ -140,23 +140,35 @@ internal class QuestionSender(
             tapped: () -> Unit,
             asked: (Long) -> Asked?,
         ): QuestionSender {
-            val unreadable = context.getString(R.string.asked_unreadable)
-            val picture = { question: Question ->
-                val head = question.asked?.let { runBlocking { AskedHead.load(asked(it.askedId), unreadable) } }
-                questionPicture(question, head)
-            }
-            val route =
-                receiver?.let {
-                    val sends = InstantSend(HttpSendPost(sendThreads), AppLog::i)
-                    InstantRoute(it, sends, sendThreads, postOrder, picture)
-                }
-
-            @Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
-            val text = { id: Int, args: Array<Any> -> context.getString(id, *args) }
-            return QuestionSender(document, route, text, tapped, SendToasts(context)::show)
+            val route = receiver?.let { instantRoute(it, questionPictures(context, asked)) }
+            return QuestionSender(document, route, context::text, tapped, SendToasts(context)::show)
         }
     }
 }
+
+@Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
+internal fun Context.text(
+    id: Int,
+    args: Array<Any>,
+): String = getString(id, *args)
+
+/** Draws a Question for a Send. [asked] finds the asked question with an ID, for the page that answers it. */
+internal fun questionPictures(
+    context: Context,
+    asked: (Long) -> Asked?,
+): (Question) -> ByteArray? {
+    val unreadable = context.getString(R.string.asked_unreadable)
+    return { question ->
+        val head = question.asked?.let { runBlocking { AskedHead.load(asked(it.askedId), unreadable) } }
+        questionPicture(question, head)
+    }
+}
+
+/** Over HTTP to [receiver]. */
+internal fun instantRoute(
+    receiver: ReceiverAddress,
+    picture: (Question) -> ByteArray?,
+) = InstantRoute(receiver, InstantSend(HttpSendPost(sendThreads), AppLog::i), sendThreads, postOrder, picture)
 
 private val Delivery.note: Int
     get() =
@@ -167,7 +179,7 @@ private val Delivery.note: Int
         }
 
 /** "Sending" gives way to the next note at once. How a Send went is never cut short: the next one waits. */
-private class SendToasts(
+internal class SendToasts(
     private val context: Context,
 ) {
     // Touched only on the main thread.
