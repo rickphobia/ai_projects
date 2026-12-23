@@ -42,6 +42,7 @@ script_dir="$(CDPATH='' cd -- "$(dirname -- "$source_path")" && pwd -P)"
 source "$script_dir/emulator-serial.sh"
 # shellcheck source=/dev/null
 source "$script_dir/../../../../scripts/emulator-vm.sh"
+use_local_adb
 
 adb_bin="$(resolve_adb_bin)"
 emu_st=0

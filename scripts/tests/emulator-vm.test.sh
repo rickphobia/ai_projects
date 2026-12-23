@@ -113,6 +113,20 @@ bash "$helpers/shutdown.sh"
 [[ ! -e $HOME/tunnel ]]
 if grep -Eq 'emu kill|instances stop' "$LOG"; then exit 1; fi
 echo 'ok   no local AVD needed, resume reuses the tunnel and shutdown only disconnects'
+# Google took 140 s to stop a real VM. Giving up earlier left the tunnel open and failed the pass.
+# This `timeout` ends a stop as the real one would if it took 140 s.
+mkdir "$work/slow"
+cat >"$work/slow/timeout" <<'STUB'
+#!/usr/bin/env bash
+if (($1 < 140)); then exit 124; fi
+"${@:2}"
+STUB
+chmod +x "$work/slow/timeout"
+touch "$HOME/tunnel"
+# shellcheck disable=SC2016 # expanded by the inner bash
+PATH="$work/slow:$PATH" bash -c 'source "$1/scripts/emulator-vm.sh" && load_emulator_vm && stop_emulator_vm' _ "$root"
+[[ ! -e $HOME/tunnel ]]
+echo 'ok   a stop that takes 140 s counts as done and closes the tunnel'
 : >"$LOG"
 echo 'EMULATOR_VM_INSTANCE=fixture' >"$config"
 if bash "$helpers/boot-emulator.sh"; then exit 1; fi

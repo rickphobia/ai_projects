@@ -101,6 +101,13 @@ run_emu FAKE_ADB_DEVICES="$daemon_ok" bash "$emu_serial"
 assert_eq "daemon notices + one emulator: exit 0" "0" "$st"
 assert_eq "daemon notices + one emulator: prints serial" "emulator-5554" "$out"
 
+# A tablet's own adb server names its own port when it has to start first.
+run_emu ANDROID_ADB_SERVER_PORT=5142 FAKE_ADB_DEVICES="${daemon_ok/5037/5142}" bash "$emu_serial"
+assert_eq "daemon notice on ANDROID_ADB_SERVER_PORT: exit 0" "0" "$st"
+assert_eq "daemon notice on ANDROID_ADB_SERVER_PORT: prints serial" "emulator-5554" "$out"
+run_emu ANDROID_ADB_SERVER_PORT=5142 FAKE_ADB_DEVICES="$daemon_ok" bash "$emu_serial"
+assert_eq "daemon notice on another port than asked for: exit 3" "3" "$st"
+
 ln -s "$emu_serial" "$work/link-emulator-serial.sh"
 ln -s "$helpers_dir" "$work/helpers-link"
 run_cap bash -c 'cd "$1" && ANDROID_HOME="$2" FAKE_ADB_DEVICES="$3" CDPATH="$1" GIT_DIR="$1/no-git" GIT_WORK_TREE="$1/no-tree" bash "$4"' \

@@ -159,20 +159,23 @@ touch -d '1 minute ago' "$EMU_LOCK_STATE/emulator.queue/1000000000000000000.rick
 run bash "$lock" acquire next 0
 assert_eq "old waiter stopped looking: passed over" "0" "$st"
 
-# A second name in the list is a second lock: the third chat waits, and each release frees its own.
+# A second settings file is a second lock: the third chat waits, and each release frees its own.
 reset
-export EMU_TABLETS="ricknotes-tablet second"
+for n in "" -2; do
+  printf 'EMULATOR_VM_INSTANCE=fixture\nEMULATOR_VM_ZONE=test-zone\nEMULATOR_VM_PROJECT=test-project\n' \
+    >"$HOME/.config/ai-projects/emulator-vm$n.env"
+done
 run bash "$lock" acquire one 0
 assert_has "two tablets: the first free one" "acquired by one: ricknotes-tablet" "$out"
 run bash "$lock" acquire two 0
-assert_has "two tablets: then the other" "acquired by two: second" "$out"
+assert_has "two tablets: then the other" "acquired by two: ricknotes-tablet-2" "$out"
 run bash "$lock" acquire three 0
 assert_eq "two tablets: the third chat waits" "1" "$st"
 run bash "$lock" release two
 run bash "$lock" who
 assert_has "two tablets: who lists each" "ricknotes-tablet: one, since" "$out"
-assert_has "two tablets: only the released one is free" "second: free" "$out"
-unset EMU_TABLETS
+assert_has "two tablets: only the released one is free" "ricknotes-tablet-2: free" "$out"
+rm "$HOME/.config/ai-projects/"emulator-vm{,-2}.env
 
 # 8. Names.
 for bad in 'a b' 'a.b' '../x' '*'; do
