@@ -10,7 +10,7 @@ The hidden pen test screen's rows also show the pen's tilt in degrees from uprig
 
 - **The smallest dot is 3 dp.** A pen is 1.5 pt wide, which on a page beside another is hard to see. The Eraser's ring is always its true reach.
 - **A thin ring goes round every dot,** outside its width: grey round the Highlighter's yellow, white round the pens, so a dot shows on white paper and on a dark slide.
-- **It goes when** the pen lands or leaves, the tool changes, the setting is turned off, the page changes size (turning the tablet, opening a panel), or the window loses its focus (a dialog, leaving the app). It comes back with the next hover.
+- **It goes when** the pen lands or leaves, the tool changes, the setting is turned off, the page changes size (turning the tablet, opening a panel), or the window loses its focus (a dialog, leaving the app). It comes back when the pen moves.
 - **Under a still pen,** when the page scrolls or zooms, it stays at the pen's place on the screen with the new zoom's size. It goes if no page is there any more.
 - **No dot** for the Lasso, on a read-only Document, or on the Redo pad.
 

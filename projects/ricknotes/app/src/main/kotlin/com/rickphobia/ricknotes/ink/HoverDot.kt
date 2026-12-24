@@ -82,6 +82,9 @@ internal class HoverDot(
     // Where the pen hovers, while the dot is to show.
     private var pen: ScreenPoint? = null
 
+    // Where it hovered when the dot was hidden, until it moves or leaves.
+    private var hiddenAt: ScreenPoint? = null
+
     val isShowing get() = alpha > 0f
 
     private val pageResized =
@@ -117,12 +120,19 @@ internal class HoverDot(
 
     /** The pen hovers at [at], or over the page no more. */
     fun follow(at: ScreenPoint?) {
+        // Compose sends the last hover again after a new layout, also when a dialog or a turned tablet hid the dot.
+        if (at != null && at == hiddenAt) return
+        hiddenAt = null
         pen = at?.takeIf { on }
         place()
     }
 
-    /** Until the pen next hovers over the page. */
-    fun hide() = follow(null)
+    /** Until the pen moves over the page. */
+    fun hide() {
+        hiddenAt = pen ?: hiddenAt
+        pen = null
+        place()
+    }
 
     // A menu or a dialog opened, or the app was left, and no hover event need come to say the pen has gone.
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
