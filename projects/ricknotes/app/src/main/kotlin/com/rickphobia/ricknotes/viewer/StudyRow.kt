@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -54,7 +55,13 @@ internal fun StudyRow(
     val checkBell = rememberBellCheck()
     HorizontalDivider()
     Row(
-        Modifier.fillMaxWidth().palmsOff(pen).padding(horizontal = 8.dp),
+        // Above the strip where a swipe leaves the app: right after a tap there Android may keep the next one to
+        // itself, and an Undo that is lost ends the session.
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .palmsOff(pen)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (taps.stopping.isStopping) {

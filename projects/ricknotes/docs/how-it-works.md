@@ -356,7 +356,7 @@ An older receiver answers a Next with an error. The waiting line then says it go
 
 ## Stop and Rest
 
-**Stop** and **Rest** are in a row of their own under the AI panel (`viewer/StudyRow`, `viewer/StudyTaps`), on Learning and on Doing questions, and away from **Next**. With the AI panel off there is no row. A palm does nothing there while the pen writes.
+**Stop** and **Rest** are in a row of their own under the AI panel (`viewer/StudyRow`, `viewer/StudyTaps`), on Learning and on Doing questions, and away from **Next**. The row is above the strip where a swipe leaves the app: right after a tap in that strip Android may keep the next one to itself, and an **Undo** must not get lost. With the AI panel off there is no row. A palm does nothing there while the pen writes.
 
 **Stop** tells the study chat to mark what is there, wrap up and end. The row says "Stopping…" with **Undo** for 5 seconds (`viewer/StopState`), and leaving the app ends that time. Then these go, the marker first and then the POST, as for a Next:
 
