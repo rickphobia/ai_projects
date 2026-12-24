@@ -8,8 +8,8 @@
 # short) is left for the lead session, never guessed at.
 # One outside file may change too: scripts/lint-baseline.json, when the PR only lowers or removes
 # its own project's limits there, as the lint ratchet asks after a long file gets shorter.
-# after-merge.sh runs it every 5 minutes, before stopping sessions and starting the next tickets,
-# so one pass merges a PR and starts the tickets it unblocks.
+# after-merge.sh runs it every 5 minutes, before stopping sessions, so one pass merges a PR and
+# stops its session.
 #
 # It merges the exact commit whose checks it read (--match-head-commit), so a push that lands
 # between the read and the merge makes the merge fail instead of merging untested code. The command

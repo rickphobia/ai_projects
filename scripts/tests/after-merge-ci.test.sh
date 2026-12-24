@@ -9,7 +9,7 @@ export AFTER_MERGE_STATE="$work/state" AFTER_MERGE_REPO="$work" AFTER_MERGE_SCRI
 cd "$work"
 mkdir -p stubs .github/workflows projects/{manual,automatic}
 touch projects/{manual,automatic}/README.md
-for stub in auto-merge fix-conflicts stop-merged next-tickets pr-alerts; do
+for stub in auto-merge fix-conflicts stop-merged pr-alerts; do
   # shellcheck disable=SC2016
   printf '#!/usr/bin/env bash\necho "%s $*"\n' "$stub" >"stubs/$stub.sh"
 done
@@ -25,7 +25,6 @@ publish() {
 }
 echo 'jobs: {automatic: {}}' >"$workflow"
 publish initial
-"$script" on manual
 "$script" automerge on manual
 
 failures=0
@@ -34,7 +33,7 @@ check_pass() {
   status=0
   out=$("$script" run 2>warnings) || status=$?
   if [[ $status == 0 && $(wc -l <warnings) == 1 && $(cat warnings) == *warning*ci.yml*"$2"* &&
-    $out == $'auto-merge manual\nfix-conflicts manual\nstop-merged \nnext-tickets manual --yes\npr-alerts ' ]]; then
+    $out == $'auto-merge manual\nfix-conflicts manual\nstop-merged \npr-alerts ' ]]; then
     echo "ok   $1 workflow warns once, runs only manual projects and keeps cleanup and alerts"
   else
     echo "FAIL $1 workflow (exit $status): $out"

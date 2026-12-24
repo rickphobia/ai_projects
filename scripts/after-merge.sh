@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Handle ticket PRs and sessions every five minutes. Only sessions cost tokens. CI defaults need PyYAML.
+# Merge tested ticket PRs, stop their sessions and send alerts every five minutes. It starts no
+# tickets: scripts/next-tickets.sh does, by hand. CI defaults need PyYAML.
 # Usage: scripts/after-merge.sh <command>
 #   install       copy the scripts to ~/.local/state/ai-projects-after-merge, run every 5 minutes
 #   uninstall [--purge]  remove the timer and opt-ins, keeping opt-outs unless purged
-#   on <project>  start this project's tickets after merges (stopping happens for every project)
-#   off <project> stop starting this project's tickets
 #   automerge on|off <project>  automatically merge eligible app-tested tickets
-#   status        show why each switch is on or off and how to see the log
+#   status        show why each project's merging is on or off and how to see the log
 #   run           one pass now (what the timer runs)
 #
 # AFTER_MERGE_REPO defaults to the main checkout, AFTER_MERGE_STATE to the install folder above.
@@ -25,10 +24,9 @@ repo="${AFTER_MERGE_REPO:-$(default_repo)}"
 state="${AFTER_MERGE_STATE:-$HOME/.local/state/ai-projects-after-merge}"
 tag="${AFTER_MERGE_TAG:-server-scripts}"
 capability='# after-merge: needs-owner app-tested check-suites'
-pass_scripts=(auto-merge.sh fix-conflicts.sh stop-merged.sh next-tickets.sh pr-alerts.sh)
+pass_scripts=(auto-merge.sh fix-conflicts.sh stop-merged.sh pr-alerts.sh)
 units="$HOME/.config/systemd/user"
 timer=ai-projects-after-merge
-projects_file="$state/projects"
 automerge_file="$state/auto-merge"
 # Shells started outside a desktop session (ssh, cron) may not set it; systemctl --user needs it.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -57,12 +55,12 @@ read_jobs() {
 }
 
 load_projects() {
-  local projects project start merge compatible=1
+  local projects project merge compatible=1
   # An interrupted installation could leave the command and its shared checks out of sync.
   if [[ $1 != status ]] && { ! grep -Fxq "$capability" "$1/auto-merge.sh" ||
     ! grep -Fxq "$capability" "$1/ticket-checks.sh"; }; then
     compatible=0
-    echo "after-merge: automatic merges and CI defaults paused until $tag supports needs-owner and app-tested with check suites" >&2
+    echo "after-merge: automatic merges paused until $tag supports needs-owner and app-tested with check suites" >&2
   fi
   jobs=""
   if ((compatible)) || [[ ${2:-} == install ]]; then
@@ -70,18 +68,15 @@ load_projects() {
     read_jobs
   fi
   projects=$(git -C "$repo" ls-tree -d --name-only origin/main:projects)
-  starting=() merging=()
+  merging=()
   while IFS= read -r project; do
     [[ $project =~ ^[a-z0-9][a-z0-9-]*$ ]] || continue
-    start=$(setting "$projects_file" "$project")
-    merge=$(setting "$automerge_file" "$project")
-    if [[ $start == on:explicit || ( $compatible == 1 && $start == "on:CI job" ) ]]; then starting+=("$project"); fi
+    merge=$(setting "$project")
     if ((compatible)) && [[ ${merge%%:*} == on ]]; then merging+=("$project"); fi
     if [[ ${2:-} == install ]]; then
-      [[ $start != "on:CI job" ]] || printf 'after-merge: warning: %s starts tickets by default. To keep it off, run:\n  scripts/after-merge.sh off %s\n' "$project" "$project" >&2
       [[ $merge != "on:CI job" ]] || printf 'after-merge: warning: %s merges ticket PRs by default. To keep it off, run:\n  scripts/after-merge.sh automerge off %s\n' "$project" "$project" >&2
     elif [[ $1 == status ]]; then
-      echo "$project: tickets ${start%%:*} (${start#*:}), auto-merge ${merge%%:*} (${merge#*:})"
+      echo "$project: auto-merge ${merge%%:*} (${merge#*:})"
     fi
   done <<<"$projects"
 }
@@ -95,9 +90,9 @@ listed() {
 }
 
 setting() {
-  if listed "$1.off" "$2"; then echo "off:opt-out"
-  elif listed "$1" "$2"; then echo "on:explicit"
-  elif grep -Fxq "$2" <<<"$jobs"; then echo "on:CI job"
+  if listed "$automerge_file.off" "$1"; then echo "off:opt-out"
+  elif listed "$automerge_file" "$1"; then echo "on:explicit"
+  elif grep -Fxq "$1" <<<"$jobs"; then echo "on:CI job"
   else echo "off:no CI job"
   fi
 }
@@ -157,11 +152,11 @@ scripts_dir() {
 
 cmd_run() {
   mkdir -p "$state"
-  # A slow pass (fetches, gh) must not overlap the next one and start the same ticket twice.
+  # A slow pass (fetches, gh) must not overlap the next one and act on the same PR twice.
   exec 9>"$state/lock"
   flock -n 9 || { echo "another pass is still running"; return 0; }
   cd "$repo"
-  local dir failed=0 project
+  local dir failed=0
   dir="$(scripts_dir)"
   # First, so a stale timer is reported even if it can't get through the rest of the pass.
   "$source_dir/stale-timer.sh" "$repo" "$state" "$tag" "$dir" || { echo "stale-timer.sh failed"; failed=1; }
@@ -172,9 +167,6 @@ cmd_run() {
     "$dir/fix-conflicts.sh" "${merging[@]}" || { echo "fix-conflicts.sh failed"; failed=1; }
   fi
   "$dir/stop-merged.sh" || { echo "stop-merged.sh failed"; failed=1; }
-  for project in "${starting[@]}"; do
-    "$dir/next-tickets.sh" "$project" --yes || { echo "next-tickets.sh $project failed"; failed=1; }
-  done
   if [[ -x $dir/stop-idle-vm.sh ]]; then
     "$dir/stop-idle-vm.sh" || { echo "stop-idle-vm.sh failed"; failed=1; }
   elif [[ -e $HOME/.config/ai-projects/emulator-vm.env || -L $HOME/.config/ai-projects/emulator-vm.env ]]; then
@@ -186,8 +178,8 @@ cmd_run() {
 
 # Keep the existing opt-in files for projects without CI. An opt-out wins even if the
 # project later gains a job. Put it in place before removing any older opt-in.
-switch_project() { # switch_project <list> on|off <project>
-  local file=$1 action=$2 project=$3 current
+cmd_automerge() { # cmd_automerge on|off <project>
+  local action=$1 project=$2 file=$automerge_file current
   [[ $project =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid project name: $project"
   mkdir -p "$state"
   case $action in
@@ -196,22 +188,19 @@ switch_project() { # switch_project <list> on|off <project>
       [[ $(git -C "$repo" cat-file -t "origin/main:projects/$project" 2>/dev/null) == tree ]] ||
         die "no project $project on origin/main"
       read_jobs
-      current=$(setting "$file" "$project")
+      current=$(setting "$project")
       if [[ ${current%%:*} == on ]]; then
-        if [[ $file == "$projects_file" ]]; then echo "$project is already on."
-        else echo "$project already merges by itself."; fi
+        echo "$project already merges by itself."
         return
       fi
       if ! grep -Fxq "$project" <<<"$jobs"; then echo "$project" >>"$file"; fi
       if [[ -f $file.off ]]; then sed -i "/^$project$/d" "$file.off"; fi
-      if [[ $file == "$projects_file" ]]; then echo "On: $project's next tickets start after merges."
-      else echo "Auto-merge on: $project's eligible ticket PRs merge by themselves."; fi
+      echo "Auto-merge on: $project's eligible ticket PRs merge by themselves."
       ;;
     off)
       listed "$file.off" "$project" || echo "$project" >>"$file.off"
       if [[ -f $file ]]; then sed -i "/^$project$/d" "$file"; fi
-      if [[ $file == "$projects_file" ]]; then echo "Off: $project's tickets no longer start by themselves."
-      else echo "Auto-merge off: $project's ticket PRs wait for the lead session to merge."; fi
+      echo "Auto-merge off: $project's ticket PRs wait for the lead session to merge."
       ;;
     *) usage 1 ;;
   esac
@@ -225,7 +214,6 @@ cmd_status() {
 }
 
 print_projects() {
-  echo "Starts tickets for: ${starting[*]:-no project (scripts/after-merge.sh on <project>)}"
   echo "Merges ticket PRs by itself for: ${merging[*]:-no project (scripts/after-merge.sh automerge on <project>)}"
 }
 
@@ -239,7 +227,7 @@ cmd_install() {
   # No login shell, so pass PATH on. BOARD_OWNER tells the server's merge guard which job this is.
   cat >"$units/$timer.service" <<EOF
 [Unit]
-Description=Stop merged ticket sessions, start the next ai_projects tickets, alert on ticket PRs
+Description=Merge tested ai_projects ticket PRs, stop merged ticket sessions, alert on ticket PRs
 
 [Service]
 Type=oneshot
@@ -265,7 +253,7 @@ EOF
   ctl enable --now "$timer.timer"
   # Start once to anchor OnUnitActiveSec on servers already up past OnBootSec.
   ctl start --no-block "$timer.service"
-  echo "Installed. CI projects default to on. Check both switches with scripts/after-merge.sh status."
+  echo "Installed. CI projects merge by default. Check with scripts/after-merge.sh status."
   echo "Each pass installs its scripts from tag $tag. Move it to a commit you have read:"
   echo "  git tag -f $tag origin/main && git push -f origin $tag"
 }
@@ -276,9 +264,11 @@ cmd_uninstall() {
   rm -f "$units/$timer.service" "$units/$timer.timer"
   ctl daemon-reload
   rm -rf "$state/scripts"
-  rm -f "$state/"{after-merge.sh,ci-jobs.py,stale-timer.sh,stale-timer-warned,stale-timer-alerted,scripts-commit,lock} "$projects_file" "$automerge_file"
-  if [[ ${1:-} == --purge ]]; then rm -f "$projects_file.off" "$automerge_file.off"; fi
-  echo "Uninstalled: the timer is off. Run stop-merged.sh and next-tickets.sh by hand again."
+  rm -f "$state/"{after-merge.sh,ci-jobs.py,stale-timer.sh,stale-timer-warned,stale-timer-alerted,scripts-commit,lock} "$automerge_file"
+  # Start switches kept here by older versions.
+  rm -f "$state/projects" "$state/projects.off"
+  if [[ ${1:-} == --purge ]]; then rm -f "$automerge_file.off"; fi
+  echo "Uninstalled: the timer is off. Run stop-merged.sh by hand again."
 }
 
 main() {
@@ -288,8 +278,7 @@ main() {
   case ${1:-} in
     install) cmd_install ;;
     uninstall) shift; cmd_uninstall "$@" ;;
-    on|off) switch_project "$projects_file" "$1" "${2:-}" ;;
-    automerge) switch_project "$automerge_file" "${2:-}" "${3:-}" ;;
+    automerge) cmd_automerge "${2:-}" "${3:-}" ;;
     status) cmd_status ;;
     run) cmd_run ;;
     -h | --help) usage 0 ;;

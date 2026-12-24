@@ -102,6 +102,12 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-24: the after-merge timer starts no tickets.** The owner was asked "New RickNotes work is started by your task board now. Shall the board be the only starter, so RickNotes' own timer stops starting work?" and picked "Yes, only the board".
+  - Each pass ended by running "`next-tickets.sh <project> --yes` where starts are enabled". A CI job turned on "both ticket starts and auto-merge by default", and `after-merge.sh on <project>` and `off <project>` switched starts.
+  - "Keep RickNotes off until the owner enables it after AI-59, AI-58 and RickNotes tickets 55–60" went too: AI-58, a builder launcher for the timer's starts, is not needed.
+  - Starts went for every project, not only RickNotes. The one other project switched on, unfinished-business (since 30 Nov 2026), had all its tickets done. Its merging stays on.
+  - The timer ignores the old `projects` and `projects.off` files in its state folder; `uninstall` removes them.
+
 - **2026-12-23: a lint limit no longer needed drops to 0 and keeps its line.** `scripts/lint-ratchet.py` deleted the line, and each number stood beside its file name.
   - Why: two RickNotes PRs that dropped neighbouring limits conflicted twice on 22 Dec (merges `7c404e4c` and `3ebc1be5`), because git can't merge changes to touching lines.
   - One limits file per project was the first idea. Replaying both merges, it still conflicted: both sides were RickNotes.

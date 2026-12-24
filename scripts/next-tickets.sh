@@ -343,7 +343,7 @@ main() {
   fi
 
   # The first `claude --bg` starts the background service, which stays in its caller's cgroup.
-  # When that caller is a systemd unit (the after-merge timer's oneshot run, a remote-control
+  # When that caller is a systemd unit (a timer's oneshot run, a remote-control
   # session), the unit ending or restarting kills the service and every ticket session in it:
   # on 2026-10-27 ricknotes-42 died so three times. OOMPolicy: one memory kill must not end them all.
   local -a scope=()
@@ -371,12 +371,11 @@ main() {
     [[ $answer == [yY]* ]] || { echo "Nothing started."; reset_failures; return 0; }
   fi
   # A chat's shell sets its own effort (e.g. CLAUDE_CODE_EFFORT_LEVEL=high), and these variables
-  # beat --effort. The timer's BOARD_OWNER would make a session count as its job on the task board.
+  # beat --effort. A caller's BOARD_OWNER would make a session count as its job on the task board.
   unset CLAUDE_CODE_EFFORT_LEVEL CLAUDE_EFFORT BOARD_OWNER
   local command
   for command in "${commands[@]}"; do
-    # Not the caller's stdin: after-merge.sh loops over project names on it, and a session
-    # reads its stdin into the prompt.
+    # Not the caller's stdin: a session reads its stdin into the prompt.
     eval "$command" </dev/null || fail_run "could not start session"
   done
   reset_failures
