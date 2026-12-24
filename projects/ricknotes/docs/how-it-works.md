@@ -42,8 +42,11 @@ A Question tapped, swiped to or started takes a few hundred ms to be laid out, a
 page being left, or on nothing. So `MainActivity` passes every touch through `ink/PenHold` first, and `ink/HeldTouches`
 keeps the pen's strokes for the new page. It holds from the first pen that comes down where that page will be, and every
 touch after it too, so an Undo or a Next tapped then finds the stroke written. Once the page is laid out they are played in
-order, each gesture once the screen has followed the one before (Undo is grey until then), with the times they were made at. If no page comes, because the panel or its Tab closed or the
-app was left, they are dropped and the log says so. Switching Tabs or sides and turning the tablet aren't covered.
+order, each gesture once the screen has followed the one before (Undo is grey until then), with the times they were made at.
+If no page comes, because the panel or its Tab closed or the app was left, they are dropped and the log says so. Each Pane
+waits for its own page and drops only its own strokes, with the taps that follow them; the rest is played in order. While a
+stroke is held in either Pane, no question opens and no side turns by itself (`viewer/PenNearby.keepsWhatShows`).
+Switching Tabs or sides and turning the tablet aren't covered.
 
 The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a tap at most 300 ms with no finger moving over 3 mm, and two fingers zoom only once their distance apart has changed by 8 mm since they landed, so a two-finger swipe only scrolls); millimetres are turned into pixels with the screen's real density.
 
