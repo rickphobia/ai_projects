@@ -21,6 +21,7 @@ import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.viewer.OpenPad
 import com.rickphobia.ricknotes.viewer.QuestionPage
+import com.rickphobia.ricknotes.viewer.QuestionPlace
 import com.rickphobia.ricknotes.viewer.QuestionScrolls
 import com.rickphobia.ricknotes.viewer.ShownQuestion
 import java.io.File
@@ -46,6 +47,8 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     /** The Question [onQuestion] shows, in the scratch pad it is in. */
     lateinit var open: OpenPad
     var question = 0
+    lateinit var scrolls: QuestionScrolls
+    var opensAt = QuestionPlace()
     val scrolled = Scrolled()
     private lateinit var folder: File
 
@@ -94,7 +97,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
 
     fun onQuestion(check: (KeptStrokes) -> Unit) = onQuestionAt(widthShare = 1f, { it() }, check)
 
-    /** A Question where [around] puts it, [widthShare] of the window wide. */
+    /** A Question where [around] puts it, [widthShare] of the window wide, at [opensAt]. */
     fun onQuestionAt(
         widthShare: Float,
         around: Around,
@@ -103,8 +106,9 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         open = openPad()
         question = open.pad.newQuestion()
         val shown = ShownQuestion(question)
-        show { around { QuestionPage(open, shown, QuestionScrolls(), { penMode }, switch = {}) } }
-        val pixelsPerPoint = activity.window.decorView.width * widthShare / Paper.WIDTH_PT.toFloat()
+        scrolls = QuestionScrolls().apply { this[question] = opensAt }
+        show { around { QuestionPage(open, shown, scrolls, { penMode }, switch = {}) } }
+        val pixelsPerPoint = activity.window.decorView.width * widthShare * opensAt.zoom / Paper.WIDTH_PT
         check { count ->
             settled(count) {
                 open.pad

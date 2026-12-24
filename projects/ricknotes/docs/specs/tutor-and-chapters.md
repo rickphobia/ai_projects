@@ -126,7 +126,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 ### Keys and mouse
 
 - Number keys live in the same place as the Ctrl shortcuts (`KeyShortcuts`): a key with no modifier is a scratch key only while the scratch panel shows and no text field has focus. One press sends once, so holding a key repeats nothing.
-- The mouse wheel (`ACTION_SCROLL`, vertical axis) scrolls the view under the pointer: a Document's pages or the scratch page. Pinch and pen are unchanged. Ctrl + wheel zooming is out of scope.
+- The mouse wheel (`ACTION_SCROLL`, vertical axis) scrolls the view under the pointer: a Document's pages or the scratch page. A pinch zooms either (ticket 87 for the scratch page). Ctrl + wheel zooming is out of scope.
 
 ### Chapters
 

@@ -282,7 +282,8 @@ internal class ScratchPanel(
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).then(asked.penWatch)) {
                 key(id) {
-                    QuestionPage(current, ShownQuestion(id, asked.head(current, id)), state.scrolls, penMode) { step ->
+                    val shown = ShownQuestion(id, asked.head(current, id), tab.switches.zoomLocked::value)
+                    QuestionPage(current, shown, state.scrolls, penMode) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
                     }
                 }

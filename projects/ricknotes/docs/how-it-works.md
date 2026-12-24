@@ -21,6 +21,10 @@ It is shown by `viewer/PageJump`'s indicator, and saved with the zoom half a sec
 
 A page jump counts as the indicator does: in a Notebook with Chapters, within the Chapter shown. A saved page past the end opens a Notebook at its first page and any other PDF at its last.
 
+A Question in the scratch pad zooms the same way, with the same limits and padlock. `viewer/QuestionPlace` keeps the page point at the panel's top left and the zoom, never pixels, so another panel width keeps the place. It is saved with how the panel was left (`viewer/ScratchView`).
+`viewer/QuestionScroll` turns that into one `PagePlacement`, which drawing, the pen, the Eraser and the Lasso all use. A stroke keeps the one it began with. A Send's picture is drawn from the saved Question alone, so the zoom can't change it.
+`viewer/QuestionFingers` has the finger rules: only a page no wider than the panel turns with a swipe, and a pinch that ends within 5% of the panel's width settles on it.
+
 The Page sidebar (`viewer/PageSidebar`) sits beside the pages of the Chapter shown and takes some of their width, so it never covers ink. Whether it is open is kept with the zoom lock in `panes/OpenTabSwitches`, above the Panes, so a restarted screen keeps it. A tap goes through the page counter's jump (`ChapterNavigation.jumpTo`).
 
 Its thumbnails (`viewer/Thumbnails`) are drawn only for rows in view, on the Document's one render thread, where `viewer/RenderQueue` lets every waiting page go first. They have their own 16 MB cache, so they never push a page out of the pages' cache. Ink and Pictures are drawn over a thumbnail in the background, half a second after the pen pauses.
