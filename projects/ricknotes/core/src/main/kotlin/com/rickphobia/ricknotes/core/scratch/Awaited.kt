@@ -30,7 +30,7 @@ enum class SendWay {
 }
 
 /**
- * One Done, Stuck, Next, Ask or Start whose answer the student waits for. A page's Ask has a [pageNumber]
+ * One Done, Stuck, Next, Ask, Start, Stop or Back whose answer the student waits for. A page's Ask has a [pageNumber]
  * instead of a Question.
  */
 @Serializable
@@ -51,15 +51,21 @@ data class Awaited(
     val isAsk: Boolean get() = kind == ASK_KIND
     val isNext: Boolean get() = kind == NEXT
     val isStart: Boolean get() = kind == START
+    internal val isStop: Boolean get() = kind == STOP
 
     /** Whether the study chat goes on to something of its own for it: a question or a Lesson. */
-    internal val goesOn: Boolean get() = isNext || isStart
+    internal val goesOn: Boolean get() = isNext || isStart || kind == BACK
+
+    /** Whether a Lesson can answer it. The last one of a session answers a Stop. */
+    internal val getsLesson: Boolean get() = goesOn || isAsk || isStop
 
     /** Whether an answer can still come. */
     val waits: Boolean get() = way != SendWay.FAILED
 
     internal fun isLike(other: Awaited) =
-        isNext == other.isNext && questionId == other.questionId && pageNumber == other.pageNumber
+        signal == other.signal && questionId == other.questionId && pageNumber == other.pageNumber
+
+    private val signal: String? get() = kind.takeIf { it in setOf(NEXT, STOP, BACK) }
 
     companion object {
         internal const val NONE = -1
@@ -75,9 +81,9 @@ data class Awaited(
         ) = Awaited(ASK_KIND, sent.timestamp, null, sent.ask.pageNumber, way)
 
         fun of(
-            next: SentNext,
+            signal: SentSignal,
             way: SendWay,
-        ) = Awaited(NEXT, next.timestamp, null, null, way)
+        ) = Awaited(signal.kind, signal.timestamp, null, null, way)
 
         /** A Start the receiver has. It leaves no marker, so before that nothing waits. */
         fun start(timestamp: Long) = Awaited(START, timestamp, null, null, SendWay.SENT)
@@ -107,7 +113,7 @@ internal fun List<Awaited>.stillWaiting(here: ItemsHere): List<Awaited> {
 // A Lesson that answers an Ask isn't what a Next asked for, and the chat takes them in their order. So
 // of the two only the older is answered. One Lesson does for several Nexts.
 private fun List<Awaited>.afterLesson(lesson: Long): List<Awaited> {
-    val open = filter { it.waits && (it.goesOn || it.isAsk) && lesson > it.itemBefore }
+    val open = filter { it.waits && it.getsLesson && lesson > it.itemBefore }
     val oldest = open.minByOrNull { it.timestamp } ?: return this
     return mapNotNull { tap ->
         when {

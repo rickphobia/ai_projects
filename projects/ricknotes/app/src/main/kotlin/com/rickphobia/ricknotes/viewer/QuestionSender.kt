@@ -11,11 +11,13 @@ import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
 import com.rickphobia.ricknotes.core.scratch.NEXT
 import com.rickphobia.ricknotes.core.scratch.Question
+import com.rickphobia.ricknotes.core.scratch.STOP
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.SendWay
-import com.rickphobia.ricknotes.core.scratch.SentNext
 import com.rickphobia.ricknotes.core.scratch.SentQuestion
+import com.rickphobia.ricknotes.core.scratch.SentSignal
+import com.rickphobia.ricknotes.core.scratch.hasUnsentWriting
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.runBlocking
@@ -38,8 +40,9 @@ internal class InstantRoute(
 internal val postOrder = PostOrder()
 
 /**
- * Sends the Questions of the PDF at [document] inside the Study folder, and its Nexts. The marker comes first,
- * always. Only then does the Send also take the [instant] route, when the owner set a receiver.
+ * Sends the Questions of the PDF at [document] inside the Study folder, its Nexts and its Stops. The
+ * marker comes first, always. Only then does the Send also take the [instant] route, when the owner set
+ * a receiver.
  * [waiting] tells the student how it went. [tapped] runs at each send, before anything else.
  */
 internal class QuestionSender(
@@ -86,46 +89,65 @@ internal class QuestionSender(
         id: Int?,
         how: GoOn,
         ended: (sent: Boolean) -> Unit,
+    ) = signal(NEXT, pad, id, how, ended)
+
+    /** Tells the study chat to wrap up, and first sends what isn't sent yet on Question [id], if there is one. */
+    fun stop(
+        pad: ScratchPad,
+        id: Int?,
+    ) {
+        val isUnsent = id != null && pad.hasUnsentWriting(id)
+        if (isUnsent) send(pad, checkNotNull(id), ScratchSend.UNFINISHED)
+        signal(STOP, pad, id, if (isUnsent) GoOn.SENT_FIRST else GoOn.DIRECTLY) {}
+    }
+
+    private fun signal(
+        kind: String,
+        pad: ScratchPad,
+        id: Int?,
+        how: GoOn,
+        ended: (sent: Boolean) -> Unit,
     ) {
         tapped()
-        pad.next(id, how) { result ->
-            val next = result.getOrNull()
+        pad.signal(kind, id, how) { result ->
+            val signal = result.getOrNull()
             when {
-                next == null -> {
-                    notSent(result.exceptionOrNull(), ended)
+                signal == null -> {
+                    notSent(kind, result.exceptionOrNull(), ended)
                 }
 
                 instant == null -> {
                     ended(true)
-                    waiting.tapped(Awaited.of(next, SendWay.SAVED))
+                    waiting.tapped(Awaited.of(signal, SendWay.SAVED))
                 }
 
                 else -> {
-                    post(next, instant, ended)
+                    post(signal, instant, ended)
                 }
             }
         }
     }
 
     private fun notSent(
+        kind: String,
         error: Throwable?,
         ended: (Boolean) -> Unit,
     ) {
         ended(false)
-        AppLog.e("couldn’t send a Next", error)
+        AppLog.e("couldn’t send a $kind", error)
         // The line about the Send that failed has said it already.
-        if (error !is AnswerNotSent) waiting.notSent(NEXT)
+        if (error !is AnswerNotSent) waiting.notSent(kind)
     }
 
     private fun post(
-        next: SentNext,
+        signal: SentSignal,
         route: InstantRoute,
         ended: (Boolean) -> Unit,
     ) {
-        val tap = Awaited.of(next, SendWay.SENDING)
+        val tap = Awaited.of(signal, SendWay.SENDING)
         waiting.tapped(tap)
         route.order.afterSends(route.threads) {
-            val delivery = route.sends.deliver(route.receiver, document, next)
+            val delivery = route.sends.deliver(route.receiver, document, signal)
             ended(true)
             waiting.went(tap.key, delivery)
         }

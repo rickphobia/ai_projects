@@ -20,6 +20,7 @@ import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.DrawnStroke
+import com.rickphobia.ricknotes.ink.InkCopier
 import com.rickphobia.ricknotes.ink.toMesh
 import com.rickphobia.ricknotes.snip.toPng
 import kotlinx.coroutines.Dispatchers
@@ -178,7 +179,9 @@ class CopyPasteTest : AndroidTestCase() {
 
     private fun copier() = LassoCopy(PdfPages(pdf), listOf(PageSize(595, 842)), ink, placer(), clip) { shown.add(it) }
 
-    private fun paster() = PicturePaste(ink, placer(), clip, { placements }) { lassoPicked = true }
+    private fun paster() = PagePaste(ink, noInk(), placer(), clip, { placements }) { lassoPicked = true }
+
+    private fun noInk() = InkCopier(ink.side, { null }) {}
 
     // The app does all of this on the main thread, where a Toast can show too.
     private fun onMain(block: suspend () -> Unit) = runBlocking(Dispatchers.Main) { block() }

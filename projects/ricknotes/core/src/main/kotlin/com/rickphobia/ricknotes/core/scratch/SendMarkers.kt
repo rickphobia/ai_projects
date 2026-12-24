@@ -13,7 +13,10 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 
-/** The `sent` folder of the scratch pad [pad]: one small file for each Send, each Next and each Ask, never replaced. */
+/**
+ * The `sent` folder of the scratch pad [pad]: one small file for each Send, each Ask and each Next,
+ * Stop, Rest and Back, never replaced.
+ */
 internal class SendMarkers(
     private val pad: Path,
 ) {
@@ -23,15 +26,17 @@ internal class SendMarkers(
         choice: ScratchSend,
     ) {
         val askedId = question.asked?.askedId
-        val record = SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence, askedId)
+        val unfinished = choice.isUnfinished.orNull()
+        val record =
+            SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence, askedId, unfinished)
         write(sendFile(question.id, nowMs), markerJson.encodeToString(record))
     }
 
     // Its name starts with no number, so a reader that knows only Sends passes it over.
-    fun write(next: SentNext) =
+    fun write(signal: SentSignal) =
         write(
-            file("$NEXT-${next.timestamp}"),
-            markerJson.encodeToString(NextMarker(NEXT, next.timestamp, next.questionId, next.after)),
+            file("${signal.kind}-${signal.timestamp}"),
+            markerJson.encodeToString(signal.run { SignalMarker(kind, timestamp, questionId, after, minutes) }),
         )
 
     // Passed over in the same way.
@@ -61,7 +66,7 @@ internal class SendMarkers(
         try {
             val data = markerJson.decodeFromString<SendMarker>(readText(file))
             require(data.questionId == questionId && data.timestamp == timestamp) { "Mismatched Send marker" }
-            val choice = ScratchSend.entries.singleOrNull { it.kind == data.kind && it.confidence == data.confidence }
+            val choice = ScratchSend.entries.singleOrNull { it.isLike(data) }
             return requireNotNull(choice) { "Invalid kind or Confidence" }
         } catch (e: CharacterCodingException) {
             throw InkFileDamaged(file.fileName.toString(), "invalid UTF-8 in Send marker", e)
@@ -82,9 +87,6 @@ internal class SendMarkers(
     }
 }
 
-/** The kind of a Next, as the kinds in [ScratchSend]. */
-const val NEXT = "next"
-
 /** The text of [file], read again if it can't be read; [readAgain] gets the first error if that worked. */
 internal fun readText(
     file: Path,
@@ -99,6 +101,9 @@ internal fun refuseLink(path: Path) {
     if (Files.isSymbolicLink(path)) throw IOException("Unexpected link in scratch pad")
 }
 
+private fun ScratchSend.isLike(marker: SendMarker) =
+    kind == marker.kind && confidence == marker.confidence && isUnfinished == (marker.unfinished == true)
+
 @Serializable
 private data class SendMarker(
     val questionId: Int,
@@ -107,14 +112,19 @@ private data class SendMarker(
     val kind: String = "done",
     val confidence: Int? = null,
     val askedId: Long? = null,
+    val unfinished: Boolean? = null,
 )
 
+/** Only a true one is written: an answer that is finished doesn't say so. */
+internal fun Boolean.orNull(): Boolean? = takeIf { it }
+
 @Serializable
-private data class NextMarker(
+private data class SignalMarker(
     val kind: String,
     val timestamp: Long,
     val questionId: Int?,
     val after: Long?,
+    val minutes: Int?,
 )
 
 @Serializable

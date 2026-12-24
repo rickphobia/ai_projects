@@ -148,12 +148,20 @@ The two send buttons on a Question. Done means "check my working", and asks for 
 The button that tells the waiting study chat to go on to the next concept, example or question. It leaves a marker of its own in the pad's `sent/` folder.
 _Avoid_: continue, skip, advance
 
+**Stop**:
+The button that tells the study chat to mark what is there, wrap up and end the session. It sends the writing of the open Question as unfinished first, and can be undone for 5 seconds.
+_Avoid_: end, quit, finish
+
+**Rest**:
+A break of 5, 15 or 25 minutes, and the button that begins it. It ends with **I'm back**, which sends a **Back**, or with any other tap to the study chat.
+_Avoid_: pause, timer, snooze
+
 **Ask**:
 The button that sends the student's own handwritten question, from a Question or from the Document's page. The study chat answers it and never marks it: an Ask is no answer. The AI panel lists it as **You asked**.
 _Avoid_: query, help, asked question (that one is the study chat's)
 
 **Waiting line**:
-The line by the buttons that says what became of the last Done, Stuck, Next, Ask or Start, until its answer comes.
+The line by the buttons that says what became of the last Done, Stuck, Next, Ask, Start, Stop or Back, until its answer comes.
 _Avoid_: toast, status bar, spinner
 
 **Start**:

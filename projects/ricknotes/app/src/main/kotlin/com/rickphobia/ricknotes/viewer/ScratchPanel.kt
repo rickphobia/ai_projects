@@ -22,32 +22,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
-import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
-import com.rickphobia.ricknotes.core.scratch.AiItems
-import com.rickphobia.ricknotes.core.scratch.Asks
-import com.rickphobia.ricknotes.core.scratch.Lessons
-import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.WritingSide
 import com.rickphobia.ricknotes.core.session.SaveStatus
-import com.rickphobia.ricknotes.core.session.SharedSessions
-import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.ink.DocumentInk
-import com.rickphobia.ricknotes.ink.SaveThread
-import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.SideBySide
 import com.rickphobia.ricknotes.panes.SideShare
 import com.rickphobia.ricknotes.toolbar.ToolIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import java.io.File
 
 private const val VIEW_SAVE_DELAY_MS = 300L
-
-private val pads = SharedSessions<OpenPad>({ it.pad }, SaveThread::run)
 
 // By name, each one width for every Document and both Panes. Touched only on the main thread.
 private val sharedWidths = mutableMapOf<String, SideShare<*>>()
@@ -60,46 +48,6 @@ private fun sideShare(
 
 /** By Pane, what sends the Question its scratch panel shows. A Pane showing no Question has none. */
 internal typealias ScratchSends = MutableMap<Int, (ScratchSend) -> Unit>
-
-/** The scratch panel of [tab], as it was left. Its Sends also go straight to [receiver] when there is one. */
-@Composable
-internal fun rememberScratchPanel(
-    tab: DocumentTab,
-    receiver: ReceiverAddress?,
-): ScratchPanel {
-    val path = tab.pdf.path
-    val pane = tab.pane
-    val context = LocalContext.current.applicationContext
-    return remember(path, pane, receiver) {
-        val views = SharedPreferencesScratchViews.open(context)
-        val state = ScratchPanelState(path, pane, pads, SaveThread, views)
-        val received = ReceivedItems(receivedFolder(context).toPath(), File(path).toPath())
-        val asked = AskedPanel.of(context, tab, state, receiver, received)
-        val waiting = waitingOf(context, path)
-        val picture = questionPictures(context, asked::find)
-        val sender = QuestionSender.of(tab.pdf.treePath, receiver, waiting, tab.turns::sent, picture)
-        val asks = Asks(File(path).toPath(), received.asks) { file, e -> AppLog.w("couldn't read ${file.fileName}", e) }
-        val shelf = AskShelf(asks, sendThreads, picture, ::cutPicture)
-        val ask = AskSender.of(tab.pdf.treePath, receiver, shelf, waiting, tab.turns::sent)
-        val replies = ReplyShelfState(path, received.replies)
-        val pen = PenNearby()
-        val next = NextState(state, sender, nextTapsOf(path))
-        val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, pen::keepsWhatShows)
-        ScratchPanel(state, replies, asked, tab, Sending(sender, ask, next, waiting), BesideAi(ai, pen))
-    }
-}
-
-private fun aiSource(
-    path: String,
-    received: ReceivedItems,
-    asks: Asks,
-) = AiSource(
-    Lessons(File(path).toPath(), received.lessons) { file, e ->
-        AppLog.w("couldn't read Lesson ${file.path.fileName}", e)
-    },
-    asks,
-    AiItems(received.aiRecord) { AppLog.w("couldn't keep what was read", it) },
-)
 
 /** The AI panel's [state], and the [pen] on the writing side beside it. [palms] keeps palms off the row there. */
 internal class BesideAi(
@@ -135,6 +83,7 @@ internal class ScratchPanel(
 
     @Composable
     fun KeepOpen() {
+        LifecycleStartEffect(sending.study) { onStopOrDispose { sending.study.stopping.settle() } }
         if (!state.wanted) return
         LaunchedEffect(state) { state.hold() }
         LaunchedEffect(state) {
@@ -170,7 +119,7 @@ internal class ScratchPanel(
                 // The same place in the layout with the AI panel on or off, so what shows isn't made anew.
                 SideBySide(
                     sideShare("ai", LocalContext.current),
-                    left = if (aiOpen) ({ AiPanel(ai.state, state) }) else null,
+                    left = if (aiOpen) ({ AiWithStudyRow(ai, state, sending.study) }) else null,
                     right = { WritingSides(document, current) },
                 )
             }

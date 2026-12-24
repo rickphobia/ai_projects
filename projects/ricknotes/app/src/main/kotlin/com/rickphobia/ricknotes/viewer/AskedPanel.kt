@@ -24,6 +24,8 @@ import com.rickphobia.ricknotes.core.scratch.PollPace
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.rest.Breaks
+import com.rickphobia.ricknotes.rest.ReceiverKinds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -151,11 +153,16 @@ internal class AskedPanel private constructor(
                 }
             }
             val pen = PenNearby()
+            val breaks = Breaks.of(context)
             val unreadable = context.getString(R.string.asked_unreadable)
-            val poll = NewItemsPoll(pdf.treePath, received, HttpNewItems(sendThreads), AppLog::i)
+            val poll =
+                NewItemsPoll(pdf.treePath, received, HttpNewItems(sendThreads), AppLog::i) {
+                    ReceiverKinds.known =
+                        it
+                }
             val height: suspend (Asked) -> Float = { AskedHead.load(it, unreadable).heightPt }
             val queue = queues.getOrPut(tab.pane to pdf.path) { AskedQueue(System::currentTimeMillis) }
-            val state = AskedState(panel, folder(), queue, pen::keepsWhatShows, height)
+            val state = AskedState(panel, folder(), queue, { pen.keepsWhatShows() || breaks.rest != null }, height)
             return AskedPanel(state, receiver, poll, pen, unreadable, folder)
         }
     }

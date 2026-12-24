@@ -104,7 +104,7 @@ class InstantSendTest {
     }
 
     private fun next(
-        next: SentNext,
+        next: SentSignal,
         answer: () -> Int = { 200 },
     ): Delivery =
         InstantSend({ _, body ->
@@ -114,8 +114,8 @@ class InstantSendTest {
 
     @Test
     fun `a Next carries what the contract names and nothing else`() {
-        assertEquals(Delivery.DELIVERED, next(SentNext(null, null, 1_700_000_000_123)))
-        assertEquals(Delivery.DELIVERED, next(SentNext(3, 1_700_000_000_120, 1_700_000_000_123)))
+        assertEquals(Delivery.DELIVERED, next(SentSignal(NEXT, null, null, 1_700_000_000_123)))
+        assertEquals(Delivery.DELIVERED, next(SentSignal(NEXT, 3, 1_700_000_000_120, 1_700_000_000_123)))
         val bare =
             """{"v":1,"document":"y1s1/circuit/Tutorial 3.pdf","kind":"next","timestamp":1700000000123}"""
         val full = bare.dropLast(1) + ""","questionId":3,"after":1700000000120}"""
@@ -124,7 +124,7 @@ class InstantSendTest {
 
     @Test
     fun `a Next that is refused or unanswered is left to the sync`() {
-        val next = SentNext(null, null, 5)
+        val next = SentSignal(NEXT, null, null, 5)
         assertEquals("an older receiver", Delivery.NOT_DELIVERED, next(next) { 400 })
         assertEquals(Delivery.NOT_DELIVERED, next(next) { throw IOException("example.test refused") })
         assertEquals("asked once each", 2, bodies.size)
