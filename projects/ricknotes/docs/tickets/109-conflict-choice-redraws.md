@@ -16,6 +16,7 @@
 
 - [x] Both choices finish though the warning leaves first, and another Tab draws the kept ink (tested)
 - [x] A second choice while one is being made does nothing, from another Tab too (tested)
+- [ ] The second tap of a double tap does not answer the next copy's warning, which takes no tap for its first 0.6 s (tested)
 - [x] Two Conflict copies one after the other; a copy that can't be read is told and can be chosen about again (tested)
 - [ ] On the emulator, 10 of 10 for each choice: one Tab, two Tabs on the Document, the scratch pad side showing
 - [ ] On the emulator: two Conflict copies; a damaged copy shows its message; a stroke, the eraser and Undo right after a choice

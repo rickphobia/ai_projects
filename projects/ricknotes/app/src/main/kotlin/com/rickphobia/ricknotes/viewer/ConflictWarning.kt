@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,9 +33,11 @@ import kotlinx.coroutines.launch
 internal fun ConflictWarning(ink: DocumentInk) {
     val copy = ink.conflictCopy ?: return
     val scope = rememberCoroutineScope()
+    val shown = remember(copy) { ShownWarning() }
     var failure by remember(copy) { mutableStateOf<String?>(null) }
 
     fun choose(keep: suspend DocumentInk.() -> Unit) {
+        if (!shown.takesTaps) return
         scope.launch {
             try {
                 ink.keep()
@@ -63,5 +66,22 @@ internal fun ConflictWarning(ink: DocumentInk) {
                 Text(stringResource(R.string.keep_the_other))
             }
         }
+    }
+}
+
+/**
+ * The warning about one Conflict copy, made when it comes on screen. The next copy's warning takes the place
+ * of the one just answered, so a double tap would answer it too, unread.
+ */
+internal class ShownWarning(
+    private val nowMs: () -> Long = SystemClock::uptimeMillis,
+) {
+    private val sinceMs = nowMs()
+
+    /** False for the first moment. */
+    val takesTaps: Boolean get() = nowMs() - sinceMs >= UNREAD_MS
+
+    private companion object {
+        const val UNREAD_MS = 600L
     }
 }
