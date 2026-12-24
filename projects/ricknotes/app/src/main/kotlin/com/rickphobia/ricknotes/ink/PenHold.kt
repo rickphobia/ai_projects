@@ -70,6 +70,9 @@ internal object PenHold {
 
     fun leave() = touches.leave()
 
+    /** Whether a stroke waits for its page, in either Pane. Nothing that watches the pen has seen it yet. */
+    val holdsStroke: Boolean get() = touches.holdsStroke
+
     private object Player : TouchPlayer<Sent> {
         override fun penDown(touch: Sent): ScreenPoint? {
             val event = touch.event

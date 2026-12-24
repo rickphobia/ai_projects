@@ -10,7 +10,12 @@ internal const val PEN_UP = "pen up"
 internal const val UP = "up"
 internal const val HOVER = "hover"
 
-/** A window whose touches, frames and time are the test's own, with page 1 of [place] laid out. */
+private const val OTHER_LEFT = 300f
+
+/** On the page in the other Pane. */
+internal const val IN_OTHER = 350f
+
+/** A window whose touches, frames and time are the test's own. [place] and [other], one a Pane, show page 1. */
 abstract class HeldTouchesSetup {
     internal data class Touch(
         val kind: String,
@@ -76,25 +81,36 @@ abstract class HeldTouchesSetup {
         }
     internal val touches = HeldTouches(player, times, logged::add)
     internal val place = PagePlace()
+    internal val other = PagePlace()
     internal val first = open(1)
+    internal val otherFirst = open(1, other)
 
-    internal fun page(number: Int) = HeldPage(number) { WindowArea(100f, 100f, 200f, 200f) }
+    internal fun page(
+        number: Int,
+        at: PagePlace = place,
+    ): HeldPage {
+        val left = if (at === place) 100f else OTHER_LEFT
+        return HeldPage(number) { WindowArea(left, 100f, left + 100f, 200f) }
+    }
 
-    internal fun open(number: Int) =
-        page(number).also {
-            place.made = it
-            touches.laidOut(place, it)
-        }
+    internal fun open(
+        number: Int,
+        at: PagePlace = place,
+    ) = page(number, at).also {
+        at.made = it
+        touches.laidOut(at, it)
+    }
 
     /** As Compose does it: the new page is made, the old one closes, the new one is laid out. */
     internal fun replace(
         old: HeldPage,
         number: Int,
+        at: PagePlace = place,
     ): HeldPage {
-        val new = page(number)
-        place.made = new
-        touches.closed(place, old)
-        touches.laidOut(place, new)
+        val new = page(number, at)
+        at.made = new
+        touches.closed(at, old)
+        touches.laidOut(at, new)
         return new
     }
 

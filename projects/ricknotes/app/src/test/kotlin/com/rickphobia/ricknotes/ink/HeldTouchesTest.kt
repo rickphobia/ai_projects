@@ -199,4 +199,85 @@ class HeldTouchesTest : HeldTouchesSetup() {
         pass(HeldTouches.LONGEST_WAIT_MS)
         assertEquals(stroke("b"), played)
     }
+
+    @Test
+    fun `a switch in the other Pane leaves a stroke for its own new page`() {
+        touches.switched(place, 2)
+        pen("a")
+        touches.switched(other, 2)
+        replace(otherFirst, 2, other)
+        runAll()
+        assertEquals("not on the page being left", emptyList<String>(), played)
+        replace(first, 2)
+        runAll()
+        assertEquals(stroke("a"), played)
+    }
+
+    @Test
+    fun `the other Pane closing drops nothing here`() {
+        touches.switched(place, 2)
+        pen("a")
+        touches.switched(other, 2)
+        touches.closed(other, otherFirst)
+        replace(first, 2)
+        runAll()
+        assertEquals(stroke("a"), played)
+        assertEquals(0, copies)
+    }
+
+    @Test
+    fun `a place that gives up drops its strokes and the taps after them, not the other Pane's`() {
+        touches.switched(place, 2)
+        pen("a")
+        tap("undo")
+        pen("b", x = IN_OTHER)
+        tap("undo b")
+        pen("c")
+        touches.closed(place, first)
+        runAll()
+        assertEquals(stroke("b") + listOf("undo b down", "undo b"), played)
+        assertEquals(0, copies)
+    }
+
+    @Test
+    fun `a stroke still going in the other Pane goes on when this place gives up`() {
+        touches.switched(place, 2)
+        pen("a")
+        touches.take(Touch(DOWN, "down", ScreenPoint(IN_OTHER, 150f)))
+        pass(HeldTouches.LONGEST_UNMADE_MS)
+        touches.take(Touch(MOVE, "move"))
+        touches.take(Touch(UP, "up"))
+        assertEquals(listOf("down", "move", "up"), played)
+    }
+
+    @Test
+    fun `with both Panes waiting the strokes come in order, whichever page is first`() {
+        for (firstToCome in listOf(place, other)) {
+            played.clear()
+            val olds = listOf(place, other).associateWith { checkNotNull(it.shown) }
+            val number = olds.values.first().number + 1
+            olds.keys.forEach { touches.switched(it, number) }
+            pen("a")
+            pen("b", x = IN_OTHER)
+            pen("c")
+            replace(olds.getValue(firstToCome), number, firstToCome)
+            runAll()
+            assertEquals(if (firstToCome === place) stroke("a") else emptyList(), played)
+            val lastToCome = if (firstToCome === place) other else place
+            replace(olds.getValue(lastToCome), number, lastToCome)
+            runAll()
+            assertEquals(stroke("a") + stroke("b") + stroke("c"), played)
+            assertEquals(0, copies)
+        }
+    }
+
+    @Test
+    fun `leaving the app drops what waits and plays the other Pane's`() {
+        touches.switched(place, 2)
+        pen("a")
+        pen("b", x = IN_OTHER)
+        touches.leave()
+        assertEquals(stroke("b"), played)
+        assertEquals(0, copies)
+    }
 }
