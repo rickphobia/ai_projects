@@ -202,14 +202,6 @@ Its flock is `$AFTER_MERGE_STATE/emulator-vm-2.lock`, and trouble with one VM do
 
 The home server never fetches or builds pull request code: a build runs that code as the server's user, and the repo is public. RickNotes (Android) gets a Preview APK from CI, which writes its link into the PR body's `▶ Try this version:` line (`projects/ricknotes/scripts/pr-try-link.sh`). A project with something to look at gets an Artifact link from its session (`/implement` step 6).
 
-The old web previews are off. `scripts/previews.sh sync`, which the old previews timer still runs every minute, only stops any preview left running. Switch that timer off for good from your checkout:
-
-```bash
-scripts/previews.sh uninstall
-```
-
-`scripts/try-pr.sh` builds nothing; it stays until that timer is off, because the timer copies it from `main` once more.
-
 ## What protects `main`
 
 You won't read every line of a 2,000-line PR, so automation carries most of the checking:

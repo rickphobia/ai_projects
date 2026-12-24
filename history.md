@@ -169,6 +169,9 @@ These entries describe the file before the split above; the sections they name n
 
 ### Previews (was "Previews on the home server")
 
+- **2026-12-24: the old previews' leftovers are gone.** The section ended with "The old web previews are off", the command `scripts/previews.sh uninstall`, and "`scripts/try-pr.sh` builds nothing; it stays until that timer is off, because the timer copies it from `main` once more."
+  - Why: that last copy was made on 13 Dec 2026. The installed timer runs only its own copy, which has the same `uninstall`, and no preview is left for it to stop. Both scripts and their tests were removed.
+
 - **2026-12-13: the home server builds no PR.** Was a timer (`scripts/previews.sh`) that built each green PR of the web projects in `scripts/try-pr.sh` and served it over Tailscale HTTPS, with `list`, `stop` and `try-pr.sh <N>` commands, and wrote its link into the PR body. Step 8 of the loop said to try a PR "on the home server `pr-list`". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the home server serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the home-server link should win (doc-audit).
