@@ -37,6 +37,7 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-25: they run every night on GitHub.** Was "The last task only compiles the device tests; CI runs none of
   them." Why: a broken pen was found only when a builder ran the right class by hand, or by the owner. They stay out of
   the merge check for now, because an emulator can fail a test that is fine, and one red would hold every merge.
+  Decision 0012 and the test files' own comments said "CI doesn't run device tests" and now say it runs them at night.
 
 ### Reference sections moved to `docs/`
 

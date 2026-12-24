@@ -16,7 +16,7 @@ import com.rickphobia.ricknotes.core.touch.FingerGestures
 import androidx.ink.strokes.Stroke as InkStroke
 
 /**
- * The points kept at pen-up are those Jetpack Ink hands back later, to the last digit. CI doesn't run device tests,
+ * The points kept at pen-up are those Jetpack Ink hands back later, to the last digit. CI runs this only at night,
  * so run this on the emulator with every Jetpack Ink update.
  */
 internal class PenInputsTest : PenPageTest() {

@@ -14,7 +14,7 @@ import com.rickphobia.ricknotes.viewer.mouseWheel
  * The first stroke after the pen hovered over the bar beside the page, or after a turn of the mouse wheel on it. Both
  * were lost while something took those events. A hover that jumps from one page to the other in a single event reaches
  * both, and Compose then leaves one of them out until every touch has lifted: that page still gets its stroke. CI
- * doesn't run device tests, so run this on the emulator.
+ * runs this only at night, so run this on the emulator.
  */
 internal class StrokeAfterHoverTest : SplitPenTest() {
     private val leftOfTheBar: Around = { page ->

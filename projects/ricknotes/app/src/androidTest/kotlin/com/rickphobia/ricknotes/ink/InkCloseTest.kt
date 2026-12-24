@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 /**
  * A page that goes away while Jetpack Ink draws on it closes only between two draws, and leaves neither itself nor
  * its thread in memory (decision 0014).
- * CI doesn't run device tests, so run this on the emulator with every Jetpack Ink update.
+ * CI runs this only at night, so run this on the emulator with every Jetpack Ink update.
  */
 internal class InkCloseTest : PenPageTest() {
     fun testDocumentClosesAfterTheDraw() {

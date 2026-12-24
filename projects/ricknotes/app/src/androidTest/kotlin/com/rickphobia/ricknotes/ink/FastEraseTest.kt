@@ -7,7 +7,7 @@ import com.rickphobia.ricknotes.core.touch.FingerGestures
 
 /**
  * An erase so fast that Android hands over several of its points in one move: it takes every stroke it crosses and
- * no other. CI doesn't run device tests, so run this on the emulator.
+ * no other. CI runs this only at night, so run this on the emulator.
  */
 internal class FastEraseTest : PenPageTest() {
     fun testThePenTakesTheStrokeItsCornerCrosses() = onDocument { takesWhatItCrosses(it, CORNER_ACROSS_WRITTEN) }

@@ -6,7 +6,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 
-/** Two- and three-finger taps on a Question. CI doesn't run device tests, so run this on the emulator. */
+/** Two- and three-finger taps on a Question. CI runs this only at night, so run this on the emulator. */
 internal class QuestionTapTest : PenPageTest() {
     fun testTwoFingersUndoOneStepAndThreeRedoIt() =
         tapping(FingerGestures(twoFingerTapUndo = true, threeFingerTapRedo = true)) { kept ->
