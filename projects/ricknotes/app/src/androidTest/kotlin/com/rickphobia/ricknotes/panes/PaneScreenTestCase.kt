@@ -5,6 +5,7 @@ package com.rickphobia.ricknotes.panes
 import android.graphics.pdf.PdfDocument
 import android.os.SystemClock
 import android.test.InstrumentationTestCase
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import com.rickphobia.ricknotes.MainActivity
@@ -74,6 +75,31 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         SystemClock.sleep(SETTLE_MS)
     }
 
+    protected fun button(label: String) = buttons(label).first()
+
+    // Waits for it: on a slow start the window comes a while after the activity.
+    protected fun buttons(label: String): List<AccessibilityNodeInfo> {
+        val deadline = SystemClock.uptimeMillis() + SHOWN_BY_MS
+        while (SystemClock.uptimeMillis() < deadline) {
+            findAll(label).takeIf { it.isNotEmpty() }?.let { found -> return found.map(::clickable) }
+            SystemClock.sleep(POLL_MS)
+        }
+        throw AssertionError("no $label")
+    }
+
+    private fun clickable(node: AccessibilityNodeInfo) = generateSequence(node) { it.parent }.first { it.isClickable }
+
+    protected fun find(label: String): AccessibilityNodeInfo? = findAll(label).firstOrNull()
+
+    private fun findAll(label: String): List<AccessibilityNodeInfo> =
+        instrumentation.uiAutomation.rootInActiveWindow?.let(::nodes).orEmpty().toList().filter {
+            label == it.text?.toString() || label == it.contentDescription?.toString()
+        }
+
+    // Compose doesn't answer Android's own search by text.
+    private fun nodes(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> =
+        sequenceOf(node) + (0 until node.childCount).asSequence().mapNotNull(node::getChild).flatMap(::nodes)
+
     private fun context(): PaneContext {
         val courses = CourseFoldersSetting(MemorySettings())
         return PaneContext(
@@ -119,6 +145,8 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         const val THIRD = "third.pdf"
         const val LONG = "long.pdf"
         const val SETTLE_MS = 1_500L
+        private const val SHOWN_BY_MS = 10_000L
+        private const val POLL_MS = 100L
         val TOP = TabPosition(pageIndex = 0, zoom = 1f)
     }
 }

@@ -74,13 +74,15 @@ internal class DocumentTab(
 
 /**
  * Where a Document's Tab leads: a PDF dropped onto a page opens with [openPdf], and [split] opens
- * the Document in the other Pane, and [toggleTree] opens or closes the tree drawer.
+ * the Document in the other Pane, and [toggleTree] opens or closes the tree drawer. A palm on the
+ * toolbar presses none of them while the [pen] writes, in either Pane.
  */
-class DocumentNavigation(
+internal class DocumentNavigation(
     val openPdf: (PdfEntry) -> Unit,
     val onBack: () -> Unit,
     val split: () -> Unit,
     val toggleTree: () -> Unit,
+    val pen: PenNearby,
 )
 
 /**

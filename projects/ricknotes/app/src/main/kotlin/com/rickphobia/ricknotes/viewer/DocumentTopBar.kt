@@ -26,14 +26,20 @@ import com.rickphobia.ricknotes.toolbar.SplitButton
 import com.rickphobia.ricknotes.toolbar.TreeButton
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
 
-/** Back, the tree drawer, the [sidebar] and split, then [tools] at the end; the tab bar above names the Document. */
+/**
+ * Back, the tree drawer, the [sidebar] and split, then [tools] at the end; the tab bar above names the Document.
+ * A palm resting on it while the pen writes, in either Pane, presses nothing.
+ */
 @Composable
 internal fun DocumentTopBar(
     navigation: DocumentNavigation,
     sidebar: MutableState<Boolean>?,
     tools: @Composable () -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth().palmsOff(navigation.pen).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         BackButton(navigation.onBack)
         TreeButton(navigation.toggleTree)
         SidebarButton(sidebar)

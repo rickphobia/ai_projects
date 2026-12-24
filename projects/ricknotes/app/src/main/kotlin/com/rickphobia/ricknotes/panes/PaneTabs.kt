@@ -38,6 +38,7 @@ internal fun PaneTabs(
             onBack = context.navigation.back,
             split = { layout.change { focus(index).split() } },
             toggleTree = controls.toggleTree,
+            pen = controls.pen,
         )
     // Not Compose state: it only grows while the selected Tab is drawn, so nothing reads it stale.
     controls.switches.opened(place, selected)
