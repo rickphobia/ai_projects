@@ -164,7 +164,10 @@ Ink is also in the nightly ink backup on the home server, and the course-files j
 
 Opening such a Document shows a warning naming the copy, with **Keep mine** and **Keep the other**, and the pen draws nothing until one is picked (the Document session is read-only until then, in every Tab that shows it). Keep mine moves the Conflict copy into `.versions` as a Version (a rename, so it's never copied and deleted).
 
-Keep the other reads the copy first (a damaged one is refused with a message and nothing moves), takes a Version of the current Ink file, then renames the copy over it in one step, as the safe write does, and shows its ink. The choice is finished and drawn in every Tab even though the warning leaves the screen halfway, and one choice is made at a time (`ink/ConflictChoice.kt`). Either way no file is deleted, and with two copies each is asked about in turn. Nothing is ever merged.
+Keep the other reads the copy first (a damaged one is refused with a message and nothing moves), takes a Version of the current Ink file, then renames the copy over it in one step, as the safe write does, and shows its ink. Either way no file is deleted, and with two copies each is asked about in turn. Nothing is ever merged.
+
+A choice is finished and drawn in every Tab even though the warning leaves the screen halfway, and only
+one is made at a time (`ink/ConflictChoice.kt`).
 
 A Version taken in the same millisecond as another goes one millisecond later rather than writing over it. Renaming or moving the Document in the app carries its Conflict copies too. The log says which copy was found and which side was kept, by file name only. An unreadable Ink file isn't offered its copies, since it is never written; copy one over it by hand.
 
