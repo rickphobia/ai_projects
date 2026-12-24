@@ -52,7 +52,7 @@ internal fun QuestionPage(
     val lasso = remember(current, number) { QuestionLasso(current, number) }
     val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
     val landings = remember { PenLandings() }
-    Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(scroll::by)) {
+    Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(taken = false, scroll::by)) {
         AndroidView(
             modifier = Modifier.fillMaxSize().then(landings.modifier),
             factory = { QuestionView(it, current, number, scroll, lasso, landings) },
