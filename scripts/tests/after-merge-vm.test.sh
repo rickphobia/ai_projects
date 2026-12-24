@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests after-merge.sh's VM-stop step: runs even with both RickNotes opt-outs, installs
+# Tests after-merge.sh's VM-stop step: runs even with RickNotes merging opted out, installs
 # stop-idle-vm.sh and emulator-vm.sh from the server-scripts tag (never main), refuses an
 # incomplete tag, handles old tags and rollbacks, and keeps pr-alerts.sh running on failure.
 # Run: scripts/tests/after-merge-vm.test.sh
@@ -77,20 +77,18 @@ EMULATOR_VM_ZONE='test-zone'
 EMULATOR_VM_PROJECT="test-project"
 CONFIG
 
-# 1. Both RickNotes opt-outs set; VM stop still installs from tag and runs on the pass.
-"$after_merge" off ricknotes >/dev/null
+# 1. RickNotes merging opted out; VM stop still installs from tag and runs on the pass.
 "$after_merge" automerge off ricknotes >/dev/null
 : >"$LOG"; touch "$HOME/tunnel"
 st=0; out=$("$after_merge" run 2>&1) || st=$?
-assert_eq "both opt-outs: pass exits 0" "0" "$st"
+assert_eq "opt-out: pass exits 0" "0" "$st"
 cmp "$repo/scripts/stop-idle-vm.sh" "$AFTER_MERGE_STATE/scripts/stop-idle-vm.sh"
 cmp "$repo/scripts/emulator-vm.sh" "$AFTER_MERGE_STATE/scripts/emulator-vm.sh"
 ok "tag installs both stop-idle-vm.sh and emulator-vm.sh"
 log=$(cat "$LOG")
-assert_has "both opt-outs: stops idle VM" "gcloud compute instances stop fixture --zone=test-zone --project=test-project -q" "$log"
-assert_has "both opt-outs: closes tunnel" "tmux kill-session -t =emu-tunnel" "$log"
-assert_eq "both opt-outs: does not start ricknotes" "0" "$(grep -c 'next-tickets' "$LOG" || true)"
-assert_eq "both opt-outs: does not merge ricknotes" "0" "$(grep -c 'auto-merge' "$LOG" || true)"
+assert_has "opt-out: stops idle VM" "gcloud compute instances stop fixture --zone=test-zone --project=test-project -q" "$log"
+assert_has "opt-out: closes tunnel" "tmux kill-session -t =emu-tunnel" "$log"
+assert_eq "opt-out: does not merge ricknotes" "0" "$(grep -c 'auto-merge' "$LOG" || true)"
 assert_has "pr-alerts.sh runs last" "pr-alerts.sh@v1" "$(tail -1 "$LOG")"
 
 # 2. Failed stop-idle-vm.sh fails the pass and still runs pr-alerts.sh.

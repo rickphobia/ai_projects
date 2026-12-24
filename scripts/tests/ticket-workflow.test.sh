@@ -13,7 +13,6 @@ for phrase in needs-owner 'needs a step from you' 'tested, lands without you' 'n
   expect "$alerts" "$phrase"
 done
 before_install=$(sed -n '/^\*\*Doing it without being told/,/^scripts\/after-merge.sh install$/p' docs/workflow.md)
-expect "$before_install" 'scripts/after-merge.sh off ricknotes'
 expect "$before_install" 'scripts/after-merge.sh automerge off ricknotes'
 expect "$(grep '^#' scripts/tests/after-merge.test.sh)" 'auto-merge.test.sh'
 expect "$(cat .agents/skills/implement/SKILL.md)" 'app-tested'

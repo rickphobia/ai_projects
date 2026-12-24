@@ -69,7 +69,7 @@ Write one file per approved ticket at `projects/<name>/docs/tickets/<NN>-<slug>.
 
 Tickets are then built **frontier** first: any ticket whose blockers are all `done` (for a purely linear chain, top to bottom). `scripts/next-tickets.sh` picks them.
 
-Commit the ticket files on their own (`<name>: Add tickets for <feature>`), together with the spec if it's new, on a `<name>/<feature>-spec` branch, and open one PR. Never name it `<name>/<NN>-…`: `scripts/next-tickets.sh` reads that as ticket NN in progress and won't start it. `next-tickets.sh` reads tickets from `origin/main`, so they start once that PR is merged, and every parallel session starts from the same list.
+Commit the ticket files on their own (`<name>: Add tickets for <feature>`), together with the spec if it's new, on a `<name>/<feature>-spec` branch, and open one PR. Never name it `<name>/<NN>-…`: `scripts/next-tickets.sh` reads that as ticket NN in progress and won't start it. `next-tickets.sh` reads tickets from `origin/main`, so they can start only once that PR is merged, and every parallel session starts from the same list.
 
 <ticket-template>
 

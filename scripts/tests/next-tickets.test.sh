@@ -152,7 +152,7 @@ else
   echo "ok   NEXT_TICKETS_OWN_SCOPE=0 starts the session directly"
 fi
 
-# after-merge.sh runs next-tickets.sh inside a loop reading project names from stdin; a launched
+# A caller may run next-tickets.sh inside a loop reading project names from stdin; a launched
 # session must not read the next name as part of its prompt.
 rm "$CLAUDE_STUB_LOG"
 printf 'other-project\n' | "$script" fixture --yes >/dev/null

@@ -102,6 +102,12 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-24: the after-merge timer starts no tickets.** The owner was asked "New RickNotes work is started by your task board now. Shall the board be the only starter, so RickNotes' own timer stops starting work?" and picked "Yes, only the board".
+  - Each pass ended by running "`next-tickets.sh <project> --yes` where starts are enabled". A CI job turned on "both ticket starts and auto-merge by default", and `after-merge.sh on <project>` and `off <project>` switched starts.
+  - "Keep RickNotes off until the owner enables it after AI-59, AI-58 and RickNotes tickets 55–60" went too: AI-58, a builder launcher for the timer's starts, is not needed.
+  - Starts went for every project, not only RickNotes. The one other project switched on, unfinished-business (since 30 Nov 2026), had all its tickets done. Its merging stays on.
+  - The timer ignores the old `projects` and `projects.off` files in its state folder; `uninstall` removes them.
+
 - **2026-12-23: a lint limit no longer needed drops to 0 and keeps its line.** `scripts/lint-ratchet.py` deleted the line, and each number stood beside its file name.
   - Why: two RickNotes PRs that dropped neighbouring limits conflicted twice on 22 Dec (merges `7c404e4c` and `3ebc1be5`), because git can't merge changes to touching lines.
   - One limits file per project was the first idea. Replaying both merges, it still conflicted: both sides were RickNotes.
@@ -169,6 +175,9 @@ These entries describe the file before the split above; the sections they name n
 
 ### Previews (was "Previews on the home server")
 
+- **2026-12-24: the old previews' leftovers are gone.** The section ended with "The old web previews are off", the command `scripts/previews.sh uninstall`, and "`scripts/try-pr.sh` builds nothing; it stays until that timer is off, because the timer copies it from `main` once more."
+  - Why: that last copy was made on 13 Dec 2026. The installed timer runs only its own copy, which has the same `uninstall`, and no preview is left for it to stop. Both scripts and their tests were removed.
+
 - **2026-12-13: the home server builds no PR.** Was a timer (`scripts/previews.sh`) that built each green PR of the web projects in `scripts/try-pr.sh` and served it over Tailscale HTTPS, with `list`, `stop` and `try-pr.sh <N>` commands, and wrote its link into the PR body. Step 8 of the loop said to try a PR "on the home server `pr-list`". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the home server serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the home-server link should win (doc-audit).
@@ -214,6 +223,7 @@ These entries describe the file before the split above; the sections they name n
 
 ### 5. Write the tickets
 
+- **2026-12-24: merging the PR lets tickets start, it doesn't start them.** Was "so they start once that PR is merged". Why: the after-merge timer starts no tickets any more (see `docs/workflow.md`, 2026-12-24). The owner approved the exact words.
 - **2026-12-22: tickets start once their PR is merged, whoever merges it.** Was "once the owner merges that PR". Why: see `AGENTS.md` › Safety, 2026-12-22.
 - **2026-11-01: says how tickets reach `main`, and which branch names to avoid.** Was "Commit the ticket files on their own (`<name>: Add tickets for <feature>`) so every parallel session starts from the same list." Why: `scripts/next-tickets.sh` reads tickets from `origin/main` and treats a `<project>/<NN>-…` branch as ticket NN in progress, so a docs branch with that name blocks the ticket. The guard was only in Claude's memory. The practice (one spec-and-tickets PR on `<project>/<feature>-spec`, e.g. #310, #317) is now written down. Owner's call (doc-audit).
 
