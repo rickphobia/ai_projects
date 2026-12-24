@@ -1,11 +1,15 @@
 package com.rickphobia.ricknotes.viewer
 
+import android.graphics.Matrix
+import android.graphics.Path
 import android.view.MotionEvent
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePlacement
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
@@ -26,12 +30,11 @@ internal class QuestionStroke(
 ) {
     private val points = mutableListOf<StrokePoint>()
 
-    /** Adds every point of [pointer] in [event], on a page [scale] pixels a point and scrolled by [offsetPt]. */
+    /** Adds every point of [pointer] in [event], where it is on [page]. */
     fun sample(
         event: MotionEvent,
         pointer: Int,
-        scale: Float,
-        offsetPt: Float,
+        page: PagePlacement,
     ) {
         val index = event.findPointerIndex(pointer)
 
@@ -40,7 +43,11 @@ internal class QuestionStroke(
             y: Float,
             pressure: Float,
             timeMs: Long,
-        ) = sample(StrokePoint(x / scale, offsetPt + y / scale, pressure.coerceIn(0f, 1f), timeMs - event.downTime))
+        ) {
+            val at = page.toPage(ScreenPoint(x, y))
+            sample(StrokePoint(at.x, at.y, pressure.coerceIn(0f, 1f), timeMs - event.downTime))
+        }
+
         for (i in 0 until event.historySize) {
             add(
                 event.getHistoricalX(index, i),
@@ -97,3 +104,23 @@ internal fun InProgressStrokesView.dropFinished() =
                 removeFinishedStrokes(strokes.keys)
         },
     )
+
+/** What of a view [width] x [height] is left and right of this page, or null when it fills the width. */
+internal fun PagePlacement.beside(
+    width: Float,
+    height: Float,
+): Path? {
+    val right = left + widthPt * pixelsPerPoint
+    if (left <= 0f && right >= width) return null
+    return Path().apply {
+        addRect(0f, 0f, left, height, Path.Direction.CW)
+        addRect(right, 0f, width, height, Path.Direction.CW)
+    }
+}
+
+/** The same mapping as [PagePlacement.toPage], as a matrix for Jetpack Ink. */
+internal fun PagePlacement.viewToPage() =
+    Matrix().apply {
+        setTranslate(-left, -top)
+        postScale(1 / pixelsPerPoint, 1 / pixelsPerPoint)
+    }

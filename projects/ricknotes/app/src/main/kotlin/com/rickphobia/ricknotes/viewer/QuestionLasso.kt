@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -23,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.ink.PenColour
@@ -38,7 +38,9 @@ import com.rickphobia.ricknotes.ink.lassoMenuSpot
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlin.math.roundToInt
 
+// At the panel's width. The line looks the same at every zoom.
 private const val DASH_PT = 5f
+private const val LINE_PT = 2f
 private val PAGE = PageId.ofPdfPage(0)
 
 /**
@@ -71,14 +73,14 @@ internal class QuestionLasso(
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = Color.BLUE
-            strokeWidth = 2f
-            pathEffect = DashPathEffect(floatArrayOf(DASH_PT, DASH_PT), 0f)
         }
     private var anchor: PagePoint? = null
     private var placing by mutableStateOf(false)
-    private var scroll by mutableFloatStateOf(0f)
     var selection by mutableStateOf<LassoSelection?>(null)
         private set
+
+    /** Where the Question is in its view now: the menu follows it. */
+    var page by mutableStateOf<PagePlacement?>(null)
 
     fun refresh(enabled: Boolean) {
         // Undo, redo or another Pane may have changed the selected strokes.
@@ -90,8 +92,10 @@ internal class QuestionLasso(
         }
     }
 
-    fun scrolledTo(offset: Float) {
-        scroll = offset
+    /** The pen came down beside the page. */
+    fun clear() {
+        cancel()
+        selection = null
     }
 
     fun cancel() {
@@ -140,7 +144,14 @@ internal class QuestionLasso(
         cancel()
     }
 
-    fun draw(canvas: Canvas) {
+    /** Draws the loop and the selection's box in page points, on a page zoomed to [zoom]. */
+    fun draw(
+        canvas: Canvas,
+        zoom: Float,
+    ) {
+        if (loop.isEmpty() && selection == null) return
+        line.strokeWidth = LINE_PT / zoom
+        line.pathEffect = DashPathEffect(floatArrayOf(DASH_PT / zoom, DASH_PT / zoom), 0f)
         canvas.drawPath(path, line)
         selection?.box?.let { canvas.drawRect(it.left, it.top, it.right, it.bottom, line) }
     }
@@ -161,8 +172,7 @@ internal class QuestionLasso(
             AppLog.d("Q$number Lasso deleted ${selected.ids.size} strokes")
             current.revision++
         }
-        cancel()
-        selection = null
+        clear()
     }
 
     @Composable
@@ -177,14 +187,10 @@ internal class QuestionLasso(
                     val menu = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                     layout(constraints.maxWidth, constraints.maxHeight) placeMenu@{
                         val box = selection?.box ?: return@placeMenu
-                        val scale = constraints.maxWidth.toFloat() / Paper.WIDTH_PT
-                        val screenBox =
-                            ScreenBox(
-                                box.left * scale,
-                                (box.top - scroll) * scale,
-                                box.right * scale,
-                                (box.bottom - scroll) * scale,
-                            )
+                        val shown = page ?: return@placeMenu
+                        val corner = shown.toScreen(PagePoint(box.left, box.top))
+                        val far = shown.toScreen(PagePoint(box.right, box.bottom))
+                        val screenBox = ScreenBox(corner.x, corner.y, far.x, far.y)
                         val spot =
                             lassoMenuSpot(
                                 screenBox,
