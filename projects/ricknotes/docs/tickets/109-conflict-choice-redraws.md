@@ -14,9 +14,9 @@
 
 **On main e0318fbc,** on the emulator with made-up copies: Keep the other drew the kept ink 3 times of 10; the files were right 10 of 10. Keep mine never reached its last step, 0 of 10. In the wrong state the eraser and the Lasso took only the old ink off the page, and changed nothing in the file.
 
-- [ ] Both choices finish though the warning leaves first, and another Tab draws the kept ink (tested)
-- [ ] A second choice while one is being made does nothing, from another Tab too (tested)
-- [ ] Two Conflict copies one after the other; a copy that can't be read is told and can be chosen about again (tested)
+- [x] Both choices finish though the warning leaves first, and another Tab draws the kept ink (tested)
+- [x] A second choice while one is being made does nothing, from another Tab too (tested)
+- [x] Two Conflict copies one after the other; a copy that can't be read is told and can be chosen about again (tested)
 - [ ] On the emulator, 10 of 10 for each choice: one Tab, two Tabs on the Document, the scratch pad side showing
 - [ ] On the emulator: two Conflict copies; a damaged copy shows its message; a stroke, the eraser and Undo right after a choice
 

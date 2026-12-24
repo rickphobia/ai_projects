@@ -27,7 +27,12 @@ class ConflictChoiceTest {
     private val pdf by lazy { folder.newFile("tuto3.pdf").apply { writeText("not read here") } }
     private lateinit var ink: DocumentInk
 
-    private val versions get() = File(folder.root, ".versions").walk().filter { it.isFile }.map(::pictureIn).toList()
+    private val versions get() =
+        File(folder.root, ".versions")
+            .walk()
+            .filter { it.isFile }
+            .map(::pictureIn)
+            .toList()
 
     @Before
     fun openWithTwoCopies() {
@@ -133,7 +138,7 @@ class ConflictChoiceTest {
 
     private fun drawn(ink: DocumentInk) = ink.picturesOn(PageId.ofPdfPage(0)).map { it.id.value }
 
-    private fun pictureIn(file: File) = checkNotNull(PICTURE.find(file.readText())) { "no Picture in it" }.groupValues[1]
+    private fun pictureIn(file: File) = checkNotNull(PICTURE.find(file.readText())) { "no Picture" }.groupValues[1]
 
     private fun inkWith(picture: String) =
         """{"formatVersion":3,"pdfPageCount":1,"pages":[{"id":"pdf-1"}],"strokes":[],"pictures":[{"id":"$picture",""" +
