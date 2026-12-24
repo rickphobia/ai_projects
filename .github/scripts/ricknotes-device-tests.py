@@ -2,12 +2,13 @@
 """Runs RickNotes' device tests on the one emulator adb sees, or sums up what several machines ran.
 
     ricknotes-device-tests.py run --app APP.apk --tests TESTS.apk --part 1/3 --out FOLDER
-    ricknotes-device-tests.py report FOLDER
+    ricknotes-device-tests.py report FOLDER --summary PAGE.md
 
 run    Each test class gets its own process, as they share one app: a crash then costs one class. A class that
        fails runs once more, and a test that passes only then counts as "second try". Exit 0 even with failed
        tests: the report decides. The results go to FOLDER/part-1.json, a failed class's output beside it.
-report Prints a Markdown summary of every part-*.json in FOLDER. Exit 1 when a test failed or is missing.
+report Adds a Markdown summary of every part-*.json in FOLDER to PAGE.md and prints it. Exit 1 when a test failed or
+       is missing; those tests are then the last lines, where the home server looks for the names on its task card.
 
 The classes and how many tests each has are read from the source, so a test that silently never ran is seen.
 """
@@ -104,7 +105,7 @@ def run(app: Path, tests: Path, part: str, out: Path) -> None:
     (out / f"part-{number}.json").write_text(json.dumps(results, indent=1))
 
 
-def report(folder: Path) -> int:
+def report(folder: Path, summary: Path) -> int:
     results = {}
     for file in sorted(folder.rglob("part-*.json")):
         results.update(json.loads(file.read_text()))
@@ -115,20 +116,25 @@ def report(folder: Path) -> int:
     ]
     count = {kind: sum(row[2] == kind for row in rows) for kind in (PASSED, SECOND_TRY, FAILED, MISSING)}
     bad = count[FAILED] + count[MISSING]
-    print(f"## RickNotes device tests: {f'{bad} of {len(rows)} failed' if bad else f'all {len(rows)} passed'}\n")
-    print(", ".join(f"{number} {kind}" for kind, number in count.items() if number) + "\n")
+    page = [
+        f"## RickNotes device tests: {f'{bad} of {len(rows)} failed' if bad else f'all {len(rows)} passed'}\n",
+        ", ".join(f"{number} {kind}" for kind, number in count.items() if number) + "\n",
+    ]
     for title, kinds in (("Failed", (FAILED, MISSING)), ("Passed only on the second try", (SECOND_TRY,))):
         if chosen := [row for row in rows if row[2] in kinds]:
-            print(f"### {title}\n")
-            print("\n".join(f"- `{name.removeprefix(APP + '.')}.{test}`: {result}" for name, test, result in chosen))
-            print()
-    print("<details><summary>Every test</summary>\n\n| Class | Test | Result |\n|---|---|---|")
-    print("\n".join(f"| {name.removeprefix(APP + '.')} | {test} | {result} |" for name, test, result in rows))
-    print("\n</details>")
-    sys.stdout.flush()
+            page.append(f"### {title}\n")
+            page += [f"- `{name.removeprefix(APP + '.')}.{test}`: {result}" for name, test, result in chosen]
+            page.append("")
+    page.append("<details><summary>Every test</summary>\n\n| Class | Test | Result |\n|---|---|---|")
+    page += [f"| {name.removeprefix(APP + '.')} | {test} | {result} |" for name, test, result in rows]
+    page.append("\n</details>")
+    with summary.open("a") as file:
+        print("\n".join(page), file=file)
+    # The failed tests as pytest names them, in the same stream: on stderr they came before the table in GitHub's log.
     for name, test, result in rows:
-        if result in (FAILED, MISSING):  # for the log alone, as pytest says it: the home server's task card reads this
-            print(f"FAILED {name.removeprefix(APP + '.')}::{test}", file=sys.stderr)
+        if result in (FAILED, MISSING):
+            page.append(f"FAILED {name.removeprefix(APP + '.')}::{test}")
+    print("\n".join(page))
     return 1 if bad else 0
 
 
@@ -140,10 +146,12 @@ def main() -> int:
     runs.add_argument("--tests", type=Path, required=True)
     runs.add_argument("--part", required=True, help="which share of the classes, such as 1/3")
     runs.add_argument("--out", type=Path, required=True)
-    commands.add_parser("report").add_argument("folder", type=Path)
+    reports = commands.add_parser("report")
+    reports.add_argument("folder", type=Path)
+    reports.add_argument("--summary", type=Path, required=True)
     given = parser.parse_args()
     if given.command == "report":
-        return report(given.folder)
+        return report(given.folder, given.summary)
     run(given.app, given.tests, given.part, given.out)
     return 0
 

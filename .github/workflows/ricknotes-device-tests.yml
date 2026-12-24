@@ -111,4 +111,4 @@ jobs:
         with:
           pattern: results-*
           path: results
-      - run: python3 .github/scripts/ricknotes-device-tests.py report results | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: python3 .github/scripts/ricknotes-device-tests.py report results --summary "$GITHUB_STEP_SUMMARY"
