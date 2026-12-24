@@ -46,7 +46,9 @@ Half landed at once and half after 1 s. Before main was merged in, the fix kept 
 - [x] The same after a wheel turn
 - [x] Device tests cross the bar, jump from page to page and turn the wheel, then write; all fail on the code before (`StrokeAfterHoverTest`)
 - [x] A landing is handed over once, also for a tap or a cancelled pen, and a palm's never (`UnheardLandingTest`, which fails on the code before too)
-- [ ] A palm on the bar or the button row while the pen writes still does nothing, the pen can't drag the bar and a finger can (device tests of tickets 79, 86 and 97)
+- [x] A palm on the bar while the pen writes still does nothing, the pen can't drag it and a finger can (device tests of tickets 79, 86 and 97)
+- [x] A palm on the scratch pad's buttons just after a stroke still does nothing, and a finger there later presses them (driven on the emulator)
+- [x] The device tests of tickets 87, 95, 98 and 100 pass together with this
 
 **Known limit:** a finger's first swipe right after such a jump may do nothing. No ink is lost.
 
