@@ -5,6 +5,7 @@ package com.rickphobia.ricknotes.panes
 import android.graphics.pdf.PdfDocument
 import android.os.SystemClock
 import android.test.InstrumentationTestCase
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import com.rickphobia.ricknotes.MainActivity
@@ -73,6 +74,22 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         instrumentation.runOnMainSync { layout.change(change) }
         SystemClock.sleep(SETTLE_MS)
     }
+
+    protected fun button(label: String) =
+        clickable(checkNotNull(find(label)) { "no $label" })
+
+    protected fun clickable(node: AccessibilityNodeInfo) = generateSequence(node) { it.parent }.first { it.isClickable }
+
+    protected fun find(label: String): AccessibilityNodeInfo? = findAll(label).firstOrNull()
+
+    protected fun findAll(label: String): List<AccessibilityNodeInfo> =
+        instrumentation.uiAutomation.rootInActiveWindow?.let(::nodes).orEmpty().toList().filter {
+            label == it.text?.toString() || label == it.contentDescription?.toString()
+        }
+
+    // Compose doesn't answer Android's own search by text.
+    private fun nodes(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> =
+        sequenceOf(node) + (0 until node.childCount).asSequence().mapNotNull(node::getChild).flatMap(::nodes)
 
     private fun context(): PaneContext {
         val courses = CourseFoldersSetting(MemorySettings())
