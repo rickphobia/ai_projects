@@ -41,6 +41,7 @@ There is no restore screen in the app. To bring back the ink a Document had earl
 - **`Release signing is not configured: set ...` or `Preview signing is not configured: set ...`:** the build needs the named variables; see [Signing key](../README.md#signing-key). In CI, a missing `RICKNOTES_KEYSTORE_BASE64` (on `main`) or any missing `RICKNOTES_PREVIEW_*` secret (on a pull request) fails the signing step with its own message.
 - **No Preview link on a PR:** the `ricknotes-preview` job in the PR's `ci` run publishes it; check that run's log. A PR that doesn't touch `projects/ricknotes/` doesn't run it.
 - **Obtainium finds no update or the wrong app:** check the app's **Filter release titles by regular expression** is `^ricknotes-v[0-9]+$` and **Include prereleases** is off.
+  A merge alone offers nothing: see [Put a version on the tablet](../README.md#put-a-version-on-the-tablet).
 - **"App not installed" on an update:** the APK is signed with a different key from the installed app (a debug build, a new key, or a Preview from before 24 Dec 2026); uninstall first.
 - **`Cannot find a Java installation ... matching {languageVersion=21}`:** Gradle couldn't download the JDK (offline?). Install a JDK 21 and rerun.
 - **`core must stay free of Android`:** something in `core` imports `android`/`androidx` or depends on an Android library. Move that code into an adapter in `app`.

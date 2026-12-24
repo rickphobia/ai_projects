@@ -63,7 +63,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 ### Getting builds onto the tablet
 
 1. As the owner, I want every merged change to arrive on my tablet as an update to "RickNotes", so that I can install it at the dorm without the home server.
-2. As the owner, I want Obtainium to offer me each new RickNotes release, so that I don't have to look for APKs by hand.
+2. As the owner, I want Obtainium to offer me a new RickNotes version when I press a button, and an older one when I ask for it, so that the app never changes under me in an exam week.
 3. As the owner, I want every green pull request to give me a "Try this version" link to an APK, so that I can try a change on the tablet before I merge it.
 4. As the owner, I want pull-request builds to install as a separate "RickNotes Preview" app, so that a half-finished feature can never replace the app I rely on mid-tutorial.
 5. As the owner, I want RickNotes Preview to have its own Study folder setting, so that I point it at a copy of my notes and an unmerged build can never touch the real ones.
@@ -213,8 +213,8 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 - Requires Android 16 (API 36) and targets the newest stable SDK. The app runs on one tablet, so there is no reason to support older versions.
 - File access through "All files access" with normal paths (decision 0002). The Study folder is stored as a path in the app's settings.
 - Two app variants from one codebase: **RickNotes** (`com.rickphobia.ricknotes`) built from `main`, and **RickNotes Preview** (`com.rickphobia.ricknotes.preview`) built from pull requests. Each has its own settings, so each has its own Study folder.
-- One release signing key for every RickNotes APK, kept outside the repo on the home server with a backup, and in CI as an encrypted secret only `main`'s signing step gets. RickNotes Preview has a throwaway key of its own (decision 0004). `versionCode` is the CI run number, so it always goes up.
-- CI (the `ricknotes` jobs in `.github/workflows/ci.yml`, run when `projects/ricknotes/**` changes) runs ktlint, detekt, Android lint, the JVM unit tests and a signed release build. On `main` it publishes a GitHub Release `ricknotes-v<N>` with the RickNotes APK; on a green PR it publishes or replaces a prerelease `ricknotes-pr-<N>` with the Preview APK and puts the link in the PR body, and deletes it when the PR closes. Obtainium on the tablet watches releases named `ricknotes-v*` (check Obtainium's filter option when building this).
+- One release signing key for every RickNotes APK, kept outside the repo on the home server with a backup, and in CI as an encrypted secret of an environment only `main` may use. RickNotes Preview has a throwaway key of its own (decision 0004). `versionCode` is the CI run number, so it always goes up.
+- CI (the `ricknotes` jobs in `.github/workflows/ci.yml`, run when `projects/ricknotes/**` changes) runs ktlint, detekt, Android lint, the JVM unit tests and a signed release build. On `main` it publishes a prerelease `ricknotes-v<N>` with the RickNotes APK, which reaches the tablet only when the owner presses a button (decision 0004); on a green PR it publishes or replaces a prerelease `ricknotes-pr-<N>` with the Preview APK and puts the link in the PR body, and deletes it when the PR closes. Obtainium on the tablet watches releases named `ricknotes-v*` (check Obtainium's filter option when building this).
 - Gradle wrapper, version catalog and JDK toolchain pin every tool version. A project setup script installs the pinned Android command-line tools and SDK packages, so the home server and a cloud session can build without Android Studio.
 - Optional developer tool: connecting adb to the tablet over Tailscale for live logs and performance traces while tuning pen lag. Check that it works before relying on it; it is never the install path.
 
