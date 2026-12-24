@@ -120,6 +120,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ## docs/decisions/0004-apks-from-github-releases.md
 
+### The button (also README.md "Put a version on the tablet" and "Signing key", docs/spec.md)
+
+- **2026-12-25: a merge no longer reaches the tablet by itself.** Was "Merging to `main` publishes a GitHub Release
+  (`ricknotes-v<N>`) that Obtainium on the tablet installs". Why: every finished change was offered to the tablet at
+  once with no way back, which is a risk in exam weeks. The owner chose "Yes, I press a button".
+- **2026-12-25: the release key's place is an environment only `main` may use.** The README's "Known limit" said that
+  a branch that edits the workflow file could still name the release secrets.
+
 ### The preview key (also README.md "Signing key", docs/spec.md "Platform and distribution")
 
 - **2026-12-24: RickNotes Preview got a throwaway key of its own.** Was "All APKs are signed with one release key". Why: a pull request's build runs the code the pull request holds, and it was given the release key while doing so, so a bad change could have leaked the key that proves an update is genuine.

@@ -136,7 +136,9 @@ workflow by hand on it, or run one class on a connected emulator with `adb shell
 
 Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
 
-- **On `main`:** a signed RickNotes APK as the GitHub Release `ricknotes-v<N>` (`N` is the run number plus 1000, so it keeps rising past the old `ricknotes` workflow's numbers), marked latest.
+- **On `main`:** a signed RickNotes APK as the prerelease `ricknotes-v<N>`, which waits there until the owner
+  [puts it on the tablet](#put-a-version-on-the-tablet). `N` is the run number plus 1000, so it keeps rising past the
+  old `ricknotes` workflow's numbers.
 - **On a pull request:** a signed Preview APK as the prerelease `ricknotes-pr-<PR>`, replaced on every green run, and a "▶ Try this version" link to the APK on the PR body's second line (`scripts/set-pr-try-link.sh`, which leaves the body alone if anything fails). Closing or merging the PR deletes the prerelease and its tag. PRs from forks and Dependabot get no secrets, so they get no Preview.
 
 ## Install on the tablet
@@ -151,6 +153,21 @@ Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails.
 4. **Add**, then **Install**. Obtainium checks for updates in the background and notifies you.
 
 Obtainium reads the version from the tag `ricknotes-v<N>` and the installed app's version is `N`, so its standard version detection matches them.
+
+### Put a version on the tablet
+
+A merge alone changes nothing on the tablet: its version waits as a prerelease, which Obtainium passes over.
+
+1. Open [RickNotes on my tablet](https://github.com/rickphobia/ai_projects/actions/workflows/ricknotes-tablet.yml)
+   in a phone or laptop browser, signed in to GitHub, and tap **Run workflow**.
+2. Leave the version empty for the newest, or type a number from the
+   [releases](https://github.com/rickphobia/ai_projects/releases), such as `1423`. Tap the green **Run workflow**.
+3. In about a minute the run's page says what happened. Then tap **Update** in Obtainium on the tablet.
+
+**To go back,** type the older version's number. Android refuses a lower number, so CI builds that version again
+under a new, higher one, which takes about 10 minutes. The settings stay, and so do the notes.
+If that version can't open notes a newer one may have saved, nothing happens and the run's page says so. Tick
+**Go back even if…** to do it anyway: those notes stay closed until the next update.
 
 ### RickNotes Preview, from a pull request
 
@@ -170,11 +187,14 @@ Android installs an update only if it is signed with the same key as the install
 
 | App | Key | Who gets it |
 |-----|-----|-------------|
-| RickNotes | the release key | only the CI step that runs on a push to `main` (`scripts/tests/ci-workflow.test.sh` at the repo root checks this) |
+| RickNotes | the release key | only the `ricknotes-sign` job, on `main`, for a commit that is in `main` (`scripts/tests/ci-workflow.test.sh` at the repo root checks this) |
 | RickNotes Preview | a throwaway key, which signs nothing else | pull request builds, which run the code the pull request holds |
 
-**Known limit:** this keeps the release key away from the code a pull request builds, not from someone who can push a branch to this repo.
-A branch that edits the workflow file could still name the release secrets. Closing that needs the release key moved into a GitHub environment that only `main` may use. Pull requests from forks get no secrets at all.
+The release secrets belong in the GitHub environment `ricknotes-release`, which only `main` may use: a branch that
+edits the workflow file to name them gets nothing. Pull requests from forks get no secrets at all.
+
+**Known limit until they move there:** the four secrets still stand under the repository's own secrets, where such a
+branch can read them. Moving them needs the key's password, which only the owner has.
 
 ### The release key
 
@@ -192,7 +212,8 @@ It asks for a password; with PKCS12 the key password is the same as the store pa
 
 **Back it up:** copy `ricknotes-release.jks` and its password to somewhere off the home server (a password manager holds both). Without the backup, a dead disk means a new key.
 
-**Add the GitHub secrets** (repo Settings → Secrets and variables → Actions → New repository secret):
+**Add the GitHub secrets** (repo Settings → Environments → `ricknotes-release` → Add environment secret). None of them
+may also stand under the repository's own secrets, which every branch can read:
 
 | Secret | Value |
 |--------|-------|

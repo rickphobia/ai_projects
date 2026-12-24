@@ -1,0 +1,46 @@
+name: RickNotes on my tablet
+
+# The owner's button. "Run workflow" with nothing typed puts the newest RickNotes on the tablet; a version number
+# puts that one there, an older one too. A merge alone never reaches the tablet: ci.yml publishes prereleases.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, such as 1423. Leave empty for the newest."
+        type: string
+        required: false
+      anyway:
+        description: "Go back even if that version can't open my newest notes"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ricknotes-tablet
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tablet:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # Marks the release, and starts ci.yml to build an older version again.
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: .github/scripts/ricknotes-tablet.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          ANYWAY: ${{ inputs.anyway }}

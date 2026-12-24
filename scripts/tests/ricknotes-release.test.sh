@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Tests RickNotes' main-branch release publish step in .github/workflows/ci.yml and its helper
 # .github/scripts/ricknotes-release.sh with a stateful stubbed gh:
-# - ricknotes-release has a shared per-branch concurrency group with cancel-in-progress: false
-# - finish orders 1002 -> 1003 and 1003 -> 1002 both leave ricknotes-v1003 as Latest
-# - first release ever, non-number tags, zero-padded/huge tags, re-runs, gh release list failure,
-#   and odd inputs (malformed values, paths, symlinks, spaces, newlines, CDPATH/GIT_DIR/GIT_WORK_TREE).
+# - a build of main is published as a prerelease and never as Latest, in whatever order builds finish
+# - an older version built again is a full release and Latest, so Obtainium offers it
+# - re-runs, commit messages, and odd inputs (malformed values, paths, symlinks, spaces, newlines,
+#   CDPATH/GIT_DIR/GIT_WORK_TREE).
 # Run: scripts/tests/ricknotes-release.test.sh
 set -euo pipefail
 
@@ -32,11 +32,6 @@ import sys, yaml
 data = yaml.safe_load(open(sys.argv[1]))
 jobs = data["jobs"]
 rel = jobs["ricknotes-release"]
-conc = rel.get("concurrency") or {}
-group = conc.get("group", "") if isinstance(conc, dict) else str(conc)
-cancel = conc.get("cancel-in-progress", "") if isinstance(conc, dict) else ""
-other_conc = sorted(name for name, job in jobs.items() if name != "ricknotes-release" and "concurrency" in job)
-
 has_checkout = any(
     isinstance(step.get("uses"), str)
     and step["uses"].startswith("actions/checkout@")
@@ -49,27 +44,13 @@ open(sys.argv[2], "w").write(runs[0] if len(runs) == 1 else "echo 'expected one 
 repo_runs = "\n".join(step.get("run", "") for step in jobs["repo"]["steps"])
 checks_gh_scripts = ".github/scripts/*.sh" in repo_runs
 
-for value in (group, str(cancel), ",".join(other_conc), str(has_checkout), str(checks_gh_scripts)):
+for value in (str(has_checkout), str(checks_gh_scripts)):
     print(value)
 PY
 )
-conc_group="${facts[0]:-}"
-conc_cancel="${facts[1]:-}"
-other_conc="${facts[2]:-}"
-has_checkout="${facts[3]:-}"
-checks_gh_scripts="${facts[4]:-}"
+has_checkout="${facts[0]:-}"
+checks_gh_scripts="${facts[1]:-}"
 
-if [[ $conc_group == *'github.ref'* && $conc_group != *'github.sha'* && $conc_cancel == "False" ]]; then
-  pass "ricknotes-release has shared per-branch concurrency with cancel-in-progress: false"
-else
-  fail "ricknotes-release has shared per-branch concurrency with cancel-in-progress: false" \
-    "group=${conc_group:-<none>} cancel-in-progress=${conc_cancel:-<none>}"
-fi
-if [[ -z $other_conc ]]; then
-  pass "only ricknotes-release sets job-level concurrency"
-else
-  fail "only ricknotes-release sets job-level concurrency" "also set on: $other_conc"
-fi
 if [[ $has_checkout == "True" ]]; then
   pass "ricknotes-release checks out .github/scripts"
 else
@@ -81,8 +62,8 @@ else
   fail "repo job shellchecks .github/scripts/*.sh" "shellcheck step does not cover .github/scripts/*.sh"
 fi
 
-# Stateful stubbed gh on PATH. Stores tags in $STATE/releases, the Latest tag in $STATE/latest,
-# and every invocation in $STATE/log.
+# Stateful stubbed gh on PATH. Stores tags in $STATE/releases, those published as prereleases in
+# $STATE/prereleases, the Latest tag in $STATE/latest, and every invocation in $STATE/log.
 mkdir "$work/bin"
 cat >"$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -96,15 +77,6 @@ case "${1:-} ${2:-}" in
       exit 0
     fi
     exit 1
-    ;;
-  "release list")
-    if [[ -n ${FAKE_LIST_FAILS:-} ]]; then
-      echo "fake gh: release list failed (HTTP 500)" >&2
-      exit 1
-    fi
-    if [[ -f "$STATE/releases" ]]; then
-      cat "$STATE/releases"
-    fi
     ;;
   "release upload")
     tag="${3:-}"
@@ -132,9 +104,11 @@ case "${1:-} ${2:-}" in
     fi
     # Match GitHub's behavior: --latest or omitted (legacy) marks Latest; --latest=false leaves it.
     mark_latest=1
+    prerelease=0
     while (($# > 0)); do
       case "$1" in
         --latest) mark_latest=1; shift ;;
+        --prerelease) prerelease=1; shift ;;
         --latest=true) mark_latest=1; shift ;;
         --latest=false) mark_latest=0; shift ;;
         --title|--target|--notes) shift 2 ;;
@@ -142,6 +116,9 @@ case "${1:-} ${2:-}" in
       esac
     done
     printf '%s\n' "$tag" >>"$STATE/releases"
+    if ((prerelease == 1)); then
+      printf '%s\n' "$tag" >>"$STATE/prereleases"
+    fi
     if ((mark_latest == 1)); then
       printf '%s\n' "$tag" >"$STATE/latest"
     fi
@@ -159,6 +136,7 @@ reset_state() {
   state_dir="$(mktemp -d "$work/state.XXXXXX")"
   : >"$state_dir/releases"
   : >"$state_dir/latest"
+  : >"$state_dir/prereleases"
   : >"$state_dir/log"
 }
 
@@ -170,8 +148,8 @@ seed_releases() {
 }
 
 # Run the extracted workflow step from ci.yml (inside $root, as GitHub Actions does).
-run_step() { # run_step <build-number> <sha> <commit-message>
-  local build=$1 sha=$2 msg=$3 runner_tmp
+run_step() { # run_step <build-number> <sha> <commit-message> [older-version]
+  local build=$1 sha=$2 msg=$3 older=${4:-} runner_tmp
   runner_tmp="$(mktemp -d "$work/runner.XXXXXX")"
   mkdir -p "$runner_tmp/apk"
   printf 'apk-%s' "$build" >"$runner_tmp/apk/ricknotes-$build.apk"
@@ -180,7 +158,8 @@ run_step() { # run_step <build-number> <sha> <commit-message>
     PATH="$work/bin:$PATH" \
     STATE="$state_dir" \
     RUNNER_TEMP="$runner_tmp" \
-    GITHUB_SHA="$sha" \
+    BUILT_SHA="$sha" \
+    OLDER_VERSION="$older" \
     RICKNOTES_BUILD_NUMBER="$build" \
     COMMIT_MESSAGE="$msg" \
     bash -euo pipefail "$work/step.sh"
@@ -195,89 +174,36 @@ expect_eq() { # expect_eq <description> <expected> <actual>
   fi
 }
 
-# 1. Normal in-order push: 1002 then 1003 -> ricknotes-v1003 is Latest.
-reset_state
-run_step 1002 sha1002 "First release" >/dev/null 2>&1 || true
-run_step 1003 sha1003 "Second release" >/dev/null 2>&1 || true
-expect_eq "in-order 1002 -> 1003 leaves ricknotes-v1003 Latest" "ricknotes-v1003" "$(cat "$state_dir/latest")"
-if grep -q -- "release create ricknotes-v1003 .* --latest " "$state_dir/log"; then
-  pass "in-order 1003 passes --latest"
-else
-  fail "in-order 1003 passes --latest" "log: $(cat "$state_dir/log")"
-fi
+# 1. Builds of main, finishing in either order: both are prereleases, and Latest stays where it was.
+for order in "1002 1003" "1003 1002"; do
+  reset_state
+  seed_releases "ricknotes-v1001"
+  printf 'ricknotes-v1001\n' >"$state_dir/latest"
+  code=0
+  for build in $order; do
+    run_step "$build" "sha$build" "A merge" >/dev/null 2>&1 || code=$?
+  done
+  expect_eq "$order: exits 0" "0" "$code"
+  expect_eq "$order: both wait as prereleases" "ricknotes-v1002 ricknotes-v1003" "$(sort "$state_dir/prereleases" | paste -sd' ')"
+  expect_eq "$order: Latest stays ricknotes-v1001" "ricknotes-v1001" "$(cat "$state_dir/latest")"
+done
 
-# 2. Out-of-order finish (checker's scenario): 1003 then 1002 -> ricknotes-v1003 stays Latest.
+# 2. An older version built again: a full release and Latest, on the old commit, and its notes say which.
 reset_state
-run_step 1003 sha1003 "Newer release" >/dev/null 2>&1 || true
-run_step 1002 sha1002 "Older release finishing late" >/dev/null 2>&1 || true
-expect_eq "out-of-order 1003 -> 1002 leaves ricknotes-v1003 Latest" "ricknotes-v1003" "$(cat "$state_dir/latest")"
-if grep -q -- "release create ricknotes-v1002 .* --latest=false" "$state_dir/log"; then
-  pass "late-finishing 1002 passes --latest=false"
-else
-  fail "late-finishing 1002 passes --latest=false" "log: $(cat "$state_dir/log")"
-fi
-if grep -Fxq "ricknotes-v1002" "$state_dir/releases" && grep -Fxq "ricknotes-v1003" "$state_dir/releases"; then
-  pass "out-of-order 1003 -> 1002 still creates both releases"
-else
-  fail "out-of-order 1003 -> 1002 still creates both releases" "releases: $(cat "$state_dir/releases")"
-fi
-
-# 3. First release ever (no existing releases).
-reset_state
-code=0
-run_step 1001 sha1001 "Initial build" >/dev/null 2>&1 || code=$?
-expect_eq "first release ever exits 0" "0" "$code"
-expect_eq "first release ever marks ricknotes-v1001 Latest" "ricknotes-v1001" "$(cat "$state_dir/latest")"
-
-# 4. Non-number tags in the list (other projects, PR previews, non-numeric ricknotes-v*).
-reset_state
-seed_releases "gloss-v0.1.0" "duit-log-v1.2.3" "ricknotes-pr-373" "ricknotes-vbeta" "ricknotes-v1.0.0" "ricknotes-v" "ricknotes-v1002"
-printf 'ricknotes-v1002\n' >"$state_dir/latest"
-code=0
-run_step 1003 sha1003 "Higher than 1002 with non-number tags present" >/dev/null 2>&1 || code=$?
-expect_eq "non-number tags do not break a newer build (exit 0)" "0" "$code"
-expect_eq "non-number tags let ricknotes-v1003 become Latest" "ricknotes-v1003" "$(cat "$state_dir/latest")"
-
-code=0
-run_step 1001 sha1001 "Older than 1003 with non-number tags present" >/dev/null 2>&1 || code=$?
-expect_eq "non-number tags still block older 1001 from taking Latest" "ricknotes-v1003" "$(cat "$state_dir/latest")"
-
-# 5. Zero-padded numeric tag and >64-bit tag (no octal crash, no 64-bit overflow).
-reset_state
-seed_releases "ricknotes-v01005"
-printf 'ricknotes-v01005\n' >"$state_dir/latest"
-code=0
-run_step 1003 sha1003 "Compare against 01005" >/dev/null 2>&1 || code=$?
-expect_eq "zero-padded ricknotes-v01005 does not crash (exit 0)" "0" "$code"
-expect_eq "zero-padded ricknotes-v01005 keeps Latest over 1003" "ricknotes-v01005" "$(cat "$state_dir/latest")"
-
-reset_state
-seed_releases "ricknotes-v99999999999999999999"
-printf 'ricknotes-v99999999999999999999\n' >"$state_dir/latest"
-code=0
-run_step 1003 sha1003 "Compare against huge tag" >/dev/null 2>&1 || code=$?
-expect_eq "huge >64-bit tag does not overflow (exit 0)" "0" "$code"
-expect_eq "huge >64-bit tag keeps Latest over 1003" "ricknotes-v99999999999999999999" "$(cat "$state_dir/latest")"
-
-# 6. gh release list failing -> fail loudly, do not create release or mark Latest.
-reset_state
-seed_releases "ricknotes-v1003"
+seed_releases "ricknotes-v1001" "ricknotes-v1003"
 printf 'ricknotes-v1003\n' >"$state_dir/latest"
 code=0
-err="$(FAKE_LIST_FAILS=1 run_step 1002 sha1002 "Should fail" 2>&1)" || code=$?
-if [[ $code != 0 && -n $err ]]; then
-  pass "gh release list failure exits non-zero and prints an error"
+run_step 1004 sha1001 "" 1001 >/dev/null 2>&1 || code=$?
+expect_eq "an older version again exits 0" "0" "$code"
+expect_eq "an older version again is no prerelease" "" "$(cat "$state_dir/prereleases")"
+expect_eq "an older version again becomes Latest" "ricknotes-v1004" "$(cat "$state_dir/latest")"
+if grep -q -- "release create ricknotes-v1004 .* --target sha1001 .*Version 1001 again" "$state_dir/log"; then
+  pass "an older version again names its commit and its old number"
 else
-  fail "gh release list failure exits non-zero and prints an error" "code=$code err=$err"
-fi
-expect_eq "gh release list failure keeps existing Latest untouched" "ricknotes-v1003" "$(cat "$state_dir/latest")"
-if grep -q "release create" "$state_dir/log"; then
-  fail "gh release list failure never calls gh release create" "log: $(cat "$state_dir/log")"
-else
-  pass "gh release list failure never calls gh release create"
+  fail "an older version again names its commit and its old number" "log: $(cat "$state_dir/log")"
 fi
 
-# 7. Re-run of an existing tag uploads APK with --clobber and leaves Latest unchanged.
+# 3. Re-run of an existing tag uploads APK with --clobber and leaves Latest unchanged.
 reset_state
 seed_releases "ricknotes-v1002" "ricknotes-v1003"
 printf 'ricknotes-v1003\n' >"$state_dir/latest"
@@ -291,7 +217,7 @@ else
   fail "re-run calls gh release upload --clobber and not release create" "log: $(cat "$state_dir/log")"
 fi
 
-# 8. Commit message formatting: multi-line keeps only subject; empty message works (same as main).
+# 4. Commit message formatting: multi-line keeps only subject; empty message works (same as main).
 reset_state
 code=0
 run_step 1004 sha1004 $'Subject line\n\nBody line' >/dev/null 2>&1 || code=$?
@@ -307,13 +233,13 @@ code=0
 run_step 1005 sha1005 "" >/dev/null 2>&1 || code=$?
 expect_eq "empty commit message exits 0 (matches main)" "0" "$code"
 
-# 8b. Workflow step refuses 0 APKs or 2 APKs in $RUNNER_TEMP/apk without calling gh.
+# 5. Workflow step refuses 0 APKs or 2 APKs in $RUNNER_TEMP/apk without calling gh.
 reset_state
 empty_runner="$(mktemp -d "$work/runner.XXXXXX")"
 mkdir -p "$empty_runner/apk"
 code=0
 (cd "$root" && PATH="$work/bin:$PATH" STATE="$state_dir" RUNNER_TEMP="$empty_runner" \
-  GITHUB_SHA=sha1006 RICKNOTES_BUILD_NUMBER=1006 COMMIT_MESSAGE="none" \
+  BUILT_SHA=sha1006 OLDER_VERSION="" RICKNOTES_BUILD_NUMBER=1006 COMMIT_MESSAGE="none" \
   bash -euo pipefail "$work/step.sh") >/dev/null 2>&1 || code=$?
 if [[ $code != 0 && ! -s "$state_dir/log" ]]; then
   pass "workflow step refuses 0 APKs without calling gh"
@@ -328,7 +254,7 @@ printf 'a' >"$two_runner/apk/a.apk"
 printf 'b' >"$two_runner/apk/b.apk"
 code=0
 (cd "$root" && PATH="$work/bin:$PATH" STATE="$state_dir" RUNNER_TEMP="$two_runner" \
-  GITHUB_SHA=sha1006 RICKNOTES_BUILD_NUMBER=1006 COMMIT_MESSAGE="two" \
+  BUILT_SHA=sha1006 OLDER_VERSION="" RICKNOTES_BUILD_NUMBER=1006 COMMIT_MESSAGE="two" \
   bash -euo pipefail "$work/step.sh") >/dev/null 2>&1 || code=$?
 if [[ $code != 0 && ! -s "$state_dir/log" ]]; then
   pass "workflow step refuses 2 APKs without calling gh"
@@ -336,7 +262,7 @@ else
   fail "workflow step refuses 2 APKs without calling gh" "code=$code log=$(cat "$state_dir/log")"
 fi
 
-# 9. Direct odd-input tests against .github/scripts/ricknotes-release.sh.
+# 6. Direct odd-input tests against .github/scripts/ricknotes-release.sh.
 if [[ ! -f $script ]]; then
   fail "helper script exists" "missing: $script"
 else
@@ -359,7 +285,9 @@ else
 
   expect_refused "no arguments"
   expect_refused "too few arguments" 1003 "$good_apk" sha1003
-  expect_refused "too many arguments" 1003 "$good_apk" sha1003 msg extra
+  expect_refused "too many arguments" 1003 "$good_apk" sha1003 msg 1001 extra
+  expect_refused "a non-numeric older version" 1003 "$good_apk" sha1003 msg abc
+  expect_refused "an older version with trailing newline" 1003 "$good_apk" sha1003 msg $'1001\n'
 
   # Malformed / empty / whitespace / trailing-newline build numbers.
   expect_refused "empty build number" "" "$good_apk" sha1003 msg
@@ -450,7 +378,7 @@ else
     PATH="$work/bin:$PATH" STATE="$state_dir" \
     bash "$script" 1003 "$good_apk" sha1003 "env test" >/dev/null 2>&1 || code=$?
   expect_eq "CDPATH, GIT_DIR and GIT_WORK_TREE do not break release" "0" "$code"
-  expect_eq "release with CDPATH/GIT_DIR/GIT_WORK_TREE marks Latest" "ricknotes-v1003" "$(cat "$state_dir/latest")"
+  expect_eq "release with CDPATH/GIT_DIR/GIT_WORK_TREE is published" "ricknotes-v1003" "$(cat "$state_dir/releases")"
 fi
 
 if ((failures > 0)); then
