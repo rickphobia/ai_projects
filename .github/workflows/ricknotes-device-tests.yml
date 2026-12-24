@@ -68,12 +68,16 @@ jobs:
       # The image and the tablet of .agents/skills/verify-ricknotes/emulator-vm.md, in the folder boot-emu.sh uses.
       - name: Make the tablet
         run: |
-          mkdir -p "$HOME/Android"
+          # avdmanager follows XDG_CONFIG_HOME, which GitHub sets; the emulator doesn't. Name one folder for both.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >>"$GITHUB_ENV"
+          mkdir -p "$HOME/Android" "$ANDROID_AVD_HOME"
           ln -s "$ANDROID_HOME" "$HOME/Android/Sdk"
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
           image='system-images;android-36;google_apis_tablet;x86_64'
           { yes || true; } | "$bin/sdkmanager" emulator platform-tools "$image" >/dev/null
           echo no | "$bin/avdmanager" create avd -n ricknotes-tablet -k "$image" -d pixel_tablet
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx ricknotes-tablet
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
       - name: Start the tablet
         run: |
