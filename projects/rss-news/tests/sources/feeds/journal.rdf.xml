@@ -33,11 +33,11 @@
         <link>http://feeds.journal.example/current</link>
     </image>
         <item rdf:about="https://journal.example/articles/x10001-026-00001-z">
-            <title><![CDATA[Loosening a knot of roots helps potted trees to drink]]></title>
+            <title><![CDATA[Ridged pots grow straighter lemon trees]]></title>
             <link>https://journal.example/articles/x10001-026-00001-z</link>
             <content:encoded>
-                <![CDATA[<p>Example Journal, Published online: 09 October 2026; <a href="https://journal.example/articles/x10001-026-00001-z">doi:10.5555/x10001-026-00001-z</a></p>Results could help gardeners to choose pots that are kinder than the usual ones.]]></content:encoded>
-            <dc:title><![CDATA[Loosening a knot of roots helps potted trees to drink]]></dc:title>
+                <![CDATA[<p>Example Journal, Published online: 09 October 2026; <a href="https://journal.example/articles/x10001-026-00001-z">doi:10.5555/x10001-026-00001-z</a></p>A clay pot with ridges gave the straightest stems in the trial.]]></content:encoded>
+            <dc:title><![CDATA[Ridged pots grow straighter lemon trees]]></dc:title>
             
             <dc:identifier>doi:10.5555/x10001-026-00001-z</dc:identifier>
             <dc:source>Example Journal, Published online: 2026-10-09; | doi:10.5555/x10001-026-00001-z</dc:source>
@@ -48,11 +48,11 @@
         </item>
     
         <item rdf:about="https://journal.example/articles/x10001-026-00002-7">
-            <title><![CDATA[Podcast: The museum that catalogued its own dust]]></title>
+            <title><![CDATA[Podcast: Forty years of counting snails]]></title>
             <link>https://journal.example/articles/x10001-026-00002-7</link>
             <content:encoded>
-                <![CDATA[<p>Example Journal, Published online: 09 October 2026; <a href="https://journal.example/articles/x10001-026-00002-7">doi:10.5555/x10001-026-00002-7</a></p>Our reporters discuss a collection that grew by accident.]]></content:encoded>
-            <dc:title><![CDATA[Podcast: The museum that catalogued its own dust]]></dc:title>
+                <![CDATA[<p>Example Journal, Published online: 09 October 2026; <a href="https://journal.example/articles/x10001-026-00002-7">doi:10.5555/x10001-026-00002-7</a></p>Two volunteers explain their chalk marks.]]></content:encoded>
+            <dc:title><![CDATA[Podcast: Forty years of counting snails]]></dc:title>
             <dc:creator>Ada Example</dc:creator><dc:creator>Ben Sample</dc:creator>
             <dc:identifier>doi:10.5555/x10001-026-00002-7</dc:identifier>
             <dc:source>Example Journal, Published online: 2026-10-09; | doi:10.5555/x10001-026-00002-7</dc:source>
@@ -63,11 +63,11 @@
         </item>
     
         <item rdf:about="https://journal.example/articles/x10001-026-00003-0">
-            <title><![CDATA[Old tortoises keep their shell weight — unlike old crabs]]></title>
+            <title><![CDATA[Bees prefer round flower beds — square ones come second]]></title>
             <link>https://journal.example/articles/x10001-026-00003-0</link>
             <content:encoded>
-                <![CDATA[<p>Example Journal, Published online: 09 October 2026; <a href="https://journal.example/articles/x10001-026-00003-0">doi:10.5555/x10001-026-00003-0</a></p>A slow life might explain why the shell is maintained in later years]]></content:encoded>
-            <dc:title><![CDATA[Old tortoises keep their shell weight — unlike old crabs]]></dc:title>
+                <![CDATA[<p>Example Journal, Published online: 09 October 2026; <a href="https://journal.example/articles/x10001-026-00003-0">doi:10.5555/x10001-026-00003-0</a></p>Corners seem to cost them time]]></content:encoded>
+            <dc:title><![CDATA[Bees prefer round flower beds — square ones come second]]></dc:title>
             
             <dc:identifier>doi:10.5555/x10001-026-00003-0</dc:identifier>
             <dc:source>Example Journal, Published online: 2026-10-09; | doi:10.5555/x10001-026-00003-0</dc:source>

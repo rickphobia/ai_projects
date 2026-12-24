@@ -201,10 +201,7 @@ def test_reader_view_and_read_state_need_a_session(wiring: Wiring) -> None:
 
 
 REDDIT_FEED = "https://www.reddit.com/r/LocalLLaMA/.rss"
-GNOMES = (
-    "https://gnomes.example/newz/heres-why-garden-gnomes-cost-5000-parks-are-buying-them-"
-    "by-the-pallet"
-)
+GNOMES = "https://gnomes.example/news/village-gnome-show-results"
 
 
 @pytest.fixture
@@ -248,7 +245,7 @@ def test_a_reddit_link_post_reads_the_article_it_links_to(
 ) -> None:
     extractor.pages[GNOMES] = ReaderView(title="Garden gnomes", text="Pallets of gnomes.")
 
-    view = reader_of(reddit, "Here\u2019s why garden gnomes")
+    view = reader_of(reddit, "My gnome won second prize")
 
     assert view == {"title": "Garden gnomes", "text": "Pallets of gnomes.", "problem": None}
     assert extractor.requested == [GNOMES]
@@ -257,7 +254,7 @@ def test_a_reddit_link_post_reads_the_article_it_links_to(
 def test_a_reddit_link_post_whose_article_cant_be_read_says_why(
     reddit: TestClient, extractor: FakeArticleExtractor
 ) -> None:
-    view = reader_of(reddit, "Here\u2019s why garden gnomes")
+    view = reader_of(reddit, "My gnome won second prize")
 
     assert view["problem"] == "no article text was found on the page"
     assert extractor.requested[0] == GNOMES

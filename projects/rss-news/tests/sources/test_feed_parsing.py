@@ -20,14 +20,14 @@ def test_an_rss_feed_gives_one_entry_per_item() -> None:
 
     assert len(entries) == 3
     assert entries[0] == FeedEntry(
-        title="Harbour town votes for 'quiet mornings' but says ferries continue to sound horns",
+        title="Teapot museum opens a 'pour your own' room, and nobody brings a cup",
         url="https://news.example/articles/a1quiet0morn?at_medium=RSS&at_campaign=rss",
-        excerpt="The mayor says the trial will go on if ferry crews agree, after initially "
-        "expressing surprise at the result.",
+        excerpt="Visitors queued with buckets, jam jars and one boot. The curator calls the "
+        "day a success.",
         published_at=datetime(2026, 10, 11, 21, 36, 40, tzinfo=UTC),
         image_url="https://img.news.example/standard/240/0001.jpg",
-        body="The mayor says the trial will go on if ferry crews agree, after initially "
-        "expressing surprise at the result.",
+        body="Visitors queued with buckets, jam jars and one boot. The curator calls the "
+        "day a success.",
     )
 
 
@@ -49,7 +49,7 @@ def test_a_reddit_feed_links_each_post_and_drops_the_html_table() -> None:
     assert len(entries) == 3
     first = entries[0]
     assert first.url.startswith("https://www.reddit.com/r/test/comments/1aaaaa1/")
-    assert first.title.startswith("Here\u2019s why garden gnomes cost $5,000")
+    assert first.title == "My gnome won second prize, and I can\u2019t stop smiling"
     assert first.published_at is not None
     assert "<" not in first.excerpt
     assert "&#32;" not in first.excerpt
@@ -60,10 +60,7 @@ def test_a_reddit_feed_links_each_post_and_drops_the_html_table() -> None:
 def test_a_reddit_link_post_keeps_the_article_it_links_to() -> None:
     first = parse_saved("subreddit.atom.xml")[0]
 
-    assert first.linked_url == (
-        "https://gnomes.example/newz/heres-why-garden-gnomes-cost-5000-parks-are-buying-"
-        "them-by-the-pallet"
-    )
+    assert first.linked_url == "https://gnomes.example/news/village-gnome-show-results"
     # No post text of its own, and none of Reddit's "submitted by" line.
     assert first.body == ""
     assert first.body_complete is False
