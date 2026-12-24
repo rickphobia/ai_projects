@@ -28,6 +28,7 @@ import com.rickphobia.ricknotes.core.scratch.AiItems
 import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
+import com.rickphobia.ricknotes.core.scratch.Rest
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.WritingSide
@@ -40,6 +41,7 @@ import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.SideBySide
 import com.rickphobia.ricknotes.panes.SideShare
+import com.rickphobia.ricknotes.rest.Breaks
 import com.rickphobia.ricknotes.toolbar.ToolIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -171,7 +173,7 @@ internal class ScratchPanel(
                 // The same place in the layout with the AI panel on or off, so what shows isn't made anew.
                 SideBySide(
                     sideShare("ai", LocalContext.current),
-                    left = if (aiOpen) ({ AiPanel(ai.state, state) }) else null,
+                    left = if (aiOpen) ({ AiSide() }) else null,
                     right = { WritingSides(document, current) },
                 )
             }
@@ -180,6 +182,22 @@ internal class ScratchPanel(
             }
         }
     }
+
+    @Composable
+    private fun AiSide() =
+        Column {
+            Box(Modifier.weight(1f)) { AiPanel(ai.state, state) }
+            val breaks = Breaks.of(LocalContext.current)
+            val stop = remember { stopOf(tab.pdf.path) }
+            val actions =
+                StudyActions(
+                    stop = { stop.tap { AppLog.i("trial: Stop") } },
+                    undoStop = stop::undo,
+                    rest = { breaks.begin(Rest(tab.pdf.treePath, tab.pdf.path, System.currentTimeMillis(), it)) },
+                    back = { breaks.end() },
+                )
+            StudyRow(stop.isStopping, breaks.rest, ai.palms, actions)
+        }
 
     /** The page and the scratch pad side by side, or beside the AI panel only the one picked. */
     @Composable

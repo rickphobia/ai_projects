@@ -29,6 +29,8 @@ import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
+import com.rickphobia.ricknotes.rest.AppSound
+import com.rickphobia.ricknotes.rest.Breaks
 import com.rickphobia.ricknotes.viewer.receivedFolder
 import java.io.File
 import java.io.IOException
@@ -48,7 +50,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppLog.start(File(filesDir, LOG_DIR))
+        AppLog.start(File(filesDir, AppLog.FOLDER))
         AppLog.i("started ${BuildConfig.VERSION_NAME}")
         val storage =
             AppStorage(
@@ -64,6 +66,8 @@ class MainActivity : ComponentActivity() {
             addPdf.adding.forget()
         }
         lifecycle.addObserver(LifecycleEventObserver { _, now -> if (now == Lifecycle.Event.ON_PAUSE) PenHold.leave() })
+        lifecycle.addObserver(AppSound.OnScreen)
+        Breaks.of(this).opened()
         enableEdgeToEdge()
         setContent {
             RickNotesApp(
@@ -141,8 +145,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val LOG_DIR = "logs"
-
         // Must match res/xml/shared_files.xml.
         const val SHARED_DIR = "shared"
     }

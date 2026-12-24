@@ -1,0 +1,12 @@
+<resources>
+  <string name="stop">Stop</string>
+  <string name="stopping">Stopping…</string>
+  <string name="stop_undo">Undo</string>
+  <string name="rest">Rest</string>
+  <string name="rest_minutes">%1$d minutes</string>
+  <string name="rest_left">Resting · %1$s</string>
+  <string name="rest_back">I’m back</string>
+  <string name="rest_over">Break over</string>
+  <string name="rest_over_minutes">Your %1$d minutes are up.</string>
+  <string name="rest_channel">End of a break</string>
+</resources>
