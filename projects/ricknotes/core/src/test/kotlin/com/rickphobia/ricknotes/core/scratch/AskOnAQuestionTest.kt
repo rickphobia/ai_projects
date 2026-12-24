@@ -119,13 +119,13 @@ class AskOnAQuestionTest {
         val pad = written()
         val after = mutableListOf<Long?>()
         pad.press(ScratchSend.ASK)
-        pad.next(1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
+        pad.signal(NEXT, 1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
         pad.press(ScratchSend.SURE)
-        pad.next(1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
+        pad.signal(NEXT, 1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
         pad.press(ScratchSend.ASK)
-        pad.next(1, GoOn.SKIPPED) { after.add(it.getOrThrow().after) }
+        pad.signal(NEXT, 1, GoOn.SKIPPED) { after.add(it.getOrThrow().after) }
         clock.advance(ScratchSaves.SEND_IS_RECENT_MS)
-        pad.next(1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
+        pad.signal(NEXT, 1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
         clock.advance(0)
         assertEquals(listOf(1000L, 1002L, null, null), after)
     }

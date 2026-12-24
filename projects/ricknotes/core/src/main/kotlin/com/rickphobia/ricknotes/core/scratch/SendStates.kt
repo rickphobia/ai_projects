@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
 /** What the receiver knows of a tap. */
@@ -24,6 +26,9 @@ enum class TapState {
 
 /** Gets what the receiver says about the taps on one Document, with each of its answers. */
 interface HearsReceiver {
+    /** The receiver takes the [kinds] of tap too. None from an older one. */
+    fun can(kinds: Set<String>) = Unit
+
     /**
      * An answer is here and its items are about to be kept, with the newest of its [replies] by Question.
      * [sends] is null if the receiver doesn't tell how its Sends stand, as an older one.
@@ -71,6 +76,10 @@ internal fun decodeSendStates(sends: JsonElement?): Map<TapKey, TapState>? =
                 null
             }
         }?.associate { TapKey(it.kind, it.timestamp) to stateOf(it.state) }
+
+/** Anything but a list of names counts as none. */
+internal fun decodeKinds(can: JsonElement?): Set<String> =
+    (can as? JsonArray).orEmpty().mapNotNullTo(mutableSetOf()) { (it as? JsonPrimitive)?.contentOrNull }
 
 // One added later is at least received.
 private fun stateOf(name: String): TapState =

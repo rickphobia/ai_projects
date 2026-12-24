@@ -85,10 +85,10 @@ class ScratchStore internal constructor(
         }
     }
 
-    /** Tells the study chat to go on. No Question needs to exist yet. */
-    fun send(next: SentNext) {
+    /** Tells the study chat to go on, to stop or of a break. No Question needs to exist yet. */
+    fun send(signal: SentSignal) {
         checkDocument()
-        markers.write(next)
+        markers.write(signal)
     }
 
     /** Tells the study chat of a question on a page of the Document, whose ink is on disk already. */

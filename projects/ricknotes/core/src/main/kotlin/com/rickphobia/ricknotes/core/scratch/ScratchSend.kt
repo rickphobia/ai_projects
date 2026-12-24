@@ -1,6 +1,6 @@
 package com.rickphobia.ricknotes.core.scratch
 
-/** Each choice is a complete send. Only Done can carry Confidence. All but [ASK] are answers. */
+/** Each choice is a complete send. Only Done can carry Confidence. */
 enum class ScratchSend(
     val confidence: Int? = null,
 ) {
@@ -11,9 +11,20 @@ enum class ScratchSend(
     SKIP,
     STUCK,
 
+    /**
+     * What is on the page when the student stops. The chat marks it, but it is no finished answer: the
+     * Question stays open here, and can be sent as a Done later.
+     */
+    UNFINISHED,
+
     /** The student's own question. It never counts as an answer: not for Next, and not for which page gives way. */
     ASK,
     ;
+
+    val isUnfinished: Boolean get() = this == UNFINISHED
+
+    /** Whether the Question counts as answered by it. */
+    val isAnswer: Boolean get() = this != ASK && !isUnfinished
 
     val kind: String
         get() =

@@ -19,6 +19,8 @@ data class Rest(
     val minutes: Int,
     /** The study chat is told of it, so it is to hear of its end too. */
     val isTold: Boolean = false,
+    /** Its end was rung for, or came while nothing could ring. */
+    val hasRung: Boolean = false,
 ) {
     val endMs: Long get() = timestamp + lengthMs
     private val lengthMs: Long get() = minutes * MINUTE_MS
@@ -28,6 +30,9 @@ data class Rest(
 
     fun isOver(nowMs: Long): Boolean = nowMs >= endMs
 
+    /** Whether it still rings at [nowMs], when the tablet was off or locked at its end. */
+    fun ringsLate(nowMs: Long): Boolean = !hasRung && nowMs <= endMs + LATE_MS
+
     companion object {
         /** The lengths to pick from, in minutes. */
         val CHOICES = listOf(5, 15, 25)
@@ -35,6 +40,7 @@ data class Rest(
         /** The bell stops by itself after this long. */
         const val RING_MS = 60_000L
         private const val MINUTE_MS = 60_000L
+        const val LATE_MS = 10 * MINUTE_MS
         private const val KEY = "rest"
 
         /** Null when there is none, or it can't be read. */

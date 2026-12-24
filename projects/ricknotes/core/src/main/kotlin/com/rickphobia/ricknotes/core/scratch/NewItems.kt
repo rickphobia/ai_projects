@@ -20,12 +20,14 @@ internal class NewItem(
 
 /**
  * The receiver's answer: the [items] since the last one, what to ask with [next] time, and how the
- * student's own [sends] stand, or null from a receiver that doesn't tell.
+ * student's own [sends] stand, or null from a receiver that doesn't tell. [can] has the kinds of tap it
+ * takes beyond those every receiver does.
  */
 internal class NewItems(
     val next: Long,
     val items: List<NewItem>,
     val sends: Map<TapKey, TapState>? = null,
+    val can: Set<String> = emptySet(),
 ) {
     /** The newest Reply to each Question. */
     val replies: Map<Int, Int>
@@ -80,6 +82,7 @@ class NewItemsPoll(
             val answer = get.get(address, document, received.cursor())
             if (answer.status == OK) {
                 val new = decodeNewItems(answer.body) { log("receiver: passed over an item it can't read") }
+                hears.can(new.can)
                 hears.coming(new.replies, new.sends)
                 received.store(new)
                 hears.answered(new.sends)
@@ -128,6 +131,7 @@ private data class AnswerMessage(
     val next: Long,
     val items: List<JsonElement>,
     val sends: JsonElement? = null,
+    val can: JsonElement? = null,
 )
 
 @Serializable
@@ -155,7 +159,7 @@ internal fun decodeNewItems(
                 null
             }.also { if (it == null) passedOver() }
         }
-    return NewItems(answer.next, items, decodeSendStates(answer.sends))
+    return NewItems(answer.next, items, decodeSendStates(answer.sends), decodeKinds(answer.can))
 }
 
 // The ID becomes a file's name, so only the names the sync would bring are taken.

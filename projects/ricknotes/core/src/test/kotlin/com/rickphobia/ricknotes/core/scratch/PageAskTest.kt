@@ -116,7 +116,7 @@ class PageAskTest {
         pad.saveNow()
         pad.ask()
         var after: Long? = 0
-        pad.next(null, GoOn.DIRECTLY) { after = it.getOrThrow().after }
+        pad.signal(NEXT, null, GoOn.DIRECTLY) { after = it.getOrThrow().after }
         clock.advance(0)
         assertEquals(1000L, after)
         assertTrue(open().hasUnsentWriting(1))
@@ -139,7 +139,7 @@ class PageAskTest {
         pad.add(1, stroke("working", 1L, 10f))
         pad.send(1, ScratchSend.STUCK) {}
         pad.ask()
-        pad.next(1, GoOn.DIRECTLY) {}
+        pad.signal(NEXT, 1, GoOn.DIRECTLY) {}
         pad.send(1, ScratchSend.ASK) {}
         clock.advance(0)
         File(sent, "ask-5 (conflicted copy).json").writeText("{}")
