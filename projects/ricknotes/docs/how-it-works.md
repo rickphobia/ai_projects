@@ -38,7 +38,11 @@ Pane; `ink/PenLandings` tells the page to ignore a pen that came down elsewhere.
 first on something else (the other Pane, the toolbar, the tree) makes Compose send the page nothing, so `PenLandings`
 hands it the events of a pen that lands on it.
 
-Compose leaves an Android View out until every touch has lifted once it sees an event of the view's own taken (`consume`d), even a hover or a wheel turn: the pen's next stroke would be lost. So `keepOff` in `viewer/PenNearby` takes touches only, and `mouseWheel(taken = false)` scrolls a page without taking the turn. One hover that jumps from page to page reaches both, and Compose itself then leaves one out; `PenLandings` sees that the pen's landing never reached the view and hands it over. A finger is not handed over: its first swipe after such a jump may do nothing.
+Compose leaves an Android View out until every touch has lifted once it sees an event of the view's own taken
+(`consume`d), even a hover or a wheel turn: the pen's next stroke would be lost. So `keepOff` in `viewer/PenNearby`
+takes touches only, and `mouseWheel(taken = false)` scrolls a page without taking the turn. One hover that jumps from
+page to page reaches both, and Compose itself then leaves one out; `PenLandings` sees that the pen's landing never
+reached the view and hands it over. A finger is not handed over: its first swipe after such a jump may do nothing.
 
 The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a tap at most 300 ms with no finger moving over 3 mm, and two fingers zoom only once their distance apart has changed by 8 mm since they landed, so a two-finger swipe only scrolls); millimetres are turned into pixels with the screen's real density.
 
