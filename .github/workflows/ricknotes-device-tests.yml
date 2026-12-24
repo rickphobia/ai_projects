@@ -1,0 +1,111 @@
+name: ricknotes-device-tests
+
+# Runs RickNotes' device tests every night, on the same emulated tablet the builders use. ci.yml only compiles
+# them. Nothing waits for this workflow: a red night becomes a task card on the home server, it blocks no merge.
+on:
+  schedule:
+    # 02:17 in Malaysia.
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+  push:
+    branches: [repo/nightly-device-tests]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ricknotes-device-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: projects/ricknotes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - run: echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+      - run: scripts/retry-on-download-error.sh scripts/setup-android-sdk.sh
+      # Both in one build: the app and its tests must be signed with the same key.
+      - run: scripts/retry-on-download-error.sh ./gradlew assembleDebug assembleDebugAndroidTest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apks
+          path: projects/ricknotes/app/build/outputs/apk/**/*.apk
+          retention-days: 2
+
+  tests:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apks
+          path: ${{ runner.temp }}/apks
+      - name: Let this user run a fast emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The image and the tablet of .agents/skills/verify-ricknotes/emulator-vm.md, in the folder boot-emu.sh uses.
+      - name: Make the tablet
+        run: |
+          mkdir -p "$HOME/Android"
+          ln -s "$ANDROID_HOME" "$HOME/Android/Sdk"
+          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-36;google_apis_tablet;x86_64'
+          { yes || true; } | "$bin/sdkmanager" emulator platform-tools "$image" >/dev/null
+          echo no | "$bin/avdmanager" create avd -n ricknotes-tablet -k "$image" -d pixel_tablet
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+      - name: Start the tablet
+        run: |
+          boot=.agents/skills/verify-ricknotes/boot-emu.sh
+          bash "$boot" || { tail -20 /tmp/emu.log; bash "$boot"; }
+          # A slow start can bring up "System UI isn't responding" over the app.
+          adb wait-for-device
+          adb shell settings put global hide_error_dialogs 1
+          sleep 30
+      - run: |
+          python3 .github/scripts/ricknotes-device-tests.py run --part "$PART/3" --out "$RUNNER_TEMP/results" \
+            --app "$RUNNER_TEMP/apks/debug/app-debug.apk" \
+            --tests "$RUNNER_TEMP/apks/androidTest/debug/app-debug-androidTest.apk"
+        env:
+          PART: ${{ matrix.part }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.part }}
+          path: ${{ runner.temp }}/results/
+          retention-days: 14
+
+  report:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: results
+      # The log gets the names too: the home server reads them there for the task card.
+      - run: python3 .github/scripts/ricknotes-device-tests.py report results | tee -a "$GITHUB_STEP_SUMMARY"
