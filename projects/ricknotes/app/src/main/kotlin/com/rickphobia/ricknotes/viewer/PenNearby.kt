@@ -70,7 +70,10 @@ private fun Modifier.keepOff(
             val changes = awaitPointerEvent(PointerEventPass.Initial).changes
             if (changes.all { it.changedToDownIgnoreConsumed() }) keptOff = false
             keptOff = keptOff || pen.isBusy || (penToo && changes.any { it.isPen() })
-            if (keptOff) changes.filter { penToo || !it.isPen() }.forEach { it.consume() }
+            // Never a hover: the page the pen comes from gets that event too, and once it sees one taken, Compose
+            // sends it nothing more, not even the pen's next stroke.
+            val touches = changes.filter { it.pressed || it.previousPressed }
+            if (keptOff) touches.filter { penToo || !it.isPen() }.forEach { it.consume() }
         }
     }
 }
