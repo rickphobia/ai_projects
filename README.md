@@ -81,6 +81,7 @@ This repo is public, so the server's own names and paths stay out of it.
 - [`docs/workflow.md`](docs/workflow.md) — the spec → plan → build → verify → review → deploy loop we follow
 - [`docs/new-project.md`](docs/new-project.md) — the layout every project uses and the steps to start one
 - [`docs/tooling.md`](docs/tooling.md) — recommended skills and MCP servers by topic (game dev, Blender, ML, ...)
+- [`LICENSE`](LICENSE) — all rights reserved: read the code, but ask before copying or reusing it (some folders have their own licence)
 
 ## Starting a new project
 

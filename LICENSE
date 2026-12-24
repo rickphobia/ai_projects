@@ -1,0 +1,18 @@
+Copyright (c) 2026 rickphobia. All rights reserved.
+
+You are welcome to read the code in this repository. Please don't copy, change,
+reuse or redistribute it without permission. To ask for permission, open an issue:
+https://github.com/rickphobia/ai_projects/issues
+
+This repository is public on GitHub, so GitHub's Terms of Service (section D.5)
+let other GitHub users view it and fork it within GitHub. This note doesn't take
+that away, and gives no rights beyond it.
+
+Two kinds of files are not covered by this note:
+
+- A folder with its own licence file follows that licence. For example,
+  projects/duit-log and projects/gloss are under the MIT License.
+- Other people's work (fonts, sounds, models, icons, add-ons, agent skills,
+  build tools, saved web feeds and the like) still belongs to its authors and
+  keeps its own terms. Where those terms are recorded here, they are in a licence
+  or credits file near the work, in the file itself or in the project's README.
