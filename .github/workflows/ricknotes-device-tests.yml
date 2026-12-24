@@ -7,8 +7,6 @@ on:
     # 02:17 in Malaysia.
     - cron: "17 18 * * *"
   workflow_dispatch:
-  push:
-    branches: [repo/nightly-device-tests]
 
 permissions:
   contents: read
