@@ -28,7 +28,7 @@ abstract class HeldTouchesSetup {
     internal var now = 0L
     internal var copies = 0
 
-    private val player =
+    internal val player =
         object : TouchPlayer<Touch> {
             override fun penDown(touch: Touch) = touch.penAt
 

@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.ink
 
+import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -9,6 +10,9 @@ import android.view.View
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.logging.AppLog
+
+// Android's own touch slop: a tap may move this far.
+private const val SLOP_DP = 8f
 
 /**
  * Keeps a stroke that lands before its page is there. A new page takes a few hundred ms to be laid out, and until
@@ -25,11 +29,19 @@ internal object PenHold {
 
     private val touches = HeldTouches(Player, MainThread, AppLog::i)
 
+    // Lazy: tests without Android have no screen to ask.
+    private val secondTap by lazy {
+        SecondTap(Player, Spots, SLOP_DP * Resources.getSystem().displayMetrics.density)
+    }
+
     /** Hands a touch, hover or wheel [event] to [send], now or once the page it is for is there. */
     fun dispatch(
         event: MotionEvent,
         send: (MotionEvent) -> Boolean,
-    ): Boolean = touches.take(Sent(event, send))
+    ): Boolean = secondTap.take(Sent(event, send), touches::take)
+
+    /** A menu over a page has closed. */
+    fun menuClosed() = secondTap.menuClosed(SystemClock.uptimeMillis())
 
     fun switched(
         place: PagePlace,
@@ -96,6 +108,16 @@ internal object PenHold {
         }
 
         override fun recycle(touch: Sent) = touch.event.recycle()
+    }
+
+    private object Spots : TouchSpots<Sent> {
+        override fun timeMs(touch: Sent) = touch.event.eventTime
+
+        override fun single(touch: Sent): ScreenPoint? {
+            val event = touch.event
+            if (event.pointerCount > 1 || event.actionMasked == MotionEvent.ACTION_CANCEL) return null
+            return ScreenPoint(event.x, event.y)
+        }
     }
 
     private object MainThread : ScreenTimes {
