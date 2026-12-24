@@ -11,7 +11,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 export HOME="$work/home" AFTER_MERGE_STATE="$work/state" PATH="$work/bin:$PATH"
-export LOG="$work/log" CLAUDE_LOG="$work/claude.log"
+export LOG="$work/log" EMULATOR_VM_IDLE_GRACE=0
+unset EMU_LOCK_STATE
 config="$HOME/.config/ai-projects/emulator-vm.env"
 mkdir -p "$work/bin" "${config%/*}" "$work/seed/.github/workflows" "$work/seed/projects/ricknotes"
 touch "$work/seed/projects/ricknotes/README.md"
@@ -20,6 +21,7 @@ echo 'jobs: {ricknotes: {}}' >"$work/seed/.github/workflows/ci.yml"
 cat >"$work/bin/gcloud" <<'STUB'
 #!/usr/bin/env bash
 echo "gcloud $*" >>"$LOG"
+if [[ ${FAKE_STOP_FAIL:-0} == 1 ]]; then echo "gcloud: stop failed" >&2; exit 1; fi
 STUB
 cat >"$work/bin/tmux" <<'STUB'
 #!/usr/bin/env bash
@@ -31,8 +33,6 @@ esac
 STUB
 cat >"$work/bin/claude" <<'STUB'
 #!/usr/bin/env bash
-echo "claude $*" >>"$CLAUDE_LOG"
-if [[ ${FAKE_CLAUDE_FAIL:-0} == 1 ]]; then echo "auth expired" >&2; exit 1; fi
 echo '[]'
 STUB
 chmod +x "$work/bin/"*
@@ -93,10 +93,9 @@ assert_has "pr-alerts.sh runs last" "pr-alerts.sh@v1" "$(tail -1 "$LOG")"
 
 # 2. Failed stop-idle-vm.sh fails the pass and still runs pr-alerts.sh.
 : >"$LOG"; touch "$HOME/tunnel"
-st=0; out=$(FAKE_CLAUDE_FAIL=1 "$after_merge" run 2>&1) || st=$?
+st=0; out=$(FAKE_STOP_FAIL=1 "$after_merge" run 2>&1) || st=$?
 assert_eq "failed VM stop: pass exits 1" "1" "$st"
 assert_has "failed VM stop: logs failure" "stop-idle-vm.sh failed" "$out"
-assert_eq "failed VM stop: does not stop VM" "0" "$(grep -c 'instances stop' "$LOG" || true)"
 assert_has "failed VM stop: still runs pr-alerts.sh" "pr-alerts.sh@v1" "$(tail -1 "$LOG")"
 
 # 3. A tag with stop-idle-vm.sh but missing emulator-vm.sh is refused completely.

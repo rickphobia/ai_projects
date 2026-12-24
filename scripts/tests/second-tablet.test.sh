@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests a second test tablet: whose turn is on which, that each chat reaches only its own, the start
-# check, and the idle stop. gcloud, tmux, ss, adb and claude are fakes; each adb server is a folder.
+# check, and the idle stop. gcloud, tmux, ss and adb are fakes; each adb server is a folder.
 # Run: scripts/tests/second-tablet.test.sh
 set -euo pipefail
 
@@ -52,11 +52,6 @@ case "$*" in
   *"screencap -p") printf '\x89PNG\r\n\x1a\n' ;;
 esac
 echo "adb@$server scan=${ADB_LOCAL_TRANSPORT_MAX_PORT:-on} $*" >>"$LOG"
-STUB
-cat >"$work/bin/claude" <<'STUB'
-#!/usr/bin/env bash
-if [[ ${FAKE_CLAUDE_FAIL:-0} == 1 ]]; then exit 1; fi
-echo "${FAKE_CLAUDE_JSON:-[]}"
 STUB
 chmod +x "$work/bin/"*
 touch "$work/app.apk"
@@ -227,7 +222,6 @@ assert_has "broken settings for tablet 2: out of use, not in the way" "out of us
 # --- the timer's idle stop ---
 stop="$repo/scripts/stop-idle-vm.sh"
 idle="$EMU_LOCK_STATE/ricknotes-tablet-2/emulator.idle"
-export FAKE_CLAUDE_JSON='[{"kind":"background","state":"working","name":"ricknotes-60"}]'
 both_booted
 : >"$LOG"
 run bash "$stop"
@@ -241,7 +235,7 @@ run bash "$stop"
 assert_eq "idle 9 minutes: still on" "" "$(log)"
 touch -d '11 minutes ago' "$idle"
 run bash "$stop"
-assert_eq "idle 11 minutes: tablet 2 stops though RickNotes works and tablet 1 is held" \
+assert_eq "idle 11 minutes: tablet 2 stops though tablet 1 is held" \
   "gcloud[$HOME/other-login] compute instances stop second --zone=zone-2 --project=project-2 -q
 tmux kill-session -t =emu-tunnel-2" "$(log)"
 assert_eq "tablet 1's tunnel stays" "tunnelemu-tunnel-1" "$(cd "$HOME" && echo tunnel*)"
@@ -265,9 +259,11 @@ rm "$work/no-credit"
 rm -f "$EMU_LOCK_STATE"/emulator.queue/*
 touch -d '11 minutes ago' "$idle"
 : >"$LOG"
-run env FAKE_CLAUDE_FAIL=1 bash "$stop"
-assert_has "sessions unreadable: tablet 2 still stops" "1 gcloud[$HOME/other-login] compute instances stop second" "$st $(log)"
-assert_lacks "sessions unreadable: tablet 1 stays on" "stop first" "$(log)"
+as one bash "$lock" release
+touch -d '11 minutes ago' "$EMU_LOCK_STATE/emulator.idle"
+run env FAKE_GCLOUD_FAIL='*instances stop first*' bash "$stop"
+assert_has "tablet 1 fails to stop: tablet 2 still does" "1 gcloud[$HOME/other-login] compute instances stop second" \
+  "$st $(grep 'stop second' "$LOG")"
 run env FAKE_GCLOUD_FAIL='*instances stop second*' bash "$stop"
 assert_eq "a failed stop fails the pass" "1" "$st"
 # A holder whose chat has closed doesn't count.
