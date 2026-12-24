@@ -32,11 +32,9 @@ import kotlinx.coroutines.launch
 internal fun ConflictWarning(ink: DocumentInk) {
     val copy = ink.conflictCopy ?: return
     val scope = rememberCoroutineScope()
-    var busy by remember(copy) { mutableStateOf(false) }
     var failure by remember(copy) { mutableStateOf<String?>(null) }
 
     fun choose(keep: suspend DocumentInk.() -> Unit) {
-        busy = true
         scope.launch {
             try {
                 ink.keep()
@@ -44,8 +42,6 @@ internal fun ConflictWarning(ink: DocumentInk) {
             } catch (e: ConflictNotResolved) {
                 AppLog.e("Conflict copy $copy not resolved", e)
                 failure = e.message
-            } finally {
-                busy = false
             }
         }
     }
@@ -60,10 +56,10 @@ internal fun ConflictWarning(ink: DocumentInk) {
             Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-            Button(onClick = { choose { keepMine() } }, enabled = !busy) {
+            Button(onClick = { choose { keepMine() } }, enabled = !ink.resolving) {
                 Text(stringResource(R.string.keep_mine))
             }
-            OutlinedButton(onClick = { choose { keepTheOther() } }, enabled = !busy) {
+            OutlinedButton(onClick = { choose { keepTheOther() } }, enabled = !ink.resolving) {
                 Text(stringResource(R.string.keep_the_other))
             }
         }

@@ -60,6 +60,9 @@ internal class DocumentInk private constructor(
     /** The sync app's Conflict copy of the Ink file to choose about before writing, or null. */
     val conflictCopy: String? get() = changes.intValue.let { session.conflictCopy }
 
+    /** True while Keep mine or Keep the other, tapped in any Tab, is moving the files. */
+    val resolving: Boolean get() = held.resolving.value
+
     /** The background printed into this Document if the app made it as a Notebook, else null. */
     val notebook: PageBackground? get() = changes.intValue.let { session.notebook }
 
@@ -197,31 +200,20 @@ internal class DocumentInk private constructor(
     }
 
     /**
-     * Keeps this tablet's ink and moves the Conflict copy into Versions, off the main thread.
+     * Keeps this tablet's ink and moves the Conflict copy into Versions, off the main thread. Does
+     * nothing while another choice is [resolving].
      *
      * @throws com.rickphobia.ricknotes.core.session.ConflictNotResolved if it can't be moved.
      */
-    suspend fun keepMine() = resolveConflict("kept mine; the Conflict copy went into Versions", session::keepMine)
+    suspend fun keepMine() = held.resolveConflict(pdf, KEPT_MINE, session::keepMine, ::followSession)
 
     /**
      * Puts the Conflict copy in place of the Ink file and moves the Ink file into Versions, off the
-     * main thread.
+     * main thread. Does nothing while another choice is [resolving].
      *
      * @throws com.rickphobia.ricknotes.core.session.ConflictNotResolved if it can't be read or moved.
      */
-    suspend fun keepTheOther() =
-        resolveConflict("kept the other; the Ink file went into Versions", session::keepTheOther)
-
-    private suspend fun resolveConflict(
-        outcome: String,
-        resolve: () -> Unit,
-    ) {
-        val copy = session.conflictCopy ?: return
-        withContext(Dispatchers.IO) { resolve() }
-        AppLog.i("${pdf.name}: Conflict copy $copy: $outcome")
-        session.warnings.forEach { AppLog.w("${pdf.name}: $it") }
-        followSession()
-    }
+    suspend fun keepTheOther() = held.resolveConflict(pdf, KEPT_OTHER, session::keepTheOther, ::followSession)
 
     /** The page's Pictures, drawn under its strokes in this order. */
     fun picturesOn(pageId: PageId): List<Picture> = pictures.filter { it.pageId == pageId }
