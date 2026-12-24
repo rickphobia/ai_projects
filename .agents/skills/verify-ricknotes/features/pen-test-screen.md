@@ -8,12 +8,15 @@ Long-pressing the `Settings` title opens a hidden diagnostic screen (`Pen test`)
 
 ## Drive
 
-Needs the tablet: not checkable on the emulator. Observing real stylus tool types, hover state, pressure curves, and hardware side-button events requires the Lenovo Xiaoxin Stylus on the tablet.
+1. Open Settings and hold the `Settings` title for 0.9 s.
+2. In the grey area on the left, send a stylus swipe and a cancelled stroke ([Pen and touch](../SKILL.md#pen-and-touch)). The rows and the `pen test:` lines in logcat show `tool=STYLUS` and `ACTION_CANCEL`.
+
+**Only on the tablet:** hover, the side button and real pressure, which this screen is mostly for.
 
 ## Evidence
 
-On the tablet, open Settings, long-press `Settings`, draw/hover/press pen buttons in the grey area, and check the listed rows or `adb -s "$serial" logcat RickNotes:D '*:S'` (using the tablet's serial from `adb devices`).
+A screenshot of the rows and the `pen test:` lines from logcat. For the tablet part, draw, hover and press the pen's button there and read the rows.
 
 ## Cleanup
 
-No emulator resources are used. Tap `Back` to leave the Pen test screen.
+Tap `Back` to leave the Pen test screen.

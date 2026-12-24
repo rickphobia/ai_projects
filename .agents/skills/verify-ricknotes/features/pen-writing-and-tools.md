@@ -8,12 +8,32 @@ The stylus draws low-latency pressure-sensitive strokes with Jetpack Ink in blac
 
 ## Drive
 
-Needs the tablet: not checkable on the emulator. `TouchInterpreter` accepts only `TOOL_TYPE_STYLUS` for drawing, pen erasing, and Lasso selection; `adb -s "$serial" shell input` sends finger events, and low-latency front-buffer ink feel and stylus pressure require the real pen on the tablet.
+Pen input and its traps: [Pen and touch](../SKILL.md#pen-and-touch).
+
+1. Open a PDF as in `open-a-pdf.md`. Draw with each pen and the `Highlighter`, and wait 3 s. Count the strokes in `<pdf>.ink.json`.
+2. `Eraser`: one pen swipe across a stroke removes it. `Undo` and `Redo` bring it back and take it away.
+3. `Lasso`: draw a loop round a stroke with `motionevent`. Drag the selection, resize it by its bottom-right corner, recolour and delete it, and undo each.
+4. Repeat what your change touches at 0.5x and 3x, in both Panes of a split, on a scratch Question and in a Notebook.
+
+**Cancelled gestures** (Android can take a touch away). After each, make the same gesture normally: only that one counts.
+
+| Cancelled | Must happen | How |
+|---|---|---|
+| Pen or Highlighter stroke, alone | Ink file unchanged | `motionevent` … `CANCEL` |
+| Eraser pass | Nothing erased | the same |
+| Lasso loop | Nothing selected | the same |
+| Finger scroll | The next scroll works | the same, with `touchscreen` |
+| Pen beside a resting palm, or just after the palm lifts | Stroke dropped | `CancelledPenTest`, `PalmFirstPenTest` |
+| The palm only, before or after the pen lands | Stroke whole | the same tests |
+
+Try them on a Document page, a scratch Question and the Redo pad in Review. CI only compiles those device tests: run them yourself, each in its own process.
+
+**Only on the tablet:** how the ink feels, real pressure, hover and the pen's side button.
 
 ## Evidence
 
-On the tablet (Preview or release build), verify each pen colour, highlighter transparency, stroke eraser, Lasso move/delete, and Undo/Redo on a test copy of the Study folder; record the result in the PR or ticket.
+Screenshots of the ink, the selection and its menu, and the stroke counts from the Ink file before and after each step.
 
 ## Cleanup
 
-No emulator resources are used. On the tablet, discard any throwaway strokes on the test Study folder copy.
+Remove the test folder and shut down as in `open-a-pdf.md`.
