@@ -13,6 +13,9 @@ class ReceiverAddress private constructor(
 ) {
     val sendUrl: String get() = "$text/send"
 
+    /** The list of what to start, and where the queue in it is changed. */
+    val startsUrl: String get() = "$text/starts"
+
     /** Where to ask what is new for [document], the PDF's path inside the Study folder, since the cursor [since]. */
     fun newItemsUrl(
         document: String,

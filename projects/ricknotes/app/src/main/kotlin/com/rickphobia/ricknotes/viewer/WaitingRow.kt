@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.NEXT
+import com.rickphobia.ricknotes.core.scratch.START
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.Waiting
 import com.rickphobia.ricknotes.core.scratch.WaitingLine
@@ -83,14 +84,18 @@ private fun MovingDots() {
 
 /** The line in plain words. */
 internal fun WaitingLine.words(text: (Int, Array<Any>) -> String): String {
-    val words = text(says.words, if (says == Waiting.NO_REPLY) arrayOf(name(text), minutes) else arrayOf(name(text)))
+    // Nobody can open a chat for a Start by hand: this one's failed to open.
+    val template = if (tap.kind == START && says == Waiting.NO_CHAT) R.string.waiting_start_no_chat else says.words
+    val words = text(template, if (says == Waiting.NO_REPLY) arrayOf(name(text), minutes) else arrayOf(name(text)))
     // From the first minute on, as a study chat that looks busy may have forgotten it.
     val timed = minutes > 0 && says.hasTime
     return if (timed) text(R.string.waiting_minutes, arrayOf(words, minutes)) else words
 }
 
 private fun WaitingLine.name(text: (Int, Array<Any>) -> String): String {
-    if (tap.kind == NEXT) return text(R.string.next, emptyArray())
+    if (tap.kind == NEXT || tap.kind == START) {
+        return text(if (tap.kind == NEXT) R.string.next else R.string.start, emptyArray())
+    }
     val question = questionId
     val place =
         if (question == null) {

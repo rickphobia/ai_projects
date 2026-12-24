@@ -1,0 +1,42 @@
+<resources>
+  <!-- The Start window. The other words about a Start are in scratch.xml. -->
+  <string name="start_carry_on_in">Carry on · %1$s</string>
+  <string name="start_carry_on_which">Carry on: pick a course</string>
+  <string name="start_suggested">Suggested</string>
+  <string name="start_queue">My queue</string>
+  <string name="start_queue_empty">Nothing yet. Put things here for later with “Add to queue”.</string>
+  <string name="start_asking">Asking your computer…</string>
+  <string name="start_words_hint">Something else</string>
+  <string name="start_add">Add to queue</string>
+  <string name="start_pick_file">Pick a file</string>
+  <string name="start_take_off">Take %1$s off the queue</string>
+  <string name="start_taken_off">Taken off</string>
+  <string name="start_undo">Undo</string>
+  <string name="start_which_folder">Which folder is %1$s?</string>
+  <string name="start_which_folder_help">For “%1$s”. Your computer remembers it.</string>
+  <string name="start_which_course_of">Which course is this folder?</string>
+  <string name="start_which_course_help">“%1$s”. Your computer remembers it, so you are asked once.</string>
+  <string name="start_again">Start this too?</string>
+  <string name="start_again_help">You sent a Start %1$s ago, and it is still on its way.</string>
+  <string name="start_again_yes">Start this too</string>
+  <string name="start_note_old">From %1$s · can’t reach your computer</string>
+  <string name="start_note_unreachable">Can’t reach your computer</string>
+  <string name="start_note_not_allowed">Your computer refused this tablet’s sign-in</string>
+  <string name="start_note_sent">Start sent %1$s · waiting for your study chat</string>
+  <string name="start_note_working">Start sent %1$s · your study chat is working on it</string>
+  <string name="start_added">Added to your queue</string>
+  <string name="start_not_added">Not added: can’t reach your computer</string>
+  <string name="start_add_refused">Not added: your computer refused it</string>
+  <string name="start_queue_full">Not added: your queue is full (50)</string>
+  <string name="start_no_queue">Not added: your computer has no queue yet</string>
+  <string name="start_not_taken_off">It wasn’t taken off: can’t reach your computer</string>
+  <string name="start_pick_refused">Your computer refused it. It may be gone from the list. No session was started.</string>
+  <plurals name="start_seconds">
+    <item quantity="one">%1$d second</item>
+    <item quantity="other">%1$d seconds</item>
+  </plurals>
+  <plurals name="start_minutes">
+    <item quantity="one">%1$d minute</item>
+    <item quantity="other">%1$d minutes</item>
+  </plurals>
+</resources>

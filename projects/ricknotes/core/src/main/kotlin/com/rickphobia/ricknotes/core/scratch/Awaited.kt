@@ -30,7 +30,7 @@ enum class SendWay {
 }
 
 /**
- * One Done, Stuck, Next or Ask whose answer the student waits for. A page's Ask has a [pageNumber]
+ * One Done, Stuck, Next, Ask or Start whose answer the student waits for. A page's Ask has a [pageNumber]
  * instead of a Question.
  */
 @Serializable
@@ -50,6 +50,10 @@ data class Awaited(
     val key: TapKey get() = TapKey(kind, timestamp)
     val isAsk: Boolean get() = kind == ASK_KIND
     val isNext: Boolean get() = kind == NEXT
+    val isStart: Boolean get() = kind == START
+
+    /** Whether the study chat goes on to something of its own for it: a question or a Lesson. */
+    internal val goesOn: Boolean get() = isNext || isStart
 
     /** Whether an answer can still come. */
     val waits: Boolean get() = way != SendWay.FAILED
@@ -74,6 +78,9 @@ data class Awaited(
             next: SentNext,
             way: SendWay,
         ) = Awaited(NEXT, next.timestamp, null, null, way)
+
+        /** A Start the receiver has. It leaves no marker, so before that nothing waits. */
+        fun start(timestamp: Long) = Awaited(START, timestamp, null, null, SendWay.SENT)
     }
 }
 
@@ -91,7 +98,7 @@ internal fun List<Awaited>.stillWaiting(here: ItemsHere): List<Awaited> {
     val unanswered =
         filterNot { tap ->
             val reply = tap.questionId?.let(here.replies::get)
-            val question = tap.isNext && here.asked.any { it > tap.itemBefore }
+            val question = tap.goesOn && here.asked.any { it > tap.itemBefore }
             tap.waits && (question || (reply != null && reply > tap.replyBefore))
         }
     return here.lessons.sorted().fold(unanswered, List<Awaited>::afterLesson)
@@ -100,12 +107,12 @@ internal fun List<Awaited>.stillWaiting(here: ItemsHere): List<Awaited> {
 // A Lesson that answers an Ask isn't what a Next asked for, and the chat takes them in their order. So
 // of the two only the older is answered. One Lesson does for several Nexts.
 private fun List<Awaited>.afterLesson(lesson: Long): List<Awaited> {
-    val open = filter { it.waits && (it.isNext || it.isAsk) && lesson > it.itemBefore }
+    val open = filter { it.waits && (it.goesOn || it.isAsk) && lesson > it.itemBefore }
     val oldest = open.minByOrNull { it.timestamp } ?: return this
     return mapNotNull { tap ->
         when {
             tap !in open -> tap
-            tap == oldest || (oldest.isNext && tap.isNext) -> null
+            tap == oldest || (oldest.goesOn && tap.goesOn) -> null
             else -> tap.copy(itemBefore = lesson)
         }
     }

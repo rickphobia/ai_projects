@@ -30,7 +30,7 @@
   <string name="start_which_course">Start: which course?</string>
   <string name="start_no_course">There is no Course folder yet. On the home screen, long-press a course’s folder and pick “Mark as course”.</string>
   <string name="start_sending">Starting…</string>
-  <string name="start_sent">Start sent. Your study chat writes here soon.</string>
+  <string name="start_sent">Start sent.</string>
   <string name="start_refused">Your computer refused the Start. No session was started.</string>
   <string name="start_not_reached">Couldn’t reach your computer. No session was started. Check the connection, then tap Start again.</string>
   <string name="start_no_answer">No answer from your computer. If nothing comes here, tap Start again.</string>
@@ -56,6 +56,7 @@
   <string name="waiting_sending">Sending %1$s …</string>
   <string name="waiting_unreachable">%1$s sent · can’t reach your computer now</string>
   <string name="waiting_no_chat">%1$s sent. No study chat is open: open one or tap Start</string>
+  <string name="waiting_start_no_chat">%1$s sent, but no study chat opened. Tap Start again</string>
   <string name="waiting_no_reply">No reply to %1$s after %2$d min. Look in your study chat</string>
   <string name="waiting_working">%1$s sent · your study chat is working on it</string>
   <string name="waiting_by_sync">Couldn’t reach your computer. %1$s goes by the folder sync</string>

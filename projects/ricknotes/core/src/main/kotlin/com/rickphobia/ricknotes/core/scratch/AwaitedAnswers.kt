@@ -8,6 +8,7 @@ import java.nio.file.Path
  * that the student tapped its line away, and markers of another tablet are none of this one's waiting.
  * Trouble goes to [failed], each kind once, and the line still shows. Call it off the main thread.
  */
+@Suppress("TooManyFunctions") // One small step each, and all guard the same few fields.
 class AwaitedAnswers(
     pdf: Path,
     received: ReceivedItems,
@@ -23,7 +24,7 @@ class AwaitedAnswers(
     private var states = emptyMap<TapKey, TapState>()
     private var silentSinceMs: Long? = null
 
-    /** The student tapped [tap]. It takes the place of one like it that couldn't be sent. */
+    /** The student tapped [tap]. It takes the place of one like it that couldn't be sent, or of the last Start. */
     @Synchronized
     fun tapped(tap: Awaited) {
         val here = items.look()
@@ -32,7 +33,7 @@ class AwaitedAnswers(
                 replyBefore = tap.questionId?.let { here?.replies?.get(it) } ?: Awaited.NONE,
                 itemBefore = here?.newest ?: 0,
             )
-        keep(all().filterNot { it.way == SendWay.FAILED && it.isLike(tap) } + now)
+        keep(all().filterNot { (it.way == SendWay.FAILED && it.isLike(tap)) || (it.isStart && tap.isStart) } + now)
     }
 
     /** It is known now which [way] the tap [key] went. */
@@ -91,6 +92,13 @@ class AwaitedAnswers(
         val ageMs = (now - tap.timestamp).coerceAtLeast(0)
         val says = tap.says(states[tap.key], ageMs, silentSinceMs?.let { now - it } ?: 0)
         return WaitingLine(tap.key, tap.questionId, tap.pageNumber, says, ageMs / MINUTE_MS, shown.size - 1)
+    }
+
+    /** What is known of the Start of [timestamp], or null when it no longer waits. [look] first. */
+    @Synchronized
+    fun startState(timestamp: Long): TapState? {
+        val start = all().firstOrNull { it.isStart && it.timestamp == timestamp } ?: return null
+        return states[start.key] ?: TapState.RECEIVED
     }
 
     private fun all(): List<Awaited> =

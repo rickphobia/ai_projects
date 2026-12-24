@@ -61,6 +61,17 @@ class SendWordsTest {
         .words(::text)
 
     @Test
+    fun `a Start in plain words`() {
+        val lines =
+            mapOf(
+                Waiting.SENT to "Start sent · waiting for your study chat",
+                Waiting.WORKING to "Start sent · your study chat is working on it",
+                Waiting.NO_CHAT to "Start sent, but no study chat opened. Tap Start again",
+            )
+        for ((says, line) in lines) assertEquals(line, words(says, kind = "start", questionId = null))
+    }
+
+    @Test
     fun `each line in plain words`() {
         val lines =
             mapOf(
