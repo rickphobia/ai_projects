@@ -227,7 +227,7 @@
     "scripts/tests/next-tickets.test.sh":
       502,
     "scripts/tests/ricknotes-release.test.sh":
-      460
+      388
   },
   "long_markdown_lines": {
     ".agents/skills/README.md":

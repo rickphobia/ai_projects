@@ -3,7 +3,7 @@
 # every other job (a job left out could fail and the gate still pass), runs with `if: always()`,
 # and its script fails unless each needed job's result is success or skipped. The script is
 # taken from the workflow and run on sample `needs` results. Also: a pull request's build never gets
-# RickNotes' release key, and names the preview secret it misses. Needs python3 with PyYAML.
+# RickNotes' release key, which only one job on main may name, and names the preview secret it misses. Needs python3 with PyYAML.
 # Run: scripts/tests/ci-workflow.test.sh
 set -euo pipefail
 
@@ -48,7 +48,7 @@ has_full_checkout = any(
     for step in secrets_steps
 )
 has_secrets_checks = (
-    secrets.get("if") == "github.event.action != 'closed'"
+    secrets.get("if") == "github.event.action != 'closed' && github.event_name != 'workflow_dispatch'"
     and has_full_checkout
     and ".github/scripts/gitleaks-scan.sh" in secrets_runs
 )
@@ -126,28 +126,30 @@ else
   fail "the repo filter matches every file merge-rule.test.sh reads" "missing from ci.yml's repo filter: $missed"
 fi
 
-# RickNotes' job downloads in each of these steps. One left bare fails the run on a passing fault.
+# RickNotes' jobs download in each of these steps. One left bare fails the run on a passing fault.
 bare="$(python3 -I - "$workflow" <<'PY'
 import re, sys, yaml
-steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["ricknotes"]["steps"]
+jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
+steps = jobs["ricknotes"]["steps"] + jobs["ricknotes-sign"]["steps"]
 lines = [line.strip() for step in steps for line in step.get("run", "").splitlines()]
 calls = [line for line in lines if re.search(r"setup-android-sdk\.sh|\./gradlew", line)]
-bare = [line for line in calls if not line.startswith("scripts/retry-on-download-error.sh ")]
-print("\n".join(bare) if len(calls) >= 3 else f"only {len(calls)} downloading steps found")
+bare = [line for line in calls if not re.match(r'(scripts|"\$RUNNER_TEMP)/retry-on-download-error\.sh"? ', line)]
+print("\n".join(bare) if len(calls) >= 5 else f"only {len(calls)} downloading steps found")
 PY
 )"
 if [[ -z $bare ]]; then
-  pass "every downloading step of RickNotes' job retries a download error"
+  pass "every downloading step of RickNotes' jobs retries a download error"
 else
-  fail "every downloading step of RickNotes' job retries a download error" "not retried: $bare"
+  fail "every downloading step of RickNotes' jobs retries a download error" "not retried: $bare"
 fi
 
 # A pull request's build runs code the pull request holds, so it may be given only the throwaway
-# preview key. Every other secret belongs to a step whose `if:` is exactly "a push to main".
+# preview key. Every other secret belongs to a job whose `if:` starts with "on main", and the release key
+# also to the environment that GitHub gives only to main. That job first checks that its commit is main's.
 # Prints each place that breaks this, and writes the pull request's signing script to $work/preview.sh.
 leaks="$(python3 -I - "$workflow" "$work/preview.sh" <<'PY'
 import re, sys, yaml
-PUSH_TO_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+ON_MAIN = "!cancelled() && github.ref == 'refs/heads/main' && ("
 KEY_PARTS = ("KEYSTORE_BASE64", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
 PREVIEW = {f"RICKNOTES_PREVIEW_{part}" for part in KEY_PARTS}
 RELEASE = {f"RICKNOTES_{part}" for part in KEY_PARTS}
@@ -175,6 +177,15 @@ def condition(node):
     text = " ".join(str(node.get("if", "")).split())
     return re.sub(r"^\$\{\{\s*(.*?)\s*\}\}$", r"\1", text)
 
+def stays_inside(text):
+    """Whether the bracket opened just before this text closes only at its last character."""
+    depth = 1
+    for at, character in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(character, 0)
+        if depth == 0:
+            return at == len(text) - 1
+    return False
+
 workflow = yaml.safe_load(open(sys.argv[1]))
 jobs = workflow.pop("jobs")
 problems = [f"the workflow itself: {name}" for name in sorted(secrets_in(workflow))]
@@ -183,16 +194,23 @@ for job_name, job in jobs.items():
     steps = job.pop("steps", [])
     if "secrets" in job:
         problems.append(f"{job_name}: hands its secrets to another workflow")
-    main_only = condition(job) == PUSH_TO_MAIN
+    # Every `||` must sit inside the one bracket, or the rest could be true off main.
+    rest = condition(job).removeprefix(ON_MAIN)
+    main_only = rest != condition(job) and rest.endswith(")") and stays_inside(rest)
     if not main_only:
         problems += [f"{job_name}, for every step: {name}" for name in sorted(secrets_in(job) - PREVIEW)]
     for step in steps:
         named = secrets_in(step)
         if named & RELEASE:
             release_steps.append(step)
+            if (job.get("environment") or {}).get("name") != "ricknotes-release":
+                problems.append(f"{job_name}: names the release key outside the environment ricknotes-release")
+            before = "\n".join(earlier.get("run", "") for earlier in steps[: steps.index(step)])
+            if 'if ! git merge-base --is-ancestor HEAD "$GITHUB_SHA"' not in before.split("setup-android-sdk")[0]:
+                problems.append(f"{job_name}: names the release key without checking that the commit is main's")
         if named & PREVIEW:
             preview_steps.append(step)
-        if not main_only and condition(step) != PUSH_TO_MAIN:
+        if not main_only:
             label = step.get("id") or step.get("name") or "a step with no name"
             problems += [f"{job_name}, {label}: {name}" for name in sorted(named - PREVIEW)]
 # Nothing found must mean nothing leaks, not that this search missed the signing steps.
@@ -209,6 +227,14 @@ if [[ -z $leaks ]]; then
   pass "a step that can run on a pull request never names the release key"
 else
   fail "a step that can run on a pull request never names the release key" "${leaks//$'\n'/$'\n     '}"
+fi
+
+# A run started by hand is on the same commit as main's last push: in one group, it would cancel that push's release.
+group="$(python3 -I -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["concurrency"]["group"])' "$workflow")"
+if [[ $group == *"github.event_name == 'workflow_dispatch' && format('older-{0}', github.run_id) || github.sha"* ]]; then
+  pass "building an older RickNotes never cancels a push to main"
+else
+  fail "building an older RickNotes never cancels a push to main" "group: $group"
 fi
 
 # Runs the pull request's signing script with one secret empty: it must stop before Gradle and name it.
