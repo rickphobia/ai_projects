@@ -6,12 +6,14 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.receiver.HttpSendPost
 import com.rickphobia.ricknotes.core.scratch.AnswerNotSent
 import com.rickphobia.ricknotes.core.scratch.Asked
-import com.rickphobia.ricknotes.core.scratch.Delivery
+import com.rickphobia.ricknotes.core.scratch.Awaited
 import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
+import com.rickphobia.ricknotes.core.scratch.NEXT
 import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.core.scratch.SendWay
 import com.rickphobia.ricknotes.core.scratch.SentNext
 import com.rickphobia.ricknotes.core.scratch.SentQuestion
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
@@ -38,15 +40,13 @@ internal val postOrder = PostOrder()
 /**
  * Sends the Questions of the PDF at [document] inside the Study folder, and its Nexts. The marker comes first,
  * always. Only then does the Send also take the [instant] route, when the owner set a receiver.
- * [show] tells the student how it went, from any thread; a note that is not final is soon replaced.
- * [tapped] runs at each send, before anything else.
+ * [waiting] tells the student how it went. [tapped] runs at each send, before anything else.
  */
 internal class QuestionSender(
     private val document: String,
     private val instant: InstantRoute?,
-    private val text: (Int, Array<Any>) -> String,
+    private val waiting: WaitingState,
     private val tapped: () -> Unit = {},
-    private val show: (note: String, isFinal: Boolean) -> Unit,
 ) {
     fun send(
         pad: ScratchPad,
@@ -54,7 +54,27 @@ internal class QuestionSender(
         choice: ScratchSend,
     ) {
         tapped()
-        pad.send(id, choice) { result -> tell(id, choice, result) }
+        pad.send(id, choice) { result ->
+            val sent = result.getOrNull()
+            if (sent == null) {
+                AppLog.e("couldn’t send scratch Q$id", result.exceptionOrNull())
+                waiting.notSent(choice.kind, id)
+            } else {
+                AppLog.i("sent scratch Q$id (${choice.kind})")
+                if (instant == null) waiting.tapped(Awaited.of(sent, SendWay.SAVED)) else post(sent, instant)
+            }
+        }
+    }
+
+    private fun post(
+        sent: SentQuestion,
+        route: InstantRoute,
+    ) {
+        val tap = Awaited.of(sent, SendWay.SENDING)
+        waiting.tapped(tap)
+        route.order.send(route.threads) {
+            waiting.went(tap.key, route.sends.deliver(route.receiver, document, sent, route.picture))
+        }
     }
 
     /**
@@ -71,9 +91,18 @@ internal class QuestionSender(
         pad.next(id, how) { result ->
             val next = result.getOrNull()
             when {
-                next == null -> notSent(result.exceptionOrNull(), ended)
-                instant == null -> told(R.string.next_saved, ended)
-                else -> post(next, instant, ended)
+                next == null -> {
+                    notSent(result.exceptionOrNull(), ended)
+                }
+
+                instant == null -> {
+                    ended(true)
+                    waiting.tapped(Awaited.of(next, SendWay.SAVED))
+                }
+
+                else -> {
+                    post(next, instant, ended)
+                }
             }
         }
     }
@@ -84,73 +113,38 @@ internal class QuestionSender(
     ) {
         ended(false)
         AppLog.e("couldn’t send a Next", error)
-        // The note of the Send that failed has said it already.
-        if (error !is AnswerNotSent) show(text(R.string.next_failed, emptyArray()), true)
-    }
-
-    private fun told(
-        note: Int,
-        ended: (Boolean) -> Unit,
-    ) {
-        ended(true)
-        show(text(note, emptyArray()), true)
+        // The line about the Send that failed has said it already.
+        if (error !is AnswerNotSent) waiting.notSent(NEXT)
     }
 
     private fun post(
         next: SentNext,
         route: InstantRoute,
         ended: (Boolean) -> Unit,
-    ) = route.order.afterSends(route.threads) {
-        val delivery = route.sends.deliver(route.receiver, document, next)
-        told(if (delivery == Delivery.DELIVERED) R.string.next_sent else R.string.next_by_sync, ended)
-    }
-
-    private fun tell(
-        id: Int,
-        choice: ScratchSend,
-        result: Result<SentQuestion>,
     ) {
-        val error = result.exceptionOrNull()
-        if (error == null) {
-            AppLog.i("sent scratch Q$id (${choice.kind})")
-        } else {
-            AppLog.e("couldn’t send scratch Q$id", error)
-        }
-        val sent = result.getOrNull()
-        if (sent == null || instant == null) {
-            show(sendNote(id, choice, error, text), true)
-        } else {
-            show(choiceNote(R.string.scratch_sending, id, choice, text), false)
-            instant.order.send(instant.threads) {
-                val delivery = instant.sends.deliver(instant.receiver, document, sent, instant.picture)
-                show(choiceNote(delivery.note, id, choice, text), true)
-            }
+        val tap = Awaited.of(next, SendWay.SENDING)
+        waiting.tapped(tap)
+        route.order.afterSends(route.threads) {
+            val delivery = route.sends.deliver(route.receiver, document, next)
+            ended(true)
+            waiting.went(tap.key, delivery)
         }
     }
 
     companion object {
         /**
-         * The app's own: notes as toasts, and HTTP to [receiver] unless that is null, which means off.
-         * [asked] is as in [questionPictures].
+         * The app's own: over HTTP to [receiver] unless that is null, which means off. [picture] is as in
+         * [InstantRoute].
          */
         fun of(
-            context: Context,
             document: String,
             receiver: ReceiverAddress?,
+            waiting: WaitingState,
             tapped: () -> Unit,
-            asked: (Long) -> Asked?,
-        ): QuestionSender {
-            val route = receiver?.let { instantRoute(it, questionPictures(context, asked)) }
-            return QuestionSender(document, route, context::text, tapped, SendToasts(context)::show)
-        }
+            picture: (Question) -> ByteArray?,
+        ) = QuestionSender(document, receiver?.let { instantRoute(it, picture) }, waiting, tapped)
     }
 }
-
-@Suppress("SpreadOperator") // getString only takes varargs, and a send is one tap.
-internal fun Context.text(
-    id: Int,
-    args: Array<Any>,
-): String = getString(id, *args)
 
 /** Draws a Question for a Send. [asked] finds the asked question with an ID, for the page that answers it. */
 internal fun questionPictures(
@@ -170,15 +164,7 @@ internal fun instantRoute(
     picture: (Question) -> ByteArray?,
 ) = InstantRoute(receiver, InstantSend(HttpSendPost(sendThreads), AppLog::i), sendThreads, postOrder, picture)
 
-private val Delivery.note: Int
-    get() =
-        when (this) {
-            Delivery.DELIVERED -> R.string.scratch_sent
-            Delivery.TOO_BIG -> R.string.scratch_sent_by_sync_too_big
-            Delivery.NOT_DELIVERED -> R.string.scratch_sent_by_sync
-        }
-
-/** "Sending" gives way to the next note at once. How a Send went is never cut short: the next one waits. */
+/** The notes about a Start. "Starting" gives way to the next note at once. How it went is never cut short. */
 internal class SendToasts(
     private val context: Context,
 ) {

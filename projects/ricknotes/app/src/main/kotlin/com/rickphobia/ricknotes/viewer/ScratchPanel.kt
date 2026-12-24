@@ -76,15 +76,17 @@ internal fun rememberScratchPanel(
         val state = ScratchPanelState(path, pane, pads, SaveThread, views)
         val received = ReceivedItems(receivedFolder(context).toPath(), File(path).toPath())
         val asked = AskedPanel.of(context, tab, state, receiver, received)
-        val sender = QuestionSender.of(context, tab.pdf.treePath, receiver, tab.turns::sent, asked::find)
+        val waiting = waitingOf(context, path)
+        val picture = questionPictures(context, asked::find)
+        val sender = QuestionSender.of(tab.pdf.treePath, receiver, waiting, tab.turns::sent, picture)
         val asks = Asks(File(path).toPath(), received.asks) { file, e -> AppLog.w("couldn't read ${file.fileName}", e) }
-        val shelf = AskShelf(asks, sendThreads, questionPictures(context, asked::find), ::cutPicture)
-        val ask = AskSender.of(context, tab.pdf.treePath, receiver, shelf, tab.turns::sent)
+        val shelf = AskShelf(asks, sendThreads, picture, ::cutPicture)
+        val ask = AskSender.of(tab.pdf.treePath, receiver, shelf, waiting, tab.turns::sent)
         val replies = ReplyShelfState(path, received.replies)
         val pen = PenNearby()
         val next = NextState(state, sender, nextTapsOf(path))
         val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, pen::isBusy)
-        ScratchPanel(state, replies, asked, tab, Sending(sender, ask, next), BesideAi(ai, pen))
+        ScratchPanel(state, replies, asked, tab, Sending(sender, ask, next, waiting), BesideAi(ai, pen))
     }
 }
 
@@ -157,9 +159,10 @@ internal class ScratchPanel(
         val current = state.held
         val aiOpen = state.aiOpen
         if (state.expanded || aiOpen) {
-            asked.Watch { askedMs ->
+            asked.Watch(sending.waiting) { askedMs ->
                 val taught = ai.state.look(askedMs)
                 if (taught || askedMs != null) sending.next.taps.arrived()
+                sending.waiting.look()
             }
         }
         LaunchedEffect(aiOpen, state.side) { if (aiOpen) ai.state.shown(state.side) }
@@ -193,7 +196,7 @@ internal class ScratchPanel(
                     document.chapters.Pages(document)
                 }
                 if (state.aiOpen) {
-                    WritingRow(ai.palms, { NextButton(sending.next, shown = null) }) {
+                    WritingRow(sending.waiting, ai.palms, { NextButton(sending.next, shown = null) }) {
                         AskPageButton(document, current != null, { newSinceMs }) { page ->
                             state.held?.let { sending.ask.page(it.pad, page) }
                         }
@@ -232,7 +235,7 @@ internal class ScratchPanel(
                 scope.launch { asked.skip() }
             }
         }
-        WritingRow(ai.palms, next) {
+        WritingRow(sending.waiting, ai.palms, next) {
             if (current != null) {
                 ScratchSendButtons(current.pad, state.selected, sending.sender)
                 val isWritten = current.revision.let { !state.hasNoInk }

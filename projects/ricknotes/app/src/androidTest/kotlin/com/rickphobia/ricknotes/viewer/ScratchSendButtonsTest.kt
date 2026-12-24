@@ -27,7 +27,8 @@ class ScratchSendButtonsTest : InstrumentationTestCase() {
             val pdf = File(folder, "Week 3.pdf").apply { writeText("a Document") }
             val pad = ScratchPad.open(pdf.toPath(), SaveThread)
             val id = pad.newQuestion()
-            val sender = QuestionSender.of(context, pdf.name, receiver = null, tapped = {}, asked = { null })
+            val waiting = waitingOf(context, pdf.path)
+            val sender = QuestionSender.of(pdf.name, null, waiting, tapped = {}, picture = { null })
             instrumentation.runOnMainSync {
                 activity.setContent { Row(Modifier.safeDrawingPadding()) { ScratchSendButtons(pad, id, sender) } }
             }

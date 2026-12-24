@@ -1,10 +1,11 @@
 package com.rickphobia.ricknotes.viewer
 
-import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.InstantSend
+import com.rickphobia.ricknotes.core.scratch.NEXT
 import com.rickphobia.ricknotes.core.scratch.NextPause
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.SendPost
+import com.rickphobia.ricknotes.core.scratch.Waiting
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +17,7 @@ import java.io.IOException
 internal class NextStateTest : AskedStateSetup() {
     private val sent get() = File(temp.root, "Week 1.pdf.scratch/sent")
     private val posted = mutableListOf<String>()
-    private val notes = mutableListOf<Int>()
+    private val line by lazy { waitingFor(File(temp.root, "Week 1.pdf"), File(temp.root, "private")) { NOW } }
     private var tapped = 0
     private var uptimeMs = 0L
     private val taps = NextTaps { uptimeMs }
@@ -45,9 +46,7 @@ internal class NextStateTest : AskedStateSetup() {
         val address = checkNotNull(ReceiverAddress.parse("https://example.test"))
         val route =
             InstantRoute(address, InstantSend(post) {}, threads::add, order) { byteArrayOf(1) }.takeIf { receiver }
-        val text = { id: Int, _: Array<Any> -> "$id" }
-        val show = { note: String, _: Boolean -> note.toIntOrNull()?.let(notes::add).let {} }
-        return QuestionSender("Week 1.pdf", route, text, { tapped++ }, show)
+        return QuestionSender("Week 1.pdf", route, line) { tapped++ }
     }
 
     private fun markers() = sent.list().orEmpty().sorted()
@@ -98,7 +97,7 @@ internal class NextStateTest : AskedStateSetup() {
                 threads.removeFirst().run()
                 threads.removeFirst().run()
                 assertEquals(listOf("send", "next"), posted)
-                assertEquals(R.string.next_sent, notes.last())
+                assertEquals(NEXT to Waiting.SENT, line.line?.run { tap.kind to says })
             }
         }
     }
@@ -150,20 +149,21 @@ internal class NextStateTest : AskedStateSetup() {
             val next = next()
             assertTrue(next.sendFirst(ScratchSend.SURE))
             assertTrue(threads.isEmpty())
-            assertEquals(listOf(R.string.scratch_marker_failed), notes)
+            assertEquals("one line, about the Question", 1 to 0, line.line?.run { questionId to more })
             assertTrue(next.asksFirst())
             assertFalse(taps.isOff)
         }
 
     @Test
-    fun `the note says how it went`() =
+    fun `the line says how it went`() =
         open {
             next(receiver = false).goOn()
             assertTrue(threads.isEmpty())
+            assertEquals(Waiting.SAVED, line.says)
             uptimeMs += NextPause.OFF_MS
             next { 400 }.goOn()
             threads.removeFirst().run()
-            assertEquals(listOf(R.string.next_saved, R.string.next_by_sync), notes)
+            assertEquals(Waiting.BY_SYNC, line.says)
             assertFalse(File(temp.root, "Week 1.pdf.scratch/1.json").exists())
         }
 

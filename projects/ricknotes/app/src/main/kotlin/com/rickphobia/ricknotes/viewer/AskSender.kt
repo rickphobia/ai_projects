@@ -1,12 +1,12 @@
 package com.rickphobia.ricknotes.viewer
 
-import android.content.Context
-import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.Asks
+import com.rickphobia.ricknotes.core.scratch.Awaited
 import com.rickphobia.ricknotes.core.scratch.Delivery
 import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.core.scratch.SendWay
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.boundsOf
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
@@ -26,20 +26,18 @@ internal class AskShelf(
 
 /**
  * Sends the student's own questions about the PDF at [document]: like a Send, the marker first and then
- * the [route] if there is a receiver. [text], [tapped] and [show] are as in [QuestionSender].
+ * the [route] if there is a receiver. [waiting] and [tapped] are as in [QuestionSender].
  */
 internal class AskSender(
     private val document: String,
     private val route: InstantRoute?,
     private val shelf: AskShelf,
-    private val text: (Int, Array<Any>) -> String,
+    private val waiting: WaitingState,
     private val tapped: () -> Unit = {},
-    private val show: (note: String, isFinal: Boolean) -> Unit,
 ) {
-    /** One Ask whose marker is on disk. [name] says where it was asked. */
+    /** One Ask whose marker is on disk. [tap] says how to wait for its answer. */
     private class Asked(
-        val name: String,
-        val timestamp: Long,
+        val tap: (SendWay) -> Awaited,
         val part: PagePart,
         val draw: () -> ByteArray?,
         val deliver: (InstantRoute, () -> ByteArray?) -> Delivery,
@@ -51,12 +49,11 @@ internal class AskSender(
         id: Int,
     ) {
         tapped()
-        val name = text(R.string.scratch_question, arrayOf(id))
         pad.send(id, ScratchSend.ASK) { result ->
-            finish(name, result) { sent ->
+            finish(result, { waiting.notSent(ScratchSend.ASK.kind, questionId = id) }) { sent ->
                 val question = sent.question
                 val part = PagePart.of(boundsOf(question.strokes), question.heightPt)
-                Asked(name, sent.timestamp, part, { shelf.question(question) }) { to, picture ->
+                Asked({ Awaited.of(sent, it) }, part, { shelf.question(question) }) { to, picture ->
                     to.sends.deliver(to.receiver, document, sent) { picture() }
                 }
             }
@@ -69,11 +66,10 @@ internal class AskSender(
         page: PageToAsk,
     ) {
         tapped()
-        val name = text(R.string.ask_page, arrayOf(page.ask.pageNumber))
         pad.askPage(page.ask, page.saveInk) { result ->
-            finish(name, result) { sent ->
+            finish(result, { waiting.notSent(ScratchSend.ASK.kind, pageNumber = page.ask.pageNumber) }) { sent ->
                 val part = PagePart.of(sent.ask.boxPt, sent.ask.heightPt)
-                Asked(name, sent.timestamp, part, page.draw) { to, picture ->
+                Asked({ Awaited.of(sent, it) }, part, page.draw) { to, picture ->
                     to.sends.deliver(to.receiver, document, sent, picture)
                 }
             }
@@ -81,66 +77,55 @@ internal class AskSender(
     }
 
     private fun <T> finish(
-        name: String,
         result: Result<T>,
+        failed: () -> Unit,
         asked: (T) -> Asked,
     ) {
         val ask =
             result.map(asked).getOrElse {
                 AppLog.e("couldn’t send an Ask", it)
-                return note(R.string.ask_failed, name)
+                return failed()
             }
-        AppLog.i("asked about $name")
+        val tap = ask.tap(if (route == null) SendWay.SAVED else SendWay.SENDING)
+        AppLog.i("asked about ${tap.questionId?.let { "Q$it" } ?: "page ${tap.pageNumber}"}")
+        waiting.tapped(tap)
         if (route == null) {
-            note(R.string.ask_saved, name)
-            shelf.threads.execute { drawn(ask) }
+            shelf.threads.execute { drawn(ask, tap.timestamp) }
         } else {
-            note(R.string.ask_sending, name, isFinal = false)
             route.order.send(route.threads) {
                 // On the shelf first: a receiver that hangs must not keep it out of the AI panel.
-                val picture = drawn(ask)
-                note(ask.deliver(route) { picture.getOrThrow() }.note, name)
+                val picture = drawn(ask, tap.timestamp)
+                waiting.went(tap.key, ask.deliver(route) { picture.getOrThrow() })
             }
         }
     }
 
     // Drawn once for both. The marker stands without it, so any failure only costs the picture.
-    private fun drawn(ask: Asked): Result<ByteArray?> {
+    private fun drawn(
+        ask: Asked,
+        timestamp: Long,
+    ): Result<ByteArray?> {
         val picture = runCatching(ask.draw)
         picture
-            .mapCatching { png -> png?.let { shelf.asks.keep(ask.timestamp, shelf.cut(it, ask.part)) } }
+            .mapCatching { png -> png?.let { shelf.asks.keep(timestamp, shelf.cut(it, ask.part)) } }
             .onFailure { AppLog.w("no picture of an Ask", it) }
         return picture
     }
 
-    private fun note(
-        note: Int,
-        name: String,
-        isFinal: Boolean = true,
-    ) = show(text(note, arrayOf(name)), isFinal)
-
     companion object {
-        /** The app's own: notes as toasts, and HTTP to [receiver] as in [QuestionSender.of]. */
+        /** The app's own: over HTTP to [receiver] as in [QuestionSender.of]. */
         fun of(
-            context: Context,
             document: String,
             receiver: ReceiverAddress?,
             shelf: AskShelf,
+            waiting: WaitingState,
             tapped: () -> Unit,
         ): AskSender {
             val route = receiver?.let { instantRoute(it, shelf.question) }
-            return AskSender(document, route, shelf, context::text, tapped, SendToasts(context)::show)
+            return AskSender(document, route, shelf, waiting, tapped)
         }
     }
 }
-
-private val Delivery.note: Int
-    get() =
-        when (this) {
-            Delivery.DELIVERED -> R.string.ask_sent
-            Delivery.TOO_BIG -> R.string.ask_by_sync_too_big
-            Delivery.NOT_DELIVERED -> R.string.ask_by_sync
-        }
 
 /** From [top] to [bottom] of a page, each as a share of its height. */
 internal data class PagePart(

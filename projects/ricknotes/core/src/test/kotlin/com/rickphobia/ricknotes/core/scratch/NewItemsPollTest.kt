@@ -170,4 +170,59 @@ class NewItemsPollTest {
         File(received.asked.toFile(), ".2000.png.tmp").writeBytes(png)
         assertEquals(listOf(1000L), seen())
     }
+
+    /** What the receiver said, in order: the Replies, the states, and whether the items were kept by then. */
+    private inner class Heard : HearsReceiver {
+        val all = mutableListOf<Any?>()
+
+        override fun coming(
+            replies: Map<Int, Int>,
+            sends: Map<TapKey, TapState>?,
+        ) {
+            all += replies to received.cursor()
+        }
+
+        override fun answered(sends: Map<TapKey, TapState>?) {
+            all += sends to received.cursor()
+        }
+
+        override fun silent() {
+            all += "silent"
+        }
+    }
+
+    private fun hear(
+        status: Int = 200,
+        body: String,
+    ) = Heard().also { heard ->
+        val get = NewItemsGet { _, _, _ -> ReceiverAnswer(status, body.encodeToByteArray()) }
+        NewItemsPoll("a.pdf", received, get, log::add).ask(address, heard)
+    }
+
+    @Test
+    fun `how the Sends stand comes round the items, and an odd entry holds nothing up`() {
+        val replies = """{"kind":"reply","id":"2-1","text":"a"},{"kind":"reply","id":"2-2","text":"b"}"""
+        val sends =
+            """{"kind":"done","timestamp":5,"questionId":2,"state":"working","since":9},""" +
+                """{"kind":"next","timestamp":6,"state":"no_chat"},{"kind":"ask","timestamp":7,"state":"new"},""" +
+                """{"kind":"ask"},3"""
+        val states =
+            mapOf(
+                TapKey("done", 5) to TapState.WORKING,
+                TapKey("next", 6) to TapState.NO_CHAT,
+                TapKey("ask", 7) to TapState.RECEIVED,
+            )
+        val heard = hear(body = """{"v":1,"next":7,"items":[$replies],"sends":[$sends]}""")
+        assertEquals(listOf(mapOf(2 to 2) to null, states to 7L), heard.all)
+    }
+
+    @Test
+    fun `an older receiver tells no states, and one that gives no answer is silent`() {
+        for (sends in listOf("", ""","sends":null""", ""","sends":"soon"""")) {
+            val heard = hear(body = """{"v":1,"next":7,"items":[]$sends}""")
+            assertEquals(null to 7L, heard.all.last())
+        }
+        assertEquals(listOf<Any?>("silent"), hear(status = 500, body = "").all)
+        assertEquals(listOf<Any?>("silent"), hear(body = "x").all)
+    }
 }
