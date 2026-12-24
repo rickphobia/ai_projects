@@ -161,6 +161,11 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
 
+- **2026-12-25: the first test tablet's VM stops by its lock too, and never asks Claude.** Was "only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json`, no awake builder registered in `$AFTER_MERGE_STATE` … and no open chat holding the emulator's lock", and "If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass."
+  - Why: the owner's Claude plan ends about 17 January 2027. With no `claude` to ask, the VM would have stayed on for good. He picked "Yes, switch itself off (Recommended)".
+  - The builder markers (`builders/<name>.pid` and `.sleep`) are gone: the launcher that wrote them is retired, and every helper that changes the tablet asks for its lock.
+  - The first VM has the 12-hour limit now, which only the second had.
+
 - **2026-12-23: a second test tablet, on its own VM.** Was "builders take turns on the one test tablet". The owner picked "Two tablets (Recommended)" after one builder had held the only tablet for 53 minutes while two others waited 53 and 29. A third is asked about only if the measured waits stay long.
   - Each tablet has its own adb server, and with two or more none is on adb's usual port. Own ports on one shared server were not enough: a builder's script with plain `adb` or a fixed `-s emulator-5554` would have driven the other chat's tablet. Now it finds nothing.
   - Each keeps its true serial. Giving both `emulator-5554` was tried on the real VM: after a dropped tunnel adb found the tablet again under another serial.

@@ -280,6 +280,7 @@ wait_for "$work/keeper.out" "asked 0"
 run bash "$repo/scripts/stop-idle-vm.sh"
 assert_eq "idle stop, live holder: VM stays" "" "$(cat "$LOG")"
 close_chat "$keeper"
+touch -d '11 minutes ago' "$EMU_LOCK_STATE/emulator.idle"
 run bash "$repo/scripts/stop-idle-vm.sh"
 assert_has "idle stop, closed holder: VM stops" "instances stop" "$(cat "$LOG")"
 

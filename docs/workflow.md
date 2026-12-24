@@ -78,7 +78,7 @@ If the workflow is missing, malformed or has no jobs, the timer logs one warning
 
 Each pass runs `auto-merge.sh` and `fix-conflicts.sh` for projects with merging enabled, then stops merged sessions for every project. A conflict fix is the only session a pass starts, and it costs tokens.
 
-Each pass then runs `stop-idle-vm.sh` (even when RickNotes auto-merge is off) and `pr-alerts.sh`. Without `~/.config/ai-projects/emulator-vm.env`, `stop-idle-vm.sh` does nothing. If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass.
+Each pass then runs `stop-idle-vm.sh` (even when RickNotes auto-merge is off) and `pr-alerts.sh`. Without `~/.config/ai-projects/emulator-vm.env`, `stop-idle-vm.sh` does nothing.
 
 Run `scripts/after-merge.sh status` to see each project's setting and its reason. Settings persist in the timer's state folder across installs. `uninstall` removes the timer, installed scripts and explicit opt-ins. Opt-outs survive a reinstall. Use `uninstall --purge` to remove them too.
 
@@ -176,26 +176,23 @@ If the tagged or cached merge script lacks support for `needs-owner` or the chec
 
 ### Emulator VM launcher contract
 
-When `~/.config/ai-projects/emulator-vm.env` exists, `stop-idle-vm.sh` stops the Cloud VM and closes `=emu-tunnel` only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json`, no awake builder registered in `$AFTER_MERGE_STATE` (default `~/.local/state/ai-projects-after-merge`) and no open chat holding the emulator's lock.
+When `~/.config/ai-projects/emulator-vm.env` exists, the test tablet runs on a Cloud VM. Each `emulator-vm-2.env` (to `-9`) beside that file adds a tablet on its own VM ([setup and use](../.agents/skills/verify-ricknotes/emulator-vm.md#a-second-tablet)).
 
-Builders and the timer must share the same OS user, default tmux socket and `$AFTER_MERGE_STATE`.
+**Switching off.** The tablet's lock alone decides, so it works the same whichever AI builds, or none.
 
-- Before starting a builder, the launcher removes any leftover `$AFTER_MERGE_STATE/builders/<name>.sleep`, writes `$AFTER_MERGE_STATE/builders/<name>.pid` (one line, the launcher's PID, via a temp file and `mv`), and removes that `.pid` file on exit. A `.pid` file whose PID is not alive counts as gone; a malformed or unreadable `.pid` file warns and counts as awake.
-- While sleeping on a usage limit, the launcher writes `$AFTER_MERGE_STATE/builders/<name>.sleep` (one line, the wake time in Unix seconds), atomically via a temp file and `mv`. Before resuming, it removes that file, runs `.agents/skills/verify-ricknotes/helpers/boot-emulator.sh`, and resumes only if that succeeds.
-- A builder counts as asleep only when its `.sleep` file is a regular non-symlink file holding a single whole number (at most 18 digits after stripping leading zeros) strictly in the future; anything else counts as awake. Orphan `.sleep` files with no `.pid` file are ignored.
-- `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock`. `stop-idle-vm.sh` reads the session inventory and builder markers inside that lock, so a stop cannot land on a VM a builder just woke.
+- `stop-idle-vm.sh` stops a VM and closes its tunnel once nobody has held that tablet, or waited while it could be handed out, for `EMULATOR_VM_IDLE_GRACE` seconds (default 600). Passes run every five minutes, so it is off 10 to 20 minutes after its last turn.
+- A builder that finds its VM off runs `.agents/skills/verify-ricknotes/helpers/boot-emulator.sh` again.
+- Every VM also has a 12-hour limit at Google (`maxRunDuration`), for when the home server is down or a lock is forgotten.
+- `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock` (`emulator-vm-2.lock` for the second), and the stop reads the tablet's lock inside it. So a stop cannot land on a VM a builder just woke.
+- Trouble with one VM doesn't keep the pass from the others.
 
-**A second tablet.** Each `emulator-vm-2.env` (to `-9`) beside that file adds a tablet on its own VM ([setup and use](../.agents/skills/verify-ricknotes/emulator-vm.md#a-second-tablet)). The rules above are for the first VM.
-
-A further one goes by its own lock: `stop-idle-vm.sh` stops it once nobody has held that tablet, or waited while it could be handed out, for `EMULATOR_VM_IDLE_GRACE` seconds (default 600). Passes run every five minutes, so it is off 10 to 20 minutes after its last turn.
-
-Its flock is `$AFTER_MERGE_STATE/emulator-vm-2.lock`, and trouble with one VM doesn't keep the pass from the others.
+Builders and the timer must share the same OS user, default tmux socket and `$AFTER_MERGE_STATE` (default `~/.local/state/ai-projects-after-merge`).
 
 **Taking turns.** One chat at a time holds each VM emulator, through `.agents/skills/verify-ricknotes/helpers/emulator-lock.sh` (`acquire [NAME [WAIT_S]]`, `release [NAME]`, `who`, `waits`, `run COMMAND`).
 
 - The line is first come, first served. The helpers that change the emulator (boot, install, tap, push a PDF, shut down) refuse a chat that doesn't hold the lock. Reading ones don't, unless there are several tablets: then nothing else says which one to read. A local emulator needs no lock.
 - A chat's name is its worktree folder's name, unless `EMULATOR_LOCK_NAME` says otherwise.
-- A holder whose chat has closed loses the lock to the next in line. An open chat never does, however quiet. A person in a terminal has no chat to watch, so a forgotten lock needs `release NAME`, and until then it keeps the VM running.
+- A holder whose chat has closed loses the lock to the next in line. An open chat never does, however quiet. A person in a terminal has no chat to watch, so a forgotten lock needs `release NAME`, and until then it keeps the VM running, up to the 12-hour limit.
 - The lock lives in `$AFTER_MERGE_STATE/emulator-lock`, with every turn in its `emulator.log`. `EMU_LOCK_STATE` moves it: chats and the timer must all see the same folder.
 
 ## Previews
