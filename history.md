@@ -161,7 +161,9 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
 
-- **2026-12-25: the first test tablet's VM stops by its lock too, and never asks Claude.** Was "only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json`, no awake builder registered in `$AFTER_MERGE_STATE` … and no open chat holding the emulator's lock", and "If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass."
+- **2026-12-25: the first test tablet's VM stops by its lock too, and never asks Claude.**
+  - Was: it stops "only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json`, no awake builder registered in `$AFTER_MERGE_STATE` … and no open chat holding the emulator's lock".
+  - Also was: "If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass."
   - Why: the owner's Claude plan ends about 17 January 2027. With no `claude` to ask, the VM would have stayed on for good. He picked "Yes, switch itself off (Recommended)".
   - The builder markers (`builders/<name>.pid` and `.sleep`) are gone: the launcher that wrote them is retired, and every helper that changes the tablet asks for its lock.
   - The first VM has the 12-hour limit now, which only the second had.
