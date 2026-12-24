@@ -111,6 +111,7 @@ internal fun DocumentScreen(
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
     val opening by rememberOpening(pdf, pages)
     (opening as? Opening.Ready)?.let { InkUpkeep(it, tab, scratch, shown) }
+    if (shown) (opening as? Opening.Ready)?.let { StudySide(tab, it.ink, scratch.state) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
     ShowPageFor(redInk, shared, scratch)

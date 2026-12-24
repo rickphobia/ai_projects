@@ -84,16 +84,19 @@ internal class ScratchSaves(
     ) {
         val now = clock.nowMs()
         synchronized(unsaved) {
-            val before = taps.answer.takeIf { how != GoOn.SKIPPED }
-            val recent = before != null && now - before.tappedMs in 0 until SEND_IS_RECENT_MS
+            val before =
+                when (how) {
+                    GoOn.DIRECTLY -> taps.latest.filter { now - it.tappedMs in 0 until SEND_IS_RECENT_MS }
+                    GoOn.SENT_FIRST -> listOfNotNull(taps.answer)
+                    GoOn.SKIPPED -> emptyList()
+                }
             val timestamp = taps.timestamp(now)
-            // Behind that Send in the same list, so by then it is known how it went.
+            // Behind those in the same list, so by then it is known how they went.
             sends.add {
-                val failed = synchronized(unsaved) { before?.failed == true }
-                val after = before?.timestamp?.takeIf { !failed && (recent || how == GoOn.SENT_FIRST) }
+                val after = synchronized(unsaved) { before.firstOrNull { !it.failed } }?.timestamp
                 val result =
                     runCatching {
-                        if (failed && how == GoOn.SENT_FIRST) throw AnswerNotSent()
+                        if (how == GoOn.SENT_FIRST && before.isNotEmpty() && after == null) throw AnswerNotSent()
                         SentNext(questionId, after, timestamp).also(store::send)
                     }
                 tell(result, complete)

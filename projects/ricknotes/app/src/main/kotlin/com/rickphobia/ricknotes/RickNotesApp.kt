@@ -16,6 +16,7 @@ import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.core.studyfolder.RecentDocuments
+import com.rickphobia.ricknotes.core.studyfolder.StudyNotebooks
 import com.rickphobia.ricknotes.core.studyfolder.UnnamedNotebook
 import com.rickphobia.ricknotes.core.studyfolder.renamedPath
 import com.rickphobia.ricknotes.diagnostics.PenTestScreen
@@ -33,7 +34,6 @@ import com.rickphobia.ricknotes.panes.PaneSources
 import com.rickphobia.ricknotes.panes.TreeSource
 import com.rickphobia.ricknotes.panes.pdfAt
 import com.rickphobia.ricknotes.panes.startPosition
-import com.rickphobia.ricknotes.revisionlog.CourseFolder
 import com.rickphobia.ricknotes.revisionlog.ReviewScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogSessions
@@ -50,7 +50,6 @@ import com.rickphobia.ricknotes.settings.SettingsScreen
 import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
-import com.rickphobia.ricknotes.viewer.DocumentSettings
 import com.rickphobia.ricknotes.viewer.ReadingPositions
 import com.rickphobia.ricknotes.viewer.showPage
 import java.io.File
@@ -65,6 +64,7 @@ class AppStorage<S>(
     val layout = LayoutSetting(settings)
     val recentDocuments = RecentDocuments(settings)
     val unnamedNotebook = UnnamedNotebook(settings)
+    val studyNotebooks = StudyNotebooks.used(settings)
     val receiver = ReceiverSetting(settings)
 
     /** Opens [pdf] in a Tab, or selects its Tab, where it was last left. */
@@ -83,6 +83,7 @@ class AppStorage<S>(
     ) {
         layout.change { renamed(from, to) }
         recentDocuments.renamed(from, to)
+        studyNotebooks.renamed(from, to)
         for (document in documents) {
             val moved = renamedPath(document, from, to) ?: continue
             val oldPath = pdfAt(studyFolder, document).path
@@ -250,7 +251,9 @@ fun <S> RickNotesApp(
                     val edits = treeEditHooks(current.studyFolder, storage, courseFolders)
                     val library =
                         homeLibrary(current.studyFolder, recentDocuments::paths, courseFolders, edits, pickPdf)
-                    HomeRoute(current, versionName, library, storage::open) { screen = it }
+                    WithStart(current, storage, courseFolders, { screen = it }) {
+                        HomeRoute(current, versionName, library, storage::open) { screen = it }
+                    }
                 }
 
                 is Screen.ShareFolder -> {
@@ -275,15 +278,14 @@ fun <S> RickNotesApp(
                 }
 
                 is Screen.Document -> {
-                    val gestures = fingerGestures.gestures
-                    val settings = { pdf: PdfEntry ->
-                        val course = CourseFolder.of(pdf, current.studyFolder, courseFolders.folders)
-                        val receiver = storage.receiver.address
-                        DocumentSettings(favouritePens.pens, gestures, course, current.studyFolder, receiver)
-                    }
-                    DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
-                        val tree = TreeSource(recentDocuments::paths, courseFolders, editsRun)
-                        DocumentRoute(current, storage, system.shortcuts, PaneSources(settings, tree)) { screen = it }
+                    val settings =
+                        documentSettings(current, storage, courseFolders, favouritePens.pens, fingerGestures.gestures)
+                    WithStart(current, storage, courseFolders, { screen = it }) {
+                        DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
+                            val sources =
+                                PaneSources(settings, TreeSource(recentDocuments::paths, courseFolders, editsRun))
+                            DocumentRoute(current, storage, system.shortcuts, sources) { screen = it }
+                        }
                     }
                 }
             }
