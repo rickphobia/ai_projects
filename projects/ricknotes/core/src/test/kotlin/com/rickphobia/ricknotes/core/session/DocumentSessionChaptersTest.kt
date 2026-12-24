@@ -101,6 +101,40 @@ class DocumentSessionChaptersTest {
     }
 
     @Test
+    fun `the only Chapter's name lasts, and undoing it leaves the Chapters out of the Ink file again`() {
+        val session = notebook()
+        assertTrue(session.renameChapter(first.id, "Circuits"))
+        session.saveNow()
+        val renamed = open()
+        assertEquals(listOf(Chapter("Circuits", first.id)), renamed.chapters)
+        assertTrue(renamed.warnings.isEmpty())
+        assertFalse("opening is no undo step", renamed.canUndo)
+
+        assertTrue(session.undo())
+        assertFalse(session.canUndo)
+        session.saveNow()
+        assertEquals(emptyList<Chapter>(), savedFile().chapters)
+    }
+
+    @Test
+    fun `the first Chapter's new name lasts when the second one goes again`() {
+        val session = notebook()
+        assertTrue(session.renameChapter(first.id, "Circuits"))
+        val second = session.addChapter()
+        assertTrue(session.renameChapter(second.id, "Mesh"))
+        session.saveNow()
+        assertEquals(listOf("Circuits", "Mesh"), open().chapters.map { it.name })
+
+        // The only page of a Chapter can't be removed, so undoing the split is what takes it away.
+        assertFalse(session.removePage(second.id))
+        repeat(2) { assertTrue(session.undo()) }
+        session.saveNow()
+        val reopened = open()
+        assertEquals(listOf(Chapter("Circuits", first.id)), reopened.chapters)
+        assertEquals(listOf(first), reopened.pages)
+    }
+
+    @Test
     fun `opening a Notebook with no Chapters stored leaves its Ink file as it was, and ink adds none`() {
         val session = notebook()
         val before = Files.readString(inkFile)

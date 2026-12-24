@@ -89,7 +89,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 13. As a student, I want the Document screen to show one Chapter at a time, scrolling down through its pages, with ‹ › and the Chapter's name at the top, so that chapters don't mix and I always see which one I'm in. They show with one Chapter too, with + Chapter at the end of the same row.
 14. As a student, I want ‹ › to come back to the page I left each Chapter on, so that switching chapters loses my place nowhere.
 15. As a student, I want Add page and Insert page after to add the page inside the Chapter I'm in, so that a chapter grows where it belongs.
-16. As a student, I want to long-press a Chapter's name to rename it ("Ch 3 Thevenin"), so that I find chapters by topic. It works from two Chapters on.
+16. As a student, I want to long-press a Chapter's name to rename it ("Ch 3 Thevenin"), so that I find chapters by topic.
 17. As a student, I want Export with ink to give one PDF with every Chapter's pages in order (c1 p1, c1 p2, c2 p1 …), so that the export reads as one continuous Notebook.
 18. As a student, I want a Red ink row or an Entry's "Open in Document" to open the Chapter holding that page, and a page jump to count within the Chapter shown, so that every link still lands on the right page.
 19. As a student, I want removing a Chapter's only page refused with a message, so that a Chapter never ends up empty.
@@ -132,7 +132,7 @@ Owner: @rickphobia · 2026-12-19 · Settled in a grilling on 2026-12-19 that too
 
 - **Only Notebooks have Chapters.** A lecture PDF is already one chapter.
 - **A Chapter is a named run of the page list.** The Notebook's Ink file gains an optional `chapters` list, each item `{"name": "...", "firstPage": <page ID>}`, in page order. A Chapter runs from its first page up to the next Chapter's first page. The first Chapter always starts at the Notebook's first page.
-  Without the field, the Notebook is one Chapter, shown as "Chapter 1"; the field is written once he adds another.
+  Without the field, the Notebook is one Chapter, shown as "Chapter 1"; the field is written once he adds or renames one.
 - **Bad boundaries never cost ink.** With an unknown page, a wrong order or a first Chapter that isn't at the first page, the Notebook opens as one Chapter with a warning and stays editable.
 - **The page list itself doesn't change.** Export with ink, the Red ink list, Revision log Entries, Send to and `ink_view.py` keep reading one ordered list, so the export comes out continuous with no export change. Older app builds ignore the field.
 - **+ Chapter** inserts an Inserted page after the Notebook's last page, with the Notebook's background, and adds a Chapter starting there named "Chapter N" (the lowest N not taken).
