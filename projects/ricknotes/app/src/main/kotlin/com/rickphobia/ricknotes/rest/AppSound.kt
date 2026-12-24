@@ -6,12 +6,10 @@ import android.media.RingtoneManager
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
-/** The alarm sound from the app itself, only while it is on the screen. */
+/** The alarm sound from the app itself, only while it is on the screen: elsewhere nothing could stop it. */
 internal class AppSound(
     private val context: Context,
 ) {
-    private var playing: Ringtone? = null
-
     fun start() {
         if (!isOnScreen) return
         stop()
@@ -24,13 +22,16 @@ internal class AppSound(
             }
     }
 
-    fun stop() {
-        playing?.stop()
-        playing = null
-    }
+    fun stop() = AppSound.stop()
 
     companion object {
         private var isOnScreen = false
+        private var playing: Ringtone? = null
+
+        fun stop() {
+            playing?.stop()
+            playing = null
+        }
     }
 
     /** Follows the app's window. */
@@ -41,6 +42,7 @@ internal class AppSound(
 
         override fun onStop(owner: LifecycleOwner) {
             isOnScreen = false
+            AppSound.stop()
         }
     }
 }

@@ -319,6 +319,7 @@ With a receiver's address in Settings, `viewer/QuestionSender` then also hands t
 | `questionId`, `questionNumber` | the Question's number, twice: today they are the same |
 | `kind` | `done`, `stuck` or `ask` |
 | `confidence` | 25, 50, 75 or 100; left out for Skip, Stuck and Ask |
+| `unfinished` | `true` on the `done` a [Stop](#stop-and-rest) sends; otherwise left out |
 | `heightPt` | the page's height in PDF points |
 | `timestamp` | the same as in the Send marker |
 | `askedId` | on a page that answers an asked question, that question's ID; otherwise left out |
@@ -352,6 +353,46 @@ Only `https` works, with a certificate Android trusts: decision [0013](decisions
 - **A palm** resting on the row does nothing while the pen writes and for half a second after. The pen itself always works there.
 
 An older receiver answers a Next with an error. The waiting line then says it goes by sync, as when nothing answers.
+
+## Stop and Rest
+
+**Stop** and **Rest** are in a row of their own under the AI panel (`viewer/StudyRow`, `viewer/StudyTaps`), on Learning and on Doing questions, and away from **Next**. With the AI panel off there is no row. A palm does nothing there while the pen writes.
+
+**Stop** tells the study chat to mark what is there, wrap up and end. The row says "Stopping…" with **Undo** for 5 seconds (`viewer/StopState`), and leaving the app ends that time. Then these go, the marker first and then the POST, as for a Next:
+
+1. The Question on the screen, if it has unsent writing: a Send of kind `done` with `unfinished: true` and no `confidence`. The Question stays open. Writing on the Document's own page isn't sent.
+2. A `stop`, once that Send has ended, well or badly.
+
+**Rest** offers 5, 15 and 25 minutes. The row then counts down beside **I'm back**. At the end it rings and says "Break over", and nothing goes on until **I'm back** is tapped.
+
+| Field | `stop` | `rest` | `back` |
+|---|---|---|---|
+| Marker in `sent/` | `stop-<timestamp>.json` | `rest-<timestamp>.json` | `back-<timestamp>.json` |
+| `timestamp` | when Undo was over | when it was tapped | when it was tapped |
+| `questionId` | the Question on the screen, if there is one | – | – |
+| `after` | the `timestamp` of the Send or Ask to read first, as in a Next | – | the Rest's `timestamp` |
+| `minutes` | – | 5, 15 or 25 | – |
+
+The request adds `v` and `document`, as for a Next. **What the receiver takes:** its answer to `/new` can have `can`, a list of the kinds it knows of `stop`, `rest` and `back`.
+
+- **Without `stop` there,** Stop sends nothing at all and says so, since such a receiver would take the unfinished writing for an answer. The same before its first answer, and without a receiver.
+- **Without `rest` there,** the break counts and rings, and a note says that the study chat isn't told.
+- **A Back goes if its Rest went,** also right after the app was started again.
+
+**The break** (`rest/Breaks`, `core`'s `scratch/Rest`) is one for the whole app, and belongs to the Document it was tapped in, also after a rename. It is kept in the app's settings by when it began, so it goes on over another Document, a killed app and a restart.
+
+- **Any other tap ends it,** its alarm and its message: Done, Stuck, Ask, and Stop once Undo is over. The receiver ends the break on such a tap by itself, so no Back goes.
+- **Next and Start ask first** while there is time left. **End it and go on** sends the Back before them. Once it has rung they go at once, without a Back.
+- **During a break** nothing turns by itself, neither the side nor the question.
+
+**The ring** (`rest/AndroidBell`):
+
+- **On time:** `AlarmManager.setAlarmClock` rings with the app closed, the screen off and in Doze. Android starts the app for it (`rest/RestReceiver`).
+- **The sound** is that of a notification, over and over, at the volume of alarms. A tap on **I'm back**, there or in the app, ends it, and so does swiping it away. After a minute a silent notification takes its place.
+- **"I'm back" on the notification** opens the app and sends the Back.
+- **On the screen** "Break over · I'm back" is in the row, or on a card at the bottom left where there is no row, also on home.
+- **Notifications** are asked for at the first Rest. Without them it rings only while the app is on the screen (`rest/AppSound`), and each Rest says so.
+- **After a restart** the alarm is set again, once the tablet was unlocked. An end that was missed rings then if it is at most 10 minutes ago, or else only shows.
 
 ## Ask
 
@@ -559,7 +600,7 @@ An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the 
 
 ## The waiting line
 
-After a Done, Stuck, Next, Ask or Start one line says what became of it, until its answer comes (`viewer/WaitingRow`, `viewer/WaitingState`, `core`'s `scratch/AwaitedAnswers`). It is about the Document, so both Panes show the same one. The first of these that fits wins:
+After a Done, Stuck, Next, Ask, Start, Stop or Back one line says what became of it, until its answer comes (`viewer/WaitingRow`, `viewer/WaitingState`, `core`'s `scratch/AwaitedAnswers`). It is about the Document, so both Panes show the same one. The first of these that fits wins:
 
 | The line | When |
 |---|---|
@@ -575,6 +616,7 @@ After a Done, Stuck, Next, Ask or Start one line says what became of it, until i
 | Q1 sent · waiting for your study chat | otherwise |
 
 For a Start the line says **Start sent** in place of the Question, and with `no_chat` that no study chat opened. One that didn't get there has no line, as it doesn't go by the sync: a note says so.
+For a Stop it says that the chat is wrapping up while it works, and with `no_chat` only that none is open. A Rest has no line: the countdown is there.
 
 From one minute on it also shows the minutes since the tap. Of several the newest shows, with **+1** for the others. The **×** takes away the one showing. After an hour a tap is forgotten.
 
@@ -586,6 +628,8 @@ From one minute on it also shows the minutes since the tap. Of several the newes
 | Next | an asked question or a Lesson newer than the newest at the tap |
 | Ask | a Reply to that Question as for Done, or a Lesson as for Next |
 | Start | as for Next, or the next Start in this Notebook |
+| Stop | a Lesson, as for Next |
+| Back | as for Next |
 
 - **An Ask and a Next** can both wait for a Lesson. It ends the older one only, since a Lesson that answers an Ask isn't the Next's.
 - **Several on one Question:** a Reply ends them all, but not those the receiver still calls `received` in the same answer.
