@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +35,7 @@ import com.rickphobia.ricknotes.core.presets.PresetsFile
 import com.rickphobia.ricknotes.export.copyName
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.toolbar.MenuOverPage
 import com.rickphobia.ricknotes.toolbar.ToolIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,7 +79,7 @@ fun SendToButton(
                 menu = SendToMenu(presets, other)
             }
         })
-        DropdownMenu(
+        MenuOverPage(
             expanded = menu != null,
             onDismissRequest = { menu = null },
             modifier = Modifier.widthIn(max = MENU_WIDTH),

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +28,7 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.toolbar.MenuOverPage
 
 /** The name of [this] background, as the page menu and New Notebook show it. */
 @StringRes
@@ -115,7 +115,7 @@ private fun PageMenu(
     var confirming by remember { mutableStateOf<PageId?>(null) }
     Box {
         PageMenuButton(onClick = { open = true })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        MenuOverPage(expanded = open, onDismissRequest = { open = false }) {
             Text(
                 stringResource(R.string.insert_page_after, number),
                 style = MaterialTheme.typography.labelLarge,
