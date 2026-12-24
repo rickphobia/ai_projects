@@ -397,7 +397,7 @@ An older receiver refuses the kind, and the waiting line says it goes by sync. A
 
 - **Carry on** with the course on it: the one of the Document showing, or else of the newest Recent Document. **Another course** changes it.
 - **Suggested** and **My queue,** the student's own list for later. A tap on an entry starts it; the **×** takes one off the queue.
-- **A box for his own words,** with **Start** and **Add to queue**.
+- **A box for his own words,** with **Start** and **Add to queue**. While an entry is on its way to the queue, adding the same one again does nothing.
 - **Pick a file:** the course's folders and PDFs (`start/StartDialog`), each with its own **Add to queue**.
 
 What was picked then goes these steps:

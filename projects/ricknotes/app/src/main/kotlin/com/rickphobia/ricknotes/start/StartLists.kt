@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +56,8 @@ internal fun StartLists(
             if (window.isAsking) item { Small(stringResource(R.string.start_asking)) }
             return@LazyColumn
         }
+        // The list stays at its first row, so suggestions that come later would be out of sight above the queue.
+        item(key = "top") { Spacer(Modifier.height(1.dp)) }
         if (list.suggested.isNotEmpty()) {
             head(R.string.start_suggested)
             items(list.suggested, key = { "suggested ${it.id}" }) { EntryRow(it, oneLine, { pick(it) }) }
