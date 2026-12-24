@@ -15,7 +15,7 @@ The owner, asked on 24 Dec 2026 whether a Question should have them: "Yes, add i
 
 **Effort:** low
 
-- [x] Each tap has its own switch, and with the switches off nothing changes (tested: `QuestionFingersTest`, device test `QuestionTapTest`)
+- [x] Each tap has its own switch, and with the switches off nothing changes (tested: `QuestionTapsTest`, device test `QuestionTapTest`)
 - [x] A pinch, two fingers that move, a finger beside a palm, and two fingers while the pen is near are no tap (same tests)
 - [x] A swipe still turns to the next Question after a tap, and with Finger erase on (tested)
 - [x] On the emulator: switched on in Settings while a Question shows, the tap works on the way back
