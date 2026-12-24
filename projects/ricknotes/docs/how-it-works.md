@@ -46,6 +46,12 @@ Pane; `ink/PenLandings` tells the page to ignore a pen that came down elsewhere.
 first on something else (the other Pane, the toolbar, the tree) makes Compose send the page nothing, so `PenLandings`
 hands it the events of a pen that lands on it.
 
+Compose leaves an Android View out until every touch has lifted once it sees an event of the view's own taken
+(`consume`d), even a hover or a wheel turn: the pen's next stroke would be lost. So `keepOff` in `viewer/PenNearby`
+takes touches only, and `mouseWheel(taken = false)` scrolls a page without taking the turn. One hover that jumps from
+page to page reaches both, and Compose itself then leaves one out; `PenLandings` sees that the pen's landing never
+reached the view and hands it over. A finger is not handed over: its first swipe after such a jump may do nothing.
+
 A Question tapped, swiped to or started takes a few hundred ms to be laid out, and until then the pen would write on the
 page being left, or on nothing. So `MainActivity` passes every touch through `ink/PenHold` first, and `ink/HeldTouches`
 keeps the pen's strokes for the new page. It holds from the first pen that comes down where that page will be, and every
@@ -56,11 +62,10 @@ waits for its own page and drops only its own strokes, with the taps that follow
 stroke is held in either Pane, no question opens and no side turns by itself (`viewer/PenNearby.keepsWhatShows`).
 Switching Tabs or sides and turning the tablet aren't covered.
 
-Compose leaves an Android View out until every touch has lifted once it sees an event of the view's own taken
-(`consume`d), even a hover or a wheel turn: the pen's next stroke would be lost. So `keepOff` in `viewer/PenNearby`
-takes touches only, and `mouseWheel(taken = false)` scrolls a page without taking the turn. One hover that jumps from
-page to page reaches both, and Compose itself then leaves one out; `PenLandings` sees that the pen's landing never
-reached the view and hands it over. A finger is not handed over: its first swipe after such a jump may do nothing.
+A Compose menu is a window of its own that takes every touch on the screen until it has faded out, and `PenHold` never
+sees those. So a menu over a page is a `toolbar/MenuOverPage`, which goes away at once. The second tap of a double tap
+then reaches the page: for 0.3 s after such a menu closes, `ink/SecondTap` holds a touch until it moves, and drops it if
+it lifts first.
 
 The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a tap at most 300 ms with no finger moving over 3 mm, and two fingers zoom only once their distance apart has changed by 8 mm since they landed, so a two-finger swipe only scrolls); millimetres are turned into pixels with the screen's real density.
 

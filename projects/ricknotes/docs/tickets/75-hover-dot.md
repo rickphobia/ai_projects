@@ -4,7 +4,7 @@
 **Settings → Dot under the pen** turns it off. It starts on.
 The hidden pen test screen's rows also show the pen's tilt in degrees from upright, beside the buttons held while it hovers.
 
-**How:** `ink/HoverDot` is a small view of its own over the page. Following the pen only moves it, so neither the page nor the dot is drawn again. It asks for the page under the pen the way a stroke does when it starts, so it shows only where a stroke would begin.
+**How:** `ink/HoverDot` is a small view of its own over the page. Following the pen only moves it, so neither the page nor the dot is drawn again. It asks for the page under the pen the way a stroke does when it starts, so it shows only where a stroke would begin. `PenLandings` tells it where the pen is, as Compose may send the page's own view nothing after a fast crossing from another page (ticket 104).
 
 **Choices made here:**
 
@@ -16,19 +16,19 @@ The hidden pen test screen's rows also show the pen's tilt in degrees from uprig
 
 **Not in this ticket:** holding the side button to erase waits for the owner's try on the pen test screen. Strokes shaped by tilt are out: they would change the Ink file.
 
-**Blocked by:** 87
+**Blocked by:** 87, 104
 
-**Status:** done
+**Status:** in review
 
-**Touches:** app-ink (`HoverDot.kt`, `InkLayer.kt`), app-viewer (`QuestionPage.kt`), app-settings, app-diagnostics, core-settings
+**Touches:** app-ink (`HoverDot.kt`, `InkLayer.kt`, `PenLandings.kt`), app-viewer (`QuestionPage.kt`), app-settings, app-diagnostics, core-settings
 
 **Effort:** medium
 
-- [x] A pen test row shows tilt (tested)
-- [x] The dot shows at the hovered point at every zoom, and goes on exit, on pen down and on a tool change (device tests)
-- [x] With the setting off nothing shows (device tests)
-- [x] Following the pen draws the page no more often (device test)
-- [x] A Send's picture is the same with the dot showing (device test)
+- [ ] A pen test row shows tilt (tested)
+- [ ] The dot shows at the hovered point at every zoom, and goes on exit, on pen down and on a tool change (device tests)
+- [ ] With the setting off nothing shows (device tests)
+- [ ] Following the pen draws the page no more often (device test)
+- [ ] A Send's picture is the same with the dot showing (device test)
 
 **Owner steps:** only what an emulator can't show.
 

@@ -1,0 +1,50 @@
+# 104: A stroke after the pen passed over the bar between the two sides is kept
+
+**What to build:** On main, most strokes were lost when the pen had hovered over the bar between the two sides (the scratch pad, the AI panel, two Panes) just before. The first stroke after a turn of the mouse wheel over a page was lost too. Both must be kept.
+
+**Blocked by:** none
+
+**Status:** in review
+
+**Touches:** app-ink (`PenLandings.kt` only), app-viewer (`PenNearby.kt`, `MouseWheel.kt`, `PageList.kt`, `QuestionPage.kt`)
+
+**Effort:** high
+
+**Cause:** Compose leaves an Android View out until every touch has lifted once it sees an event of the view's own taken.
+
+- `keepOff`, on the bar and the button row, took hovers. It now takes touches only.
+- The mouse wheel's turn was taken over a page. It no longer is there.
+- One hover event that jumps over the bar reaches both pages; Compose's own wrapper round the first takes it, and the second is left out. The app can't stop that, so `PenLandings` sees that a landing never reached the view and hands the pen over, as it did already beside a palm elsewhere.
+
+**Every place that takes an event:**
+
+| Place | Takes | Loses a stroke? |
+|---|---|---|
+| `PenNearby.keepOff` | touches and, before, hovers | yes, fixed |
+| `MouseWheel` | the wheel's turn | yes over a page, fixed; the AI panel and the Reply shelf still take it, or they would scroll twice |
+| `PenLandings` | the landing of a pen it hands over | no |
+| `PaneDivider`, `TabBar`, `PageSidebar`, `StudyFolderTree` | a drag, so only something that touches | no |
+
+**Counted on the emulator** with a virtual pen that hovers; strokes kept:
+
+| Case | main | this ticket |
+|---|---|---|
+| No crossing | 16 of 16 | 16 of 16 |
+| Over the bar beside the scratch pad, both ways | 0 of 24 | 24 of 24 |
+| Over the bar between two Panes, both ways | 0 of 24 | 24 of 24 |
+| From the page over the AI panel's bar and back | 0 of 24 | 24 of 24 |
+| From the AI panel to the page | 17 of 24 | 24 of 24 |
+| Scratch pad again, slowly (about 6 px an event) | not counted | 24 of 24 |
+| After a wheel turn, on the page and on the Question | 0 of 10 | 10 of 10 |
+
+A quarter of each 24 landed at once, a quarter after 1 s, and the other half did the same with a palm on the page.
+
+- [x] Every stroke after a crossing is kept in the three layouts (table)
+- [x] The same after a wheel turn
+- [x] Device tests cross the bar, jump from page to page and turn the wheel, then write; all fail on the code before (`StrokeAfterHoverTest`)
+- [x] A landing is handed over once, also for a tap or a cancelled pen, and a palm's never (`UnheardLandingTest`, which fails on the code before too)
+- [ ] A palm on the bar or the button row while the pen writes still does nothing, the pen can't drag the bar and a finger can (device tests of tickets 79, 86 and 97)
+
+**Known limit:** a finger's first swipe right after such a jump may do nothing. No ink is lost.
+
+**Owner steps:** none: covered on the emulator.

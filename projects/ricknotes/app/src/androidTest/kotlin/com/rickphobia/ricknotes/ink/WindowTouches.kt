@@ -58,13 +58,6 @@ internal class WindowTouches(
         dispatch(move)
     }
 
-    /** A whole gesture so fast that Android brings all of [path] after its first point in one move. */
-    fun sendFast(path: List<Touch>) {
-        send(MotionEvent.ACTION_DOWN, path.first())
-        sendBatched(path.drop(1))
-        send(MotionEvent.ACTION_UP, path.last())
-    }
-
     /** Turns a mouse's wheel one notch down over ([x], [y]). */
     fun turnWheel(
         x: Float,
@@ -77,6 +70,13 @@ internal class WindowTouches(
         val source = InputDevice.SOURCE_MOUSE
         val scroll = MotionEvent.ACTION_SCROLL
         dispatch(MotionEvent.obtain(now, now, scroll, 1, arrayOf(mouse), arrayOf(at), 0, 0, 1f, 1f, 0, 0, source, 0))
+    }
+
+    /** A whole gesture so fast that Android brings all of [path] after its first point in one move. */
+    fun sendFast(path: List<Touch>) {
+        send(MotionEvent.ACTION_DOWN, path.first())
+        sendBatched(path.drop(1))
+        send(MotionEvent.ACTION_UP, path.last())
     }
 
     private fun event(
