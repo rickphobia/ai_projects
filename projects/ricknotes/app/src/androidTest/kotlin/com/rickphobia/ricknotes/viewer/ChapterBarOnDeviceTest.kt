@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.viewer
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
@@ -56,6 +57,50 @@ class ChapterBarOnDeviceTest : PaneScreenTestCase() {
             assertEquals("by a finger", listOf("Chapter 1", "Chapter 2"), chapters)
         }
     }
+
+    fun testASidewaysSwipeTurnsTheChapterAndThePenDoesNot() {
+        makeNotebook()
+        onPanes {
+            val window = WindowTouches(instrumentation, activity)
+            val y = Rect().also(button(ADD)::getBoundsInScreen).bottom + BELOW_BAR_PX
+
+            fun swipe(
+                from: Float,
+                to: Float,
+            ) {
+                val finger = Touch(0, MotionEvent.TOOL_TYPE_FINGER, from, y)
+                window.send(MotionEvent.ACTION_DOWN, finger)
+                window.send(MotionEvent.ACTION_MOVE, finger.copy(x = (from + to) / 2))
+                window.send(MotionEvent.ACTION_MOVE, finger.copy(x = to))
+                window.send(MotionEvent.ACTION_UP, finger.copy(x = to))
+                SystemClock.sleep(SETTLE_MS)
+            }
+            tapButton(ADD)
+            assertNotNull("the new one", find("Chapter 2"))
+            swipe(from = 1400f, to = 900f)
+            assertNotNull("none after the last", find("Chapter 2"))
+            swipe(from = 900f, to = 1400f)
+            assertNotNull("back", find("Chapter 1"))
+            swipe(from = 900f, to = 1400f)
+            assertNotNull("none before the first", find("Chapter 1"))
+            swipe(from = 1400f, to = 900f)
+            assertNotNull("on again", find("Chapter 2"))
+
+            window.send(MotionEvent.ACTION_DOWN, pen(900f, y))
+            window.send(MotionEvent.ACTION_MOVE, pen(1400f, y))
+            window.send(MotionEvent.ACTION_UP, pen(1400f, y))
+            SystemClock.sleep(SETTLE_MS)
+            assertNotNull("by the pen", find("Chapter 2"))
+            assertEquals("the pen's line", 1, strokes())
+        }
+    }
+
+    private fun tapButton(label: String) {
+        button(label).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        SystemClock.sleep(SETTLE_MS)
+    }
+
+    private fun strokes() = checkNotNull(InkSessions.session(File(folder, FIRST))).snapshot().strokes.size
 
     private fun makeNotebook() =
         inkFile.writeText(InkFileCodec.encode(InkFile.empty(1).copy(notebook = PageBackground.LINED)))

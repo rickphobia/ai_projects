@@ -18,7 +18,7 @@ import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.logging.AppLog
 import java.io.File
 
-/** One per Tab: shows the open Chapter of its Document, with ‹ › to the others. */
+/** One per Tab: shows the open Chapter of its Document, with ‹ › or a sideways swipe to the others. */
 internal class ChapterNavigation {
     private val places = ChapterPlaces()
     private val pen = PenNearby(PenNearby.PUT_AWAY_MS)
@@ -106,11 +106,17 @@ internal class ChapterNavigation {
         SideEffect { showing = shownPages to shown.position }
         BesidePageSidebar(document, shownPages, shown.position) {
             Column(pen.modifier) {
-                if (shown.hasBar(ink.notebook != null, ink.readOnly)) {
+                val hasBar = shown.hasBar(ink.notebook != null, ink.readOnly)
+                if (hasBar) {
                     val add = { add(ink) }.takeUnless { ink.readOnly }
                     ChapterBar(shown, pen, switchTo, add) { ChapterName(chapters[shown.index], ink, it) }
                 }
-                key(shown.index, shown.position) { PageColumn(document, shownPages, start, shown.position) }
+                key(shown.index, shown.position) {
+                    PageColumn(document, shownPages, start, shown.position) { step ->
+                        val index = shown.index + step
+                        if (hasBar && index in 0 until shown.count) switchTo(index)
+                    }
+                }
             }
         }
     }
