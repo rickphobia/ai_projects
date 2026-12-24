@@ -75,8 +75,7 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         SystemClock.sleep(SETTLE_MS)
     }
 
-    protected fun button(label: String) =
-        clickable(checkNotNull(find(label)) { "no $label" })
+    protected fun button(label: String) = clickable(checkNotNull(find(label)) { "no $label" })
 
     protected fun clickable(node: AccessibilityNodeInfo) = generateSequence(node) { it.parent }.first { it.isClickable }
 

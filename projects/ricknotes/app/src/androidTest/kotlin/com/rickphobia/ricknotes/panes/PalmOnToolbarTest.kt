@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.panes
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.ink.Touch
@@ -14,8 +15,13 @@ import java.io.File
 // The hand that writes, resting on the rows of buttons above a page. Runs on Android because only a real
 // window tells a palm from a pen.
 class PalmOnToolbarTest : PaneScreenTestCase() {
-    private val width get() = instrumentation.targetContext.resources.displayMetrics.widthPixels.toFloat()
-    private val selected get() = layout.layout.panes.first().selectedTab.path
+    private val width get() =
+        instrumentation.targetContext.resources.displayMetrics.widthPixels
+            .toFloat()
+    private val selected get() =
+        layout.layout.panes
+            .first()
+            .selectedTab.path
     private val window by lazy { WindowTouches(instrumentation, activity) }
 
     fun testAPalmOnUndoRightAfterAStrokeKeepsItAndAFingerLaterUndoesIt() =
@@ -51,18 +57,17 @@ class PalmOnToolbarTest : PaneScreenTestCase() {
 
     fun testAPalmOnTheOtherPanesToolbarPressesNothing() =
         onPanes({ open(FIRST, TOP).split().open(SECOND, TOP) }) {
-            val session = sessionOf(SECOND)
-            instrumentation.runOnMainSync { session.addStroke(testStroke) }
-            settle()
-            val undo = findAll("Undo").map { Rect().also(clickable(it)::getBoundsInScreen) }.maxBy { it.left }
+            // Undo is scrolled out of sight in half a screen.
+            val split = findAll("Open in the other Pane").map(::placeOf).maxBy { it.left }
+            val firstPane = { layout.layout.panes.first().tabs.map { it.path } }
             write(width / 4)
-            tap(undo)
+            tap(split)
             settle()
-            assertTrue("the other Pane's stroke, after a palm", session.canUndo)
+            assertEquals("after a palm", listOf(FIRST), firstPane())
 
-            tap(undo)
+            tap(split)
             settle()
-            assertFalse("the other Pane's stroke, after a finger", session.canUndo)
+            assertEquals("after a finger", listOf(FIRST, SECOND), firstPane())
         }
 
     fun testAPalmOnTheTabBarLeavesTheTabAndAFingerLaterSwitchesIt() =
@@ -94,7 +99,9 @@ class PalmOnToolbarTest : PaneScreenTestCase() {
 
     private fun finger(at: Rect) = Touch(0, MotionEvent.TOOL_TYPE_FINGER, at.exactCenterX(), at.exactCenterY())
 
-    private fun placeOf(label: String) = Rect().also(button(label)::getBoundsInScreen)
+    private fun placeOf(label: String) = placeOf(button(label))
+
+    private fun placeOf(node: AccessibilityNodeInfo) = Rect().also(clickable(node)::getBoundsInScreen)
 
     private fun settle() = SystemClock.sleep(SETTLE_MS)
 
