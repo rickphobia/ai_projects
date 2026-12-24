@@ -17,6 +17,7 @@ import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
 import com.rickphobia.ricknotes.core.touch.FingerGestures
+import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
@@ -61,6 +62,7 @@ internal fun InkLayer(
                     )
                 layer.onTouch = { view, event ->
                     for (pointer in landings.touchesIn(event)) {
+                        if (pointer.kind == PointerKind.PEN) currentNavigation.value.penSeen()
                         val action = interpreter.handle(pointer)
                         touch.carryOut(view, event, action)
                         held.after(action)
@@ -79,7 +81,7 @@ internal fun InkLayer(
 private const val MM_PER_INCH = 25.4f
 
 // The screen's real density, not Android's rounded density bucket, so millimetres are millimetres.
-private fun pixelsPerMm(context: Context): Float = context.resources.displayMetrics.xdpi / MM_PER_INCH
+internal fun pixelsPerMm(context: Context): Float = context.resources.displayMetrics.xdpi / MM_PER_INCH
 
 // Lets the View, made once, follow a navigation that Compose may replace on recomposition.
 private class DelegatingNavigation(
@@ -94,6 +96,8 @@ private class DelegatingNavigation(
     override fun scrollEnd() = current().scrollEnd()
 
     override fun held(at: ScreenPoint) = current().held(at)
+
+    override fun penSeen() = current().penSeen()
 }
 
 // Touches on the pages are writing and moving, never clicks, so there is no click to perform.

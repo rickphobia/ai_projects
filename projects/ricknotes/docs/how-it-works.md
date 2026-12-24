@@ -28,6 +28,7 @@ A two- or three-finger tap goes to `viewer/QuestionTaps`, which undoes or redoes
 
 The Chapter bar (`viewer/ChapterBar`) is one 48 dp row above a Notebook's pages, there from the first frame, so the page never moves for it. `ShownChapter.hasBar` says when: never on a lecture PDF, and on a read-only Notebook only with two or more Chapters.
 Where the row is narrower than 320 dp, **+ Chapter** is only **+**. A palm on it is kept off as on the row under the writing side (`palmsOff` in `viewer/PenNearby`).
+A sideways swipe asks for the same turn as **‹ ›** (`viewer/SwipeToTurn`, around the pages' own `PageNavigation`). It is decided when the finger lifts: at least 12 mm, more sideways than down, no second finger, no pen near since it landed, and the pages no wider than the screen.
 
 The Page sidebar (`viewer/PageSidebar`) sits beside the pages of the Chapter shown and takes some of their width, so it never covers ink. Whether it is open is kept with the zoom lock in `panes/OpenTabSwitches`, above the Panes, so a restarted screen keeps it. A tap goes through the page counter's jump (`ChapterNavigation.jumpTo`).
 
