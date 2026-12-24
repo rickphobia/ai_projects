@@ -24,11 +24,11 @@ The hidden pen test screen's rows also show the pen's tilt in degrees from uprig
 
 **Effort:** medium
 
-- [ ] A pen test row shows tilt (tested)
-- [ ] The dot shows at the hovered point at every zoom, and goes on exit, on pen down and on a tool change (device tests)
-- [ ] With the setting off nothing shows (device tests)
-- [ ] Following the pen draws the page no more often (device test)
-- [ ] A Send's picture is the same with the dot showing (device test)
+- [x] A pen test row shows tilt (tested)
+- [x] The dot shows at the hovered point at every zoom, and goes on exit, on pen down and on a tool change (device tests)
+- [x] With the setting off nothing shows (device tests)
+- [x] Following the pen draws the page no more often (device test)
+- [x] A Send's picture is the same with the dot showing (device test)
 
 **Owner steps:** only what an emulator can't show.
 
