@@ -21,6 +21,8 @@ import com.rickphobia.ricknotes.core.studyfolder.TreeNode
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
@@ -130,12 +132,12 @@ class TreeEditState(
             return
         }
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { runTreeEdit(edits, TreeEdit.Rename(notebook, name)) }
-            hooks.unnamedNotebook.answered()
+            val outcome = runAndFollow(TreeEdit.Rename(notebook, name), hooks.unnamedNotebook::answered)
             generation++
             when (outcome) {
                 is TreeEditOutcome.Done -> {
-                    hooks.followed(notebook.path, outcome.to, outcome.documents)
+                    // Left before it was done: he is somewhere else by now, so it doesn't open over that.
+                    ensureActive()
                     notebooks.open(TreeNode.Document(outcome.to.substringAfterLast('/'), outcome.to))
                 }
 
@@ -150,15 +152,31 @@ class TreeEditState(
     fun run(edit: TreeEdit) {
         dialog = null
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { runTreeEdit(edits, edit) }
-            when (outcome) {
-                is TreeEditOutcome.Done -> outcome.from?.let { hooks.followed(it, outcome.to, outcome.documents) }
-                is TreeEditOutcome.NotDone -> dialog = TreeEditDialog.NotDone(outcome)
-            }
+            val outcome = runAndFollow(edit)
+            if (outcome is TreeEditOutcome.NotDone) dialog = TreeEditDialog.NotDone(outcome)
             // Listed again even when not done: a failure may have left something under its new name.
             generation++
         }
     }
+
+    /**
+     * Runs [edit] off the main thread, lets the rest of the app follow it, then calls [ran].
+     *
+     * Finished even if the screen is left: the files are renamed all the same, and stopped there, Tabs, Recent
+     * Documents and reading positions would keep the old name.
+     */
+    private suspend fun runAndFollow(
+        edit: TreeEdit,
+        ran: () -> Unit = {},
+    ): TreeEditOutcome =
+        withContext(NonCancellable) {
+            val outcome = withContext(Dispatchers.IO) { runTreeEdit(edits, edit) }
+            if (outcome is TreeEditOutcome.Done) {
+                outcome.from?.let { hooks.followed(it, outcome.to, outcome.documents) }
+            }
+            ran()
+            outcome
+        }
 }
 
 /**
