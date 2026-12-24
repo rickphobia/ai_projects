@@ -110,6 +110,9 @@ internal class ShownChapter(
         readOnly: Boolean,
     ): Boolean = notebook && (!readOnly || count > 1)
 
+    /** The only Chapter keeps its name: the Ink file leaves a lone Chapter out, so a new one would be lost. */
+    fun canRename(readOnly: Boolean): Boolean = !readOnly && count > 1
+
     val hasPrevious: Boolean get() = index > 0
     val hasNext: Boolean get() = index < count - 1
 }

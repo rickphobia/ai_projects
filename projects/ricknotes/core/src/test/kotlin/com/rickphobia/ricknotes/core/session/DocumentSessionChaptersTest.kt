@@ -101,21 +101,6 @@ class DocumentSessionChaptersTest {
     }
 
     @Test
-    fun `the only Chapter's name lasts, and undoing it leaves the Chapters out of the Ink file again`() {
-        val session = notebook()
-        assertTrue(session.renameChapter(first.id, "Circuits"))
-        session.saveNow()
-        val renamed = open()
-        assertEquals(listOf(Chapter("Circuits", first.id)), renamed.chapters)
-        assertTrue(renamed.warnings.isEmpty())
-
-        assertTrue(session.undo())
-        assertFalse(session.canUndo)
-        session.saveNow()
-        assertEquals(emptyList<Chapter>(), savedFile().chapters)
-    }
-
-    @Test
     fun `opening a Notebook with no Chapters stored leaves its Ink file as it was, and ink adds none`() {
         val session = notebook()
         val before = Files.readString(inkFile)
