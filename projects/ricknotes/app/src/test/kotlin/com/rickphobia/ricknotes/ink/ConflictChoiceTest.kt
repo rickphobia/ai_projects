@@ -4,7 +4,9 @@ import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.session.ConflictNotResolved
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -16,6 +18,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * What a Tab draws after Keep mine or Keep the other. The Ink file and each Conflict copy hold one Picture
@@ -84,11 +88,15 @@ class ConflictChoiceTest {
     fun `a second choice while the first is being made does nothing, from another Tab too`() =
         runBlocking {
             val otherTab = DocumentInk.open(pdf, 1)
-            val first = launch(start = CoroutineStart.UNDISPATCHED) { ink.keepMine() }
-            assertTrue("busy", otherTab.resolving)
-
-            otherTab.keepTheOther()
-            first.join()
+            val choices =
+                whileFilesWait {
+                    val first = launch(start = CoroutineStart.UNDISPATCHED) { ink.keepMine() }
+                    assertTrue("busy", otherTab.resolving)
+                    val second = launch(start = CoroutineStart.UNDISPATCHED) { otherTab.keepTheOther() }
+                    assertTrue("the second choice did nothing", second.isCompleted)
+                    listOf(first, second)
+                }
+            choices.joinAll()
 
             assertFalse("busy after it", otherTab.resolving)
             assertEquals("still asked about", "$INK_FILE.2026-11-24_23.34.39.foldersync.old", ink.conflictCopy)
@@ -136,6 +144,25 @@ class ConflictChoiceTest {
         warning.join()
     }
 
+    // Every thread for file work is taken during [block], so no choice begun in it is done before its end.
+    // Without this a choice is sometimes done at once, as its files take about a millisecond.
+    private fun <T> CoroutineScope.whileFilesWait(block: () -> T): T {
+        val taken = CountDownLatch(FILE_THREADS)
+        val free = CountDownLatch(1)
+        repeat(FILE_THREADS) {
+            launch(Dispatchers.IO) {
+                taken.countDown()
+                free.await()
+            }
+        }
+        try {
+            check(taken.await(GIVE_UP_MS, TimeUnit.MILLISECONDS)) { "the threads for file work never came free" }
+            return block()
+        } finally {
+            free.countDown()
+        }
+    }
+
     private fun drawn(ink: DocumentInk) = ink.picturesOn(PageId.ofPdfPage(0)).map { it.id.value }
 
     private fun pictureIn(file: File) = checkNotNull(PICTURE.find(file.readText())) { "no Picture" }.groupValues[1]
@@ -147,6 +174,9 @@ class ConflictChoiceTest {
     private companion object {
         const val INK_FILE = "tuto3.pdf.ink.json"
         const val GIVE_UP_MS = 5_000L
+
+        // As many as Dispatchers.IO has.
+        val FILE_THREADS = maxOf(64, Runtime.getRuntime().availableProcessors())
         val PICTURE = Regex("\"pictures\":\\s*\\[\\s*\\{\\s*\"id\":\\s*\"(\\w+)\"")
     }
 }
