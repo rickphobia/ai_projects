@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.studyfolder.TreeNode
+import com.rickphobia.ricknotes.start.LocalStart
 
 internal class RowMenuActions(
     val courses: CourseFolderActions,
@@ -44,6 +45,7 @@ internal fun RowMenu(
         } else if (edits != null) {
             MenuItem(R.string.rename) { choose { edits.rename(node) } }
             MenuItem(R.string.move_to) { choose { edits.moveTo(node) } }
+            LocalStart.current.queue(node)?.let { add -> MenuItem(R.string.start_add) { choose(add) } }
         }
     }
 }

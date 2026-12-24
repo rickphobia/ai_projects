@@ -1,44 +1,58 @@
 package com.rickphobia.ricknotes
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.adapters.receiver.HttpSendPost
+import com.rickphobia.ricknotes.adapters.receiver.HttpStarts
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesScratchViews
 import com.rickphobia.ricknotes.core.layout.placeOf
+import com.rickphobia.ricknotes.core.scratch.Awaited
+import com.rickphobia.ricknotes.core.scratch.LastStart
+import com.rickphobia.ricknotes.core.scratch.Start
+import com.rickphobia.ricknotes.core.scratch.StartAnswer
 import com.rickphobia.ricknotes.core.scratch.Starts
+import com.rickphobia.ricknotes.core.scratch.StartsChoices
+import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
+import com.rickphobia.ricknotes.core.studyfolder.CourseFolders
 import com.rickphobia.ricknotes.core.studyfolder.Notebooks
-import com.rickphobia.ricknotes.core.studyfolder.StudyFolder
 import com.rickphobia.ricknotes.core.studyfolder.StudyNotebooks
-import com.rickphobia.ricknotes.home.WhenListed
+import com.rickphobia.ricknotes.core.studyfolder.TreeNode
 import com.rickphobia.ricknotes.home.writeNotebookPdf
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.pdfAt
 import com.rickphobia.ricknotes.settings.CourseFoldersSetting
 import com.rickphobia.ricknotes.start.LocalStart
+import com.rickphobia.ricknotes.start.SentStart
 import com.rickphobia.ricknotes.start.SessionStart
 import com.rickphobia.ricknotes.start.StartActions
-import com.rickphobia.ricknotes.start.StartDialog
+import com.rickphobia.ricknotes.start.StartFlow
+import com.rickphobia.ricknotes.start.StartPlace
 import com.rickphobia.ricknotes.start.StartSteps
 import com.rickphobia.ricknotes.start.StartThreads
+import com.rickphobia.ricknotes.start.StartWindow
+import com.rickphobia.ricknotes.start.StartWindowParts
+import com.rickphobia.ricknotes.start.StartWish
+import com.rickphobia.ricknotes.start.WindowThreads
 import com.rickphobia.ricknotes.viewer.SendToasts
 import com.rickphobia.ricknotes.viewer.StudyTurn
 import com.rickphobia.ricknotes.viewer.sendThreads
+import com.rickphobia.ricknotes.viewer.waitingOf
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 
 // For the whole app: leaving home for the Notebook must not let a second Start through.
 private val onItsWay = AtomicBoolean()
 
-/** Shows [content], the [screen] home or the Tabs, with a Start button that works, and its dialog. */
+/** Shows [content], the [screen] home or the Tabs, with a Start button that works, and its window. */
 @Composable
 internal fun <S> WithStart(
     screen: Screen,
@@ -50,46 +64,102 @@ internal fun <S> WithStart(
     val studyFolder = screen.studyFolder ?: return content()
     val context = LocalContext.current.applicationContext
     val latestScreen by rememberUpdatedState(screen)
-    var asking by remember(studyFolder) { mutableStateOf(false) }
+    val wiring = remember(studyFolder, storage) { StartWiring(context, studyFolder, storage) }
+    val window = wiring.window
     val session =
-        remember(studyFolder, storage) {
-            val maker = Notebooks(Path.of(studyFolder), context.cacheDir.toPath(), ::writeNotebookPdf)
-            val notebooks = StudyNotebooks(Path.of(studyFolder), maker, storage.studyNotebooks)
-            val views = SharedPreferencesScratchViews.open(context)
-            // An older version of the app didn't note which Notebooks were used with the AI panel.
-            val before = {
-                val hadAi = { pdf: String -> (0..1).any { views.load(pdf, it)?.aiOpen == true } }
-                storage.recentDocuments.paths().filter { hadAi(pdfAt(studyFolder, it).path) }
+        remember(wiring) {
+            wiring.session(courses) { notebook ->
+                storage.open(pdfAt(studyFolder, notebook))
+                storage.layout.layout.run { StudyTurn.to(placeOf(focused), notebook) }
+                go(Screen.Document(studyFolder, sharedImage = (latestScreen as? Screen.Home)?.sharedImage))
             }
-            val starts = Starts(storage.settings, HttpSendPost(sendThreads), System::currentTimeMillis, AppLog::i)
-            val toasts = SendToasts(context)
-            SessionStart(
-                receiver = { storage.receiver.address },
-                steps = StartSteps({ notebooks.of(it, courses.folders, before()) }, starts::send),
-                threads = StartThreads(sendThreads, context.mainExecutor, onItsWay),
-                open = { notebook ->
-                    storage.open(pdfAt(studyFolder, notebook))
-                    storage.layout.layout.run { StudyTurn.to(placeOf(focused), notebook) }
-                    go(Screen.Document(studyFolder, sharedImage = (latestScreen as? Screen.Home)?.sharedImage))
-                },
-                show = { note, isFinal -> toasts.show(context.getString(note), isFinal) },
-            )
         }
     val actions =
-        remember(session) { StartActions({ asking = session.isReady() }, storage.studyNotebooks::opened) }
+        remember(session) {
+            StartActions(
+                start = { if (session.isReady()) window.open() },
+                used = storage.studyNotebooks::opened,
+                queue = { node ->
+                    node.queueWish(courses.folders)?.takeIf { wiring.hasQueue() }?.let { { window.choose(it) } }
+                },
+            )
+        }
     CompositionLocalProvider(LocalStart provides actions, content)
-    if (!asking) return
+    // Also when the app goes to the back, as it may never come to the front again.
+    LifecycleStartEffect(window) { onStopOrDispose { window.settle() } }
+    DisposableEffect(window) { onDispose { window.close() } }
+    if (!window.isOpen && window.wish == null) return
     val focused =
-        remember {
-            val tab = storage.layout.layout.selectedTab
-            tab?.path.takeIf { screen is Screen.Document }
+        storage.layout.layout.selectedTab
+            ?.path
+            .takeIf { screen is Screen.Document }
+    StartFlow(window, StartPlace(studyFolder, storage.recentDocuments::paths, courses.folders, focused), session::start)
+}
+
+/** What a Start needs in the Study folder at [studyFolder], and where it goes. */
+private class StartWiring<S>(
+    private val context: Context,
+    private val studyFolder: String,
+    private val storage: AppStorage<S>,
+) where S : SettingsSource, S : SettingsStore {
+    private val toasts = SendToasts(context)
+    private val starts = Starts(storage.settings, HttpSendPost(sendThreads), System::currentTimeMillis, AppLog::i)
+    private val choices = StartsChoices(storage.settings, HttpStarts(sendThreads), System::currentTimeMillis, AppLog::i)
+
+    val window =
+        StartWindow(
+            StartWindowParts(
+                address = { storage.receiver.address },
+                choices = choices,
+                last = ::last,
+                threads = WindowThreads(sendThreads, context.mainExecutor),
+                tell = { toasts.show(context.getString(it), isFinal = true) },
+            ),
+        )
+
+    /** Whether something can be queued, as far as is known. */
+    fun hasQueue() = storage.receiver.address != null && choices.kept()?.isOlder != true
+
+    fun session(
+        courses: CourseFoldersSetting<*>,
+        open: (notebook: String) -> Unit,
+    ): SessionStart {
+        val maker = Notebooks(Path.of(studyFolder), context.cacheDir.toPath(), ::writeNotebookPdf)
+        val notebooks = StudyNotebooks(Path.of(studyFolder), maker, storage.studyNotebooks)
+        val views = SharedPreferencesScratchViews.open(context)
+        // An older version of the app didn't note which Notebooks were used with the AI panel.
+        val before = {
+            val hadAi = { pdf: String -> (0..1).any { views.load(pdf, it)?.aiOpen == true } }
+            storage.recentDocuments.paths().filter { hadAi(pdfAt(studyFolder, it).path) }
         }
-    val folder = remember(studyFolder) { StudyFolder(Path.of(studyFolder)) }
-    WhenListed(folder, storage.recentDocuments::paths, stringResource(R.string.start), { asking = false }) { listed ->
-        val suggested = Notebooks.suggestedFolder(courses.folders, focused, listed.recent)
-        StartDialog(listed.tree, courses.folders, suggested, { asking = false }) { course, about ->
-            asking = false
-            session.start(course, about)
-        }
+        return SessionStart(
+            receiver = { storage.receiver.address },
+            steps = StartSteps({ notebooks.of(it, courses.folders, before()) }, ::send),
+            threads = StartThreads(sendThreads, context.mainExecutor, onItsWay),
+            open = open,
+            show = { note, isFinal -> toasts.show(context.getString(note), isFinal) },
+        )
     }
+
+    private fun send(
+        address: ReceiverAddress,
+        start: Start,
+    ): StartAnswer =
+        starts.send(address, start) { timestamp ->
+            LastStart.save(storage.settings, LastStart(start.document, start.course, timestamp))
+            waitingOf(context, pdfAt(studyFolder, start.document).path).tapped(Awaited.start(timestamp))
+            start.courseId?.let { choices.learned(start.course, it) }
+            context.mainExecutor.execute { window.sent(start.words) }
+        }
+
+    private fun last(): SentStart? =
+        LastStart.load(storage.settings)?.let { last ->
+            SentStart(last, waitingOf(context, pdfAt(studyFolder, last.document).path).startState(last.timestamp))
+        }
+}
+
+/** This folder or PDF for the queue, or null when it isn't in a course. */
+private fun TreeNode.queueWish(courses: CourseFolders): StartWish? {
+    val course = courses.courseFolderOfDocument(path).takeIf { this !is TreeNode.OrphanedInk }
+    return course?.let { StartWish(it, about = path, forQueue = true) }
 }

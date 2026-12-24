@@ -50,18 +50,15 @@ internal class SessionStart(
         return false
     }
 
-    /** Starts for [course], to be taught what is at the tree path [about], or to carry on without it. */
-    fun start(
-        course: String,
-        about: String?,
-    ) {
+    /** Starts what [wish] is for. Its Course folder is known, and nothing is left to ask. */
+    fun start(wish: StartWish) {
         val address = receiver() ?: return
         if (!threads.onItsWay.compareAndSet(false, true)) return
         show(R.string.start_sending, false)
         threads.slow.execute {
             // Whatever goes wrong, the next tap must work and the student is told.
             val note =
-                runCatching { run(address, course, about) }.getOrElse {
+                runCatching { run(address, wish) }.getOrElse {
                     log("a Start failed", it)
                     R.string.start_failed
                 }
@@ -72,12 +69,11 @@ internal class SessionStart(
 
     private fun run(
         address: ReceiverAddress,
-        course: String,
-        about: String?,
+        wish: StartWish,
     ): Int {
         val notebook =
             try {
-                steps.notebook(course)
+                steps.notebook(checkNotNull(wish.course))
             } catch (e: NotebookNotCreated) {
                 // No stack trace: the cause's message may have full paths in it.
                 log("no Notebook for a Start: ${e.cause?.javaClass?.simpleName}", null)
@@ -85,9 +81,9 @@ internal class SessionStart(
             }
         // Before the answer: a receiver that hangs must not keep the Notebook closed.
         threads.main.execute { open(notebook) }
-        return when (steps.send(address, Start(notebook, course, about))) {
+        return when (steps.send(address, wish.start(notebook))) {
             StartAnswer.STORED -> R.string.start_sent
-            StartAnswer.REFUSED -> R.string.start_refused
+            StartAnswer.REFUSED -> if (wish.entry != null) R.string.start_pick_refused else R.string.start_refused
             StartAnswer.NOT_REACHED -> R.string.start_not_reached
             StartAnswer.NO_ANSWER -> R.string.start_no_answer
         }

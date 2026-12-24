@@ -7,6 +7,7 @@
   <string name="start_queue_empty">Nothing yet. Put things here for later with “Add to queue”.</string>
   <string name="start_asking">Asking your computer…</string>
   <string name="start_words_hint">Something else</string>
+  <string name="start_words_hint_in">Something else in %1$s</string>
   <string name="start_add">Add to queue</string>
   <string name="start_pick_file">Pick a file</string>
   <string name="start_take_off">Take %1$s off the queue</string>

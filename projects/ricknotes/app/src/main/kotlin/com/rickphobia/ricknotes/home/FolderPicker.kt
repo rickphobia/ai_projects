@@ -101,13 +101,24 @@ internal fun WhenListed(
     content: @Composable (Listing.Ready) -> Unit,
 ) {
     val listing by rememberListing(folder, recentPaths)
-    when (val current = listing) {
+    WhenListed(listing, title, onDismiss, content)
+}
+
+/** The same for a [listing] that is under way already. */
+@Composable
+internal fun WhenListed(
+    listing: Listing,
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable (Listing.Ready) -> Unit,
+) {
+    when (listing) {
         is Listing.Ready -> {
-            content(current)
+            content(listing)
         }
 
         else -> {
-            val message = (current as? Listing.Failed)?.message ?: stringResource(R.string.listing_pdfs)
+            val message = (listing as? Listing.Failed)?.message ?: stringResource(R.string.listing_pdfs)
             AlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text(title) },
