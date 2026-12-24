@@ -10,9 +10,15 @@ import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.FileReading
 import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
+import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SavingSession
+import com.rickphobia.ricknotes.core.session.SideInk
 import com.rickphobia.ricknotes.core.session.StrokeEdit
+import com.rickphobia.ricknotes.core.session.hasRedo
+import com.rickphobia.ricknotes.core.session.ids
+import com.rickphobia.ricknotes.core.session.redoNext
+import com.rickphobia.ricknotes.core.session.undoLast
 import java.nio.file.Path
 import kotlin.math.ceil
 
@@ -30,19 +36,37 @@ class ScratchPad private constructor(
         var kept: Boolean,
         /** As it was when last sent as an answer. The save thread takes it back if that Send fails. */
         @Volatile var sent: Question? = null,
-    ) {
+    ) : SideInk {
         val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
+        override val canChange get() = true
 
-        fun edit(
-            height: Float = question.heightPt,
-            change: (InkHistory) -> Boolean,
-        ): Boolean {
+        /** Only new strokes grow the page. Growing isn't an undo step. */
+        override fun edit(change: (InkHistory) -> Boolean): Boolean {
+            val before = question.strokes.ids()
             if (!change(history)) return false
+            val lowest = history.strokes.filter { it.id !in before }.maxOfOrNull { new -> new.points.maxOf { it.y } }
+            val height = lowest?.let { grownHeight(question.heightPt, it) } ?: question.heightPt
             question = question.copy(heightPt = height, strokes = history.strokes)
             kept = true
             saves.changed(question)
             return true
         }
+
+        override fun <T> read(look: (InkHistory) -> T): T = look(history)
+
+        override fun giveUp(
+            ids: Set<StrokeId>,
+            change: (InkHistory) -> Boolean,
+        ): Boolean {
+            saves.holdBack(question.id, question.strokes.filter { it.id in ids })
+            return edit(change)
+        }
+
+        override fun letGo(ids: Set<StrokeId>) = saves.letGo(question.id, ids)
+
+        override fun whenSaved(action: () -> Unit) = saves.whenSaved(question.id, action)
+
+        override fun saveSoon() = saves.saveSoon()
     }
 
     private val open =
@@ -107,14 +131,12 @@ class ScratchPad private constructor(
         return id
     }
 
-    /** Only a kept stroke grows the page. Growing isn't an undo step. */
     fun add(
         id: Int,
         stroke: Stroke,
     ) {
         require(stroke.pageId == PageId.ofPdfPage(0))
-        val height = grownHeight(question(id).heightPt, stroke.points.maxOf { it.y })
-        open.getValue(id).edit(height) { it.add(stroke) }
+        open.getValue(id).edit { it.add(stroke) }
     }
 
     fun erase(
@@ -128,13 +150,21 @@ class ScratchPad private constructor(
         edit: StrokeEdit,
     ) = open.getValue(id).edit { it.edit(strokeIds, edit) }
 
-    fun undo(id: Int) = open.getValue(id).edit { it.undo() }
+    /** Question [id] as a side to cut from and paste on, as long as [isShown]. */
+    fun side(
+        id: Int,
+        isShown: () -> Boolean,
+        changed: () -> Unit,
+    ) = InkSide(open.getValue(id), isShown, changed)
 
-    fun redo(id: Int) = open.getValue(id).edit { it.redo() }
+    /** False if there is nothing to take back, or it is a Cut whose other side is closed now or lost its page. */
+    fun undo(id: Int) = open.getValue(id).undoLast()
+
+    fun redo(id: Int) = open.getValue(id).redoNext()
 
     fun historyState(id: Int): QuestionHistoryState {
-        val history = open.getValue(id).history
-        return QuestionHistoryState(history.canUndo, history.canRedo)
+        val question = open.getValue(id)
+        return QuestionHistoryState(question.history.canUndo, question.hasRedo)
     }
 
     companion object {

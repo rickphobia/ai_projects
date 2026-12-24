@@ -36,6 +36,7 @@ import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.redink.RedMark
+import com.rickphobia.ricknotes.core.scratch.WritingSide
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.InkLayer
@@ -74,7 +75,7 @@ internal data class OpenDocument(
     val sharedImage: SharedImagePlacement?,
     val redInk: RedInk,
     val switches: TabSwitches,
-    val pickLasso: () -> Unit,
+    val onPaste: (WritingSide) -> Unit,
     val penMode: () -> PenMode,
 ) {
     val revisionLog: RevisionLogAdder get() = redInk.adder

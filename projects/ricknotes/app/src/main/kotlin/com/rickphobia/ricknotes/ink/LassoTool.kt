@@ -8,6 +8,7 @@ import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureId
+import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.resizedPicture
 import com.rickphobia.ricknotes.core.session.PageOffset
@@ -147,6 +148,12 @@ internal class LassoTool(
         loop = null
         grabbedAt = null
         selection = selecting?.selection()
+    }
+
+    /** Selects [strokes], all of one page, as a loop round them would: ink that was just pasted. */
+    fun select(strokes: List<Stroke>) {
+        clear()
+        selection = strokes.selection()
     }
 
     private fun select(drawn: LassoLoop) {

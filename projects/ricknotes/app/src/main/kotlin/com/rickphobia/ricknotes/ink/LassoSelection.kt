@@ -7,10 +7,12 @@ import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.PictureId
+import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.StrokeEdit
+import com.rickphobia.ricknotes.core.session.boundsOf
 
 /**
  * How far round its strokes a selection's box reaches, in PDF points: about 2 mm, so a selection of
@@ -102,6 +104,10 @@ private fun PageRect.union(other: PageRect) =
 internal fun Picture.rect() = PageRect(left, top, left + widthPt, top + heightPt)
 
 internal fun Picture.selection() = LassoSelection(pageId, emptySet(), rect(), rect(), picture = id)
+
+/** These strokes selected, all of one page, or null if there are none. */
+internal fun List<Stroke>.selection(): LassoSelection? =
+    boundsOf(this)?.let { LassoSelection(first().pageId, map { stroke -> stroke.id }.toSet(), it, it) }
 
 internal fun PictureFrame.rect() = PageRect(left, top, left + widthPt, top + heightPt)
 

@@ -24,11 +24,16 @@ import androidx.core.graphics.withMatrix
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import android.graphics.Canvas as NativeCanvas
 
 // The Lasso's loop and selection box are drawn dashed, so they never look like ink.
 private val LASSO_LINE = 2.dp
 private const val DASH_PX = 12f
 private const val SELECTION_FILL_ALPHA = 0.08f
+
+// Of 255: still readable, and plainly not like the ink that stays.
+private const val FAINT_ALPHA = 80
 
 // The square drawn on a selection's corner, to show it can be dragged to resize.
 private val RESIZE_HANDLE = 12.dp
@@ -62,7 +67,7 @@ internal fun PageInk(
         val draggedToBox = Matrix(pageToBox).apply { selection?.let(::showDragged) }
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
-            strokes.forEach {
+            native.withFaint(strokes, copiedInk.leaving, { it.stroke.id }) {
                 val transform = if (it.stroke.id in draggedIds) draggedToBox else pageToBox
                 // The renderer uses the transform to pick its detail but leaves applying it to us.
                 native.withMatrix(transform) { renderer.draw(native, it.mesh, transform) }
@@ -85,6 +90,21 @@ internal fun PageInk(
         }
         loop?.let { drawLoop(it.points.toList(), pixelsPerPoint, accent, line) }
     }
+}
+
+/** Draws each of [strokes] with [draw]: those [leaving], cut and not pasted yet, faint and on top. */
+internal fun <T> NativeCanvas.withFaint(
+    strokes: List<T>,
+    leaving: Set<StrokeId>,
+    idOf: (T) -> StrokeId,
+    draw: (T) -> Unit,
+) {
+    val (faint, plain) = strokes.partition { idOf(it) in leaving }
+    plain.forEach(draw)
+    if (faint.isEmpty()) return
+    val layer = saveLayerAlpha(null, FAINT_ALPHA)
+    faint.forEach(draw)
+    restoreToCount(layer)
 }
 
 private fun Matrix.showDragged(selection: LassoSelection) {

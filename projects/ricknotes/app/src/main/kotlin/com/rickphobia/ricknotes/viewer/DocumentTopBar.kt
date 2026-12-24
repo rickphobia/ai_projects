@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
@@ -19,6 +20,7 @@ import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.home.LocalNewNotebook
 import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.ink.tell
 import com.rickphobia.ricknotes.start.StartButton
 import com.rickphobia.ricknotes.toolbar.BackButton
 import com.rickphobia.ricknotes.toolbar.SidebarButton
@@ -64,7 +66,9 @@ internal fun InkControls(
     history: UndoHistory,
 ) {
     redInk?.let { RedInkBadge(it) }
-    UndoRedoButtons(history.canUndo, history.canRedo, history.undo, history.redo)
+    val context = LocalContext.current
+    val undo = { if (!history.undo()) context.tell(R.string.undo_not_possible) }
+    UndoRedoButtons(history.canUndo, history.canRedo, undo, history.redo)
     if (ink.saveStatus == SaveStatus.FAILED) {
         Text(
             text = stringResource(R.string.not_saved),

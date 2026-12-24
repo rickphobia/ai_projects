@@ -77,7 +77,8 @@ interface SavingSession {
  *
  * The owner guards its contents with [lock], so changes and saves never interleave, and calls
  * [changed] with it held after each change.
- * [snapshot] is called with [lock] held, so it should only copy; [encode] runs outside it.
+ * [snapshot] is called with [lock] held, so it should only copy; [encode] runs outside it. While [owes], also
+ * asked with it held, another change is still to come by itself, so the file doesn't count as saved.
  */
 internal class AutoSave<T>(
     private val file: Path,
@@ -85,6 +86,7 @@ internal class AutoSave<T>(
     private val clock: Clock,
     private val listener: SaveListener,
     private val snapshot: () -> T,
+    private val owes: () -> Boolean = { false },
     private val encode: (T) -> ByteArray,
 ) {
     /** The owner's lock: held for every change to its contents and while [snapshot] runs. */
@@ -101,6 +103,7 @@ internal class AutoSave<T>(
     // Guarded by [lock].
     private val schedule = SaveSchedule(clock, ::save)
     private var currentStatus = SaveStatus.SAVED
+    private val waiting = mutableListOf<() -> Unit>()
 
     // Starts at open, whether or not there was a file to take a Version of. Guarded by [writing].
     private var lastVersionMs = clock.nowMs()
@@ -139,6 +142,22 @@ internal class AutoSave<T>(
         revision++
         schedule.changed()
         if (currentStatus != SaveStatus.FAILED) setStatus(SaveStatus.PENDING)
+    }
+
+    /** Runs [action] once every change made so far is in the file: now, or on the thread that saves it. */
+    fun whenSaved(action: () -> Unit) {
+        synchronized(lock) {
+            if (savedRevision != revision) {
+                waiting.add(action)
+                return
+            }
+        }
+        action()
+    }
+
+    /** As [saveNow], without waiting here. */
+    fun saveSoon() {
+        clock.schedule(0, ::save)
     }
 
     /** Saves any changes now, for when the app goes to the background or the file closes. */
@@ -183,11 +202,15 @@ internal class AutoSave<T>(
                 listener.saveFailed(InkSaveFailed(fileName, e))
                 return
             }
-        synchronized(lock) {
-            savedRevision = savingRevision
-            setStatus(if (savedRevision == revision) SaveStatus.SAVED else SaveStatus.PENDING)
-        }
+        val ready =
+            synchronized(lock) {
+                savedRevision = savingRevision
+                val isWhole = savedRevision == revision
+                setStatus(if (isWhole && !owes()) SaveStatus.SAVED else SaveStatus.PENDING)
+                if (isWhole) waiting.toList().also { waiting.clear() } else emptyList()
+            }
         listener.saved(fileName, bytes.size, clock.nowMs() - started)
+        ready.forEach { it() }
     }
 
     // True if the Version was taken; a failure is reported and must not stop the file opening or saving.

@@ -157,7 +157,11 @@ internal fun DocumentScreen(
                         sharedImage = shared?.placement,
                         redInk = checkNotNull(redInk),
                         switches = tab.switches,
-                        pickLasso = { kind.value = PenKind.LASSO },
+                        // What was pasted is selected, and is what Undo takes back.
+                        onPaste = { side ->
+                            kind.value = PenKind.LASSO
+                            tab.undoSides.used(side)
+                        },
                     ) { kind.value.mode(tool.value) },
                 )
             }

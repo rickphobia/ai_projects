@@ -1,0 +1,11 @@
+<resources>
+  <string name="copy_ink">Copy</string>
+  <string name="cut_ink">Cut</string>
+  <string name="ink_copied">Copied. Hold a finger where you want it, then tap Paste.</string>
+  <string name="ink_cut">Cut. Hold a finger where you want it, then tap Paste. Until then it stays here, faint.</string>
+  <string name="ink_copied_only">Copied the ink, not the picture. Hold a finger where you want it, then tap Paste.</string>
+  <string name="ink_cut_only">Cut the ink, not the picture. Hold a finger where you want it, then tap Paste.</string>
+  <string name="ink_not_pasted">The ink couldn’t be pasted here, so nothing was changed.</string>
+  <string name="cut_ink_stays">Pasted. The Document it was cut from is closed, so the ink is still there too.</string>
+  <string name="undo_not_possible">Couldn’t undo that Paste: where the ink was cut from or pasted is closed or gone. Nothing was changed.</string>
+</resources>

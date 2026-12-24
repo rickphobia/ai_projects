@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.viewer
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.snip.AreaPicture
 import com.rickphobia.ricknotes.snip.SnipRegion
@@ -25,7 +26,11 @@ internal class LassoCopy(
     // A second tap while the first is still drawing would add a second page.
     private var busy = false
 
-    suspend fun toClipboard() = withArea { area, _ -> clip.put(area.png) }
+    suspend fun toClipboard() =
+        withArea { area, _ ->
+            clip.put(area.png)
+            copiedInk.drop()
+        }
 
     suspend fun toNewPage() =
         withArea { area, from ->

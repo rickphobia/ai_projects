@@ -50,7 +50,10 @@ internal class InkHistory(
     val pictures: List<Picture> get() = content.pictures.toList()
     val hiddenStrokes: Set<StrokeId> get() = content.hiddenStrokes
     val canUndo: Boolean get() = undoSteps.isNotEmpty()
-    val canRedo: Boolean get() = redoSteps.isNotEmpty()
+
+    /** What an Undo takes back, and a Redo makes again. */
+    val lastStep: Change? get() = undoSteps.lastOrNull()
+    val nextStep: Change? get() = redoSteps.lastOrNull()
 
     fun add(stroke: Stroke): Boolean = make(Change.Added(stroke))
 
@@ -135,8 +138,8 @@ internal class InkHistory(
 
     /** False, and no undo step, if none of [ids] is here. */
     fun erase(ids: Set<StrokeId>): Boolean {
-        val erased = strokeList.withIndex().filter { it.value.id in ids }
-        return erased.isNotEmpty() && make(Change.Erased(erased))
+        val erased = erasure(ids)
+        return erased.erased.isNotEmpty() && make(erased)
     }
 
     /**
@@ -151,6 +154,74 @@ internal class InkHistory(
         val after = before.map(edit::applyTo)
         val madeRed = RedMarks.redInk(after) - RedMarks.redInk(before).toSet() - hiddenStrokes
         return after != before && make(Change.Edited(before, after, madeRed.toSet()))
+    }
+
+    /**
+     * Puts [strokes] on their page, and takes [cut] off this history's pages in the same step. As [half]
+     * of a Cut, the other half is made on the side it came from. False, and no undo step, if the page
+     * isn't here.
+     */
+    fun paste(
+        strokes: List<Stroke>,
+        cut: Set<StrokeId> = emptySet(),
+        half: PastedCut? = null,
+    ): Boolean {
+        val pasted = Change.Pasted(strokes, RedMarks.redInk(strokes).toSet())
+        return havePagesOf(strokes) &&
+            make(
+                when {
+                    half != null -> Change.Half(pasted, half, strokes)
+                    cut.isNotEmpty() -> Change.Moved(erasure(cut), pasted)
+                    else -> pasted
+                },
+            )
+    }
+
+    /** This side's half of [cut]. */
+    fun cutAway(
+        ids: Set<StrokeId>,
+        cut: PastedCut,
+    ): Boolean {
+        val erased = erasure(ids)
+        return make(Change.Half(erased, cut, erased.erased.map { it.value }))
+    }
+
+    private fun erasure(ids: Set<StrokeId>) = Change.Erased(strokeList.withIndex().filter { it.value.id in ids })
+
+    // Ink on a page that isn't here would make the whole Ink file unreadable.
+    private fun havePagesOf(strokes: List<Stroke>): Boolean {
+        val here = content.pages.map { it.id }
+        return strokes.all { it.pageId in here }
+    }
+
+    fun canTakeBack(cut: PastedCut): Boolean = undoSteps.halfOf(cut)?.let { havePagesOf(it.strokes) } == true
+
+    fun canMakeAgain(cut: PastedCut): Boolean = redoSteps.halfOf(cut)?.let { havePagesOf(it.strokes) } == true
+
+    /** The strokes this side's half of [cut] took away or put here. */
+    fun strokesOf(cut: PastedCut): Set<StrokeId> =
+        (undoSteps.halfOf(cut) ?: redoSteps.halfOf(cut))?.strokes.orEmpty().ids()
+
+    /**
+     * Takes this side's half of [cut] back, also when more was done here since. Steps after it that only
+     * changed what it put here go too: they would do nothing.
+     */
+    fun takeBack(cut: PastedCut): Boolean {
+        val half = undoSteps.halfOf(cut) ?: return false
+        val later = undoSteps.drop(undoSteps.indexOf(half) + 1)
+        half.undo(content)
+        undoSteps.remove(half)
+        if (half.change is Change.Pasted) undoSteps.removeAll(later.filter { it.changesOnly(half.strokes.ids()) })
+        redoSteps.add(half)
+        return true
+    }
+
+    fun makeAgain(cut: PastedCut): Boolean {
+        val half = redoSteps.halfOf(cut) ?: return false
+        half.apply(content)
+        redoSteps.remove(half)
+        undoSteps.add(half)
+        return true
     }
 
     /** Not an undo step. False if [ids] are all hidden already. */
@@ -182,6 +253,15 @@ internal class InkHistory(
     }
 }
 
+private fun Collection<Change>.halfOf(cut: PastedCut) = filterIsInstance<Change.Half>().lastOrNull { it.cut === cut }
+
+private fun Change.changesOnly(ids: Set<StrokeId>): Boolean =
+    when (this) {
+        is Change.Edited -> before.all { it.id in ids }
+        is Change.Erased -> erased.all { it.value.id in ids }
+        else -> false
+    }
+
 /** An Inserted page's ID starts with "inserted-", so it never clashes with a PDF page's `pdf-<number>`. */
 internal fun newInkPage(background: PageBackground) = InkPage(PageId("inserted-${UUID.randomUUID()}"), background)
 
@@ -205,11 +285,13 @@ private val InkHistory.isUnsplit get() = chapters.singleOrNull()?.name == ONLY_C
 internal fun InkHistory.saved(
     original: InkFile,
     pageCount: Int,
+    held: HeldBack = HeldBack(),
 ): InkFile =
     original.copy(
         pdfPageCount = pageCount,
         pages = pages,
-        strokes = strokes,
+        // A page removed since can't hold any.
+        strokes = pages.map { it.id }.let { here -> held.with(strokes).filter { it.pageId in here } },
         pictures = pictures,
         hiddenStrokes = hiddenStrokes,
         chapters = if (original.chapters.isEmpty() && isUnsplit) emptyList() else chapters,

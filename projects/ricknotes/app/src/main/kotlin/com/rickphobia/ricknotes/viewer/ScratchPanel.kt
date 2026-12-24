@@ -35,7 +35,6 @@ import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.ink.DocumentInk
-import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.SideBySide
@@ -207,7 +206,7 @@ internal class ScratchPanel(
         SideBySide(
             sideShare("scratch", LocalContext.current),
             left = page.takeIf { showsPage },
-            right = if (state.expanded) ({ Panel(current, document.penMode) }) else null,
+            right = if (state.expanded) ({ Panel(document, current) }) else null,
         )
     }
 
@@ -217,15 +216,15 @@ internal class ScratchPanel(
 
     @Composable
     private fun Panel(
+        document: OpenDocument,
         current: OpenPad?,
-        penMode: () -> PenMode,
     ) = Column {
         val noteUse = Modifier.noteUse(tab.undoSides, WritingSide.SCRATCH_PAD) { state.held?.revision ?: 0 }
         Column(Modifier.weight(1f).then(noteUse)) {
             when {
                 state.failed -> Text(stringResource(R.string.scratch_failed))
                 current == null -> Text(stringResource(R.string.opening_document))
-                else -> Questions(current, penMode)
+                else -> Questions(document, current)
             }
         }
         val scope = rememberCoroutineScope()
@@ -266,8 +265,8 @@ internal class ScratchPanel(
 
     @Composable
     private fun Questions(
+        document: OpenDocument,
         current: OpenPad,
-        penMode: () -> PenMode,
     ) {
         val pad = current.pad
         val id = state.selected
@@ -285,8 +284,9 @@ internal class ScratchPanel(
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).then(asked.penWatch)) {
                 key(id) {
-                    val shown = ShownQuestion(id, asked.head(current, id), tab.switches.zoomLocked::value)
-                    QuestionPage(current, shown, state.scrolls, penMode) { step ->
+                    val pasted = { document.onPaste(WritingSide.SCRATCH_PAD) }
+                    val shown = ShownQuestion(id, asked.head(current, id), tab.switches.zoomLocked::value, pasted)
+                    QuestionPage(current, shown, state.scrolls, document.penMode) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
                     }
                 }

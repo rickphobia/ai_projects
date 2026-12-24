@@ -12,11 +12,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
-/** One side's undo history as it is now. */
+/** One side's undo history as it is now. [undo] is false, changing nothing, when the last step can't be taken back. */
 internal class UndoHistory(
     val canUndo: Boolean,
     val canRedo: Boolean,
-    val undo: () -> Unit,
+    val undo: () -> Boolean,
     val redo: () -> Unit,
 )
 
@@ -37,7 +37,7 @@ internal class UndoSides(
 
     private companion object {
         // The scratch pad shows alone and is still opening.
-        val nothing = UndoHistory(canUndo = false, canRedo = false, undo = {}, redo = {})
+        val nothing = UndoHistory(canUndo = false, canRedo = false, undo = { false }, redo = {})
     }
 }
 

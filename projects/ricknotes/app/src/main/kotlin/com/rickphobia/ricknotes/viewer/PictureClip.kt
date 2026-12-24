@@ -28,6 +28,9 @@ internal interface PictureClip {
     /** Whether there is one to paste, from the clip's description: asking shows no Android notice. */
     val holdsPicture: Boolean
 
+    /** When what it holds was copied, in this app or another; asking shows no notice either. */
+    val copiedMs: Long
+
     /** The picture, or null if there is none. Android tells the student the app read the clipboard. */
     fun read(): PictureToPaste?
 
@@ -45,6 +48,8 @@ internal class AndroidPictureClip(
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
 
     override val holdsPicture: Boolean get() = clipboard.primaryClipDescription?.hasMimeType("image/*") == true
+
+    override val copiedMs: Long get() = clipboard.primaryClipDescription?.timestamp ?: 0
 
     override fun read(): PictureToPaste? {
         val clip = clipboard.primaryClip ?: return null

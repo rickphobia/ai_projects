@@ -2,7 +2,6 @@ package com.rickphobia.ricknotes.ink
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
@@ -50,11 +49,7 @@ internal fun InkLayer(
                 // The Document screen is made again on the way back from Settings, so the
                 // gestures it was made with are always the current ones.
                 val interpreter = TouchInterpreter(gestures, thresholds, pixelsPerMm(context))
-                val checkHeld =
-                    Runnable {
-                        val at = interpreter.heldFinger.at(SystemClock.uptimeMillis())
-                        if (at != null) currentNavigation.value.held(at)
-                    }
+                val held = HeldFingerWatch(layer, interpreter, thresholds) { currentNavigation.value.held(it) }
                 val touch =
                     DocumentTouch(
                         inProgress = layer.inProgress,
@@ -68,10 +63,7 @@ internal fun InkLayer(
                     for (pointer in landings.touchesIn(event)) {
                         val action = interpreter.handle(pointer)
                         touch.carryOut(view, event, action)
-                        if (action == TouchAction.ScrollStart) {
-                            view.removeCallbacks(checkHeld)
-                            view.postDelayed(checkHeld, thresholds.holdMs)
-                        }
+                        held.after(action)
                     }
                 }
             }

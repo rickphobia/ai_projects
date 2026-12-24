@@ -4,11 +4,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.rickphobia.ricknotes.core.session.DocumentSession
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
+import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.core.session.VersionFailed
+import com.rickphobia.ricknotes.core.session.side
 import com.rickphobia.ricknotes.logging.AppLog
 import java.io.File
 import java.io.IOException
@@ -20,8 +22,12 @@ import java.io.IOException
 internal class HeldSession(
     val session: DocumentSession,
     val status: SaveStatusState,
+    isShown: (HeldSession) -> Boolean,
 ) {
     val revision = mutableIntStateOf(0)
+
+    /** Its pages, to cut ink from and paste it on. */
+    val side = session.side({ isShown(this) }) { revision.intValue++ }
 
     /** True while a choice about a Conflict copy is being made, from any Tab. Set on the main thread. */
     val resolving = mutableStateOf(false)
@@ -43,7 +49,7 @@ internal object InkSessions {
                 AppLog.w("${pdf.name}: $it", (it as? SessionWarning.InkFileUnreadable)?.error)
             }
             session.conflictCopy?.let { AppLog.w("${pdf.name}: found Conflict copy $it; writing waits for a choice") }
-            HeldSession(session, status)
+            HeldSession(session, status) { sessions.isShown(pdf.toPath(), it) }
         }
 
     /** A Tab of [pdf] is moving to the other Pane: keeps its session until [close], or false if it isn't open. */
@@ -67,6 +73,9 @@ internal object InkSessions {
 
     /** The open Document session of [pdf], for Send to's other Pane; null when no Tab has it open. */
     fun session(pdf: File): DocumentSession? = sessions.held(pdf.toPath())?.session
+
+    /** The pages of the open [pdf] to cut from and paste on; null when no Tab has it open. */
+    fun side(pdf: File): InkSide? = sessions.held(pdf.toPath())?.side
 
     /** One Tab of [pdf] closed: the last one saves its ink and lets the session go once it is saved. */
     fun close(pdf: File) =

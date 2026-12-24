@@ -37,6 +37,7 @@ class CopyPasteTest : AndroidTestCase() {
     ) : PictureClip {
         var copied: ByteArray? = null
         override val holdsPicture get() = uri != null
+        override val copiedMs = 0L
 
         override fun read() = uri?.let { PictureToPaste(it) }
 

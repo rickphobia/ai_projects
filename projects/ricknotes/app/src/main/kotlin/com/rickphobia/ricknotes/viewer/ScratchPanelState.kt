@@ -12,10 +12,12 @@ import com.rickphobia.ricknotes.core.scratch.emptyQuestion
 import com.rickphobia.ricknotes.core.scratch.isBlank
 import com.rickphobia.ricknotes.core.scratch.reopen
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import com.rickphobia.ricknotes.ink.PagePlace
 import com.rickphobia.ricknotes.ink.PenHold
 import com.rickphobia.ricknotes.ink.SaveStatusState
+import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,13 +25,27 @@ import kotlinx.coroutines.awaitCancellation
 import java.io.File
 import java.nio.file.Path
 
+/** The pad of the Document at [path]. [pads] says whether a Tab has it open; null: always, for a pad on its own. */
 internal class OpenPad(
-    path: Path,
+    private val path: Path,
     val clock: Clock,
+    private val pads: SharedSessions<OpenPad>? = null,
 ) {
     val status = SaveStatusState("${path.fileName}.scratch")
     val pad = ScratchPad.open(path, clock, status)
     var revision by mutableIntStateOf(0)
+    private val sides = mutableMapOf<Int, InkSide>()
+
+    /** Question [number], to cut ink from and paste it on. */
+    fun side(number: Int): InkSide =
+        sides.getOrPut(number) { pad.side(number, { pads == null || pads.isShown(path, this) }) { revision++ } }
+
+    /** The same Question whenever it is asked for, also after its Document was closed and opened; null while closed. */
+    fun finder(number: Int): () -> InkSide? {
+        val open = pads ?: return { side(number) }
+        val from = path
+        return { open.held(from)?.takeIf { number in it.pad.ids }?.side(number) }
+    }
 }
 
 /** Where each Question is scrolled and zoomed to. Reading one does not redraw the reader when it moves. */
@@ -128,7 +144,7 @@ internal class ScratchPanelState(
 
         fun close() = pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
         try {
-            openOrClose(Dispatchers.IO, { pads.open(pdf) { OpenPad(pdf, clock) } }, ::show) { close() }
+            openOrClose(Dispatchers.IO, { pads.open(pdf) { OpenPad(pdf, clock, pads) } }, ::show) { close() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -206,9 +222,11 @@ internal fun ScratchPanelState.history(): UndoHistory? {
     val id = selected
     // Read so the buttons follow every change to the pad.
     val state = current.revision.let { current.pad.historyState(id) }
-    return UndoHistory(state.canUndo, state.canRedo, {
-        current.pad.undo(id)
+    val side = current.side(id)
+    return UndoHistory(state.canUndo || copiedInk.canGiveUp(side), state.canRedo, {
+        val undone = copiedInk.giveUp(side) || current.pad.undo(id)
         current.revision++
+        undone
     }, {
         current.pad.redo(id)
         current.revision++

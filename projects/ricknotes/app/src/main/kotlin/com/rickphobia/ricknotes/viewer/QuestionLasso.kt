@@ -15,9 +15,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
@@ -26,16 +28,20 @@ import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.ink.PenColour
+import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.StrokeEdit
-import com.rickphobia.ricknotes.core.session.boundsOf
 import com.rickphobia.ricknotes.core.session.strokesInLoop
 import com.rickphobia.ricknotes.ink.ColourRow
+import com.rickphobia.ricknotes.ink.InkCopier
 import com.rickphobia.ricknotes.ink.LassoSelection
 import com.rickphobia.ricknotes.ink.ScreenBox
 import com.rickphobia.ricknotes.ink.ScreenSize
 import com.rickphobia.ricknotes.ink.lassoMenuSpot
+import com.rickphobia.ricknotes.ink.selection
+import com.rickphobia.ricknotes.ink.tell
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.toolbar.ToolIcon
 import kotlin.math.roundToInt
 
 // At the panel's width. The line looks the same at every zoom.
@@ -60,10 +66,23 @@ internal fun lassoDragStart(
         else -> null
     }
 
+@Composable
+internal fun rememberQuestionLasso(
+    current: OpenPad,
+    number: Int,
+): QuestionLasso {
+    val context = LocalContext.current
+    return remember(current, number) {
+        val copier = InkCopier(current.side(number), current.finder(number), tell = context::tell)
+        QuestionLasso(current, number, copier)
+    }
+}
+
 /** A selection belongs to this view. Only completed edits go to the shared Question. */
 internal class QuestionLasso(
     private val current: OpenPad,
     private val number: Int,
+    val copier: InkCopier,
 ) {
     private val pad = current.pad
     private var snapshot = pad.question(number)
@@ -96,6 +115,13 @@ internal class QuestionLasso(
     fun clear() {
         cancel()
         selection = null
+    }
+
+    /** Selects [strokes], which were just pasted here. */
+    fun select(strokes: List<Stroke>) {
+        cancel()
+        snapshot = pad.question(number)
+        selection = strokes.selection()
     }
 
     fun cancel() {
@@ -131,7 +157,7 @@ internal class QuestionLasso(
     fun finish() {
         if (anchor == null) {
             val inside = strokesInLoop(snapshot.strokes, PAGE, loop)
-            selection = boundsOf(inside)?.let { LassoSelection(PAGE, inside.map { it.id }.toSet(), it, it) }
+            selection = inside.selection()
             AppLog.d("Q$number Lasso selected ${inside.size} strokes")
         } else {
             val selected = checkNotNull(selection)
@@ -175,6 +201,17 @@ internal class QuestionLasso(
         clear()
     }
 
+    private fun copy() {
+        selection?.let { copier.copy(it.ids) }
+    }
+
+    // Let go of, so that the cut ink shows faint and Undo gives it up.
+    private fun cut() {
+        val selected = selection ?: return
+        clear()
+        copier.cut(selected.ids)
+    }
+
     @Composable
     fun Menu() {
         if (selection == null) return
@@ -205,6 +242,8 @@ internal class QuestionLasso(
             Column {
                 Row {
                     FilterChip(placing, { placing = !placing }, { Text(stringResource(R.string.scratch_move)) })
+                    ToolIcon(R.drawable.ic_copy, stringResource(R.string.copy_ink), ::copy)
+                    ToolIcon(R.drawable.ic_cut, stringResource(R.string.cut_ink), ::cut)
                     TextButton(onClick = ::delete) { Text(stringResource(R.string.delete_selection)) }
                 }
                 ColourRow(::recolour)
