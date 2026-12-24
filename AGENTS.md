@@ -19,8 +19,8 @@ Rules for any coding agent working in this repo of independent AI projects. `REA
 - **Prove it works.** Run it, run the tests, show the output.
 - **No fake progress.** Never delete, skip or weaken a test to make it pass. Never claim something works that you didn't run. Report failures plainly.
 - **Push back.** If a request makes a project harder to maintain, say so and offer a better way. Don't over-engineer either: pick the simplest thing that is production quality.
-- **Follow the loop in `docs/workflow.md`:** grill with docs → spec → tickets → one ticket per session, branch and PR → review → merge → deploy.
-- **When the owner says a PR is merged, first run `scripts/stop-merged.sh <project>`**, before anything else. If it is missing, the checkout is stale: see "Stopping them after merge" in `docs/workflow.md`.
+- **Follow the loop in `docs/workflow.md`:** grill with docs → try the ugly page (anything with a screen) → spec → tickets → one ticket per session, branch and PR → review → merge → deploy.
+- **When the owner says a PR is merged, first run `scripts/stop-merged.sh <project>`.** Missing? The checkout is stale: see "Stopping them after merge" in `docs/workflow.md`.
 - **Keep token use down:** short sessions, low or medium effort, no PR event subscriptions for small changes, batch small fixes, read only the files the task needs, no sub-agents or multi-agent workflows unless the owner asks. Details and exceptions: "Keeping token use down" in `docs/workflow.md`.
 - **A second local session at the same time needs its own worktree** (see `docs/workflow.md`).
 - **Before adding a skill or MCP server, read `docs/tooling.md`;** add it at project scope.

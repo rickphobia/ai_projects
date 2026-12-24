@@ -96,6 +96,10 @@ These entries describe the file before the split above; the sections they name n
 
 ### The loop
 
+- **2026-12-24: a project with a screen gets an ugly page to click through, between the questions and the spec.** New step 4; the old steps 4 to 10 are now 5 to 11. `AGENTS.md` names it in the short loop; to stay under 6,000 bytes, its line on merged PRs lost ", before anything else" and "If it is missing", which say nothing that "first" and "Missing?" don't.
+  - Why: the owner wants to see what is going on before it is built. "I want interactive HTML to be the first thing, the first ugly. … It has the main feature, it basically has everything. Colours just ugly and simplified. If it's games, no UI, just the main part."
+  - RickNotes tried it first: clicking through its page took the PDF off the learning screen before anything was built. The owner then picked "Before the plan" and approved the exact words of the new step.
+
 - **2026-12-22: the lead session merges what the timer leaves.** Step 8 was "For the others, try the PR using its `▶ Try this version` link (see "Previews"), skim the diff, check its `Review:` line, then merge. GitHub only allows it once `ci-gate` is green".
   - Under Rules for parallel work: "so a PR only waits on you once it is green" and "You review and merge PRs the timer leaves for you." In the skills table: "keep it green until you merge". Why: see `AGENTS.md` › Safety, 2026-12-22.
 - **2026-11-23: step 3 says the questions come in the question picker.** Was "Rounds of numbered questions, each with a recommended answer." Why: see `.claude/skills/grilling/SKILL.md` › Rounds paragraph.
