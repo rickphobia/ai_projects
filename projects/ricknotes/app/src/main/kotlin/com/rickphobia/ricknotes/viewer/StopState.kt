@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.session.Scheduled
+import com.rickphobia.ricknotes.logging.AppLog
 
 /** Runs a task on the main thread after some ms, unless it is cancelled before. */
 internal typealias Later = (Long, () -> Unit) -> Scheduled
@@ -25,6 +26,7 @@ internal fun stopOf(path: String): StopState = stopsByDocument.getOrPut(path) { 
 
 /** The Stop of one Document: for [UNDO_MS] after the tap nothing is sent, and Undo takes it back. */
 internal class StopState(
+    private val log: (String) -> Unit = AppLog::i,
     private val later: Later = onMainThread,
 ) {
     private class Waiting(
@@ -39,20 +41,23 @@ internal class StopState(
 
     /** Stop was tapped: [send] runs once Undo is over. A second tap changes nothing. */
     fun tap(send: () -> Unit) {
-        if (waiting == null) waiting = Waiting(send, later(UNDO_MS, ::settle))
+        if (waiting != null) return
+        log("Stop was tapped")
+        waiting = Waiting(send, later(UNDO_MS, ::settle))
     }
 
     fun undo() {
-        waiting?.timer?.cancel()
-        waiting = null
+        if (take() != null) log("Stop was taken back")
     }
 
     /** Undo is over, or the student leaves the app, which may never come to the front again. */
     fun settle() {
-        val sending = waiting ?: return
-        undo()
+        val sending = take() ?: return
+        log("Stop goes out")
         sending.send()
     }
+
+    private fun take() = waiting.also { it?.timer?.cancel() }.also { waiting = null }
 
     companion object {
         const val UNDO_MS = 5_000L

@@ -43,7 +43,7 @@ internal class StudyTapsTest : AskedStateSetup() {
     private val breaks = noted.start()
     private var undoOver: (() -> Unit)? = null
     private val stopping =
-        StopState { _, task ->
+        StopState({}) { _, task ->
             undoOver = task
             Scheduled { undoOver = null }
         }
