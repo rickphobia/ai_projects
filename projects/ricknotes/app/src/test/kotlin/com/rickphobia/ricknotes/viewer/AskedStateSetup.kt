@@ -51,6 +51,10 @@ internal abstract class AskedStateSetup {
         }
     private var queue = AskedQueue { NOW }
     protected var penIsBusy = false
+    protected var holdsStroke = false
+
+    // Sees nothing of the pen, as when it writes in the other Pane.
+    internal val pen = PenNearby(holdsStroke = { holdsStroke }, nowMs = { 0 })
     protected var height = 100f
     protected var whileMeasuring = {}
 
@@ -79,7 +83,7 @@ internal abstract class AskedStateSetup {
             height
         }
         val folder = AskedQuestions(pdf.toPath(), received.asked, received.skipRecord)
-        val state = AskedState(panel, folder, queue, { penIsBusy }, measure) { _, _ -> }
+        val state = AskedState(panel, folder, queue, { penIsBusy || pen.keepsWhatShows() }, measure) { _, _ -> }
         val tab = launch(start = CoroutineStart.UNDISPATCHED) { panel.hold() }
         withTimeout(WAIT_MS) { while (panel.held == null) yield() }
         Opened(panel, state).use()

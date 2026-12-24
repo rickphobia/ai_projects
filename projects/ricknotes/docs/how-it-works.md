@@ -21,6 +21,10 @@ It is shown by `viewer/PageJump`'s indicator, and saved with the zoom half a sec
 
 A page jump counts as the indicator does: in a Notebook with Chapters, within the Chapter shown. A saved page past the end opens a Notebook at its first page and any other PDF at its last.
 
+A Question in the scratch pad zooms the same way, with the same limits and padlock. `viewer/QuestionPlace` keeps the page point at the panel's top left and the zoom, never pixels, so another panel width keeps the place. It is saved with how the panel was left (`viewer/ScratchView`).
+`viewer/QuestionScroll` turns that into one `PagePlacement`, which drawing, the pen, the Eraser and the Lasso all use. A stroke keeps the one it began with. A Send's picture is drawn from the saved Question alone, so the zoom can't change it.
+`viewer/QuestionFingers` has the finger rules: only a page no wider than the panel turns with a swipe, and a pinch that ends within 5% of the panel's width settles on it.
+
 The Page sidebar (`viewer/PageSidebar`) sits beside the pages of the Chapter shown and takes some of their width, so it never covers ink. Whether it is open is kept with the zoom lock in `panes/OpenTabSwitches`, above the Panes, so a restarted screen keeps it. A tap goes through the page counter's jump (`ChapterNavigation.jumpTo`).
 
 Its thumbnails (`viewer/Thumbnails`) are drawn only for rows in view, on the Document's one render thread, where `viewer/RenderQueue` lets every waiting page go first. They have their own 16 MB cache, so they never push a page out of the pages' cache. Ink and Pictures are drawn over a thumbnail in the background, half a second after the pen pauses.
@@ -44,9 +48,28 @@ takes touches only, and `mouseWheel(taken = false)` scrolls a page without takin
 page to page reaches both, and Compose itself then leaves one out; `PenLandings` sees that the pen's landing never
 reached the view and hands it over. A finger is not handed over: its first swipe after such a jump may do nothing.
 
+A Question tapped, swiped to or started takes a few hundred ms to be laid out, and until then the pen would write on the
+page being left, or on nothing. So `MainActivity` passes every touch through `ink/PenHold` first, and `ink/HeldTouches`
+keeps the pen's strokes for the new page. It holds from the first pen that comes down where that page will be, and every
+touch after it too, so an Undo or a Next tapped then finds the stroke written. Once the page is laid out they are played in
+order, each gesture once the screen has followed the one before (Undo is grey until then), with the times they were made at.
+If no page comes, because the panel or its Tab closed or the app was left, they are dropped and the log says so. Each Pane
+waits for its own page and drops only its own strokes, with the taps that follow them; the rest is played in order. While a
+stroke is held in either Pane, no question opens and no side turns by itself (`viewer/PenNearby.keepsWhatShows`).
+Switching Tabs or sides and turning the tablet aren't covered.
+
+A Compose menu is a window of its own that takes every touch on the screen until it has faded out, and `PenHold` never
+sees those. So a menu over a page is a `toolbar/MenuOverPage`, which goes away at once. The second tap of a double tap
+then reaches the page: for 0.3 s after such a menu closes, `ink/SecondTap` holds a touch until it moves, and drops it if
+it lifts first.
+
 The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a tap at most 300 ms with no finger moving over 3 mm, and two fingers zoom only once their distance apart has changed by 8 mm since they landed, so a two-finger swipe only scrolls); millimetres are turned into pixels with the screen's real density.
 
 `ink/DocumentTouch` carries that out: fingers move the list through `viewer/PageNavigation` (`ink/FingerTouch`), both the pen eraser and Finger erase go through `ink/StrokeEraser`, and a pen stroke goes to Jetpack Ink's `InProgressStrokesView`, which draws it straight to the screen's front buffer for the lowest lag. The stroke belongs to the page the pen went down on (`core`'s `pageAt`; none in the gap between pages), and its points are converted to that page's PDF points as it is drawn.
+
+**Fast moves:** Android may put several of a pen's points in one event. The interpreter sees only the newest, so whatever follows a path (the Eraser, the Lasso) reads all of them from the event with `pathOf` (`ink/RawPointer`).
+For a stroke or an erase the app also asks for each point as it comes (`askUnbuffered`): a move sent once a frame ends in Android's guess at where the pen goes next.
+It asks on every move, because Android ignores the request when the pen lands after a palm.
 
 The moment the pen lifts, the stroke is a `core` Stroke in `ink/DocumentInk` (`ink/PenStrokes`), so it is saved even
 if its page goes away at once. Ink hands its own copy back only some frames later, and never to a page that has gone,
@@ -61,7 +84,7 @@ it at handover, as Ink suggests, left a frame with the stroke nowhere, which fli
 A page that goes away (another Question, Tab or app) closes Ink's buffers. Jetpack Ink 1.0.0 does that while it may still be
 drawing, which crashed the app, so `ink/SafeInkClose` holds Ink's thread until they are closed. It also takes the ink view
 out of the closed page, because Ink can keep that view for good and the page with it, and ends the page's Ink thread once
-the page is garbage collected. A buffer of a page that closed half open still stays (decision
+the page is garbage collected. `ink/InkBuffers` closes the buffer Ink forgets when a page closes half open (decision
 [0014](decisions/0014-hold-inks-thread-while-it-closes.md)).
 
 A fast pen's points come several to one event. `DocumentTouch` gives a Lasso loop every one of them, up to where the pen
@@ -194,7 +217,7 @@ If the Tabs close before it is placed, or another image is shared first, a messa
 A restart closes every Tab, and with the last Tab of a Document its session and undo history end.
 So whatever lays out by the screen's shape must keep its content in place, as `panes/PaneRow` does for the Panes, and nothing may read the size only once.
 A turn also runs the saves still waiting (`SaveThread.runWaitingNow`), so leaving the app right after it loses no more than before.
-A new display size or language still restarts it.
+A new display size doesn't either (ticket 98). A new language still restarts it.
 
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 

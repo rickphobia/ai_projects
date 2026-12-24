@@ -128,16 +128,17 @@ internal class InkCloseTest : PenPageTest() {
             instrumentation.runOnMainSync(::close)
         }
 
-    /** Closes pages at every stage of opening, then counts the pages and Ink threads that are left. */
+    /** Closes pages at every stage of opening, then counts the pages, Ink's buffers and its threads that are left. */
     private fun leavesMemory(content: @Composable () -> Unit) {
         val threadsBefore = inkThreads().size
-        val pages =
+        val closed =
             (0 until CLOSES).map { round ->
                 instrumentation.runOnMainSync { activity.setContent { content() } }
-                val page = WeakReference(shownPage())
+                val inkView = shownInkView()
+                val both = WeakReference(inkView.parent as View) to WeakReference(inkView)
                 SystemClock.sleep(round * OPENING_STEP_MS)
                 instrumentation.runOnMainSync(::close)
-                page
+                both
             }
         // What Ink had begun to open is done by then.
         SystemClock.sleep(OPENED_MS)
@@ -151,18 +152,20 @@ internal class InkCloseTest : PenPageTest() {
         instrumentation.runOnMainSync(::close)
         SystemClock.sleep(THREADS_ENDED_MS)
 
-        val held = pages.count { it.get() != null }
+        val held = closed.count { (page, _) -> page.get() != null }
         assertTrue("$held of $CLOSES closed pages are still in memory", held <= FEW)
+        // A buffer Ink forgot to close keeps its ink view for good.
+        val open = closed.count { (_, inkView) -> inkView.get() != null }
+        assertTrue("$open of $CLOSES closed pages left a buffer open", open <= FEW)
         val threads = inkThreads().size - threadsBefore
         assertTrue("$threads Ink threads are left of $CLOSES closed pages", threads <= FEW)
     }
 
-    /** The view the ink view is in: Ink may keep the ink view itself. */
-    private fun shownPage(): View {
+    private fun shownInkView(): View {
         val deadline = SystemClock.uptimeMillis() + SHOWN_MS
         while (true) {
             var found: View? = null
-            instrumentation.runOnMainSync { found = inkView(activity.window.decorView)?.parent as View? }
+            instrumentation.runOnMainSync { found = inkView(activity.window.decorView) }
             found?.let { return it }
             assertTrue("the page is shown", SystemClock.uptimeMillis() < deadline)
         }

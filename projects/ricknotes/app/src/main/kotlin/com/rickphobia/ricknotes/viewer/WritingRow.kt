@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -23,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.toolbar.MenuOverPage
 import kotlinx.coroutines.delay
 
 private const val LOOK_AGAIN_MS = 100L
@@ -74,7 +74,7 @@ internal fun NextButton(
             },
             enabled = state.isReady && !off,
         ) { Text(stringResource(R.string.next)) }
-        DropdownMenu(expanded = asking, onDismissRequest = { asking = false }) {
+        MenuOverPage(expanded = asking, onDismissRequest = { asking = false }) {
             confidenceLabels.forEach { (choice, label) ->
                 DropdownMenuItem({ Text(sendFirstLabel(choice, label)) }, {
                     asking = false

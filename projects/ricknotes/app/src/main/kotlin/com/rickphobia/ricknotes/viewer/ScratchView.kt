@@ -1,39 +1,44 @@
 package com.rickphobia.ricknotes.viewer
 
 /**
- * How a Document's scratch panel was left: [open] or folded, on which [question], scrolled how far, and
- * whether the AI panel was on beside it ([aiOpen]).
+ * How a Document's scratch panel was left: [open] or folded, on which [question], at which [place] of it,
+ * and whether the AI panel was on beside it ([aiOpen]).
  */
 data class ScratchView(
     val open: Boolean,
     val question: Int,
-    val scrollPt: Float,
+    val place: QuestionPlace = QuestionPlace(),
     val aiOpen: Boolean = false,
 ) {
-    fun encode(): String = listOf(open, question, scrollPt, aiOpen).joinToString(SEPARATOR)
+    fun encode(): String = listOf(open, question, place.topPt, aiOpen, place.leftPt, place.zoom).joinToString(SEPARATOR)
 
     companion object {
         private const val SEPARATOR = ";"
-        private const val PARTS = 4
+        private const val PARTS = 6
+
+        // What an older app left out at the end: before the zoom there were four parts, before the AI panel three.
+        private val newerParts = listOf("false", "0.0", "1.0")
+        private const val OLDEST_PARTS = 3
 
         /** The view [encode] wrote, or null if [text] isn't one. */
         fun decode(text: String): ScratchView? {
-            // Before the AI panel there were three parts.
-            val parts = text.split(SEPARATOR).let { if (it.size == PARTS - 1) it + "false" else it }
-            if (parts.size != PARTS) return null
-            val open = parts[0].toBooleanStrictOrNull()
-            val question = parts[1].toIntOrNull()?.takeIf { it >= 0 }
-            val scroll = parts[2].toFloatOrNull()?.takeIf { it.isFinite() && it >= 0 }
-            val view =
-                if (open != null && question != null &&
-                    scroll != null
-                ) {
-                    ScratchView(open, question, scroll)
-                } else {
-                    null
-                }
-            return parts.last().toBooleanStrictOrNull()?.let { view?.copy(aiOpen = it) }
+            val written = text.split(SEPARATOR)
+            if (written.size !in listOf(OLDEST_PARTS, OLDEST_PARTS + 1, PARTS)) return null
+            return of(written + newerParts.drop(written.size - OLDEST_PARTS))
         }
+
+        private fun of(parts: List<String>): ScratchView? {
+            val (open, question, top) = parts
+            val (aiOpen, left, zoom) = parts.drop(OLDEST_PARTS)
+            val place = QuestionPlace.of(top.orNaN(), left.orNaN(), zoom.orNaN())
+            val isOpen = open.toBooleanStrictOrNull()
+            val number = question.toIntOrNull()?.takeIf { it >= 0 }
+            val isAiOpen = aiOpen.toBooleanStrictOrNull()
+            if (isOpen == null || number == null || isAiOpen == null) return null
+            return place?.let { ScratchView(isOpen, number, it, isAiOpen) }
+        }
+
+        private fun String.orNaN() = toFloatOrNull() ?: Float.NaN
     }
 }
 

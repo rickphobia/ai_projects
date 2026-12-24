@@ -72,6 +72,21 @@ internal class AiStateTest : AskedStateSetup() {
         }
 
     @Test
+    fun `nothing opens or turns while a stroke waits for its page in either Pane, but at a later look`() =
+        open {
+            panel.toggleAi()
+            val ai = ai(pen::keepsWhatShows)
+            look(ai)
+            holdsStroke = true
+            arrive(FIRST)
+            look(ai)
+            assertEquals(WritingSide.PAGE to null, panel.side to askedOn(1))
+            holdsStroke = false
+            look(ai)
+            assertEquals(WritingSide.SCRATCH_PAD to FIRST, panel.side to askedOn(1))
+        }
+
+    @Test
     fun `it turns only once the pen has been away for 2 seconds, and not if it wrote`() =
         open {
             var now = 0L

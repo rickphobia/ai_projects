@@ -68,6 +68,10 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   closed pages stay in memory ... a fault of its own, not fixed here". Why: 300 switches between two Questions added
   about 560 MB of pages and threads. The buffers Ink forgets (about 740 MB before, 680 MB now, computed) are left for ticket 100.
 
+- **2026-12-24 (ticket 100): a stroke made right after a switch to another Question waits for its page.** Was nothing
+  about it. Why: about 7 in 100 such strokes were lost or landed on the page being left on a slow emulator, each one that
+  came before the new page was laid out. A stroke's time is now when the pen lifted, not when it was saved.
+
 ### When ink is saved
 
 - **2026-12-22 (ticket 84): a save also starts at most 10 seconds after the oldest unsaved change.** Was "A save runs 2
@@ -84,6 +88,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-22 (ticket 77): the pen's stroke is whole when a palm that landed first lifts.** Was "Compose also sends
   one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps
   what was written up to there." Why: Compose no longer cancels there (decision 0012), so nothing has to be guessed.
+
+## docs/decisions/0014-hold-inks-thread-while-it-closes.md
+
+### What Ink keeps of a closed page
+
+- **2026-12-24 (ticket 100): the buffers Ink forgets are closed too.** Was "**What stays:** the forgotten buffers, about 680
+  MB in 300 fast switches", with 42 left by 104 switches. Why: they are graphics memory, and a long session could run out
+  of it. Closing them only once the page was open had cost strokes, because Ink drew a second buffer for a page already gone.
 
 ## docs/decisions/0012-compose-sees-one-tool-per-gesture.md
 

@@ -3,7 +3,6 @@ package com.rickphobia.ricknotes.panes
 import android.app.UiAutomation
 import android.content.res.Configuration
 import android.graphics.Rect
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -12,6 +11,7 @@ import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.ink.Touch
 import com.rickphobia.ricknotes.ink.WindowTouches
 import com.rickphobia.ricknotes.ink.pen
+import com.rickphobia.ricknotes.shell
 import java.io.File
 
 /**
@@ -29,8 +29,9 @@ class TurnedScreenTest : PaneScreenTestCase() {
     }
 
     override fun tearDown() {
-        shell("cmd uimode night no")
-        shell("settings put system font_scale 1.0")
+        automation.shell("cmd uimode night no")
+        automation.shell("settings put system font_scale 1.0")
+        automation.shell("wm density reset")
         automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
         super.tearDown()
     }
@@ -86,8 +87,8 @@ class TurnedScreenTest : PaneScreenTestCase() {
         onPanes {
             val session = session(FIRST)
             session.addStroke(testStroke)
-            shell("cmd uimode night yes")
-            shell("settings put system font_scale 1.3")
+            automation.shell("cmd uimode night yes")
+            automation.shell("settings put system font_scale 1.3")
             SystemClock.sleep(SETTLE_MS)
 
             val shown = activity.resources.configuration
@@ -95,6 +96,20 @@ class TurnedScreenTest : PaneScreenTestCase() {
             assertEquals("larger text", 1.3f, shown.fontScale)
             assertSame("the session", session, session(FIRST))
             assertTrue("undo", session.canUndo)
+        }
+
+    fun testALargerDisplaySizeKeepsUndo() =
+        onPanes {
+            val session = session(FIRST)
+            writeAt(PAGE_X)
+            val before = activity.resources.configuration.densityDpi
+            automation.shell("wm density ${before * 5 / 4}")
+            SystemClock.sleep(SETTLE_MS)
+
+            assertEquals("larger", before * 5 / 4, activity.resources.configuration.densityDpi)
+            assertSame("the session", session, session(FIRST))
+            tap(UNDO)
+            assertEquals("after Undo", 0, session.strokes.size)
         }
 
     private fun turn(rotation: Int) {
@@ -155,11 +170,6 @@ class TurnedScreenTest : PaneScreenTestCase() {
         contentDescription?.toString() == name ||
             text?.toString() == name ||
             (0 until childCount).any { getChild(it)?.says(name) == true }
-
-    private fun shell(command: String) {
-        // Read to its end, which is when the command is done.
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
-    }
 
     private fun session(document: String): DocumentSession =
         checkNotNull(InkSessions.session(File(folder, document))) { "$document is not open" }

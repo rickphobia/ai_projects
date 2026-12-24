@@ -156,6 +156,7 @@ class ScratchPanelStateTest {
 
     @Test
     fun `the panel comes back as it was left`() {
+        val place = QuestionPlace(topPt = 123.5f, leftPt = 60f, zoom = 2f)
         val first = panel()
         first.open()
         whileHeld(first) {
@@ -164,14 +165,14 @@ class ScratchPanelStateTest {
             first.startQuestion()
             pad.write(2, 10f)
             first.selected = 1
-            first.scrolls[1] = 123.5f
+            first.scrolls[1] = place
             first.keepView()
         }
         val open = panel()
         assertTrue(open.expanded && open.wanted)
         whileHeld(open) {
             assertEquals(1, open.selected)
-            assertEquals(123.5f, open.scrolls[1])
+            assertEquals(place, open.scrolls[1])
             open.fold()
             open.keepView()
         }
@@ -211,23 +212,29 @@ class ScratchPanelStateTest {
             whileHeld(right) {
                 right.startQuestion()
                 checkNotNull(right.held).pad.write(2, 800f)
-                right.scrolls[2] = 200f
+                right.scrolls[2] = QuestionPlace(200f)
             }
         }
         left.keepView()
         right.keepView()
-        assertEquals(ScratchView(open = false, question = 1, scrollPt = 0f), panel(pane = 0).view())
-        assertEquals(ScratchView(open = true, question = 2, scrollPt = 200f), panel(pane = 1).view())
+        assertEquals(ScratchView(open = false, question = 1), panel(pane = 0).view())
+        assertEquals(ScratchView(open = true, question = 2, QuestionPlace(200f)), panel(pane = 1).view())
     }
 
     @Test
     fun `unreadable views are ignored`() {
-        val view = ScratchView(open = true, question = 3, scrollPt = 12.5f)
+        val view = ScratchView(open = true, question = 3, QuestionPlace(12.5f))
         assertEquals(view, ScratchView.decode(view.encode()))
-        // As an app from before the AI panel left it.
+        // As apps from before the AI panel and before the zoom left it.
         assertEquals(view, ScratchView.decode("true;3;12.5"))
+        assertEquals(view.copy(aiOpen = true), ScratchView.decode("true;3;12.5;true"))
+        val zoomed = view.copy(place = QuestionPlace(12.5f, leftPt = 100f, zoom = 2f))
+        assertEquals(zoomed, ScratchView.decode(zoomed.encode()))
+        // A zoom or a place at its side that can't be is brought back inside.
+        val tooFar = checkNotNull(ScratchView.decode("true;3;12.5;false;9000.0;99.0")).place
+        assertEquals(QuestionPlace(12.5f, leftPt = 476f, zoom = ZoomLimits.MAX), tooFar)
         val bad = listOf("", "true;3", "yes;3;1.0", "true;-1;1.0", "true;3;NaN", "true;3;-1.0", "true;3;1.0;4")
-        for (text in bad + "true;3;1.0;true;1") {
+        for (text in bad + "true;3;1.0;true;1" + "true;3;1.0;true;0.0;NaN") {
             assertNull(text, ScratchView.decode(text))
         }
     }

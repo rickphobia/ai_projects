@@ -88,8 +88,12 @@ internal class AskedHead private constructor(
     }
 }
 
-/** The Question a page shows, and the asked [head] at its top if there is one and it has been read. */
+/**
+ * The Question a page shows, and the asked [head] at its top if there is one and it has been read. While
+ * [zoomLocked] a pinch leaves its zoom alone.
+ */
 internal class ShownQuestion(
     val number: Int,
     val head: AskedHead? = null,
+    val zoomLocked: () -> Boolean = { false },
 )
