@@ -19,15 +19,31 @@ fun strokesTouched(
     from: PagePoint,
     to: PagePoint,
     radiusPt: Float = ERASER_RADIUS_PT,
-): List<Stroke> =
-    strokes.filter { stroke ->
-        stroke.pageId == pageId &&
-            stroke.segments().any { (a, b) -> distance(from, to, a, b) <= radiusPt + stroke.widthPt / 2 }
-    }
+): List<Stroke> = strokes.filter { it.pageId == pageId && it.comesWithin(radiusPt + it.widthPt / 2, from, to) }
 
-private fun Stroke.segments(): List<Pair<PagePoint, PagePoint>> {
-    val corners = points.map { PagePoint(it.x, it.y) }
-    return if (corners.size == 1) listOf(corners[0] to corners[0]) else corners.zipWithNext()
+/**
+ * Whether any part of this stroke's line is at most [reach] from the segment [from]-[to]. The eraser asks this of
+ * every stroke on the page for every point the pen sends, so a piece that is plainly too far costs no more than a look.
+ */
+private fun Stroke.comesWithin(
+    reach: Float,
+    from: PagePoint,
+    to: PagePoint,
+): Boolean {
+    val left = minOf(from.x, to.x) - reach
+    val top = minOf(from.y, to.y) - reach
+    val right = maxOf(from.x, to.x) + reach
+    val bottom = maxOf(from.y, to.y) + reach
+    // A dot is one piece, from its only point to itself.
+    for (index in 0..maxOf(points.size - 2, 0)) {
+        val a = points[index]
+        val b = points[minOf(index + 1, points.lastIndex)]
+        val beside = maxOf(a.x, b.x) < left || minOf(a.x, b.x) > right
+        val aboveOrBelow = maxOf(a.y, b.y) < top || minOf(a.y, b.y) > bottom
+        if (beside || aboveOrBelow) continue
+        if (distance(from, to, PagePoint(a.x, a.y), PagePoint(b.x, b.y)) <= reach) return true
+    }
+    return false
 }
 
 /** The shortest distance between segments a1-a2 and b1-b2. */

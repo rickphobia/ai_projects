@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.ink
 
 import android.view.MotionEvent
+import android.view.View
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchEvent
@@ -31,13 +32,22 @@ internal fun MotionEvent.toTouchEvents(): List<TouchEvent> =
 
 /**
  * Every point pointer [pointerId] went through in this event, oldest first. Android may batch several into
- * one move, a corner among them, and [toTouchEvents] gives only the newest.
+ * one move, a corner among them, and [toTouchEvents] gives only the newest: whatever follows a path reads it here.
  */
 internal fun MotionEvent.pathOf(pointerId: Int): List<ScreenPoint> {
     val pointer = findPointerIndex(pointerId)
     val passed = List(historySize) { ScreenPoint(getHistoricalX(pointer, it), getHistoricalY(pointer, it)) }
     return passed + ScreenPoint(getX(pointer), getY(pointer))
 }
+
+/**
+ * Asks Android for the points of a stroke or an erase as they come. Otherwise it sends them once a frame, which the
+ * pen tip shows as lag, with a guess at where the pen goes next, which takes the Eraser past its corners.
+ *
+ * Ask when the pen lands and on each move: Android doesn't listen to a landing after a palm's, nor to one that was
+ * held for its page ([PenHold]).
+ */
+internal fun View.askUnbuffered(event: MotionEvent) = requestUnbufferedDispatch(event)
 
 private fun MotionEvent.rawPointer(index: Int) =
     RawPointer(

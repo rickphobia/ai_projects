@@ -7,7 +7,11 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.random.Random
 
 class StrokeEraserTest {
     private val page = PageId.ofPdfPage(0)
@@ -56,5 +60,43 @@ class StrokeEraserTest {
         val dot = line("dot").copy(points = listOf(StrokePoint(20f, 20f, 0.5f, 0)))
 
         assertEquals(listOf("dot"), touched(listOf(dot), PagePoint(23f, 21f)))
+    }
+
+    @Test
+    fun `the eraser touches exactly the strokes that come within its reach`() {
+        val random = Random(98)
+
+        fun point() = PagePoint(random.nextFloat() * 60, random.nextFloat() * 60)
+        var near = 0
+        repeat(2_000) {
+            val corners = List(3) { point() }
+            val stroke = line("a").copy(points = corners.map { StrokePoint(it.x, it.y, 0.5f, 0) })
+            val from = point()
+            val to = point()
+            val apart = corners.zipWithNext().minOf { (a, b) -> apart(along(a, b), along(from, to)) }
+            // Measured in small steps, so too close to the limit it can't tell.
+            if (abs(apart - REACH) < 0.5f) return@repeat
+            assertEquals("$apart apart", apart < REACH, touched(listOf(stroke), from, to).isNotEmpty())
+            if (apart < REACH) near++
+        }
+        assertTrue("both kinds were tried: $near", near in 200..1_800)
+    }
+
+    private fun along(
+        from: PagePoint,
+        to: PagePoint,
+    ) = List(STEPS + 1) {
+        PagePoint(from.x + (to.x - from.x) * it / STEPS, from.y + (to.y - from.y) * it / STEPS)
+    }
+
+    private fun apart(
+        one: List<PagePoint>,
+        other: List<PagePoint>,
+    ) = one.minOf { a -> other.minOf { b -> hypot(a.x - b.x, a.y - b.y) } }
+
+    private companion object {
+        /** The eraser's 3 pt and half the width of [line]. */
+        const val REACH = 4f
+        const val STEPS = 100
     }
 }

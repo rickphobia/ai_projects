@@ -1,5 +1,7 @@
 package com.rickphobia.ricknotes.ink
 
+import android.view.MotionEvent
+import android.view.View
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
@@ -16,7 +18,12 @@ internal class FingerTouch(
     private val navigation: TouchNavigation,
     private val eraser: StrokeEraser,
 ) {
-    fun carryOut(action: TouchAction) {
+    /** Does what [action] says; [event] is the Android event it came from. */
+    fun carryOut(
+        view: View,
+        event: MotionEvent,
+        action: TouchAction,
+    ) {
         when (action) {
             TouchAction.ScrollStart -> navigation.stop()
             is TouchAction.Scroll -> navigation.scroll(action)
@@ -25,22 +32,28 @@ internal class FingerTouch(
             TouchAction.Undo -> if (ink.canUndo) ink.undo() else AppLog.d("two-finger tap with nothing to undo")
             TouchAction.Redo -> if (ink.canRedo) ink.redo() else AppLog.d("three-finger tap with nothing to redo")
             is TouchAction.Reject -> reject(action)
-            else -> erase(action)
+            else -> erase(view, event, action)
         }
     }
 
-    private fun erase(action: TouchAction) {
+    private fun erase(
+        view: View,
+        event: MotionEvent,
+        action: TouchAction,
+    ) {
         when (action) {
             is TouchAction.StartErase -> {
+                view.askUnbuffered(event)
                 startErase(action)
             }
 
             is TouchAction.ExtendErase -> {
-                eraser.extend(action.pointerId, ScreenPoint(action.x, action.y))
+                view.askUnbuffered(event)
+                eraser.extend(action.pointerId, event.pathOf(action.pointerId))
             }
 
             is TouchAction.EndErase -> {
-                eraser.end(action.pointerId)
+                eraser.end(action.pointerId, event.pathOf(action.pointerId))
             }
 
             is TouchAction.CancelErase -> {

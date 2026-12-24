@@ -52,6 +52,10 @@ The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a 
 
 `ink/DocumentTouch` carries that out: fingers move the list through `viewer/PageNavigation` (`ink/FingerTouch`), both the pen eraser and Finger erase go through `ink/StrokeEraser`, and a pen stroke goes to Jetpack Ink's `InProgressStrokesView`, which draws it straight to the screen's front buffer for the lowest lag. The stroke belongs to the page the pen went down on (`core`'s `pageAt`; none in the gap between pages), and its points are converted to that page's PDF points as it is drawn.
 
+**Fast moves:** Android may put several of a pen's points in one event. The interpreter sees only the newest, so whatever follows a path (the Eraser, the Lasso) reads all of them from the event with `pathOf` (`ink/RawPointer`).
+For a stroke or an erase the app also asks for each point as it comes (`askUnbuffered`): a move sent once a frame ends in Android's guess at where the pen goes next.
+It asks on every move, because Android ignores the request when the pen lands after a palm.
+
 The moment the pen lifts, the stroke is a `core` Stroke in `ink/DocumentInk` (`ink/PenStrokes`), so it is saved even
 if its page goes away at once. Ink hands its own copy back only some frames later, and never to a page that has gone,
 so the points come from the pen's events, read exactly as Ink reads them (`ink/PenInputs`; the device test
@@ -198,7 +202,7 @@ If the Tabs close before it is placed, or another image is shared first, a messa
 A restart closes every Tab, and with the last Tab of a Document its session and undo history end.
 So whatever lays out by the screen's shape must keep its content in place, as `panes/PaneRow` does for the Panes, and nothing may read the size only once.
 A turn also runs the saves still waiting (`SaveThread.runWaitingNow`), so leaving the app right after it loses no more than before.
-A new display size or language still restarts it.
+A new display size doesn't either (ticket 98). A new language still restarts it.
 
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 

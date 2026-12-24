@@ -41,6 +41,11 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     lateinit var ink: DocumentInk
     lateinit var window: WindowTouches
     var penMode: PenMode = PenMode.Draw(InkTool.Pen(PenColour.BLACK))
+    var gestures = FingerGestures()
+
+    /** The Question [onQuestion] shows, in the scratch pad it is in. */
+    lateinit var open: OpenPad
+    var question = 0
     val scrolled = Scrolled()
     private lateinit var folder: File
 
@@ -67,7 +72,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     ) {
         val pdf = documentFile()
         ink = DocumentInk.open(pdf, pageCount = 1)
-        show { around { InkLayer(ink, { listOf(page) }, scrolled, { penMode }, FingerGestures()) } }
+        show { around { InkLayer(ink, { listOf(page) }, scrolled, { penMode }, gestures) } }
         check { count -> settled(count) { ink.snapshot().strokes.map { Span.of(it, page.pixelsPerPoint) } } }
         instrumentation.runOnMainSync(ink::close)
         // The folder is deleted next, and a save still to come would fail and retry.
@@ -82,8 +87,9 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     ) {
         val strokes = mutableStateListOf<DrawnStroke>()
         show { around { RedoPad(strokes) } }
-        val density = activity.resources.displayMetrics.density
-        check { count -> settled(count) { strokes.map { Span.of(it.stroke, density) } } }
+        check { count ->
+            settled(count) { strokes.map { Span.of(it.stroke, activity.resources.displayMetrics.density) } }
+        }
     }
 
     fun onQuestion(check: (KeptStrokes) -> Unit) = onQuestionAt(widthShare = 1f, { it() }, check)
@@ -94,15 +100,15 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         around: Around,
         check: (KeptStrokes) -> Unit,
     ) {
-        val open = openPad()
-        val number = open.pad.newQuestion()
-        val shown = ShownQuestion(number)
+        open = openPad()
+        question = open.pad.newQuestion()
+        val shown = ShownQuestion(question)
         show { around { QuestionPage(open, shown, QuestionScrolls(), { penMode }, switch = {}) } }
         val pixelsPerPoint = activity.window.decorView.width * widthShare / Paper.WIDTH_PT.toFloat()
         check { count ->
             settled(count) {
                 open.pad
-                    .question(number)
+                    .question(question)
                     .strokes
                     .map { Span.of(it, pixelsPerPoint) }
             }
@@ -196,6 +202,10 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
 
         /** Goes across the stroke [write] leaves, for the Eraser. */
         val ACROSS_WRITTEN = listOf(pen(600f, WRITTEN_Y - 50f), pen(600f, WRITTEN_Y + 50f))
+
+        /** Goes across it and back: its corner is over the stroke's other side, its ends are not. */
+        val CORNER_ACROSS_WRITTEN =
+            listOf(pen(600f, WRITTEN_Y - 100f), pen(650f, WRITTEN_Y + 100f), pen(700f, WRITTEN_Y - 100f))
 
         /** Goes round the stroke [write] leaves, for the Lasso. */
         val ROUND_WRITTEN =
