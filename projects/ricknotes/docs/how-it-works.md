@@ -56,6 +56,12 @@ waits for its own page and drops only its own strokes, with the taps that follow
 stroke is held in either Pane, no question opens and no side turns by itself (`viewer/PenNearby.keepsWhatShows`).
 Switching Tabs or sides and turning the tablet aren't covered.
 
+Compose leaves an Android View out until every touch has lifted once it sees an event of the view's own taken
+(`consume`d), even a hover or a wheel turn: the pen's next stroke would be lost. So `keepOff` in `viewer/PenNearby`
+takes touches only, and `mouseWheel(taken = false)` scrolls a page without taking the turn. One hover that jumps from
+page to page reaches both, and Compose itself then leaves one out; `PenLandings` sees that the pen's landing never
+reached the view and hands it over. A finger is not handed over: its first swipe after such a jump may do nothing.
+
 The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a tap at most 300 ms with no finger moving over 3 mm, and two fingers zoom only once their distance apart has changed by 8 mm since they landed, so a two-finger swipe only scrolls); millimetres are turned into pixels with the screen's real density.
 
 `ink/DocumentTouch` carries that out: fingers move the list through `viewer/PageNavigation` (`ink/FingerTouch`), both the pen eraser and Finger erase go through `ink/StrokeEraser`, and a pen stroke goes to Jetpack Ink's `InProgressStrokesView`, which draws it straight to the screen's front buffer for the lowest lag. The stroke belongs to the page the pen went down on (`core`'s `pageAt`; none in the gap between pages), and its points are converted to that page's PDF points as it is drawn.

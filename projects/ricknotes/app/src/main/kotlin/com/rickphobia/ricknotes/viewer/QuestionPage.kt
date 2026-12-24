@@ -133,6 +133,7 @@ private class QuestionView(
         addView(wet)
         wet.initSafely()
         landings.onPen = ::onTouchEvent
+        landings.onHover = dot::follow
         wet.dropFinished()
         addView(dot)
     }
@@ -189,7 +190,6 @@ private class QuestionView(
         SteadyTouch.read(sent) { event ->
             for (pointer in endingPen(landings.touchesIn(event), event.actionMasked, pen)) {
                 if (pointer.penComes) fingers.penCame()
-                dot.follow(pointer)
                 when (val action = touch.handle(pointer)) {
                     is TouchAction.StartStroke -> {
                         begin(event, pointer)

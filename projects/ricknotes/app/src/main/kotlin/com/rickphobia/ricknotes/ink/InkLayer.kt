@@ -66,7 +66,6 @@ internal fun InkLayer(
                     )
                 layer.onTouch = { view, event ->
                     for (pointer in landings.touchesIn(event)) {
-                        layer.dot.follow(pointer)
                         val action = interpreter.handle(pointer)
                         touch.carryOut(view, event, action)
                         if (action == TouchAction.ScrollStart) {
@@ -120,6 +119,7 @@ private class TouchLayerView(
         inProgress.initSafely()
         addView(dot)
         landings.onPen = ::onTouchEvent
+        landings.onHover = dot::follow
     }
 
     // Every touch is ours, even if a child of the Ink view would take it.

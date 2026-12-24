@@ -19,10 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.rickphobia.ricknotes.core.ink.InkTool
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.FingerGestures
-import com.rickphobia.ricknotes.core.touch.PointerKind
-import com.rickphobia.ricknotes.core.touch.TouchEvent
-import com.rickphobia.ricknotes.core.touch.TouchPhase
 import com.rickphobia.ricknotes.viewer.QuestionPlace
 import com.rickphobia.ricknotes.viewer.questionPicture
 
@@ -152,8 +150,17 @@ internal class HoverDotTest : PenPageTest() {
             val half = activity.window.decorView.width / 2f
             hover(half - 100f, 700f, MotionEvent.ACTION_HOVER_ENTER)
             assertEquals(listOf(true, false), dots().map { it.isShowing })
-            hover(half + 100f, 700f)
-            assertEquals(listOf(false, true), dots().map { it.isShowing })
+            // After a jump Compose sends one of the two pages nothing more until a touch ends.
+            repeat(2) {
+                for (x in listOf(half + 100f, half + 150f)) {
+                    hover(x, 700f)
+                    assertEquals(listOf(false, true), dots().map { it.isShowing })
+                }
+                for (x in listOf(half - 100f, half - 150f)) {
+                    hover(x, 700f)
+                    assertEquals(listOf(true, false), dots().map { it.isShowing })
+                }
+            }
         }
     }
 
@@ -235,7 +242,7 @@ internal class HoverDotTest : PenPageTest() {
         }
     }
 
-    private fun hovering(x: Float) = TouchEvent(1, PointerKind.PEN, TouchPhase.HOVER, x, 700f, 0f, 0f, 0)
+    private fun hovering(x: Float) = ScreenPoint(x, 700f)
 
     private fun onMain(run: () -> Unit) = instrumentation.runOnMainSync(run)
 

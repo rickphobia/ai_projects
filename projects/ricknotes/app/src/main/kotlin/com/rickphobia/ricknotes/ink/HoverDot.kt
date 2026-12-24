@@ -10,9 +10,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.session.ERASER_RADIUS_PT
-import com.rickphobia.ricknotes.core.touch.PointerKind
-import com.rickphobia.ricknotes.core.touch.TouchEvent
-import com.rickphobia.ricknotes.core.touch.TouchPhase
 import kotlin.math.ceil
 
 /** The student's setting: whether pages show a [HoverDot]. */
@@ -118,19 +115,14 @@ internal class HoverDot(
         hide()
     }
 
-    /** Takes each touch and hover on the page. */
-    fun follow(touch: TouchEvent) {
-        // A resting palm says nothing about where the pen is.
-        if (touch.kind != PointerKind.PEN && touch.phase != TouchPhase.CANCEL_ALL) return
-        pen = ScreenPoint(touch.x, touch.y).takeIf { on && touch.phase == TouchPhase.HOVER }
+    /** The pen hovers at [at], or over the page no more. */
+    fun follow(at: ScreenPoint?) {
+        pen = at?.takeIf { on }
         place()
     }
 
     /** Until the pen next hovers over the page. */
-    fun hide() {
-        pen = null
-        place()
-    }
+    fun hide() = follow(null)
 
     // A menu or a dialog opened, or the app was left, and no hover event need come to say the pen has gone.
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
