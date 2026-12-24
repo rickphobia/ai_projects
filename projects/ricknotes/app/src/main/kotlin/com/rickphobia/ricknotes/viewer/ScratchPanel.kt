@@ -83,7 +83,7 @@ internal fun rememberScratchPanel(
         val replies = ReplyShelfState(path, received.replies)
         val pen = PenNearby()
         val next = NextState(state, sender, nextTapsOf(path))
-        val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, pen::isBusy)
+        val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, pen::keepsWhatShows)
         ScratchPanel(state, replies, asked, tab, Sending(sender, ask, next), BesideAi(ai, pen))
     }
 }

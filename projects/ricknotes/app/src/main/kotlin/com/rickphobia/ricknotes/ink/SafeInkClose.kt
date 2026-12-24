@@ -28,7 +28,8 @@ private val threads = InkThreads()
  * thread is held between two draws while the buffers close.
  *
  * It also never ends that thread, and keeps a page that closes while its buffers are still opening. So the thread is
- * ended for it, and the page is cut loose from its ink view. Decision 0014 says when all this can go.
+ * ended for it, the page is cut loose from its ink view, and [InkBuffers] closes what is still open.
+ * Decision 0014 says when all this can go.
  *
  * Call it once the view is in its page.
  */
@@ -45,9 +46,18 @@ internal fun InProgressStrokesView.initSafely() {
     }
     threads.endWithIts(page, thread)
     val hold = InkThreadHold(thread)
+    val buffers = InkBuffers.of(this, Handler(thread.looper))
     // Android calls a surface's callbacks in the order they were added, so one goes in before Ink's and one after.
-    val beforeInk = OnSurfaceGone(hold::take)
-    val afterInk = OnSurfaceGone(hold::release)
+    val beforeInk =
+        OnSurfaceGone {
+            hold.take()
+            buffers?.beforeInk()
+        }
+    val afterInk =
+        OnSurfaceGone {
+            hold.release()
+            buffers?.afterInk()
+        }
     onChildAdded { shapes ->
         (shapes as ViewGroup).onChildAdded { child -> (child as? SurfaceView)?.holder?.addCallback(beforeInk) }
         shapes.addOnAttachStateChangeListener(
