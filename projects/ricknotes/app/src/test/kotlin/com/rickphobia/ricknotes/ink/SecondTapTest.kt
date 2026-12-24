@@ -15,7 +15,7 @@ class SecondTapTest : HeldTouchesSetup() {
 
             override fun single(touch: Touch) = at[touch.name]
         }
-    private val second = SecondTap(player, spots, SLOP)
+    private val second = SecondTap(player, spots) { SLOP }
 
     /** The pen, or with no [x] more than one pointer. */
     private fun send(
@@ -76,6 +76,19 @@ class SecondTapTest : HeldTouchesSetup() {
         write()
         assertEquals(stroke("a"), played)
         assertEquals(0, copies)
+    }
+
+    @Test
+    fun `what may be a stroke counts as held until it is played or dropped`() {
+        second.menuClosed(now)
+        send(DOWN, "a down", 150f)
+        assertEquals(true, second.holdsStroke)
+        send(MOVE, "a move", 180f)
+        assertEquals(false, second.holdsStroke)
+        send(UP, "a up", 180f)
+        second.menuClosed(now)
+        dot()
+        assertEquals(false, second.holdsStroke)
     }
 
     @Test

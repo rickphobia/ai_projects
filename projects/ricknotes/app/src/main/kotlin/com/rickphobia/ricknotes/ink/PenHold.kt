@@ -29,10 +29,7 @@ internal object PenHold {
 
     private val touches = HeldTouches(Player, MainThread, AppLog::i)
 
-    // Lazy: tests without Android have no screen to ask.
-    private val secondTap by lazy {
-        SecondTap(Player, Spots, SLOP_DP * Resources.getSystem().displayMetrics.density)
-    }
+    private val secondTap = SecondTap(Player, Spots) { SLOP_DP * Resources.getSystem().displayMetrics.density }
 
     /** Hands a touch, hover or wheel [event] to [send], now or once the page it is for is there. */
     fun dispatch(
@@ -70,8 +67,8 @@ internal object PenHold {
 
     fun leave() = touches.leave()
 
-    /** Whether a stroke waits for its page, in either Pane. Nothing that watches the pen has seen it yet. */
-    val holdsStroke: Boolean get() = touches.holdsStroke
+    /** Whether a stroke waits here, in either Pane. Nothing that watches the pen has seen it yet. */
+    val holdsStroke: Boolean get() = touches.holdsStroke || secondTap.holdsStroke
 
     private object Player : TouchPlayer<Sent> {
         override fun penDown(touch: Sent): ScreenPoint? {

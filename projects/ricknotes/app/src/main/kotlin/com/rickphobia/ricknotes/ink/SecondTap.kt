@@ -19,10 +19,13 @@ internal interface TouchSpots<T> {
 internal class SecondTap<T>(
     private val player: TouchPlayer<T>,
     private val spots: TouchSpots<T>,
-    private val slopPx: Float,
+    private val slopPx: () -> Float,
 ) {
     private var closedMs: Long? = null
     private val held = mutableListOf<T>()
+
+    /** Whether what may be a stroke waits here. */
+    val holdsStroke: Boolean get() = held.any { player.penDown(it) != null }
 
     fun menuClosed(ms: Long) {
         closedMs = ms
@@ -55,7 +58,7 @@ internal class SecondTap<T>(
     private fun hasMoved(touch: T): Boolean {
         val from = spots.single(held.firstOrNull() ?: touch)
         val at = spots.single(touch)
-        return from == null || at == null || hypot(at.x - from.x, at.y - from.y) > slopPx
+        return from == null || at == null || hypot(at.x - from.x, at.y - from.y) > slopPx()
     }
 
     private fun forget() {
