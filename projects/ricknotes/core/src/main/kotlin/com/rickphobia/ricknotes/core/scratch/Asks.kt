@@ -114,6 +114,7 @@ internal data class MarkerKind(
     val timestamp: Long = 0,
     val questionId: Int? = null,
     val pageNumber: Int? = null,
+    val unfinished: Boolean = false,
 )
 
 /** @throws IOException also when the file is no marker. */

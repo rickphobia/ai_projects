@@ -47,12 +47,26 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
     **Add to queue** keeps it for later instead; it is also in the long-press menu of a folder or PDF on the home screen.
     Your course's study Notebook opens with **AI** on, and your study chat begins there. It makes a Notebook called "Study notes" if the course has none.
     It needs the receiver's address from **Instant Send**. If your computer can't be reached, a note says so and nothing is sent later. With an older receiver there is only the folder and PDF list.
+  - **Stop and Rest** (ticket 110) — With **AI** on, both are at the bottom left. **Stop** sends the writing of the open Question as unfinished, then tells your study chat to mark it and wrap up. For 5 seconds **Undo** takes it back.
+    **Rest** begins a break of 5, 15 or 25 minutes. The tablet rings at its end, for a minute at most, also with RickNotes closed and the screen off, and waits until you tap **I'm back**.
+    At the first Rest it asks for leave to send notifications. Without it the break only rings while RickNotes is on the screen. Both need a receiver that knows them: otherwise **Stop** says so and sends nothing, and a break counts and rings without your study chat hearing of it.
 - **What is next:**
   - **Milestone 7 — Simple UI** (`docs/spec.md`): waiting to be grilled before it is ticketed.
   - **Milestone 8 — Snips** (`docs/spec.md`): follows milestone 7.
 - **Known open checks:**
   - **Ticket 24** (`docs/tickets/24-drop-a-screenshot.md`): unchecked item — record in [`docs/how-it-works.md`](docs/how-it-works.md) whether dragging the ZUXOS corner screenshot preview onto a page works on the tablet (see "Dragging the screenshot preview on ZUXOS" there).
   - **Ticket 45** (`docs/tickets/45-export-a-revision-log-as-pdf.md`): unchecked on-tablet check — export a course Revision log with Mistakes and Key points, open the PDF in another reader, and share it.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| All files access | to read your PDFs and write the ink beside them (decision [0002](docs/decisions/0002-all-files-access.md)) |
+| Internet | Instant Send, and what your study chat sends back |
+| Notifications | the ring at the end of a **Rest** with the app closed. Asked for at the first one |
+| Exact alarms (`USE_EXACT_ALARM`) | so a break ends to the second, also while the tablet sleeps. Android gives it without asking |
+| Start after a restart (`RECEIVE_BOOT_COMPLETED`) | a restart wipes alarms, so a running break's is set again |
+| Vibrate | the ring, on a device that can |
 
 ## Requirements
 

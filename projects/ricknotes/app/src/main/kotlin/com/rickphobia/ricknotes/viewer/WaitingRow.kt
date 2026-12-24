@@ -23,8 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.scratch.BACK
 import com.rickphobia.ricknotes.core.scratch.NEXT
 import com.rickphobia.ricknotes.core.scratch.START
+import com.rickphobia.ricknotes.core.scratch.STOP
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.Waiting
 import com.rickphobia.ricknotes.core.scratch.WaitingLine
@@ -82,10 +84,20 @@ private fun MovingDots() {
     }
 }
 
+private val signalNames =
+    mapOf(NEXT to R.string.next, START to R.string.start, STOP to R.string.stop, BACK to R.string.signal_back)
+
+private val ownWords =
+    mapOf(
+        // Nobody can open a chat for a Start by hand: this one's failed to open.
+        (START to Waiting.NO_CHAT) to R.string.waiting_start_no_chat,
+        (STOP to Waiting.NO_CHAT) to R.string.waiting_stop_no_chat,
+        (STOP to Waiting.WORKING) to R.string.waiting_stop_working,
+    )
+
 /** The line in plain words. */
 internal fun WaitingLine.words(text: (Int, Array<Any>) -> String): String {
-    // Nobody can open a chat for a Start by hand: this one's failed to open.
-    val template = if (tap.kind == START && says == Waiting.NO_CHAT) R.string.waiting_start_no_chat else says.words
+    val template = ownWords[tap.kind to says] ?: says.words
     val words = text(template, if (says == Waiting.NO_REPLY) arrayOf(name(text), minutes) else arrayOf(name(text)))
     // From the first minute on, as a study chat that looks busy may have forgotten it.
     val timed = minutes > 0 && says.hasTime
@@ -93,9 +105,7 @@ internal fun WaitingLine.words(text: (Int, Array<Any>) -> String): String {
 }
 
 private fun WaitingLine.name(text: (Int, Array<Any>) -> String): String {
-    if (tap.kind == NEXT || tap.kind == START) {
-        return text(if (tap.kind == NEXT) R.string.next else R.string.start, emptyArray())
-    }
+    signalNames[tap.kind]?.let { return text(it, emptyArray()) }
     val question = questionId
     val place =
         if (question == null) {

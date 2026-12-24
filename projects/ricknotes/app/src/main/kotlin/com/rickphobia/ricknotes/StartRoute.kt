@@ -29,6 +29,7 @@ import com.rickphobia.ricknotes.core.studyfolder.TreeNode
 import com.rickphobia.ricknotes.home.writeNotebookPdf
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.pdfAt
+import com.rickphobia.ricknotes.rest.Breaks
 import com.rickphobia.ricknotes.settings.CourseFoldersSetting
 import com.rickphobia.ricknotes.start.LocalStart
 import com.rickphobia.ricknotes.start.SentStart
@@ -42,11 +43,13 @@ import com.rickphobia.ricknotes.start.StartWindow
 import com.rickphobia.ricknotes.start.StartWindowParts
 import com.rickphobia.ricknotes.start.StartWish
 import com.rickphobia.ricknotes.start.WindowThreads
+import com.rickphobia.ricknotes.start.rememberBreakEnd
 import com.rickphobia.ricknotes.viewer.SendToasts
 import com.rickphobia.ricknotes.viewer.StudyTurn
 import com.rickphobia.ricknotes.viewer.sendThreads
 import com.rickphobia.ricknotes.viewer.waitingOf
 import java.nio.file.Path
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 
 // For the whole app: leaving home for the Notebook must not let a second Start through.
@@ -88,12 +91,17 @@ internal fun <S> WithStart(
     // Also when the app goes to the back, as it may never come to the front again.
     LifecycleStartEffect(window) { onStopOrDispose { window.settle() } }
     DisposableEffect(window) { onDispose { window.close() } }
+    val begin =
+        rememberBreakEnd(Breaks.of(context)) { wish, told ->
+            wiring.breakTold = told
+            session.start(wish)
+        }
     if (!window.isOpen && window.wish == null) return
     val focused =
         storage.layout.layout.selectedTab
             ?.path
             .takeIf { screen is Screen.Document }
-    StartFlow(window, StartPlace(studyFolder, storage.recentDocuments::paths, courses.folders, focused), session::start)
+    StartFlow(window, StartPlace(studyFolder, storage.recentDocuments::paths, courses.folders, focused), begin)
 }
 
 /** What a Start needs in the Study folder at [studyFolder], and where it goes. */
@@ -102,6 +110,9 @@ private class StartWiring<S>(
     private val studyFolder: String,
     private val storage: AppStorage<S>,
 ) where S : SettingsSource, S : SettingsStore {
+    /** Ends once the study chat was told of the end of a break, which comes before the Start. */
+    @Volatile
+    var breakTold: CompletableFuture<*> = CompletableFuture.completedFuture(Unit)
     private val toasts = SendToasts(context)
     private val starts = Starts(storage.settings, HttpSendPost(sendThreads), System::currentTimeMillis, AppLog::i)
     private val choices = StartsChoices(storage.settings, HttpStarts(sendThreads), System::currentTimeMillis, AppLog::i)
@@ -144,13 +155,15 @@ private class StartWiring<S>(
     private fun send(
         address: ReceiverAddress,
         start: Start,
-    ): StartAnswer =
-        starts.send(address, start) { timestamp ->
+    ): StartAnswer {
+        breakTold.join()
+        return starts.send(address, start) { timestamp ->
             LastStart.save(storage.settings, LastStart(start.document, start.course, timestamp))
             waitingOf(context, pdfAt(studyFolder, start.document).path).tapped(Awaited.start(timestamp))
             start.courseId?.let { choices.learned(start.course, it) }
             context.mainExecutor.execute { window.sent(start.words) }
         }
+    }
 
     private fun last(): SentStart? =
         LastStart.load(storage.settings)?.let { last ->

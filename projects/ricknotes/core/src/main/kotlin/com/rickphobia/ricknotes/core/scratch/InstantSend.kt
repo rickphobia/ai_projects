@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Base64
 
-/** Posts one Send's, Next's or Ask's body to the receiver. The app's adapter uses HTTP and tests record the call. */
+/** Posts the body of one Send, Ask or signal to the receiver. The app's adapter uses HTTP and tests record the call. */
 fun interface SendPost {
     /** The answer's HTTP status. @throws java.io.IOException when there is no answer in time. */
     fun post(
@@ -40,14 +40,14 @@ class InstantSend(
             picture(sent.question)?.let { body(document, sent, it) }
         }
 
-    /** Slow as well. A Next has no picture. */
+    /** Slow as well. A Next, Stop, Rest or Back has no picture. */
     fun deliver(
         address: ReceiverAddress,
         document: String,
-        next: SentNext,
+        signal: SentSignal,
     ): Delivery =
-        deliver(address, "instant Next") {
-            val message = NextMessage(1, document, NEXT, next.timestamp, next.questionId, next.after)
+        deliver(address, "instant ${signal.kind}") {
+            val message = signal.run { SignalMessage(1, document, kind, timestamp, questionId, after, minutes) }
             messageJson.encodeToString(message).encodeToByteArray()
         }
 
@@ -115,6 +115,7 @@ class InstantSend(
                 heightPt = sent.question.heightPt,
                 timestamp = sent.timestamp,
                 askedId = sent.question.asked?.askedId,
+                unfinished = sent.choice.isUnfinished.orNull(),
                 png = Base64.getEncoder().encodeToString(png),
             )
         return messageJson.encodeToString(message).encodeToByteArray()
@@ -138,17 +139,19 @@ private data class SendMessage(
     val heightPt: Float,
     val timestamp: Long,
     val askedId: Long?,
+    val unfinished: Boolean?,
     val png: String,
 )
 
 @Serializable
-private data class NextMessage(
+private data class SignalMessage(
     val v: Int,
     val document: String,
     val kind: String,
     val timestamp: Long,
     val questionId: Int?,
     val after: Long?,
+    val minutes: Int?,
 )
 
 @Serializable

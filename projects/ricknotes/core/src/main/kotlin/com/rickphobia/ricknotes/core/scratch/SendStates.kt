@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
 /** What the receiver knows of a tap. */
@@ -71,6 +73,10 @@ internal fun decodeSendStates(sends: JsonElement?): Map<TapKey, TapState>? =
                 null
             }
         }?.associate { TapKey(it.kind, it.timestamp) to stateOf(it.state) }
+
+/** Anything but a list of names counts as none. */
+internal fun decodeKinds(can: JsonElement?): Set<String> =
+    (can as? JsonArray).orEmpty().mapNotNullTo(mutableSetOf()) { (it as? JsonPrimitive)?.contentOrNull }
 
 // One added later is at least received.
 private fun stateOf(name: String): TapState =

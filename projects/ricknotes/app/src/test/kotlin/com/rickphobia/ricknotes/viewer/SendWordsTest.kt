@@ -14,14 +14,17 @@ import javax.xml.parsers.DocumentBuilderFactory
 class SendWordsTest {
     // The real strings, by the names their IDs have in R.
     private val strings: Map<Int, String> by lazy {
-        val file = File("src/main/res/values/scratch.xml")
+        listOf("scratch", "rest").flatMap { strings(File("src/main/res/values/$it.xml")) }.toMap()
+    }
+
+    private fun strings(file: File): List<Pair<Int, String>> {
         val nodes =
             DocumentBuilderFactory
                 .newInstance()
                 .newDocumentBuilder()
                 .parse(file)
                 .getElementsByTagName("string")
-        (0 until nodes.length).associate { index ->
+        return (0 until nodes.length).map { index ->
             val node = nodes.item(index)
             val name = node.attributes.getNamedItem("name").nodeValue
             R.string::class.java.getField(name).getInt(null) to node.textContent
@@ -101,5 +104,19 @@ class SendWordsTest {
         assertEquals("Next sent · waiting for your study chat", words(Waiting.SENT, kind = NEXT, questionId = null))
         assertEquals("Sending Ask on Q3 …", words(Waiting.SENDING, kind = "ask"))
         assertEquals("Sending Ask on page 12 …", words(Waiting.SENDING, kind = "ask", questionId = null))
+    }
+
+    @Test
+    fun `a Stop and a Back have names and words of their own`() {
+        assertEquals("Stop sent · waiting for your study chat", words(Waiting.SENT, kind = "stop", questionId = null))
+        assertEquals("Sending Back …", words(Waiting.SENDING, kind = "back", questionId = null))
+        val own = listOf(Waiting.NO_CHAT, Waiting.WORKING).map { words(it, kind = "stop", questionId = null) }
+        assertEquals("neither offers a chat to open", emptyList<String>(), own.filter { "tap Start" in it })
+    }
+
+    @Test
+    fun `the countdown never shows nothing left while there is`() {
+        val shown = listOf(25 * 60_000L, 300_000L, 299_999L, 299_000L, 60_000L, 1L).map(::clockWords)
+        assertEquals(listOf("25:00", "5:00", "5:00", "4:59", "1:00", "0:01"), shown)
     }
 }

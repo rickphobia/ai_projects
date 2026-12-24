@@ -3,7 +3,7 @@ package com.rickphobia.ricknotes.viewer
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 
-/** Lets a Next reach the receiver only after the Sends before it have ended, well or badly. */
+/** Lets a Next, Stop, Rest or Back reach the receiver only after the Sends before it ended, well or badly. */
 internal class PostOrder {
     private var sends: CompletableFuture<*> = CompletableFuture.completedFuture(Unit)
 
@@ -19,6 +19,26 @@ internal class PostOrder {
                 post()
             } finally {
                 ended.complete(Unit)
+            }
+        }
+    }
+
+    /** Posts after the Sends before it, as [afterSends], and those that come after it wait for it too. */
+    @Synchronized
+    fun inTurn(
+        threads: Executor,
+        post: () -> Unit,
+    ) {
+        val before = sends
+        val ended = CompletableFuture<Unit>()
+        sends = ended
+        before.whenComplete { _, _ ->
+            threads.execute {
+                try {
+                    post()
+                } finally {
+                    ended.complete(Unit)
+                }
             }
         }
     }

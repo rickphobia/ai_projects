@@ -77,10 +77,11 @@ internal class ScratchSaves(
         clock.schedule(0, ::sendNow)
     }
 
-    override fun next(
+    override fun signal(
+        kind: String,
         questionId: Int?,
         how: GoOn,
-        complete: (Result<SentNext>) -> Unit,
+        complete: (Result<SentSignal>) -> Unit,
     ) {
         val now = clock.nowMs()
         synchronized(unsaved) {
@@ -97,7 +98,7 @@ internal class ScratchSaves(
                 val result =
                     runCatching {
                         if (how == GoOn.SENT_FIRST && before.isNotEmpty() && after == null) throw AnswerNotSent()
-                        SentNext(questionId, after, timestamp).also(store::send)
+                        SentSignal(kind, questionId, after, timestamp).also(store::send)
                     }
                 tell(result, complete)
             }

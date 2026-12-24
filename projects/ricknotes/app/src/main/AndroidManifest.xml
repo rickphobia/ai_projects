@@ -10,6 +10,12 @@
   <!-- Only for instant Send, which is off until the owner sets a receiver's address: decision 0013. -->
   <uses-permission android:name="android.permission.INTERNET" />
 
+  <!-- A break's end rings on time, also with the app closed and the screen off, and after a restart (rest/). -->
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+
   <!-- Send to checks whether the Gemini or Claude app takes a shared PDF (sendto/SendTarget.kt). -->
   <queries>
     <package android:name="com.google.android.apps.bard" />
@@ -46,6 +52,14 @@
         <data android:mimeType="application/pdf" />
       </intent-filter>
     </activity>
+    <receiver
+      android:name=".rest.RestReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
     <!-- Hands the log copy to the app the user picks in "Share log". -->
     <provider
       android:name="androidx.core.content.FileProvider"

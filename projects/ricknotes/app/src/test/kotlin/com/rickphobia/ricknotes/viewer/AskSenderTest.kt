@@ -8,6 +8,7 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
+import com.rickphobia.ricknotes.core.scratch.NEXT
 import com.rickphobia.ricknotes.core.scratch.PageAsk
 import com.rickphobia.ricknotes.core.scratch.SendPost
 import com.rickphobia.ricknotes.core.scratch.Waiting
@@ -140,7 +141,7 @@ internal class AskSenderTest : AskedStateSetup() {
             val route = route { 200 }
             sender(route).page(pad, toAsk())
             route.order.afterSends(threads::add) { posted.add("next") }
-            pad.next(null, GoOn.DIRECTLY) {}
+            pad.signal(NEXT, null, GoOn.DIRECTLY) {}
             assertEquals("only the Ask is on its way", 1, threads.size)
             threads.removeFirst().run()
             threads.removeFirst().run()

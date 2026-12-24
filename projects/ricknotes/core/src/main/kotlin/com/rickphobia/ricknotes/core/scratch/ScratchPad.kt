@@ -77,7 +77,7 @@ class ScratchPad private constructor(
         val sent = open.getValue(id)
         val question = sent.question
         val before = sent.sent
-        val isAnswer = choice != ScratchSend.ASK
+        val isAnswer = choice.isAnswer
         sent.kept = true
         if (isAnswer) sent.sent = question
         saves.send(question, choice) { result ->
@@ -203,13 +203,14 @@ interface ScratchSavingSession : SavingSession {
     fun whenSaved(close: () -> Unit)
 
     /**
-     * Tells the study chat to go on from Question [questionId], if one is on the screen. [complete]
+     * Tells the study chat [kind], [NEXT] or [STOP], at Question [questionId], if one is on the screen. [complete]
      * runs on the save thread, as for a Send, and after those of the Sends before it.
      */
-    fun next(
+    fun signal(
+        kind: String,
         questionId: Int?,
         how: GoOn,
-        complete: (Result<SentNext>) -> Unit,
+        complete: (Result<SentSignal>) -> Unit,
     )
 
     /** When the student last asked something here, on a Question or a page, since the pad was opened. 0: never. */

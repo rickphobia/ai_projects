@@ -7,7 +7,8 @@ import java.nio.file.Path
 
 /**
  * The Questions whose answer was sent as it is on disk. A marker is written right after its Question,
- * so ink saved since then is newer than every marker the Question has. An Ask's marker is no answer.
+ * so ink saved since then is newer than every marker the Question has. The marker of an Ask, or of what a Stop
+ * sent along, is no answer.
  */
 internal fun ScratchStore.sentAsSaved(): Set<Int> {
     val folder = folder.resolve("sent")
@@ -30,7 +31,7 @@ internal fun ScratchStore.sentAsSaved(): Set<Int> {
 // One that can't be read counts for nothing: Next asking once too often loses no answer.
 private fun isAnswer(marker: Path): Boolean =
     try {
-        readMarkerKind(marker).kind != ASK_KIND
+        readMarkerKind(marker).run { kind != ASK_KIND && !unfinished }
     } catch (_: IOException) {
         false
     }

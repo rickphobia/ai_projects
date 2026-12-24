@@ -20,7 +20,7 @@ class NextTest {
     private val pdf by lazy { temp.newFile("Tutorial 3.pdf").toPath() }
     private val clock = FakeClock().apply { advance(1_000) }
     private val sent by lazy { temp.root.resolve("Tutorial 3.pdf.scratch/sent") }
-    private val results = mutableListOf<Result<SentNext>>()
+    private val results = mutableListOf<Result<SentSignal>>()
 
     private fun open() = ScratchPad.open(pdf, clock)
 
@@ -35,7 +35,7 @@ class NextTest {
     private fun ScratchPad.next(
         id: Int?,
         how: GoOn = GoOn.DIRECTLY,
-    ) = next(id, how) { results.add(it) }
+    ) = signal(NEXT, id, how) { results.add(it) }
 
     private fun names() = sent.list().orEmpty().sorted()
 

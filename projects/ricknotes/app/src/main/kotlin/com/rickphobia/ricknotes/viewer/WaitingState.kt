@@ -39,7 +39,7 @@ internal fun forgetWaiting(path: String) {
     waitingByDocument.remove(path)
 }
 
-/** The line that says what became of the last Done, Stuck, Next, Ask or Start on one Document. */
+/** The line that says what became of the last Done, Stuck, Next, Ask, Start, Stop or Back on one Document. */
 internal class WaitingState(
     private val answers: AwaitedAnswers,
     private val nowMs: () -> Long = System::currentTimeMillis,

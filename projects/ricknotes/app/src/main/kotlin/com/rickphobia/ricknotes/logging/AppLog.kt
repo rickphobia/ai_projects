@@ -13,6 +13,9 @@ import java.time.Instant
 object AppLog {
     const val TAG = "RickNotes"
 
+    /** The log file's folder in the app's own files. */
+    const val FOLDER = "logs"
+
     // Weeks of normal use, and still small enough to attach to a message.
     private const val MAX_FILE_BYTES = 1_000_000L
 
