@@ -25,7 +25,8 @@ A Question in the scratch pad zooms the same way, with the same limits and padlo
 `viewer/QuestionScroll` turns that into one `PagePlacement`, which drawing, the pen, the Eraser and the Lasso all use. A stroke keeps the one it began with. A Send's picture is drawn from the saved Question alone, so the zoom can't change it.
 `viewer/QuestionFingers` has the finger rules: only a page no wider than the panel turns with a swipe, and a pinch that ends within 5% of the panel's width settles on it.
 
-The Chapter bar (`viewer/ChapterBar`) is one 48 dp row above a Notebook's pages, there from the first frame, so the page never moves for it. `ShownChapter.hasBar` says when: never on a lecture PDF, and on a read-only Notebook only with two or more Chapters. Where the row is narrower than 320 dp, **+ Chapter** is only **+**. A palm on it is kept off as on the row under the writing side (`palmsOff` in `viewer/PenNearby`).
+The Chapter bar (`viewer/ChapterBar`) is one 48 dp row above a Notebook's pages, there from the first frame, so the page never moves for it. `ShownChapter.hasBar` says when: never on a lecture PDF, and on a read-only Notebook only with two or more Chapters.
+Where the row is narrower than 320 dp, **+ Chapter** is only **+**. A palm on it is kept off as on the row under the writing side (`palmsOff` in `viewer/PenNearby`).
 
 The Page sidebar (`viewer/PageSidebar`) sits beside the pages of the Chapter shown and takes some of their width, so it never covers ink. Whether it is open is kept with the zoom lock in `panes/OpenTabSwitches`, above the Panes, so a restarted screen keeps it. A tap goes through the page counter's jump (`ChapterNavigation.jumpTo`).
 

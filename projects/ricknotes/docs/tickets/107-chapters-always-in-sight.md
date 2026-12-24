@@ -11,17 +11,17 @@
 
 **Blocked by:** 58
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** app-viewer
 
 **Effort:** medium
 
-- [ ] The bar with one Chapter stored, none stored and a damaged list; none on a lecture PDF; on a read-only Notebook only with two or more (tested)
-- [ ] Opening a Notebook leaves its Ink file byte for byte as it was (tested)
-- [ ] The only Chapter can't be renamed; from two on each can, and not while read-only (tested)
-- [ ] A palm on the bar while the pen writes adds nothing, and a finger does (device test)
-- [ ] On the emulator, in `y1s1/circuit`: the Notebook Start makes, with the AI panel; add, write, switch, rename, undo; the scratch pad and back; close and reopen; Export order
-- [ ] On the emulator: portrait, landscape and a split; a Notebook from an older build
+- [x] The bar with one Chapter stored, none stored and a damaged list; none on a lecture PDF; on a read-only Notebook only with two or more (tested)
+- [x] Opening a Notebook leaves its Ink file byte for byte as it was (tested)
+- [x] The only Chapter can't be renamed; from two on each can, and not while read-only (tested)
+- [x] A palm on the bar while the pen writes adds nothing, and a finger does (device test)
+- [x] On the emulator, in `y1s1/circuit`: the Notebook Start makes, with the AI panel; add, write, switch, rename, undo; the scratch pad and back; close and reopen; Export order
+- [x] On the emulator: portrait, landscape and a split; a Notebook from an older build
 
 **Owner steps:** none: covered on the emulator.
