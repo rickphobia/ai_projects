@@ -246,19 +246,17 @@ private class QuestionView(
         pointer: Int,
     ) {
         if (active is PenMode.Draw) return stroke.sample(event, pointer, scale, offsetPt)
-        for (at in event.pathOf(pointer)) goTo(PagePoint(at.x / scale, offsetPt + at.y / scale))
-        invalidate()
-    }
-
-    // The Eraser or the Lasso goes on to [point].
-    private fun goTo(point: PagePoint) {
-        if (active == PenMode.Erase) {
-            erased += strokesTouched(strokes, QUESTION_PAGE, last ?: point, point).map { it.id }
-        } else {
-            if (last == null) lasso.down(point)
-            lasso.sample(point)
+        for (at in event.pathOf(pointer)) {
+            val point = PagePoint(at.x / scale, offsetPt + at.y / scale)
+            if (active == PenMode.Erase) {
+                erased += strokesTouched(strokes, QUESTION_PAGE, last ?: point, point).map { it.id }
+            } else {
+                if (last == null) lasso.down(point)
+                lasso.sample(point)
+            }
+            last = point
         }
-        last = point
+        invalidate()
     }
 
     // Commit at pen-up so folding immediately can't lose a stroke waiting for Jetpack Ink's handoff.
