@@ -27,17 +27,20 @@
 
 **Counted on the emulator** with a virtual pen that hovers; strokes kept:
 
-| Case | main | this ticket |
+| Case | main before (8241bfbd) | this ticket, on main 928721fb |
 |---|---|---|
 | No crossing | 16 of 16 | 16 of 16 |
-| Over the bar beside the scratch pad, both ways | 0 of 24 | 24 of 24 |
-| Over the bar between two Panes, both ways | 0 of 24 | 24 of 24 |
-| From the page over the AI panel's bar and back | 0 of 24 | 24 of 24 |
-| From the AI panel to the page | 17 of 24 | 24 of 24 |
-| Scratch pad again, slowly (about 6 px an event) | not counted | 24 of 24 |
+| Bar beside the scratch pad, both ways | 0 of 24 | 12 of 12 |
+| The same with a palm on the page | 0 of 12 | 12 of 12 |
+| Bar between two Panes, both ways | 0 of 24 | 12 of 12 |
+| The same with a palm on the page | 0 of 12 | 12 of 12 |
+| Page, over the AI panel's bar and back | 0 of 24 | 6 of 6 |
+| AI panel to page | 17 of 24 | 6 of 6 |
+| Both of these with a palm on the page | 7 of 12 | 12 of 12 |
+| Scratch pad, slowly (about 6 px an event) | not counted | 24 of 24 |
 | After a wheel turn, on the page and on the Question | 0 of 10 | 10 of 10 |
 
-A quarter of each 24 landed at once, a quarter after 1 s, and the other half did the same with a palm on the page.
+Half landed at once and half after 1 s. Before main was merged in, the fix kept 24 of 24 in each of the four cases without a palm.
 
 - [x] Every stroke after a crossing is kept in the three layouts (table)
 - [x] The same after a wheel turn
