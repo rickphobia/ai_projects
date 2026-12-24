@@ -22,6 +22,9 @@ internal class HeldSession(
     val status: SaveStatusState,
 ) {
     val revision = mutableIntStateOf(0)
+
+    /** True while a choice about a Conflict copy is being made, from any Tab. Set on the main thread. */
+    val resolving = mutableStateOf(false)
 }
 
 /** The app's Document sessions, one per open PDF however many Tabs show it. */

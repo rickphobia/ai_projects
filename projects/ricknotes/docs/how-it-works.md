@@ -166,6 +166,9 @@ Opening such a Document shows a warning naming the copy, with **Keep mine** and 
 
 Keep the other reads the copy first (a damaged one is refused with a message and nothing moves), takes a Version of the current Ink file, then renames the copy over it in one step, as the safe write does, and shows its ink. Either way no file is deleted, and with two copies each is asked about in turn. Nothing is ever merged.
 
+A choice is finished and drawn in every Tab even though the warning leaves the screen halfway, and only
+one is made at a time (`ink/ConflictChoice.kt`).
+
 A Version taken in the same millisecond as another goes one millisecond later rather than writing over it. Renaming or moving the Document in the app carries its Conflict copies too. The log says which copy was found and which side was kept, by file name only. An unreadable Ink file isn't offered its copies, since it is never written; copy one over it by hand.
 
 **Files changed on disk while open:** a save never writes over an Ink file or `revision_log.json` that changed on disk since the app read it or last saved it, say because FolderSync brought down a newer one while the Document or log was open. `core`'s `session/SeenFile` notes the file's size, modified time and a SHA-256 of its bytes when it is read and after each of the app's own saves.
