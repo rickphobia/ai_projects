@@ -38,6 +38,8 @@ internal class SteadyList(
     /** Shows [kept] as the window opens. */
     fun start(kept: KeptStarts?) {
         arrived = null
+        // A window that closes under a finger never hears that it lifted.
+        isTouched = false
         view = view.copy(kept = kept)
     }
 

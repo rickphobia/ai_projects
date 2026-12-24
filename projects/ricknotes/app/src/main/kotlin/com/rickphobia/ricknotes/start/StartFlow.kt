@@ -41,8 +41,8 @@ internal fun StartFlow(
     LaunchedEffect(window, course) { course?.let(window.steady::startWith) }
     val wish = window.wish
     val isOlder = window.steady.shown?.isOlder == true
-    if (wish != null) {
-        WishDialogs(window, wish, listing, place.courses, start)
+    if (!window.isOpen) {
+        // Something was picked on the home screen, and only what is still to be asked shows.
     } else if (picking == Picking.COURSE) {
         val answers =
             WishAnswers {
@@ -65,6 +65,8 @@ internal fun StartFlow(
         val actions = StartWindowActions({ picking = Picking.COURSE }, { picking = Picking.FILE })
         StartChoicesDialog(window, course, name, actions)
     }
+    // Over the window, which would blink if it left the screen while there is nothing to ask.
+    if (wish != null) WishDialogs(window, wish, listing, place.courses, start)
 }
 
 /** Asks what is still to be asked about [wish], one at a time, and then sends it on its way, once. */
