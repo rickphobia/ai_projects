@@ -219,18 +219,19 @@ internal fun ScratchPanelState.startQuestion() {
 }
 
 /** The undo history of the Question showing, or null while none is. */
-internal fun ScratchPanelState.history(): UndoHistory? {
-    val current = held?.takeIf { expanded } ?: return null
-    val id = selected
+internal fun ScratchPanelState.history(): UndoHistory? = held?.takeIf { expanded }?.history(selected)
+
+/** The undo history of Question [number], for the toolbar's buttons and for taps on the Question. */
+internal fun OpenPad.history(number: Int): UndoHistory {
     // Read so the buttons follow every change to the pad.
-    val state = current.revision.let { current.pad.historyState(id) }
-    val side = current.side(id)
+    val state = revision.let { pad.historyState(number) }
+    val side = side(number)
     return UndoHistory(state.canUndo || copiedInk.canGiveUp(side), state.canRedo, {
-        val undone = copiedInk.giveUp(side) || current.pad.undo(id)
-        current.revision++
+        val undone = copiedInk.giveUp(side) || pad.undo(number)
+        revision++
         undone
     }, {
-        current.pad.redo(id)
-        current.revision++
+        pad.redo(number)
+        revision++
     })
 }

@@ -27,7 +27,6 @@ import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.strokesTouched
-import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
@@ -70,14 +69,13 @@ internal fun QuestionPage(
     Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(taken = false) { scroll.by(down = it) }) {
         AndroidView(
             modifier = Modifier.fillMaxSize().then(landings.modifier),
-            factory = { scrolls.place.follow(QuestionView(it, current, number, scroll, lasso, landings), number) },
+            factory = { scrolls.place.follow(QuestionView(it, current, shown, scroll, lasso, landings), number) },
             update = { view ->
                 view.mode = penMode
                 view.dot.show(penMode(), dotOn)
                 view.switch = switch
                 view.onHeld = paste::heldAt
-                view.head = shown.head
-                view.zoomLocked = shown.zoomLocked
+                view.shown = shown
                 view.setBackgroundColor(besideThePage)
                 // Read only so Compose runs this again after an edit from Undo, the Lasso or another Pane, or a Cut.
                 (current.revision to copiedInk.leaving).let { view.refresh() }
@@ -94,7 +92,7 @@ internal fun QuestionPage(
 private class QuestionView(
     context: Context,
     private val current: OpenPad,
-    private val number: Int,
+    var shown: ShownQuestion,
     private val scroll: QuestionScroll,
     private val lasso: QuestionLasso,
     private val landings: PenLandings,
@@ -102,13 +100,10 @@ private class QuestionView(
     lateinit var mode: () -> PenMode
     lateinit var switch: (Int) -> Unit
     lateinit var onHeld: (ScreenPoint) -> Unit
-    lateinit var zoomLocked: () -> Boolean
-
-    /** The asked question this page answers. It is drawn under the ink, and no touch reaches it. */
-    var head: AskedHead? = null
+    private val number = shown.number
     private val pad = current.pad
     private val pixelsPerMm = resources.displayMetrics.xdpi / MM_PER_INCH
-    private val touch = TouchInterpreter(FingerGestures(), TouchThresholds(), pixelsPerMm)
+    private val touch = TouchInterpreter(shown.tapGestures, TouchThresholds(), pixelsPerMm)
     private val held = HeldFingerWatch(this, touch, TouchThresholds()) { onHeld(it) }
     private val wet = InProgressStrokesView(context)
     private val renderer = CanvasStrokeRenderer.create()
@@ -116,7 +111,7 @@ private class QuestionView(
     private val pageToView = Matrix()
     private val meshes = mutableMapOf<StrokeId, InkStroke?>()
     private var strokes = emptyList<Stroke>()
-    private val fingers = QuestionFingers(scroll, pixelsPerMm, { zoomLocked() }) { switch(it) }
+    private val fingers = QuestionFingers(scroll, pixelsPerMm, { shown.zoomLocked() }) { switch(it) }
 
     // Null while the pen that is down came down beside the page: it does nothing.
     private var active: PenMode? = null
@@ -175,7 +170,7 @@ private class QuestionView(
         canvas: Canvas,
         zoom: Float,
     ) {
-        pad.question(number).asked?.let { head?.draw(canvas, it.headPt) }
+        pad.question(number).asked?.let { shown.head?.draw(canvas, it.headPt) }
         val selected = lasso.selection
         canvas.withFaint(strokes, copiedInk.leaving, { it.id }) { stroke ->
             val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: return@withFaint
@@ -222,6 +217,7 @@ private class QuestionView(
 
                     else -> {
                         fingers.handle(action, pointer)
+                        current.tapped(number, action, context)
                     }
                 }
             }

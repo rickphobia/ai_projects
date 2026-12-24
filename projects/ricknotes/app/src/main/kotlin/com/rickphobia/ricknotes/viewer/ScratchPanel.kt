@@ -234,7 +234,14 @@ internal class ScratchPanel(
             Box(Modifier.weight(1f).then(asked.penWatch)) {
                 key(id) {
                     val pasted = { document.onPaste(WritingSide.SCRATCH_PAD) }
-                    val shown = ShownQuestion(id, asked.head(current, id), tab.switches.zoomLocked::value, pasted)
+                    val shown =
+                        ShownQuestion(
+                            id,
+                            asked.head(current, id),
+                            tab.switches.zoomLocked::value,
+                            pasted,
+                            document.fingerGestures,
+                        )
                     QuestionPage(current, shown, state.scrolls, document.penMode) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
                     }
