@@ -35,6 +35,10 @@ Every touch on the pages goes to the ink layer over them (`ink/InkLayer`), an An
 
 `core`'s `HandRejection` keeps a resting hand out: a finger that lands while the pen hovers or touches, or within `penLockoutMs` after, is ignored until it lifts, and so is one whose contact is ever wider than `maxFingertipMm`. A finger already down when the pen comes near does nothing until the pen has gone, and an erase it was making is called off. A palm the screen itself detects arrives as a pointer Android cancels, which is dropped too, while the pen writes on. When Android cancels the whole gesture, every touch ends and nothing is saved for it, whatever pointer the event names: Compose's own cancel names only a pointer 0 of unknown tool type.
 
+While the pen hovers, `ink/HoverDot` shows where it will land. It is a small view of its own over the ink view, moved and
+hidden without a new drawing or layout of the page. It finds the page the way a stroke does when it starts, and it is no
+part of the ink, so no save, Send, export or copy has it. `LocalHoverDot` carries its setting to both kinds of page.
+
 A palm may also land before the pen and lift while it writes. Compose would take the pen for a new device then and drop the rest of the stroke, so `MainActivity` passes every touch through `ink/SteadyTouch`, which shows Compose the tool the gesture began with; the ink views read the real event back (decision [0012](decisions/0012-compose-sees-one-tool-per-gesture.md)).
 
 While that palm rests on a page, Compose also sends the page a pen's tap on the toolbar, the Lasso menu or the other
@@ -547,7 +551,7 @@ docs/                  spec, specs, tickets, decisions, history
 
 ## Pen buttons
 
-Which buttons of the Lenovo Xiaoxin Stylus 2023 reach the app on ZUXOS, as seen on the pen test screen (Settings, long-press the "Settings" title). Draw, hover or press buttons in the grey area; each row shows the event, tool type, buttons held, pressure, hover state and key code. Rows are also logged at debug level (`adb logcat RickNotes:D '*:S'`). Ticket 15 was to build the Pen button settings from this table; see the results below.
+Which buttons of the Lenovo Xiaoxin Stylus 2023 reach the app on ZUXOS, as seen on the pen test screen (Settings, long-press the "Settings" title). Draw, hover or press buttons in the grey area; each row shows the event, tool type, buttons held, pressure, hover state, tilt in degrees from upright and key code. Rows are also logged at debug level (`adb logcat RickNotes:D '*:S'`). Ticket 15 was to build the Pen button settings from this table; see the results below.
 
 Results, 2026-10-04 (ZUXOS 1.15.10.060, Android 16):
 

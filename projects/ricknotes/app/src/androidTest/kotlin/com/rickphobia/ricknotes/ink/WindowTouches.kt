@@ -29,7 +29,15 @@ internal fun pointerAction(
     index: Int,
 ) = action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
 
-/** Sends touch events through the window of [activity], as Android would, one a frame. */
+private val NO_TOUCH =
+    setOf(
+        MotionEvent.ACTION_HOVER_ENTER,
+        MotionEvent.ACTION_HOVER_MOVE,
+        MotionEvent.ACTION_HOVER_EXIT,
+        MotionEvent.ACTION_SCROLL,
+    )
+
+/** Sends touch, hover and wheel events through the window of [activity], as Android would, one a frame. */
 internal class WindowTouches(
     private val instrumentation: Instrumentation,
     private val activity: Activity,
@@ -55,6 +63,20 @@ internal class WindowTouches(
         send(MotionEvent.ACTION_DOWN, path.first())
         sendBatched(path.drop(1))
         send(MotionEvent.ACTION_UP, path.last())
+    }
+
+    /** Turns a mouse's wheel one notch down over ([x], [y]). */
+    fun turnWheel(
+        x: Float,
+        y: Float,
+    ) {
+        val now = SystemClock.uptimeMillis()
+        val mouse = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
+        val at = Touch(0, MotionEvent.TOOL_TYPE_MOUSE, x, y).coordinates()
+        at.setAxisValue(MotionEvent.AXIS_VSCROLL, -1f)
+        val source = InputDevice.SOURCE_MOUSE
+        val scroll = MotionEvent.ACTION_SCROLL
+        dispatch(MotionEvent.obtain(now, now, scroll, 1, arrayOf(mouse), arrayOf(at), 0, 0, 1f, 1f, 0, 0, source, 0))
     }
 
     private fun event(
@@ -97,7 +119,9 @@ internal class WindowTouches(
         then: () -> Unit = {},
     ) {
         instrumentation.runOnMainSync {
-            activity.window.decorView.dispatchTouchEvent(event)
+            val decor = activity.window.decorView
+            val touches = event.actionMasked !in NO_TOUCH
+            if (touches) decor.dispatchTouchEvent(event) else decor.dispatchGenericMotionEvent(event)
             then()
         }
         event.recycle()

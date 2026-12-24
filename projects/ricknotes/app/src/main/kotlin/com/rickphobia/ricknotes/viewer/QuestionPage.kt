@@ -32,6 +32,8 @@ import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
+import com.rickphobia.ricknotes.ink.HoverDot
+import com.rickphobia.ricknotes.ink.LocalHoverDot
 import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
@@ -59,6 +61,7 @@ internal fun QuestionPage(
     val lasso = remember(current, number) { QuestionLasso(current, number) }
     val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
     val landings = remember { PenLandings() }
+    val dotOn = LocalHoverDot.current
     val besideThePage = MaterialTheme.colorScheme.surfaceVariant.toArgb()
     Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(taken = false) { scroll.by(down = it) }) {
         AndroidView(
@@ -66,6 +69,7 @@ internal fun QuestionPage(
             factory = { scrolls.place.follow(QuestionView(it, current, number, scroll, lasso, landings), number) },
             update = { view ->
                 view.mode = penMode
+                view.dot.show(penMode(), dotOn)
                 view.switch = switch
                 view.head = shown.head
                 view.zoomLocked = shown.zoomLocked
@@ -100,6 +104,7 @@ private class QuestionView(
     private val touch = TouchInterpreter(FingerGestures(), TouchThresholds(), pixelsPerMm)
     private val wet = InProgressStrokesView(context)
     private val renderer = CanvasStrokeRenderer.create()
+    val dot = HoverDot(context, scroll::pageUnder)
     private val pageToView = Matrix()
     private val meshes = mutableMapOf<StrokeId, InkStroke?>()
     private var strokes = emptyList<Stroke>()
@@ -122,12 +127,14 @@ private class QuestionView(
         }
         scroll.moved = {
             lasso.page = scroll.page
+            dot.place()
             invalidate()
         }
         addView(wet)
         wet.initSafely()
         landings.onPen = ::onTouchEvent
         wet.dropFinished()
+        addView(dot)
     }
 
     fun refresh() {
@@ -182,6 +189,7 @@ private class QuestionView(
         SteadyTouch.read(sent) { event ->
             for (pointer in endingPen(landings.touchesIn(event), event.actionMasked, pen)) {
                 if (pointer.penComes) fingers.penCame()
+                dot.follow(pointer)
                 when (val action = touch.handle(pointer)) {
                     is TouchAction.StartStroke -> {
                         begin(event, pointer)
@@ -218,7 +226,7 @@ private class QuestionView(
         down: TouchEvent,
     ) {
         pen = down.pointerId
-        val page = scroll.page?.takeIf { it.toPage(ScreenPoint(down.x, down.y)).x in 0f..it.widthPt }
+        val page = scroll.pageUnder(ScreenPoint(down.x, down.y))
         if (page == null) {
             AppLog.d("pen down beside Question $number; no stroke")
             active = null
