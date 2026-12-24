@@ -75,6 +75,9 @@ internal interface ScreenTimes {
  * another tool keeps its place among the strokes. If the page doesn't come, what was held is dropped: it was meant
  * neither for the page being left nor for what is there later.
  *
+ * Each place, so each Pane, waits for its own page and drops only its own strokes. All share one queue, so touches are
+ * played in the order they were made.
+ *
  * Main thread only, like every touch.
  */
 internal class HeldTouches<T>(
@@ -82,22 +85,15 @@ internal class HeldTouches<T>(
     private val times: ScreenTimes,
     private val log: (String) -> Unit,
 ) {
-    private class Wait(
-        val place: PagePlace,
-        val number: Int,
-        val area: WindowArea,
-        val sinceMs: Long,
-    )
-
-    private var wait: Wait? = null
-
-    // The place of the last wait: what is held was made for it.
-    private var heldFor: PagePlace? = null
+    private val waits = PageWaits()
     private val held = HeldQueue(player)
     private var playing = false
 
     // The start of the gesture going on was dropped, so the rest of it means nothing.
     private var dropping = false
+
+    /** Whether a stroke waits, in any place. */
+    val holdsStroke: Boolean get() = held.penStrokes > 0
 
     /** Plays [touch] now, or keeps it for later. */
     fun take(touch: T): Boolean {
@@ -107,37 +103,35 @@ internal class HeldTouches<T>(
         } else if (held.first == null && !mustWait(touch)) {
             return player.play(touch)
         } else {
-            held.add(touch)
+            held.add(touch, player.penDown(touch)?.let(waits::placeAt))
         }
         return true
     }
 
-    private fun mustWait(touch: T): Boolean {
-        val area = wait?.area ?: return false
-        return player.penDown(touch)?.let { it in area } == true
-    }
+    private fun mustWait(touch: T) = player.penDown(touch)?.let(waits::at) != null
 
     /** Page [number] is to take the place of the one shown in [place]. */
     fun switched(
         place: PagePlace,
         number: Int,
     ) {
-        val waiting = wait?.takeIf { it.place === place }
+        val waiting = waits[place]
         val shown = place.shown
         if (shown?.number == number) {
-            if (waiting != null) arrived()
+            if (waiting != null) arrived(waiting)
             return
         }
         // With no page there before, this is no switch, and nobody knows yet where the page will be.
         val area = shown?.area?.invoke() ?: waiting?.area ?: return
-        val now = Wait(place, number, area, times.nowMs())
-        wait = now
-        heldFor = place
+        val now = PageWait(place, number, area, times.nowMs())
+        waits += now
         // A frame more, or a screen that was too busy to make the page would never get to.
         times.after(LONGEST_UNMADE_MS) {
-            times.afterFrame { if (wait === now && place.made?.number != number) giveUp("no page was made") }
+            times.afterFrame {
+                if (waits[place] === now && place.made?.number != number) giveUp(place, "no page was made")
+            }
         }
-        times.after(LONGEST_WAIT_MS) { if (wait === now) giveUp("it wasn't laid out") }
+        times.after(LONGEST_WAIT_MS) { if (waits[place] === now) giveUp(place, "it wasn't laid out") }
     }
 
     fun laidOut(
@@ -145,30 +139,36 @@ internal class HeldTouches<T>(
         page: HeldPage,
     ) {
         place.shown = page
-        if (wait?.place === place && wait?.number == page.number) arrived()
+        waits.shows(place)
+        waits[place]?.takeIf { it.number == page.number }?.let(::arrived)
     }
 
     fun closed(
         place: PagePlace,
         page: HeldPage,
     ) {
-        if (place.shown === page) place.shown = null
+        if (place.shown === page) {
+            place.shown = null
+            waits.showsNothing(place)
+        }
         if (place.made === page) place.made = null
         // A page is made before the one it replaces closes. So with none made, the whole place went away.
-        if (place === heldFor && place.made == null) giveUp("its place closed")
+        if (place.made == null) giveUp(place, "its place closed")
     }
 
     /** The app goes to the background: nothing is kept for when it comes back. */
     fun leave() {
-        while (wait == null && held.first != null) held.playFirst()
-        giveUp("the app was left")
+        while (true) {
+            while (held.first?.let(::mustWait) == false) held.playFirst()
+            giveUp(waits.first?.place ?: return, "the app was left")
+        }
     }
 
-    private fun arrived() {
-        val waited = wait?.let { times.nowMs() - it.sinceMs }
-        wait = null
+    private fun arrived(wait: PageWait) {
+        waits.end(wait.place)
         if (held.first == null) return
-        log("kept ${held.penStrokes} pen strokes for a page that took $waited ms to come")
+        val kept = held.penStrokesFor(wait.place)
+        if (kept > 0) log("kept $kept pen strokes for a page that took ${times.nowMs() - wait.sinceMs} ms to come")
         // Not at once: this is the middle of a layout, and Compose can't take a touch then.
         playLater(times::soon)
     }
@@ -193,13 +193,17 @@ internal class HeldTouches<T>(
         }
     }
 
-    private fun giveUp(why: String) {
-        val waited = wait?.let { times.nowMs() - it.sinceMs }
-        wait = null
-        heldFor = null
-        if (held.first == null) return
-        log("dropped ${held.penStrokes} pen strokes made before their page came, waited $waited ms: $why")
-        dropping = held.drop()
+    private fun giveUp(
+        place: PagePlace,
+        why: String,
+    ) {
+        val waited = waits.end(place)?.let { times.nowMs() - it.sinceMs }
+        val before = held.penStrokes
+        if (held.drop(place)) dropping = true
+        val dropped = before - held.penStrokes
+        if (dropped > 0) log("dropped $dropped pen strokes made before their page came, waited $waited ms: $why")
+        // What was made for another place may have waited only for these.
+        if (held.first != null) playLater(times::soon)
     }
 
     companion object {
@@ -208,36 +212,5 @@ internal class HeldTouches<T>(
 
         /** For a page to be laid out. Waiting beats losing the stroke, but a screen that hangs must end some time. */
         const val LONGEST_WAIT_MS = 10_000L
-    }
-}
-
-/** The touches kept back, in the order they came. Each is a copy, recycled once it is played or dropped. */
-private class HeldQueue<T>(
-    private val player: TouchPlayer<T>,
-) {
-    private val touches = ArrayDeque<T>()
-
-    val first: T? get() = touches.firstOrNull()
-
-    val penStrokes: Int get() = touches.count { player.penDown(it) != null }
-
-    fun add(touch: T) {
-        touches += player.copy(touch)
-    }
-
-    fun playFirst() {
-        val touch = touches.removeFirst()
-        player.play(touch)
-        player.recycle(touch)
-    }
-
-    /** Drops them all, and says whether the last gesture among them is still going on. */
-    fun drop(): Boolean {
-        // Its beginning was played, so whatever has it must hear that the rest won't come.
-        touches.first().takeUnless(player::begins)?.let(player::cancel)
-        val goesOn = touches.lastOrNull(player::inGesture)?.let { !player.ends(it) } == true
-        touches.forEach(player::recycle)
-        touches.clear()
-        return goesOn
     }
 }
