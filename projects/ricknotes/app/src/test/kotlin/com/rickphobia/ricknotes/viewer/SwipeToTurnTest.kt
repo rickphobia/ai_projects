@@ -78,6 +78,7 @@ class SwipeToTurnTest {
     fun `a hand that rests while the pen writes turns nothing when it slides off later`() {
         event(1, TouchPhase.DOWN, 500f)
         event(9, TouchPhase.HOVER, 300f, PointerKind.PEN)
+        event(9, TouchPhase.HOVER_EXIT, 300f, PointerKind.PEN)
         nowMs += 1_000
         event(1, TouchPhase.MOVE, 800f)
         event(1, TouchPhase.UP, 800f)
