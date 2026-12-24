@@ -38,6 +38,18 @@ class PalmOnToolbarTest : PaneScreenTestCase() {
             assertFalse("the stroke, after a finger", session.canUndo)
         }
 
+    fun testThePenItselfUndoesRightAfterItsStroke() =
+        onPanes {
+            val session = sessionOf(FIRST)
+            val undo = placeOf("Undo")
+            write(width / 2)
+            window.send(MotionEvent.ACTION_DOWN, pen(undo.exactCenterX(), undo.exactCenterY()))
+            window.send(MotionEvent.ACTION_UP, pen(undo.exactCenterX(), undo.exactCenterY()))
+            settle()
+            assertFalse("the stroke", session.canUndo)
+            assertTrue("undone, not never written", session.canRedo)
+        }
+
     fun testAPalmOnUndoWhileThePenWritesKeepsTheStrokeBefore() =
         onPanes {
             val session = sessionOf(FIRST)
