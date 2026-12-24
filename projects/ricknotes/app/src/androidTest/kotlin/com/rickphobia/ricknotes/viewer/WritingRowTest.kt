@@ -5,6 +5,7 @@ package com.rickphobia.ricknotes.viewer
 import android.graphics.Rect
 import android.os.SystemClock
 import android.test.InstrumentationTestCase
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,34 @@ class WritingRowTest : InstrumentationTestCase() {
                 waitFor("no line") { true.takeIf { state.line == null } }
                 instrumentation.waitForIdleSync()
                 assertEquals("$width dp, gone again", before, places(width))
+            }
+        } finally {
+            activity.finish()
+            folder.deleteRecursively()
+        }
+    }
+
+    fun testTheButtonsAreAboveTheStripOfAndroidsOwnSwipe() {
+        val context = instrumentation.targetContext
+        val folder = Files.createTempDirectory(context.cacheDir.toPath(), "strip").toFile()
+        val activity = launchActivity(context.packageName, MainActivity::class.java, null)
+        try {
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    Column {
+                        Box(Modifier.weight(1f))
+                        WritingRow(waitingBeside(File(folder, "Week.pdf")) { NOW }, PenNearby(), { Text("Next") }) {
+                            Text("Done")
+                        }
+                    }
+                }
+            }
+            val window = activity.window.decorView
+            val strip = checkNotNull(window.rootWindowInsets).getInsets(WindowInsets.Type.navigationBars()).bottom
+            assertTrue("this tablet has a strip", strip > 0)
+            for (button in listOf("Done", "Next")) {
+                val bottom = place(find(button)).bottom
+                assertTrue("$button ends at $bottom", bottom <= window.height - strip)
             }
         } finally {
             activity.finish()

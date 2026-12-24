@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
@@ -37,6 +38,7 @@ private val LINE_MIN_WIDTH = 224.dp
  * panel. Between them is the line that says what the last tap waits for, or above them where that is
  * too narrow. The room for it is there with nothing to say too, so neither the page nor a button ever moves.
  * A palm resting there while the [pen] writes above presses nothing.
+ * It is above the strip where a swipe leaves the app: right after a tap there Android may keep the next one.
  */
 @Composable
 internal fun WritingRow(
@@ -51,7 +53,12 @@ internal fun WritingRow(
             { Box { next() } },
             { WaitingRow(waiting) },
         ),
-    modifier = Modifier.fillMaxWidth().palmsOff(pen).padding(horizontal = 8.dp),
+    modifier =
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .palmsOff(pen)
+            .padding(horizontal = 8.dp),
 ) { (buttons, end, line), constraints ->
     val width = constraints.maxWidth
     val loose = constraints.copy(minWidth = 0, minHeight = 0)

@@ -666,7 +666,7 @@ A state the app doesn't know counts as `received`, and an entry it can't read is
 
 **Where it is kept:** `waiting.json` in the app's private folder for the Document. The markers aren't enough: they don't tell whether the receiver got one or that the line was tapped away, and another tablet's come with the sync. One that can't be read counts as empty.
 
-**Where it shows:** between the buttons under the writing, or above them where fewer than 224 dp are free there (`viewer/WritingRow`). That room is there with nothing to say too, so neither the page nor a button moves.
+**Where it shows:** between the buttons under the writing, or above them where fewer than 224 dp are free there (`viewer/WritingRow`). That room is there with nothing to say too, so neither the page nor a button moves. The row is above Android's gesture strip, which loses quick taps (ticket 114).
 
 ## Folder layout
 
