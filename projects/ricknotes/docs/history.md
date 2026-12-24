@@ -111,6 +111,12 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 - **2026-12-22: the emulator check covers what isn't unit-tested.** Before, every ticket listed a short on-tablet check for the owner. He was being asked to repeat what the emulator had already shown, so now a ticket asks him only for what an emulator can't show.
 
+## docs/decisions/0004-apks-from-github-releases.md
+
+### The preview key (also README.md "Signing key", docs/spec.md "Platform and distribution")
+
+- **2026-12-24: RickNotes Preview got a throwaway key of its own.** Was "All APKs are signed with one release key". Why: a pull request's build runs the code the pull request holds, and it was given the release key while doing so, so a bad change could have leaked the key that proves an update is genuine.
+
 ## docs/decisions/0009-study-folder-mirrors-usm.md
 
 ### Superseded deletions-off wording
