@@ -384,7 +384,14 @@ An older receiver refuses the kind, and the waiting line says it goes by sync. A
 
 ## Start
 
-**Start** opens a revise session for a Course folder (`start/SessionStart`, wired in `StartRoute`). It is on home and in the Document toolbar, and asks with `start/StartDialog` whether to carry on or what to be taught.
+**Start** opens a revise session for a Course folder (`start/SessionStart`, wired in `StartRoute`). It is on home and in the Document toolbar, and opens a window with, from the top (`start/StartWindow` and `start/StartFlow`):
+
+- **Carry on** with the course on it: the one of the Document showing, or else of the newest Recent Document. **Another course** changes it.
+- **Suggested** and **My queue,** the student's own list for later. A tap on an entry starts it; the **×** takes one off the queue.
+- **A box for his own words,** with **Start** and **Add to queue**.
+- **Pick a file:** the course's folders and PDFs (`start/StartDialog`), each with its own **Add to queue**.
+
+What was picked then goes these steps:
 
 1. `core`'s `studyfolder/StudyNotebooks` finds the course's study Notebook: the last one used with the AI panel on that is still in the course, or else "Study notes", which `Notebooks` makes if it isn't there. The list of used ones is in the app's settings and follows a rename or move in the app.
 2. The Notebook opens in the Focused Pane, and `viewer/StudyTurn` turns that Tab to the AI panel with the page beside it.
@@ -397,15 +404,53 @@ An older receiver refuses the kind, and the waiting line says it goes by sync. A
 | `kind` | `start` |
 | `timestamp` | when it was tapped, in ms |
 | `course` | the Course folder's path inside the Study folder; `document` is inside it |
-| `about` | the folder or PDF picked, inside `course`; left out for **Carry on** |
+| `about` | the folder or PDF picked, inside `course` |
+| `pick` | the `id` of the list entry picked. `course` is that entry's own |
+| `words` | what the student typed: one line, at most 500 characters |
+| `courseId` | the course the student said this folder is, if he was asked |
+
+At most one of `about`, `pick` and `words` is there; with none it is **Carry on**.
 
 - **A 2xx means stored, not started.** If the session can't open, the receiver sends a Lesson that says why.
 - **A refusal,** any other status, means no session. **Not reached** (no such address, nothing listening, no secure connection) means the same. The note says so.
-- **No answer** in 5 seconds may mean either, so the note says only that. The Start is kept in the app's settings: the same one tapped again within 10 minutes has the same `timestamp`, and the receiver opens no second session. Any answer ends that.
+- **No answer** in 5 seconds may mean either, so the note says only that. The Start is kept in the app's settings, and typed words stay in the box: the same one tapped again within 10 minutes has the same `timestamp`, and the receiver opens no second session. Any answer ends that.
 - **A double tap** is one Start: a new one waits until the last has its answer.
+- **A second Start asks first** while the last one, at most 10 minutes old, still waits for a chat. Once a chat works on it, only a Start for the same course asks.
+- **A refused `pick`** may be gone from the list, so the note says that. Each opening asks for the list again.
+- **[The waiting line](#the-waiting-line)** in the study Notebook says what became of it.
 - **It counts as a send** for what turns the side: the first question or Lesson turns it, unless the student has written since.
 
-An older receiver refuses the kind.
+### The list of what to start
+
+`GET <address>/starts`, with the login of `/new`, answers with it (`adapters/receiver/HttpStarts`, `core`'s `scratch/StartsChoices`):
+
+| Field | Holds |
+|---|---|
+| `v` | 1 |
+| `suggested` | what the receiver suggests, best first; the app shows 4 |
+| `queue` | the student's own, oldest first, at most 50 |
+| `courses` | each course on offer: `id`, `name`, and `course`, its Course folder, if the receiver knows it |
+
+An entry has `id`, `title`, `courseName`, maybe `why` ("due Thu 31 Dec"), and `course` if known. One the app can't read is passed over.
+
+- **It is asked for at every opening** and kept in the app's settings, so the window shows the last one at once. A new list waits until nobody has touched the window for a moment, so no entry moves under a finger (`start/SteadyList`). For the same reason the two lists take no tap in the first 0.6 seconds.
+- **Out of reach,** the window shows the kept list and since when. A 401 or 403 is a wrong login and is said so.
+- **An older receiver** answers with a 404 or 405, and only those count as one. Then there is the file list alone, without the box or a queue.
+- **An entry without `course`** asks once which Course folder it is. **A folder in no `course`** asks once which course it is, and `courseId` tells the receiver. Without `courses` nothing is asked.
+
+`POST <address>/starts` changes the queue, and a 2xx means it is on the receiver's disk:
+
+| Field | Holds |
+|---|---|
+| `v` | 1 |
+| `do` | `add` or `remove` |
+| `id` | for an `add`, when it was tapped, in ms |
+| `title`, `course` | `add` only. The title is cut at 120 characters |
+| `about` or `words`, `courseId` | `add` only, as in a Start |
+
+- **After no answer** the same thing added again has the same `id`, so it is there once.
+- **Undo sends nothing.** The `remove` goes 6 seconds after the **×**, or when the window closes or the app goes to the background. Put back by an `add`, an entry would lose its place and its words, which the list doesn't give. If the `remove` fails the entry comes back.
+- **The box empties only after a 2xx.** Its half-typed words are kept when the app is closed.
 
 ## Replies from the study chat
 
@@ -513,7 +558,7 @@ An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the 
 
 ## The waiting line
 
-After a Done, Stuck, Next or Ask one line says what became of it, until its answer comes (`viewer/WaitingRow`, `viewer/WaitingState`, `core`'s `scratch/AwaitedAnswers`). It is about the Document, so both Panes show the same one. The first of these that fits wins:
+After a Done, Stuck, Next, Ask or Start one line says what became of it, until its answer comes (`viewer/WaitingRow`, `viewer/WaitingState`, `core`'s `scratch/AwaitedAnswers`). It is about the Document, so both Panes show the same one. The first of these that fits wins:
 
 | The line | When |
 |---|---|
@@ -528,6 +573,8 @@ After a Done, Stuck, Next or Ask one line says what became of it, until its answ
 | Q1 saved · it goes with the folder sync | there is no receiver, or the app was stopped while sending |
 | Q1 sent · waiting for your study chat | otherwise |
 
+For a Start the line says **Start sent** in place of the Question, and with `no_chat` that no study chat opened. One that didn't get there has no line, as it doesn't go by the sync: a note says so.
+
 From one minute on it also shows the minutes since the tap. Of several the newest shows, with **+1** for the others. The **×** takes away the one showing. After an hour a tap is forgotten.
 
 **What ends it:**
@@ -537,6 +584,7 @@ From one minute on it also shows the minutes since the tap. Of several the newes
 | Done, Stuck | a Reply to that Question with a higher number than the newest at the tap |
 | Next | an asked question or a Lesson newer than the newest at the tap |
 | Ask | a Reply to that Question as for Done, or a Lesson as for Next |
+| Start | as for Next, or the next Start in this Notebook |
 
 - **An Ask and a Next** can both wait for a Lesson. It ends the older one only, since a Lesson that answers an Ask isn't the Next's.
 - **Several on one Question:** a Reply ends them all, but not those the receiver still calls `received` in the same answer.
