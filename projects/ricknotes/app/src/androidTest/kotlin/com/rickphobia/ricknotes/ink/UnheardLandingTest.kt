@@ -19,6 +19,30 @@ internal class UnheardLandingTest : SplitPenTest() {
 
     fun testRightQuestion() = onQuestionAt(HALF, onTheRight) { everyLanding(it, RIGHT) }
 
+    fun testDocumentWhenAPalmComesAfterThePenAndStays() = onDocumentAt(PAGE, onTheLeft) { palmAfterThePen(it, LEFT) }
+
+    fun testRedoPadWhenAPalmComesAfterThePenAndStays() = onRedoPadAt(onTheRight) { palmAfterThePen(it, RIGHT) }
+
+    fun testQuestionWhenAPalmComesAfterThePenAndStays() = onQuestionAt(HALF, onTheRight) { palmAfterThePen(it, RIGHT) }
+
+    // The pen lifts and lands again while the palm rests on, so the page still hears nothing from Compose.
+    private fun palmAfterThePen(
+        kept: KeptStrokes,
+        side: Side,
+    ) {
+        val palm = PALM.copy(id = 2, x = side.penX + 600f)
+        jump(side)
+        window.send(MotionEvent.ACTION_DOWN, pen(side.penX, WRITTEN_Y))
+        window.send(pointerAction(MotionEvent.ACTION_POINTER_DOWN, 1), pen(side.penX + 100f, WRITTEN_Y), palm)
+        window.send(MotionEvent.ACTION_MOVE, pen(side.penX + 200f, WRITTEN_Y), palm)
+        window.send(pointerAction(MotionEvent.ACTION_POINTER_UP, 0), pen(side.penX + 400f, WRITTEN_Y), palm)
+        strokeBeside(palm, side.penX, y = 700f)
+        strokeBeside(palm, side.penX, y = 500f)
+        window.send(MotionEvent.ACTION_UP, palm)
+        assertWholeStrokes(3, kept(3))
+        assertEquals("no ink on the other page", 0, other.size)
+    }
+
     private fun everyLanding(
         kept: KeptStrokes,
         side: Side,
