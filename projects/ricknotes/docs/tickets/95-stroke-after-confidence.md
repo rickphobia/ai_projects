@@ -11,18 +11,21 @@ does nothing; a touch that moves is a stroke, kept from its first point (`ink/Se
 
 **Blocked by:** 88, 93, 100
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-ink, app-viewer, app-sendto, app-toolbar
 
 **Effort:** medium
 
-- [ ] On the emulator with animations on, 20 of 20 strokes begun once Done's menu is gone are kept, and the menu goes in a few frames instead of the whole fade
-- [ ] The same for the other menus over a page
-- [ ] A stroke after a Confidence is not in what was sent, and counts as unsent writing (device test)
-- [ ] A double tap on a choice sends once and leaves no dot; a tap beside the menu only closes it (device test)
-- [ ] The device test fails on the code before because the menu's window is still there
-- [ ] The device tests of tickets 69, 77, 79, 83, 85 and 100 pass
+- [x] On the emulator with animations on, 20 of 20 strokes begun once Done's menu is gone are kept. From the tap to the menu's window gone: 447 ms (median) and 975 ms (longest), 0 and 1 frames; before 1167 and 1736 ms, 3 and 4 frames
+- [x] The same for the other menus over a page: 5 of 5 each for Next, the page menu and Send to, gone within 1 frame (up to 8 before)
+- [x] A stroke after a Confidence is not in what was sent, and counts as unsent writing (device test)
+- [x] A double tap on a choice sends once and leaves no dot; a tap beside the menu only closes it (device test)
+- [x] The device test fails on the code before because the menu's window is still there
+- [x] The device tests of tickets 69, 77, 79, 83, 85 and 100 pass
+
+A stroke begun before the window is gone can still be lost: asked for 0.1 s after the tap on the emulator, 5 of 10 were
+kept.
 
 **Owner steps:** on the tablet: Done, a Confidence, write at once, 10 times. The emulator can't show it: it takes 0.2 to
 0.5 s to draw a frame, and a real pen and screen are far quicker.
