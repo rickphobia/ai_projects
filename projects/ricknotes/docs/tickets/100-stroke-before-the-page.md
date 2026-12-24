@@ -24,9 +24,14 @@ don't wait either.
 
 **Effort:** high
 
-- [ ] STROKES
+- [x] On the emulator, 240 switches between two Questions with a stroke right after each: 240 on the right page, 0 on the page being left; before, 218 and 1, with 21 lost
+- [x] With the forgotten buffers closed too: 240 of 240. 6 buffers are open after 20 switches and after 320; 104 switches left 44 before (decision [0014](../decisions/0014-hold-inks-thread-while-it-closes.md))
+- [x] An Undo tapped at once takes back a stroke that waited: 33 of 33
 - [x] With a page that takes 0.6 s to come, two strokes, a long stroke, a stroke beside a palm on the page or on the other Pane, and a stroke followed by a tap on a button all land whole on the new page only (device test `SlowPagePenTest`; all 6 fail without the hold)
 - [x] A stroke held when its place closes is dropped, and none turns up later
-- [ ] The device tests of tickets 69, 77, 79, 82, 83, 85 and 93 pass
+- [x] The device tests of tickets 69, 77, 79, 82, 83, 85 and 93 pass, and ticket 83's 60 rounds five times in a row
+
+The strokes were counted before ticket 101 was merged in and before the wait between held gestures went from one frame to
+two; the rest on the code after both, except the 44.
 
 **Owner steps:** none: covered on the emulator.
