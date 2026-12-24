@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.ink
 
 import android.view.MotionEvent
+import android.view.View
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
@@ -19,6 +20,7 @@ internal class FingerTouch(
 ) {
     /** Does what [action] says; [event] is the Android event it came from. */
     fun carryOut(
+        view: View,
         event: MotionEvent,
         action: TouchAction,
     ) {
@@ -30,20 +32,23 @@ internal class FingerTouch(
             TouchAction.Undo -> if (ink.canUndo) ink.undo() else AppLog.d("two-finger tap with nothing to undo")
             TouchAction.Redo -> if (ink.canRedo) ink.redo() else AppLog.d("three-finger tap with nothing to redo")
             is TouchAction.Reject -> reject(action)
-            else -> erase(event, action)
+            else -> erase(view, event, action)
         }
     }
 
     private fun erase(
+        view: View,
         event: MotionEvent,
         action: TouchAction,
     ) {
         when (action) {
             is TouchAction.StartErase -> {
+                view.askUnbuffered(event)
                 startErase(action)
             }
 
             is TouchAction.ExtendErase -> {
+                view.askUnbuffered(event)
                 eraser.extend(action.pointerId, event.pathOf(action.pointerId))
             }
 

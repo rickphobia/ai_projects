@@ -49,7 +49,7 @@ The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a 
 
 `ink/DocumentTouch` carries that out: fingers move the list through `viewer/PageNavigation` (`ink/FingerTouch`), both the pen eraser and Finger erase go through `ink/StrokeEraser`, and a pen stroke goes to Jetpack Ink's `InProgressStrokesView`, which draws it straight to the screen's front buffer for the lowest lag. The stroke belongs to the page the pen went down on (`core`'s `pageAt`; none in the gap between pages), and its points are converted to that page's PDF points as it is drawn.
 
-**Fast moves:** Android may put several of a pen's points in one event. The interpreter sees only the newest, so whatever follows a path (the Eraser, the Lasso) reads all of them from the event with `pathOf` (`ink/RawPointer`). For ink the app asks for each point as it comes, on every move (`keepUnbuffered`): Android ignores that request when the pen lands after a palm.
+**Fast moves:** Android may put several of a pen's points in one event. The interpreter sees only the newest, so whatever follows a path (the Eraser, the Lasso) reads all of them from the event with `pathOf` (`ink/RawPointer`). For a stroke or an erase the app also asks for each point as it comes (`askUnbuffered`): a move sent once a frame ends in Android's guess at where the pen goes next. It asks on every move, because Android ignores the request when the pen lands after a palm.
 
 The moment the pen lifts, the stroke is a `core` Stroke in `ink/DocumentInk` (`ink/PenStrokes`), so it is saved even
 if its page goes away at once. Ink hands its own copy back only some frames later, and never to a page that has gone,

@@ -64,7 +64,7 @@ internal class DocumentTouch(
             is TouchAction.ExtendStroke -> extend(view, event, action.pointerId)
             is TouchAction.EndStroke -> end(event, action.pointerId)
             is TouchAction.CancelStroke -> cancel(event, action.pointerId)
-            else -> fingers.carryOut(event, action)
+            else -> fingers.carryOut(view, event, action)
         }
     }
 
@@ -88,6 +88,7 @@ internal class DocumentTouch(
         }
         when (val mode = penMode()) {
             PenMode.Erase -> {
+                view.askUnbuffered(event)
                 eraser.start(action.pointerId, page, ScreenPoint(action.x, action.y))
             }
 
@@ -96,8 +97,7 @@ internal class DocumentTouch(
                 if (lassos.isEmpty()) {
                     lassos[action.pointerId] = page.pageId
                     ink.lasso.down(page, page.toPage(ScreenPoint(action.x, action.y)))
-                    // As for a stroke. A drag needs no more than its newest point each frame.
-                    if (ink.lasso.loop != null) view.requestUnbufferedDispatch(event)
+                    if (ink.lasso.loop != null) view.askUnbuffered(event)
                 }
             }
 
@@ -114,8 +114,7 @@ internal class DocumentTouch(
         page: PagePlacement,
         tool: InkTool,
     ) {
-        // Without this Android batches pen samples once per frame, which the pen tip shows as lag.
-        view.requestUnbufferedDispatch(event)
+        view.askUnbuffered(event)
         // A finished stroke is cut off at its page's edge, so the wet one is too: no tail that
         // vanishes on pen up.
         inProgress.maskPath = outside(page, view.width.toFloat(), view.height.toFloat())
@@ -127,7 +126,8 @@ internal class DocumentTouch(
         event: MotionEvent,
         pointerId: Int,
     ) {
-        if (strokes.isWriting(pointerId) || ink.lasso.loop != null) view.keepUnbuffered(event)
+        // Dragging a selection needs no more than its newest point each frame.
+        if (pointerId !in lassos || ink.lasso.loop != null) view.askUnbuffered(event)
         strokes.extend(event, pointerId)
         moveLasso(event, pointerId)
         eraser.extend(pointerId, event.pathOf(pointerId))

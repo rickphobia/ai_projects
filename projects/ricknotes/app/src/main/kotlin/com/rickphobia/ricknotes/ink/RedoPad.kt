@@ -149,7 +149,7 @@ private class RedoPadView(
             touch.pointerId != id -> {}
 
             touch.phase == TouchPhase.MOVE -> {
-                keepUnbuffered(event)
+                askUnbuffered(event)
                 penStrokes.extend(event, id)
             }
 
@@ -173,8 +173,7 @@ private class RedoPadView(
         event: MotionEvent,
         pointerId: Int,
     ) {
-        // Without this Android batches pen samples once per frame, which the pen tip shows as lag.
-        requestUnbufferedDispatch(event)
+        askUnbuffered(event)
         penStrokes.start(event, pointerId, Redo.PAGE, REDO_PEN, pixelsToPoints)
         pen = pointerId
     }

@@ -30,10 +30,10 @@ import com.rickphobia.ricknotes.core.touch.TouchThresholds
 import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
+import com.rickphobia.ricknotes.ink.askUnbuffered
 import com.rickphobia.ricknotes.ink.follow
 import com.rickphobia.ricknotes.ink.initSafely
 import com.rickphobia.ricknotes.ink.inkBrush
-import com.rickphobia.ricknotes.ink.keepUnbuffered
 import com.rickphobia.ricknotes.ink.pathOf
 import com.rickphobia.ricknotes.ink.timeOf
 import com.rickphobia.ricknotes.ink.toMesh
@@ -167,7 +167,7 @@ private class QuestionView(
                     }
 
                     is TouchAction.ExtendStroke -> {
-                        keepUnbuffered(event)
+                        askUnbuffered(event)
                         if (active is PenMode.Draw) wet.addToStroke(event, pointer.pointerId)
                         sample(event, pointer.pointerId)
                     }
@@ -195,7 +195,7 @@ private class QuestionView(
         event: MotionEvent,
         pointer: Int,
     ) {
-        requestUnbufferedDispatch(event)
+        askUnbuffered(event)
         pen = pointer
         active = mode()
         val tool = (active as? PenMode.Draw)?.tool ?: return

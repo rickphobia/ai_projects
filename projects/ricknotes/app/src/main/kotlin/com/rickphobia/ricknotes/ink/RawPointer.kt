@@ -41,10 +41,13 @@ internal fun MotionEvent.pathOf(pointerId: Int): List<ScreenPoint> {
 }
 
 /**
- * Asks Android for the pen's points as they come, on each [move] of a stroke. Asking when the pen lands isn't enough:
- * Android doesn't listen then if a palm was down first, or if the landing was held for its page ([PenHold]).
+ * Asks Android for the points of a stroke or an erase as they come. Otherwise it sends them once a frame, which the
+ * pen tip shows as lag, with a guess at where the pen goes next, which takes the Eraser past its corners.
+ *
+ * Ask when the pen lands and on each move: Android doesn't listen to a landing after a palm's, nor to one that was
+ * held for its page ([PenHold]).
  */
-internal fun View.keepUnbuffered(move: MotionEvent) = requestUnbufferedDispatch(move)
+internal fun View.askUnbuffered(event: MotionEvent) = requestUnbufferedDispatch(event)
 
 private fun MotionEvent.rawPointer(index: Int) =
     RawPointer(
