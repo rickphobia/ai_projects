@@ -57,6 +57,7 @@ internal class InkBuffers private constructor(
             // that closes. The UI thread leaves it alone from here on. And Android destroys it on its render thread,
             // after any draw going on there.
             forgotten += renderer
+            // Asked again there: closing one twice would lower a count the graphics library shares between buffers.
             inkThread.post { orGiveUp { if (!renderer.isClosed()) renderer.close() } }
         }
     }
