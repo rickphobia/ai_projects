@@ -37,14 +37,13 @@ private val ROW = 52.dp
 // Beside the title, which matters more.
 private val WHY_WIDTH = 280.dp
 
-/** Suggested and My queue. One tap on an entry picks it. The course in the folder [course] comes first. */
+/** Suggested and My queue. One tap on an entry picks it. */
 @Composable
 internal fun StartLists(
     window: StartWindow,
-    course: String?,
     modifier: Modifier,
 ) {
-    val list = window.list.startingWith(course)
+    val list = window.list
     // By the app's window and not the room left, or the rows would change under the keyboard.
     val size = LocalWindowInfo.current.containerSize
     val oneLine = with(LocalDensity.current) { size.height.toDp() < LOW_WINDOW && size.width.toDp() >= WIDE_ENOUGH }

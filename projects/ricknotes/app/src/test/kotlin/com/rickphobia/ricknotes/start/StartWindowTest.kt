@@ -32,6 +32,7 @@ class StartWindowTest {
 
     private var status = 200
     private var ids = listOf("1", "2")
+    private val courseOf = mutableMapOf<String, String>()
     private var isAway = false
     private var last: SentStart? = null
     private var now = 1_000_000L
@@ -42,7 +43,10 @@ class StartWindowTest {
         object : StartsReceiver {
             override fun get(address: ReceiverAddress): ReceiverAnswer {
                 if (isAway) throw IOException()
-                val queue = ids.joinToString(",") { """{"id":"$it","title":"T$it","course":"a/x"}""" }
+                val queue =
+                    ids.joinToString(
+                        ",",
+                    ) { """{"id":"$it","title":"T$it","course":"${courseOf[it] ?: "a/x"}"}""" }
                 return ReceiverAnswer(status, """{"v":1,"queue":[$queue]}""".encodeToByteArray())
             }
 
@@ -100,6 +104,28 @@ class StartWindowTest {
         assertFalse("it has just changed", window.steady.takesTaps)
         now += SteadyList.SETTLED_AFTER_MS
         assertTrue(window.steady.takesTaps)
+    }
+
+    @Test
+    fun `his course comes first once it is known, but never under his finger`() {
+        courseOf["2"] = "a/y"
+        open()
+        window.steady.touched(true)
+        window.steady.startWith("a/y")
+        assertEquals("not under his finger", listOf("1", "2"), shown())
+        assertTrue(window.steady.takesTaps)
+        ids = listOf("1", "2", "3")
+        window.steady.touched(false)
+        assertEquals(listOf("2", "1"), shown())
+        assertFalse("it has just changed", window.steady.takesTaps)
+        now += SteadyList.SETTLED_AFTER_MS
+
+        window.open()
+        assertEquals("the same order at the next opening", listOf("2", "1"), shown())
+        window.steady.startWith("a/y")
+        assertTrue("nothing moved", window.steady.takesTaps)
+        runAll()
+        assertEquals("a new list too", listOf("2", "1", "3"), shown())
     }
 
     @Test

@@ -37,6 +37,8 @@ internal fun StartFlow(
     var otherCourse by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf<Picking?>(null) }
     val course = otherCourse ?: Notebooks.suggestedFolder(place.courses, place.focused, recent)
+    // From the home screen it is known only once the whole folder is listed, with the window long open.
+    LaunchedEffect(window, course) { course?.let(window.steady::startWith) }
     val wish = window.wish
     val isOlder = window.steady.shown?.isOlder == true
     if (wish != null) {
