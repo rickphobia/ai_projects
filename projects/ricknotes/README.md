@@ -63,7 +63,7 @@ scripts/setup-android-sdk.sh   # installs the pinned Android SDK into ~/Android/
 
 Set `ANDROID_HOME` first to put the SDK somewhere else. The script is safe to run again. Since command-line tools 23.0 the SDK installer is the `android` CLI (it replaced `sdkmanager`); on first use it unpacks itself into `~/.android/cli`. The script runs it with `--no-metrics`.
 
-A debug build needs nothing from `.env.example`. A release or Preview build needs the signing variables (see [Signing key](#signing-key)).
+A debug build needs nothing from `.env.example`. A release build and a Preview build each need their own signing variables (see [Signing key](#signing-key)).
 
 ## Build
 
@@ -123,6 +123,7 @@ Obtainium reads the version from the tag `ricknotes-v<N>` and the installed app'
 ### RickNotes Preview, from a pull request
 
 Open the "▶ Try this version" link in the PR on the tablet; it downloads the APK. Open it and allow the browser to install apps. It installs as "RickNotes Preview" beside RickNotes; point it at a copy of the Study folder. A newer Preview installs over an older one; a build with a lower number (an older PR's rerun) won't, so uninstall the Preview first.
+A Preview from before 24 Dec 2026 has the old key, so remove that one once too; RickNotes itself isn't touched.
 
 ### A local build, by hand
 
@@ -133,7 +134,19 @@ A debug build is signed with this machine's debug key, so it won't install over 
 
 ## Signing key
 
-Android installs an update only if it is signed with the same key as the installed app, so every RickNotes and Preview APK is signed with one release key. Losing it means uninstalling RickNotes (losing its settings) to install a build signed with a new one.
+Android installs an update only if it is signed with the same key as the installed app, so each app keeps one key of its own:
+
+| App | Key | Who gets it |
+|-----|-----|-------------|
+| RickNotes | the release key | only the CI step that runs on a push to `main` (`scripts/tests/ci-workflow.test.sh` at the repo root checks this) |
+| RickNotes Preview | a throwaway key, which signs nothing else | pull request builds, which run the code the pull request holds |
+
+**Known limit:** this keeps the release key away from the code a pull request builds, not from someone who can push a branch to this repo.
+A branch that edits the workflow file could still name the release secrets. Closing that needs the release key moved into a GitHub environment that only `main` may use. Pull requests from forks get no secrets at all.
+
+### The release key
+
+Losing it means uninstalling RickNotes (losing its settings) to install a build signed with a new one.
 
 Generate it once, on the home server, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
 
@@ -157,6 +170,13 @@ It asks for a password; with PKCS12 the key password is the same as the store pa
 | `RICKNOTES_KEY_PASSWORD` | the password again |
 
 **Build a signed APK locally:** export the four `RICKNOTES_KEY*` variables from `.env.example` (with `RICKNOTES_KEYSTORE_FILE` pointing at the `.jks`), then `./gradlew assembleRelease`. Without them it fails with `Release signing is not configured: set <names>`.
+
+### The preview key
+
+Only GitHub holds it, as the secrets `RICKNOTES_PREVIEW_KEYSTORE_BASE64`, `RICKNOTES_PREVIEW_KEYSTORE_PASSWORD`, `RICKNOTES_PREVIEW_KEY_ALIAS` and `RICKNOTES_PREVIEW_KEY_PASSWORD`.
+There is no backup, on purpose: if it is lost or leaks, make a new one the same way and set the four secrets again (`gh secret set NAME < FILE`). The old Preview app must then be uninstalled once; RickNotes isn't touched.
+
+To build a signed Preview locally, use any key: export the four `RICKNOTES_PREVIEW_KEY*` variables from `.env.example`, then `./gradlew assemblePreview`. It never falls back to the release key.
 
 ## Reference
 

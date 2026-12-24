@@ -2,7 +2,8 @@
 # Tests .github/workflows/ci.yml's last job, `ci-gate`, the one check `main` requires: it needs
 # every other job (a job left out could fail and the gate still pass), runs with `if: always()`,
 # and its script fails unless each needed job's result is success or skipped. The script is
-# taken from the workflow and run on sample `needs` results. Needs python3 with PyYAML.
+# taken from the workflow and run on sample `needs` results. Also: a pull request's build never gets
+# RickNotes' release key, and names the preview secret it misses. Needs python3 with PyYAML.
 # Run: scripts/tests/ci-workflow.test.sh
 set -euo pipefail
 
@@ -140,6 +141,92 @@ if [[ -z $bare ]]; then
 else
   fail "every downloading step of RickNotes' job retries a download error" "not retried: $bare"
 fi
+
+# A pull request's build runs code the pull request holds, so it may be given only the throwaway
+# preview key. Every other secret belongs to a step whose `if:` is exactly "a push to main".
+# Prints each place that breaks this, and writes the pull request's signing script to $work/preview.sh.
+leaks="$(python3 -I - "$workflow" "$work/preview.sh" <<'PY'
+import re, sys, yaml
+PUSH_TO_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+KEY_PARTS = ("KEYSTORE_BASE64", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+PREVIEW = {f"RICKNOTES_PREVIEW_{part}" for part in KEY_PARTS}
+RELEASE = {f"RICKNOTES_{part}" for part in KEY_PARTS}
+
+def strings(node):
+    if isinstance(node, dict):
+        for value in node.values():
+            yield from strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from strings(value)
+    elif isinstance(node, str):
+        yield node
+
+def secrets_in(node):
+    """The secrets named in ${{ }}; a use with no plain name (toJSON(secrets)) counts as "all of them"."""
+    names = set()
+    for text in strings(node):
+        for expression in re.findall(r"\$\{\{(.*?)\}\}", text, re.S):
+            for match in re.finditer(r"(?<![\w.'-])secrets\b(?:\s*\.\s*([\w-]+))?", expression, re.I):
+                names.add((match[1] or "all of them").upper())
+    return names
+
+def condition(node):
+    text = " ".join(str(node.get("if", "")).split())
+    return re.sub(r"^\$\{\{\s*(.*?)\s*\}\}$", r"\1", text)
+
+workflow = yaml.safe_load(open(sys.argv[1]))
+jobs = workflow.pop("jobs")
+problems = [f"the workflow itself: {name}" for name in sorted(secrets_in(workflow))]
+release_steps, preview_steps = [], []
+for job_name, job in jobs.items():
+    steps = job.pop("steps", [])
+    if "secrets" in job:
+        problems.append(f"{job_name}: hands its secrets to another workflow")
+    main_only = condition(job) == PUSH_TO_MAIN
+    if not main_only:
+        problems += [f"{job_name}, for every step: {name}" for name in sorted(secrets_in(job) - PREVIEW)]
+    for step in steps:
+        named = secrets_in(step)
+        if named & RELEASE:
+            release_steps.append(step)
+        if named & PREVIEW:
+            preview_steps.append(step)
+        if not main_only and condition(step) != PUSH_TO_MAIN:
+            label = step.get("id") or step.get("name") or "a step with no name"
+            problems += [f"{job_name}, {label}: {name}" for name in sorted(named - PREVIEW)]
+# Nothing found must mean nothing leaks, not that this search missed the signing steps.
+if len(release_steps) != 1 or not RELEASE <= secrets_in(release_steps[0]):
+    problems.append(f"{len(release_steps)} steps name the release key, wanted 1 with all four secrets")
+if len(preview_steps) != 1 or not PREVIEW <= secrets_in(preview_steps[0]):
+    problems.append(f"{len(preview_steps)} steps name the preview key, wanted 1 with all four secrets")
+script = preview_steps[0].get("run", "") if len(preview_steps) == 1 else "echo 'no preview signing step'; exit 99"
+open(sys.argv[2], "w").write(script)
+print("\n".join(problems))
+PY
+)"
+if [[ -z $leaks ]]; then
+  pass "a step that can run on a pull request never names the release key"
+else
+  fail "a step that can run on a pull request never names the release key" "${leaks//$'\n'/$'\n     '}"
+fi
+
+# Runs the pull request's signing script with one secret empty: it must stop before Gradle and name it.
+mkdir -p "$work/signing/scripts"
+printf '#!/usr/bin/env bash\necho "gradle ran"\n' >"$work/signing/scripts/retry-on-download-error.sh"
+chmod +x "$work/signing/scripts/retry-on-download-error.sh"
+for missing in RICKNOTES_PREVIEW_{KEYSTORE_BASE64,KEYSTORE_PASSWORD,KEY_ALIAS,KEY_PASSWORD}; do
+  code=0
+  output="$(cd "$work/signing" && env RUNNER_TEMP="$work/signing" RICKNOTES_BUILD_NUMBER=1 \
+    RICKNOTES_PREVIEW_KEYSTORE_BASE64=eA== RICKNOTES_PREVIEW_KEYSTORE_PASSWORD=x \
+    RICKNOTES_PREVIEW_KEY_ALIAS=x RICKNOTES_PREVIEW_KEY_PASSWORD=x "$missing=" \
+    bash -eo pipefail "$work/preview.sh" 2>&1)" || code=$?
+  if [[ $code != 0 && $output == *"::error::The $missing secret is not set"* && $output != *"gradle ran"* ]]; then
+    pass "a missing $missing stops the Preview build and is named"
+  else
+    fail "a missing $missing stops the Preview build and is named" "exit $code: $output"
+  fi
+done
 
 gate() { # gate <needs JSON>: prints the gate's exit code
   local code=0

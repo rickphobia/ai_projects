@@ -29,17 +29,19 @@ val buildNumber =
         .map(String::toInt)
         .getOrElse(1)
 
-// The release key never enters the repo: it is read from these variables (see .env.example).
-// Only packaging the release and preview APKs needs them, so lint, tests and debug builds work
-// without them.
-val releaseSigning =
-    listOf(
-        "RICKNOTES_KEYSTORE_FILE",
-        "RICKNOTES_KEYSTORE_PASSWORD",
-        "RICKNOTES_KEY_ALIAS",
-        "RICKNOTES_KEY_PASSWORD",
-    ).associateWith { name -> providers.environmentVariable(name).orNull?.takeIf(String::isNotBlank) }
-val missingSigningVariables = releaseSigning.filterValues { it == null }.keys.toList()
+// No key enters the repo: each is read from four variables (see .env.example). Only packaging the
+// release or the preview APK needs its own four, so lint, tests and debug builds work without them.
+// Each build type has its own prefix and never falls back to the other's key: a pull request's
+// build holds only the preview key.
+val signingPrefixes = mapOf("release" to "RICKNOTES", "preview" to "RICKNOTES_PREVIEW")
+val signingKeyParts = listOf("KEYSTORE_FILE", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+
+fun signingVariable(name: String): String? = providers.environmentVariable(name).orNull?.takeIf(String::isNotBlank)
+
+val missingSigningVariables =
+    signingPrefixes.mapValues { (_, prefix) ->
+        signingKeyParts.map { part -> "${prefix}_$part" }.filter { signingVariable(it) == null }
+    }
 
 android {
     namespace = "com.rickphobia.ricknotes"
@@ -68,12 +70,12 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 
     signingConfigs {
-        if (missingSigningVariables.isEmpty()) {
-            create("release") {
-                storeFile = file(releaseSigning.getValue("RICKNOTES_KEYSTORE_FILE")!!)
-                storePassword = releaseSigning.getValue("RICKNOTES_KEYSTORE_PASSWORD")
-                keyAlias = releaseSigning.getValue("RICKNOTES_KEY_ALIAS")
-                keyPassword = releaseSigning.getValue("RICKNOTES_KEY_PASSWORD")
+        signingPrefixes.filterKeys { missingSigningVariables.getValue(it).isEmpty() }.forEach { (buildType, prefix) ->
+            create(buildType) {
+                storeFile = file(signingVariable("${prefix}_KEYSTORE_FILE")!!)
+                storePassword = signingVariable("${prefix}_KEYSTORE_PASSWORD")
+                keyAlias = signingVariable("${prefix}_KEY_ALIAS")
+                keyPassword = signingVariable("${prefix}_KEY_PASSWORD")
             }
         }
     }
@@ -86,6 +88,8 @@ android {
         // replaces RickNotes or touches its Study folder. Its label is in src/preview/res.
         create("preview") {
             initWith(getByName("release"))
+            // initWith copied the release key: replace it, with nothing when the preview key is missing.
+            signingConfig = signingConfigs.findByName("preview")
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
         }
@@ -143,22 +147,22 @@ dependencies {
     androidTestCompileOnly(files(testApi))
 }
 
-// Without this, a release build with no key would quietly produce an unsigned APK.
-val checkReleaseSigning by tasks.registering {
-    description = "Fails, naming the missing variables, when the release signing key is not configured."
-    val missing = missingSigningVariables
-    doLast {
-        if (missing.isNotEmpty()) {
-            throw GradleException(
-                "Release signing is not configured: set ${missing.joinToString()} " +
-                    "(see .env.example and the README's \"Signing key\" section).",
-            )
+// Without this, a release or preview build with no key would quietly produce an unsigned APK.
+missingSigningVariables.forEach { (buildType, missing) ->
+    val buildTypeName = buildType.replaceFirstChar(Char::uppercase)
+    val checkSigning =
+        tasks.register("check${buildTypeName}Signing") {
+            description = "Fails, naming the missing variables, when the $buildType signing key is not configured."
+            doLast {
+                if (missing.isNotEmpty()) {
+                    throw GradleException(
+                        "$buildTypeName signing is not configured: set ${missing.joinToString()} " +
+                            "(see .env.example and the README's \"Signing key\" section).",
+                    )
+                }
+            }
         }
-    }
-}
-
-tasks.matching { it.name == "packageRelease" || it.name == "packagePreview" }.configureEach {
-    dependsOn(checkReleaseSigning)
+    tasks.matching { it.name == "package$buildTypeName" }.configureEach { dependsOn(checkSigning) }
 }
 
 ktlint {
