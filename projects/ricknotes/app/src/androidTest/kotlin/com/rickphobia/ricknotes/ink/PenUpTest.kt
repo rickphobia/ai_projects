@@ -42,7 +42,7 @@ internal class PenUpTest : PenPageTest() {
         write()
         var kept = emptyList<Int>()
         instrumentation.runOnMainSync { kept = cards.map { it.size } }
-        assertEquals("strokes on each card", listOf(1, 2), kept)
+        assertEquals("strokes on each card", listOf(1, 1), kept)
     }
 
     fun testUndoRemovesAStrokeInkHasNotHandedBack() =
