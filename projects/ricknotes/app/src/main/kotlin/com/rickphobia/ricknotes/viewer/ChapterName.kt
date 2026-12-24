@@ -28,15 +28,14 @@ import com.rickphobia.ricknotes.ink.DocumentInk
 internal fun ChapterName(
     chapter: Chapter,
     ink: DocumentInk,
-    canRename: Boolean,
     modifier: Modifier,
 ) {
-    var editing by remember(chapter, canRename) { mutableStateOf(false) }
+    var editing by remember(chapter, ink.readOnly) { mutableStateOf(false) }
     Text(
         chapter.name,
         modifier =
             modifier
-                .combinedClickable(enabled = canRename, onClick = {}, onLongClick = { editing = true })
+                .combinedClickable(enabled = !ink.readOnly, onClick = {}, onLongClick = { editing = true })
                 // As high as the bar, so a finger needn't hit the letters.
                 .fillMaxHeight()
                 .wrapContentHeight(),

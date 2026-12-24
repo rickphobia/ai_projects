@@ -108,9 +108,7 @@ internal class ChapterNavigation {
             Column(pen.modifier) {
                 if (shown.hasBar(ink.notebook != null, ink.readOnly)) {
                     val add = { add(ink) }.takeUnless { ink.readOnly }
-                    ChapterBar(shown, pen, switchTo, add) {
-                        ChapterName(chapters[shown.index], ink, shown.canRename(ink.readOnly), it)
-                    }
+                    ChapterBar(shown, pen, switchTo, add) { ChapterName(chapters[shown.index], ink, it) }
                 }
                 key(shown.index, shown.position) { PageColumn(document, shownPages, start, shown.position) }
             }
