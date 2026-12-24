@@ -59,7 +59,12 @@ class PalmOnToolbarTest : PaneScreenTestCase() {
         onPanes({ open(FIRST, TOP).split().open(SECOND, TOP) }) {
             // Undo is scrolled out of sight in half a screen.
             val split = findAll("Open in the other Pane").map(::placeOf).maxBy { it.left }
-            val firstPane = { layout.layout.panes.first().tabs.map { it.path } }
+            val firstPane = {
+                layout.layout.panes
+                    .first()
+                    .tabs
+                    .map { it.path }
+            }
             write(width / 4)
             tap(split)
             settle()
