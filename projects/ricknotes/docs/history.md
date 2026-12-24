@@ -32,6 +32,12 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 - **2026-12-14: updated the Preview job name to match `.github/workflows/ci.yml`.** Was "the `preview` job in the PR's `ricknotes` run publishes it". Why: `.github/workflows/ci.yml` (`name: ci`) replaced `ricknotes.yml`, and its Preview job is named `ricknotes-preview`.
 
+### Development: the device tests
+
+- **2026-12-25: they run every night on GitHub.** Was "The last task only compiles the device tests; CI runs none of
+  them." Why: a broken pen was found only when a builder ran the right class by hand, or by the owner. They stay out of
+  the merge check for now, because an emulator can fail a test that is fine, and one red would hold every merge.
+
 ### Reference sections moved to `docs/`
 
 - **2026-12-14: moved long reference sections out of `README.md` to bring it under 150 lines (plan task AI-19).** Moved verbatim, updating only relative link targets: `Configuration` and `Pinned versions` to `docs/configuration.md`; `How it works`, `Folder layout` and `Pen buttons` to `docs/how-it-works.md`; `Getting old ink back` and `Debugging` to `docs/debugging.md`. `README.md` keeps the intro, `Status` (unchanged from AI-20), `Requirements`, `Setup`, `Build`, `Test`, `Install on the tablet`, `Signing key`, links under `Reference`, and `Decisions`.

@@ -125,6 +125,10 @@ def report(folder: Path) -> int:
     print("<details><summary>Every test</summary>\n\n| Class | Test | Result |\n|---|---|---|")
     print("\n".join(f"| {name.removeprefix(APP + '.')} | {test} | {result} |" for name, test, result in rows))
     print("\n</details>")
+    sys.stdout.flush()
+    for name, test, result in rows:
+        if result in (FAILED, MISSING):  # for the log alone, as pytest says it: the home server's task card reads this
+            print(f"FAILED {name.removeprefix(APP + '.')}::{test}", file=sys.stderr)
     return 1 if bad else 0
 
 

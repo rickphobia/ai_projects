@@ -46,7 +46,7 @@ night() { # [PARTS]: runs the machines named (default all three), then the repor
     python3 "$script" run --app "$work/app.apk" --tests "$work/tests.apk" --part "$part/3" --out "$work/results/$part" \
       >"$work/log.$part"
   done
-  st=0; out="$(python3 "$script" report "$work/results")" || st=$?
+  st=0; out="$(python3 "$script" report "$work/results" 2>"$work/report.err")" || st=$?
 }
 
 all="$(grep -rhoE '^ *fun test[A-Za-z0-9_]+\(' "$SOURCE" | wc -l)"
@@ -61,6 +61,7 @@ one="$(grep -hoE 'fun test[A-Za-z0-9_]+' "$SOURCE/com/rickphobia/ricknotes/ink/P
 FAKE_FAIL=$one night
 assert_eq "a broken test: exit 1" "1" "$st"
 assert_has "a broken test: named" "ink.PenUpTest.$one\`: FAILED" "$out"
+assert_eq "a broken test: one line for the home server's task card" "FAILED ink.PenUpTest::$one" "$(cat "$work/report.err")"
 FAKE_FLAKY=$one night
 assert_eq "a test that passes on the second try: exit 0" "0" "$st"
 assert_has "a test that passes on the second try: named" "ink.PenUpTest.$one\`: second try" "$out"

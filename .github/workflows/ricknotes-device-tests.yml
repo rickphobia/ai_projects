@@ -111,5 +111,4 @@ jobs:
         with:
           pattern: results-*
           path: results
-      # The log gets the names too: the home server reads them there for the task card.
       - run: python3 .github/scripts/ricknotes-device-tests.py report results | tee -a "$GITHUB_STEP_SUMMARY"
