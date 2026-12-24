@@ -27,6 +27,9 @@ internal interface TouchNavigation {
 
     /** One finger is being held still at [at]; it may still scroll. */
     fun held(at: ScreenPoint) = Unit
+
+    /** The pen touches or hovers here. */
+    fun penSeen() = Unit
 }
 
 /**

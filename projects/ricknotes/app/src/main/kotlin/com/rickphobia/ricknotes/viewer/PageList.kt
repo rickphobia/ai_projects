@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import com.rickphobia.ricknotes.ink.InkLayer
 import com.rickphobia.ricknotes.ink.LassoMenu
 import com.rickphobia.ricknotes.ink.PageInk
 import com.rickphobia.ricknotes.ink.PenMode
+import com.rickphobia.ricknotes.ink.pixelsPerMm
 import com.rickphobia.ricknotes.revisionlog.RevisionLogAdder
 import com.rickphobia.ricknotes.revisionlog.RevisionLogNoteBar
 import kotlinx.coroutines.delay
@@ -87,7 +89,8 @@ internal data class OpenDocument(
 }
 
 /**
- * A zoomable column of pages with ink on top. Saves and restores the reading position.
+ * A zoomable column of pages with ink on top. Saves and restores the reading position. A sideways swipe asks
+ * [turn] for the Chapter after (1) or before (-1).
  */
 @Composable
 internal fun PageColumn(
@@ -95,6 +98,7 @@ internal fun PageColumn(
     pages: List<DocumentPage>,
     start: Int,
     position: ChapterPosition,
+    turn: (Int) -> Unit,
 ) {
     val ink = document.ink
     // In-flight touch callbacks must see the latest page IDs after an insert or removal.
@@ -153,7 +157,7 @@ internal fun PageColumn(
         val listView = PageListView(position, screen, gapPx) { pagesState.value }
         val copyPaste = rememberCopyPaste(document, listView::placements)
         PictureDropArea(document, listView::placements)
-        TouchLayer(document, listView, copyPaste.heldAt)
+        TouchLayer(document, listView, copyPaste.heldAt, turn)
         RevisionLogNoteBar(document.revisionLog, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         val corner = Modifier.align(Alignment.BottomEnd).padding(16.dp)
         PageControls(document, ShownPages(pages, current, screen), position, copyPaste, corner)
@@ -204,12 +208,16 @@ private fun TouchLayer(
     document: OpenDocument,
     list: PageListView,
     onHeld: (ScreenPoint) -> Unit,
+    turn: (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val flingBehavior = ScrollableDefaults.flingBehavior()
+    val turnNow by rememberUpdatedState(turn)
+    val pixelsPerMm = pixelsPerMm(LocalContext.current)
     val navigation =
         remember(list.position, list.screen, scope, flingBehavior, document.zoomLocked, onHeld) {
-            PageNavigation(list.position, list.screen, scope, flingBehavior, document.zoomLocked, onHeld)
+            val pages = PageNavigation(list.position, list.screen, scope, flingBehavior, document.zoomLocked, onHeld)
+            SwipeToTurn(pages, pixelsPerMm, { list.position.view.value.zoom }) { turnNow(it) }
         }
     JumpToRedMark(document.redInk, list::scrollTo)
     InkLayer(
