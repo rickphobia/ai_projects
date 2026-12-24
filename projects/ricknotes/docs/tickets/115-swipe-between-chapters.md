@@ -12,14 +12,14 @@
 
 **Blocked by:** 89, 107
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** app-viewer (`ChapterNavigation.kt`, `PageList.kt`), app-ink (`InkLayer.kt`)
 
 **Effort:** medium
 
-- [ ] Short, steep and back-again moves, two fingers, a palm, and a hand that rests while the pen writes turn nothing (tested: `SwipeToTurnTest`)
-- [ ] A swipe turns both ways and stops at the ends, and the pen writes instead (device test `ChapterBarOnDeviceTest`)
-- [ ] On the emulator: scrolling, fling, pinch and the pen work as before in a Notebook and in a lecture PDF
+- [x] Short, steep and back-again moves, two fingers, a palm, and a hand that rests while the pen writes turn nothing (tested: `SwipeToTurnTest`)
+- [x] A swipe turns both ways and stops at the ends, and the pen writes instead (device test `ChapterBarOnDeviceTest`)
+- [x] On the emulator: scrolling, fling, pinch and the pen work as before in a Notebook and in a lecture PDF
 
 **Owner steps:** none: covered on the emulator.
