@@ -11,13 +11,14 @@ Experienced engineers all land on the same loop: **spec → plan → build in sm
 | 1 | Start a session on `main`: in the cloud (claude.ai/code), or on the home server in your checkout of the repo | "New project: `pdf-summarizer`" (or "work on `projects/pdf-summarizer`") | Claude knows which folder it owns |
 | 2 | Describe it | What you want and what the finished product looks like | — |
 | 3 | Get grilled | `/grill-with-docs` | Rounds of questions in Claude Code's question picker, your recommended answer first. Builds `GLOSSARY.md` and decision records as you go |
-| 4 | Write the spec | `/to-spec` | `docs/spec.md`. **Read it.** |
-| 5 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
-| 6 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
-| 7 | Build in parallel | `scripts/next-tickets.sh <name>`: one background session per ticket that can start now | One PR per ticket |
-| 8 | Review and merge | The timer merges eligible ticket PRs. The lead session merges the others (see "Merging without you"). To try one, use its `▶ Try this version` link (see "Previews"). GitHub only allows a merge once `ci-gate` is green | Tickets marked `done` on `main` |
-| 9 | Deploy | On the home server: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
-| 10 | Repeat 7–9 | Tell your main session "merged": it **first** runs `scripts/stop-merged.sh <name>` (stops the finished sessions), then `scripts/next-tickets.sh <name>` again | — |
+| 4 | Try the ugly page (projects with a screen) | Click through it on your phone and say what is wrong | One plain HTML page with made-up data and every main feature, no design; a game has only its main part, no menus. It changes until you say yes; then the spec |
+| 5 | Write the spec | `/to-spec` | `docs/spec.md`. **Read it.** |
+| 6 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
+| 7 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
+| 8 | Build in parallel | `scripts/next-tickets.sh <name>`: one background session per ticket that can start now | One PR per ticket |
+| 9 | Review and merge | The timer merges eligible ticket PRs. The lead session merges the others (see "Merging without you"). To try one, use its `▶ Try this version` link (see "Previews"). GitHub only allows a merge once `ci-gate` is green | Tickets marked `done` on `main` |
+| 10 | Deploy | On the home server: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
+| 11 | Repeat 8–10 | Tell your main session "merged": it **first** runs `scripts/stop-merged.sh <name>` (stops the finished sessions), then `scripts/next-tickets.sh <name>` again | — |
 
 New feature on an existing project: start again at step 2 — `/to-spec` writes `docs/specs/<feature>.md` and `/to-tickets` continues the numbering.
 
