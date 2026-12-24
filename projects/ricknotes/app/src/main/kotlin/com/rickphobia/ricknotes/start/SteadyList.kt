@@ -4,17 +4,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.scratch.KeptStarts
+import com.rickphobia.ricknotes.core.scratch.StartsList
 
-/** The list as the window shows it: it never changes under a finger or the pen. On the main thread only. */
+/**
+ * The list as the window shows it: neither what is in it nor its order changes under a finger or the pen.
+ * On the main thread only.
+ */
 internal class SteadyList(
     private val nowMs: () -> Long,
 ) {
+    private data class View(
+        val kept: KeptStarts?,
+        val first: String?,
+    ) {
+        val rows get() = kept?.list?.startingWith(first)
+    }
+
+    private var view by mutableStateOf(View(null, null))
+
     /** Null while the receiver was never asked with success, and the window can't tell yet what it can do. */
-    var shown by mutableStateOf<KeptStarts?>(null)
-        private set
+    val shown: KeptStarts? get() = view.kept
+
+    /** The entries of [shown], those of the course to start with first. */
+    val rows: StartsList? get() = view.rows
 
     private var isTouched = false
-    private var arrived: KeptStarts? = null
+    private var arrived: View? = null
     private var changedAtMs = 0L
 
     /** Whether a tap on the lists is meant for what is there: not when it has just moved under the finger. */
@@ -23,17 +38,22 @@ internal class SteadyList(
     /** Shows [kept] as the window opens. */
     fun start(kept: KeptStarts?) {
         arrived = null
-        shown = kept
+        view = view.copy(kept = kept)
     }
 
     /** Shows [now], or once nothing touches the window any more. */
-    fun show(now: KeptStarts?) {
+    fun show(now: KeptStarts?) = change((arrived ?: view).copy(kept = now))
+
+    /** Puts the entries of the course in [folder] first, or once nothing touches the window any more. */
+    fun startWith(folder: String) = change((arrived ?: view).copy(first = folder))
+
+    private fun change(to: View) {
         if (isTouched) {
-            arrived = now
+            arrived = to
             return
         }
-        if (now?.list != shown?.list) moved()
-        shown = now
+        if (to.rows != view.rows) moved()
+        view = to
     }
 
     /** Rows came or went. */
@@ -47,7 +67,7 @@ internal class SteadyList(
         val waiting = arrived
         if (!isDown && waiting != null) {
             arrived = null
-            show(waiting)
+            change(waiting)
         }
     }
 

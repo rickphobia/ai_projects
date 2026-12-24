@@ -7,7 +7,7 @@ The window, the list's fields and every answer to them: `docs/how-it-works.md`, 
 
 - **The list is on the computer only.** The app keeps the last one to show at once, and asks again at each opening.
 - **Undo is a wait, not an `add`.** The computer hears of a removal only when Undo is over. An `add` would need the entry's words, which the list doesn't give.
-- **No entry moves under a finger.** A new list waits until the window hasn't been touched for a moment.
+- **No entry moves under a finger.** A new list waits until the window hasn't been touched for a moment, and so does putting his latest course first, which is known only once the Study folder is listed.
 - **A Start has a waiting line now,** as Done, Stuck, Next and Ask have.
 - **A Course folder itself has no Add to queue.** Starting it is **Carry on**.
 
@@ -29,6 +29,8 @@ The window, the list's fields and every answer to them: `docs/how-it-works.md`, 
 - [x] A lost answer: the same `timestamp` and the same `id` the next time, and the words still in the box (tested)
 - [x] Undo sends nothing, and an entry that couldn't be taken off comes back (tested)
 - [x] A full queue says so before anything is asked, and what was just taken off makes room (tested)
+- [x] The order never changes under a finger either, nor when the window opens again (tested; found by the outside check)
+- [x] On the emulator, from the home screen with 20,000 files to list: a finger held on the first entry keeps it there while his latest course becomes known, and the order changes once the finger is up. Before, the entry moved away under the finger
 - [x] A `waiting.json` from before this ticket still loads (tested)
 - [x] On the emulator with a stand-in receiver: start from a suggestion, the queue, typed words and a file; add from the box, the file list and home; take off and undo; another course; an unknown folder and an unknown course; empty, 50 entries, long titles; app killed with half-typed words
 - [x] On the emulator: away, wrong login, broken, older and then newer receiver; sent, working and no chat in the waiting line; a pen's double tap

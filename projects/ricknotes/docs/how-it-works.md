@@ -433,7 +433,8 @@ At most one of `about`, `pick` and `words` is there; with none it is **Carry on*
 
 An entry has `id`, `title`, `courseName`, maybe `why` ("due Thu 31 Dec"), and `course` if known. One the app can't read is passed over.
 
-- **It is asked for at every opening** and kept in the app's settings, so the window shows the last one at once. A new list waits until nobody has touched the window for a moment, so no entry moves under a finger (`start/SteadyList`). For the same reason the two lists take no tap in the first 0.6 seconds.
+- **It is asked for at every opening** and kept in the app's settings, so the window shows the last one at once. A new list waits until nobody has touched the window for a moment, so no entry moves under a finger (`start/SteadyList`).
+- **The order waits in the same way:** from the home screen, his latest course comes first only once the Study folder is listed. For the same reason the two lists take no tap for 0.6 seconds after they change.
 - **Out of reach,** the window shows the kept list and since when. A 401 or 403 is a wrong login and is said so.
 - **An older receiver** answers with a 404 or 405, and only those count as one. Then there is the file list alone, without the box or a queue.
 - **An entry without `course`** asks once which Course folder it is. **A folder in no `course`** asks once which course it is, and `courseId` tells the receiver. Without `courses` nothing is asked.

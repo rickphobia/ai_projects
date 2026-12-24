@@ -98,7 +98,7 @@ internal fun StartChoicesDialog(
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Heading(window.note)
                     CarryOn(course, courseName, actions.otherCourse) { window.choose(StartWish(course)) }
-                    StartLists(window, course, Modifier.weight(1f))
+                    StartLists(window, Modifier.weight(1f))
                     // Nothing would read the words of an older receiver, so not before it is known.
                     if (window.steady.shown != null) OwnWords(window, course, courseName)
                     Row {

@@ -64,7 +64,7 @@ internal class StartWindow(
 
     val list: StartsList
         get() {
-            val all = steady.shown?.list ?: StartsList()
+            val all = steady.rows ?: StartsList()
             return all.copy(queue = all.queue.filterNot { it.id in takenOff.gone })
         }
 
