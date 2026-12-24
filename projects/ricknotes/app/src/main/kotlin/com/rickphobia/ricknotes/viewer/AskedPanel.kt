@@ -155,7 +155,7 @@ internal class AskedPanel private constructor(
             val poll = NewItemsPoll(pdf.treePath, received, HttpNewItems(sendThreads), AppLog::i)
             val height: suspend (Asked) -> Float = { AskedHead.load(it, unreadable).heightPt }
             val queue = queues.getOrPut(tab.pane to pdf.path) { AskedQueue(System::currentTimeMillis) }
-            val state = AskedState(panel, folder(), queue, pen::isBusy, height)
+            val state = AskedState(panel, folder(), queue, pen::keepsWhatShows, height)
             return AskedPanel(state, receiver, poll, pen, unreadable, folder)
         }
     }

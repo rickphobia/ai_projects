@@ -85,7 +85,7 @@ internal fun rememberScratchPanel(
         val replies = ReplyShelfState(path, received.replies)
         val pen = PenNearby()
         val next = NextState(state, sender, nextTapsOf(path))
-        val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, pen::isBusy)
+        val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, pen::keepsWhatShows)
         ScratchPanel(state, replies, asked, tab, Sending(sender, ask, next, waiting), BesideAi(ai, pen))
     }
 }
@@ -285,7 +285,8 @@ internal class ScratchPanel(
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).then(asked.penWatch)) {
                 key(id) {
-                    QuestionPage(current, ShownQuestion(id, asked.head(current, id)), state.scrolls, penMode) { step ->
+                    val shown = ShownQuestion(id, asked.head(current, id), tab.switches.zoomLocked::value)
+                    QuestionPage(current, shown, state.scrolls, penMode) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
                     }
                 }

@@ -106,7 +106,7 @@ A Document's own set of Questions, in a side panel of the Document screen, for r
 _Avoid_: scratchpad, working pane, draft
 
 **Question**:
-One numbered page of a Scratch pad, for the working of one question. It has a fixed width and grows downward when a stroke ends near its bottom. It is saved from its first stroke on.
+One numbered page of a Scratch pad, for the working of one question. It has a fixed width, whatever the zoom or the panel's width, and grows downward when a stroke ends near its bottom. It is saved from its first stroke on.
 _Avoid_: scratch page, problem
 
 **Send marker**:

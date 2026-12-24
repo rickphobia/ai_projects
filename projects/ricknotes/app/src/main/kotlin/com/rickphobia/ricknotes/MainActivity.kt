@@ -1,7 +1,9 @@
 package com.rickphobia.ricknotes
 
+import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -15,11 +17,14 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesReadingPositions
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
 import com.rickphobia.ricknotes.files.TreeDocumentPaths
 import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
+import com.rickphobia.ricknotes.ink.PenHold
 import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.logging.AppLog
@@ -58,6 +63,7 @@ class MainActivity : ComponentActivity() {
             // Android's leave to read a picked PDF ended with the closed app, so its folder isn't asked for.
             addPdf.adding.forget()
         }
+        lifecycle.addObserver(LifecycleEventObserver { _, now -> if (now == Lifecycle.Event.ON_PAUSE) PenHold.leave() })
         enableEdgeToEdge()
         setContent {
             RickNotesApp(
@@ -87,7 +93,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        SteadyTouch.dispatch(event) { super.dispatchTouchEvent(it) }
+        PenHold.dispatch(event) { touch -> SteadyTouch.dispatch(touch) { super.dispatchTouchEvent(it) } }
+
+    // The pen hovering and the mouse wheel, so they keep their order among the touches.
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        PenHold.dispatch(event) { super.dispatchGenericMotionEvent(it) }
 
     override fun onKeyShortcut(
         keyCode: Int,
@@ -110,16 +120,6 @@ class MainActivity : ComponentActivity() {
         hasAllFilesAccess.value = Environment.isExternalStorageManager()
         AppLog.i("all files access granted: ${hasAllFilesAccess.value}")
     }
-
-    private fun openAllFilesAccessSetting() {
-        startActivity(Intent(ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri()))
-    }
-
-    private fun pickedFolderPath(treeUri: android.net.Uri): String? =
-        TreeDocumentPaths.toPath(
-            treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri),
-            primaryStorageRoot = Environment.getExternalStorageDirectory().path,
-        )
 
     /** Copies the log into the shared cache folder and hands it to the Android share menu. */
     private fun shareLog() {
@@ -147,3 +147,13 @@ class MainActivity : ComponentActivity() {
         const val SHARED_DIR = "shared"
     }
 }
+
+private fun Activity.openAllFilesAccessSetting() {
+    startActivity(Intent(ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri()))
+}
+
+private fun pickedFolderPath(treeUri: Uri): String? =
+    TreeDocumentPaths.toPath(
+        treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri),
+        primaryStorageRoot = Environment.getExternalStorageDirectory().path,
+    )

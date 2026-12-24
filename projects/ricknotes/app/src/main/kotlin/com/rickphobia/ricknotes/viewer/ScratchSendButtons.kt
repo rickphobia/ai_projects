@@ -1,7 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
+import com.rickphobia.ricknotes.toolbar.MenuOverPage
 
 /** What Done offers, in the order shown. Stuck asks nothing. */
 internal val confidenceLabels =
@@ -34,7 +34,7 @@ internal fun ScratchSendButtons(
     var choosing by remember(pad, id) { mutableStateOf(false) }
     Box {
         TextButton(onClick = { choosing = true }) { Text(stringResource(R.string.scratch_done)) }
-        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+        MenuOverPage(expanded = choosing, onDismissRequest = { choosing = false }) {
             confidenceLabels.forEach { (choice, label) ->
                 DropdownMenuItem(
                     text = {

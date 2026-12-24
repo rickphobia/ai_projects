@@ -13,6 +13,8 @@ import com.rickphobia.ricknotes.core.scratch.isBlank
 import com.rickphobia.ricknotes.core.scratch.reopen
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.SharedSessions
+import com.rickphobia.ricknotes.ink.PagePlace
+import com.rickphobia.ricknotes.ink.PenHold
 import com.rickphobia.ricknotes.ink.SaveStatusState
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CancellationException
@@ -30,22 +32,25 @@ internal class OpenPad(
     var revision by mutableIntStateOf(0)
 }
 
-/** The Questions' scroll positions in PDF points. Reading one does not redraw the reader when it moves. */
+/** Where each Question is scrolled and zoomed to. Reading one does not redraw the reader when it moves. */
 internal class QuestionScrolls {
-    private val offsets = mutableMapOf<Int, Float>()
+    private val places = mutableMapOf<Int, QuestionPlace>()
     private var changes by mutableIntStateOf(0)
 
-    operator fun get(question: Int): Float = offsets[question] ?: 0f
+    /** Where these Questions show, one at a time. */
+    val place = PagePlace()
+
+    operator fun get(question: Int): QuestionPlace = places[question] ?: QuestionPlace()
 
     operator fun set(
         question: Int,
-        offsetPt: Float,
+        place: QuestionPlace,
     ) {
-        if (offsets.put(question, offsetPt) != offsetPt) changes++
+        if (places.put(question, place) != place) changes++
     }
 
-    /** Like [get], but Compose reads it again after every scroll. */
-    fun watch(question: Int): Float = changes.let { this[question] }
+    /** Like [get], but Compose reads it again after every move. */
+    fun watch(question: Int): QuestionPlace = changes.let { this[question] }
 }
 
 /**
@@ -83,11 +88,19 @@ internal class ScratchPanelState(
         private set
     var failed by mutableStateOf(false)
         private set
-    var selected by mutableIntStateOf(left?.question ?: 0)
+    private var question by mutableIntStateOf(left?.question ?: 0)
     val scrolls = QuestionScrolls()
 
+    /** The Question showing. Every switch to another comes through here. */
+    var selected: Int
+        get() = question
+        set(number) {
+            question = number
+            PenHold.switched(scrolls.place, number)
+        }
+
     init {
-        left?.let { scrolls[it.question] = it.scrollPt }
+        left?.let { scrolls[it.question] = it.place }
     }
 
     fun open() {
@@ -158,11 +171,11 @@ internal class ScratchPanelState(
         passed = held?.pad?.question(selected)
     }
 
-    /** Shows the page that answers the asked question of [link], from the top. */
+    /** Shows the page that answers the asked question of [link], from the top and as wide as the panel. */
     fun showAsked(link: AskedLink) {
         val current = held ?: return
         selected = current.pad.ask(link)
-        scrolls[selected] = 0f
+        scrolls[selected] = QuestionPlace()
         current.revision++
     }
 

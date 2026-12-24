@@ -108,13 +108,10 @@ private class RedoPadView(
 ) : FrameLayout(context) {
     private val inProgress = InProgressStrokesView(context)
     private val penStrokes = PenStrokes(inProgress, strokes, System::currentTimeMillis)
-    private val pixelsToPoints =
-        Matrix().apply {
-            setScale(
-                1 / resources.displayMetrics.density,
-                1 / resources.displayMetrics.density,
-            )
-        }
+
+    // Read for each stroke: the student may change the display size while the pad is open.
+    private val pixelsToPoints
+        get() = Matrix().apply { resources.displayMetrics.density.let { setScale(1 / it, 1 / it) } }
 
     // The pen's pointer, while it is down.
     private var pen: Int? = null
@@ -152,6 +149,7 @@ private class RedoPadView(
             touch.pointerId != id -> {}
 
             touch.phase == TouchPhase.MOVE -> {
+                askUnbuffered(event)
                 penStrokes.extend(event, id)
             }
 
@@ -175,8 +173,7 @@ private class RedoPadView(
         event: MotionEvent,
         pointerId: Int,
     ) {
-        // Without this Android batches pen samples once per frame, which the pen tip shows as lag.
-        requestUnbufferedDispatch(event)
+        askUnbuffered(event)
         penStrokes.start(event, pointerId, Redo.PAGE, REDO_PEN, pixelsToPoints)
         pen = pointerId
     }
