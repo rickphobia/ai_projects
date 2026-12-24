@@ -23,9 +23,23 @@ A Question opens at the panel's width. Its zoom is kept with its scroll place, a
 
 **Blocked by:** 81, 83, 85, 86, 98, 100
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** app-viewer (`Question*.kt`, `ScratchPanel*.kt`, `ScratchView.kt`, `AskedHead.kt`)
 
 **Effort:** medium
 
+- [x] The point between the fingers stays under them, the limits, the padlock, the swipe rules and the 5% (1.04x settles, 1.06x stays) (tested: `QuestionScrollTest`, `QuestionFingersTest`)
+- [x] A saved view from an older app still opens, and one with an impossible zoom or place is brought inside (tested)
+- [x] Ink is under the pen at half size and at three times the size, with a palm down first too. The Eraser and the Lasso take what they should there (device test `QuestionZoomTest`)
+- [x] A pen that lands during a pinch writes one whole stroke and the page stops. A pinch while the pen writes does nothing (same test)
+- [x] A stroke made before its Question's page is there lands at that Question's zoom, from a zoomed Question to one that isn't and back (device test `SlowPagePenTest`)
+- [x] On the emulator, in `y1s1/circuit`: the wet line and the saved one cover the same pixels at 1.7x
+- [x] On the emulator: Stuck at 1x, 1.5x, 2.5x and 0.6x sent the same picture, byte for byte
+- [x] On the emulator: notes from an older app, updated, opened and zoomed, keep their bytes
+- [x] On the emulator: restart, turning the tablet, a new Question, an asked question, Lasso with its menu, Eraser, Undo and Redo at a zoom
+- [x] On the emulator: a Question of 2,000 strokes over 10 pages takes 173 MB at 1x and 202 MB at 5x
+
+**Seen on the way, not changed:** that long Question takes about 350 ms a frame on the emulator, which has no graphics chip, for a plain scroll as for a pinch. A Question draws all its strokes on every frame, also those off the screen.
+
+**Owner steps:** none: covered on the emulator.

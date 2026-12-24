@@ -4,6 +4,10 @@ package com.rickphobia.ricknotes.ink
 
 import android.os.SystemClock
 import android.view.MotionEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.viewer.QuestionPlace
 
 /** The pen and fingers on a zoomed Question. CI doesn't run device tests, so run this on the emulator. */
@@ -30,14 +34,23 @@ internal class QuestionZoomTest : PenPageTest() {
         }
     }
 
-    fun testWritingBelowASmallPageGrowsIt() =
-        at(HALF_SIZE) { kept ->
-            val before = heightPt()
-            line(FROM, TO, y = 1450f)
-            val written = kept(1).single()
-            assertTrue("the page holds the ink", heightPt() * pixelsPerPoint(HALF_SIZE) > written.top)
-            assertTrue("it grew", heightPt() > before)
+    fun testWritingBelowASmallPageGrowsIt() {
+        opensAt = HALF_SIZE
+        val halfTheWindow: Around = { page ->
+            Row {
+                Box(Modifier.weight(1f)) { page() }
+                Spacer(Modifier.weight(1f))
+            }
         }
+        onQuestionAt(widthShare = 0.5f, halfTheWindow) { kept ->
+            val scale = pixelsPerPoint(HALF_SIZE) / 2
+            val before = heightPt()
+            assertTrue("the pen is below the page", 1200f / scale > before)
+            line(from = 400f, to = 800f, y = 1200f)
+            assertEquals(1200f, kept(1).single().top, TOLERANCE_PX)
+            assertTrue("the page grew round the ink", heightPt() > 1200f / scale)
+        }
+    }
 
     fun testAPinchZoomsAndTheNextStrokeIsUnderThePen() =
         at(QuestionPlace()) { kept ->
