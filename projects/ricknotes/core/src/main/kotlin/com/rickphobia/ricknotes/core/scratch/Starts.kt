@@ -12,15 +12,22 @@ import java.net.NoRouteToHostException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLHandshakeException
 
+/** The kind of a Start in a request, and in what the receiver tells of it. */
+const val START = "start"
+
 /**
  * What a revise session is started for: the Course folder [course], filed under [document] in it, and
- * the folder or PDF [about] in it to be taught. Without [about] it carries on. All are tree paths.
+ * one of: the folder or PDF [about] in it to be taught, the list entry [pick], or the student's own
+ * [words]. With none it carries on. [courseId] is the course he said an unknown folder is.
  */
 @Serializable
 data class Start(
     val document: String,
     val course: String,
     val about: String? = null,
+    val pick: String? = null,
+    val words: String? = null,
+    val courseId: String? = null,
 )
 
 /** What came of a Start. */
@@ -48,10 +55,14 @@ class Starts<S>(
     private val nowMs: () -> Long,
     private val log: (String) -> Unit,
 ) where S : SettingsSource, S : SettingsStore {
-    /** Slow: never call it on the UI or save thread, nor twice at once. */
+    /**
+     * Slow: never call it on the UI or save thread, nor twice at once. [stored] gets the timestamp the
+     * receiver knows the Start by, once it has it.
+     */
     fun send(
         address: ReceiverAddress,
         start: Start,
+        stored: (timestamp: Long) -> Unit = {},
     ): StartAnswer {
         val now = nowMs()
         val before = unanswered()?.takeIf { it.start == start && now - it.timestamp in 0 until SAME_FOR_MS }
@@ -59,11 +70,13 @@ class Starts<S>(
         // Before the POST: the app can be killed while it waits.
         keep(Unanswered(start, timestamp, mayHaveArrived = true))
         return try {
-            val message = StartMessage(1, start.document, "start", timestamp, start.course, start.about)
+            val message = start.message(timestamp)
             val status = post.post(address, json.encodeToString(message).encodeToByteArray())
             log("Start: HTTP $status")
             keep(null)
-            if (status in SUCCESS) StartAnswer.STORED else StartAnswer.REFUSED
+            if (status !in SUCCESS) return StartAnswer.REFUSED
+            stored(timestamp)
+            StartAnswer.STORED
         } catch (e: IOException) {
             log("Start: ${e.javaClass.simpleName}")
             // An earlier try with this timestamp may have got there, whatever became of this one.
@@ -112,4 +125,10 @@ private data class StartMessage(
     val timestamp: Long,
     val course: String,
     val about: String?,
+    val pick: String?,
+    val words: String?,
+    val courseId: String?,
 )
+
+private fun Start.message(timestamp: Long) =
+    StartMessage(1, document, START, timestamp, course, about, pick, words, courseId)

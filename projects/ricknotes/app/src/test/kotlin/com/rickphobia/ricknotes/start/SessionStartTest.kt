@@ -44,7 +44,7 @@ class SessionStartTest {
 
     @Test
     fun `the Notebook opens first and the Start names it, its course and what was picked`() {
-        session().start(CIRCUIT, "$CIRCUIT/week1")
+        session().start(StartWish(CIRCUIT, "$CIRCUIT/week1"))
         runAll()
         val start = Start("$CIRCUIT/Study notes.pdf", CIRCUIT, "$CIRCUIT/week1")
         assertEquals(listOf("opened $CIRCUIT/Study notes.pdf", "sent $start"), happened)
@@ -53,8 +53,8 @@ class SessionStartTest {
 
     @Test
     fun `a double tap is one Start, also from the next screen`() {
-        session().start(CIRCUIT, null)
-        session().start(CIRCUIT, null)
+        session().start(StartWish(CIRCUIT))
+        session().start(StartWish(CIRCUIT))
         assertFalse(session().isReady())
         runAll()
         assertEquals(2, happened.size)
@@ -72,7 +72,7 @@ class SessionStartTest {
             )
         for ((given, note) in expected) {
             answer = { given }
-            session().start(CIRCUIT, null)
+            session().start(StartWish(CIRCUIT))
             runAll()
             assertEquals(note, notes.last())
         }
@@ -82,7 +82,7 @@ class SessionStartTest {
     fun `without an address nothing opens and nothing is made`() {
         address = null
         assertFalse(session().isReady())
-        session().start(CIRCUIT, null)
+        session().start(StartWish(CIRCUIT))
         runAll()
         assertEquals(listOf(R.string.start_no_receiver), notes)
         assertTrue(happened.isEmpty())
@@ -91,12 +91,12 @@ class SessionStartTest {
     @Test
     fun `without a Notebook nothing is sent, and the next tap works`() {
         notebook = { throw NotebookNotCreated(pdfMade = false, IOException("disk full")) }
-        session().start(CIRCUIT, null)
+        session().start(StartWish(CIRCUIT))
         runAll()
         assertEquals(R.string.start_no_notebook, notes.last())
         answer = { error("a bug") }
         notebook = { "$it/a.pdf" }
-        session().start(CIRCUIT, null)
+        session().start(StartWish(CIRCUIT))
         runAll()
         assertEquals(R.string.start_failed, notes.last())
         assertTrue(session().isReady())

@@ -39,7 +39,7 @@ internal fun forgetWaiting(path: String) {
     waitingByDocument.remove(path)
 }
 
-/** The line that says what became of the last Done, Stuck, Next or Ask on one Document. */
+/** The line that says what became of the last Done, Stuck, Next, Ask or Start on one Document. */
 internal class WaitingState(
     private val answers: AwaitedAnswers,
     private val nowMs: () -> Long = System::currentTimeMillis,
@@ -83,6 +83,12 @@ internal class WaitingState(
 
     /** Looks for answers. Also what lets the minutes go on, so it is called every few seconds. */
     suspend fun look() = withContext(Dispatchers.IO) { change { answers.look() } }
+
+    /** What is known now of the Start of [timestamp], or null when it no longer waits. Not on the main thread. */
+    fun startState(timestamp: Long): TapState? {
+        change { answers.look() }
+        return answers.startState(timestamp)
+    }
 
     /** The student tapped the line away. */
     fun hide(key: TapKey) = sendThreads.execute { change { answers.hide(key) } }

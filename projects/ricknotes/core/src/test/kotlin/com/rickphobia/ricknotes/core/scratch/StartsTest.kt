@@ -4,6 +4,7 @@ import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -70,6 +71,25 @@ class StartsTest {
             """{"v":1,"document":"y1s1/circuit/Study notes.pdf","kind":"start","timestamp":1700000000123,""" +
                 """"course":"y1s1/circuit"}"""
         assertEquals(listOf(bare, bare.dropLast(1) + ""","about":"y1s1/circuit/week1/lec 1.pdf"}"""), bodies)
+    }
+
+    @Test
+    fun `a pick, typed words and a course said by hand go along`() {
+        send(carryOn.copy(pick = "due-7", courseId = "EEE105"))
+        send(carryOn.copy(words = "phasors, \"slowly\""))
+        val others = setOf("v", "document", "kind", "timestamp", "course")
+        val fields = bodies.map { JsonObject(Json.parseToJsonElement(it).jsonObject - others).toString() }
+        val expected = listOf("""{"pick":"due-7","courseId":"EEE105"}""", """{"words":"phasors, \"slowly\""}""")
+        assertEquals(expected, fields)
+    }
+
+    @Test
+    fun `only a stored Start tells its timestamp`() {
+        val told = mutableListOf<Long>()
+        val starts = { status: Int -> Starts(Settings, { _, _ -> status }, { now }, log::add) }
+        starts(400).send(address, carryOn, told::add)
+        starts(200).send(address, carryOn, told::add)
+        assertEquals(listOf(now), told)
     }
 
     @Test
