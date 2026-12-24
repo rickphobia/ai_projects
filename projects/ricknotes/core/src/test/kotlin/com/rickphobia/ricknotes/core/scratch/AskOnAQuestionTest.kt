@@ -115,15 +115,18 @@ class AskOnAQuestionTest {
     }
 
     @Test
-    fun `a Next right behind an Ask names the last answer, never the Ask`() {
+    fun `a Next right behind an Ask names it, unless an answer came later or the writing is skipped`() {
         val pad = written()
         val after = mutableListOf<Long?>()
         pad.press(ScratchSend.ASK)
         pad.next(1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
         pad.press(ScratchSend.SURE)
+        pad.next(1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
         pad.press(ScratchSend.ASK)
+        pad.next(1, GoOn.SKIPPED) { after.add(it.getOrThrow().after) }
+        clock.advance(ScratchSaves.SEND_IS_RECENT_MS)
         pad.next(1, GoOn.DIRECTLY) { after.add(it.getOrThrow().after) }
         clock.advance(0)
-        assertEquals(listOf(null, 1002L), after)
+        assertEquals(listOf(1000L, 1002L, null, null), after)
     }
 }

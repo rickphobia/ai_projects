@@ -118,7 +118,7 @@ internal fun WhenListed(
     }
 }
 
-private fun TreeNode.Folder.find(path: String): TreeNode.Folder? =
+internal fun TreeNode.Folder.find(path: String): TreeNode.Folder? =
     if (this.path == path) {
         this
     } else {

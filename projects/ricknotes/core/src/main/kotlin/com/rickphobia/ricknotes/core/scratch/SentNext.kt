@@ -6,7 +6,7 @@ import java.io.IOException
 class SentNext(
     /** The Question on the screen at the tap, when there was one. */
     val questionId: Int?,
-    /** The timestamp of the Send to read first. */
+    /** The timestamp of the Send or Ask to read first. */
     val after: Long?,
     val timestamp: Long,
 )

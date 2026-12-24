@@ -3,7 +3,9 @@ package com.rickphobia.ricknotes.core.studyfolder
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
+import com.rickphobia.ricknotes.core.scratch.ScratchStore
 import com.rickphobia.ricknotes.core.session.InkFileStore
+import com.rickphobia.ricknotes.core.session.PictureAssets
 import com.rickphobia.ricknotes.core.session.writeSafely
 import java.io.IOException
 import java.nio.file.Files
@@ -49,6 +51,14 @@ class Notebooks(
         courses: CourseFolders,
         background: PageBackground,
         today: LocalDate,
+    ): String = create(folder, courses, background, notebookName(today))
+
+    /** Like the other [create], but named [name]. */
+    fun create(
+        folder: String,
+        courses: CourseFolders,
+        background: PageBackground,
+        name: String,
     ): String {
         val into = notebookFolder(folder, courses) { Files.isDirectory(resolve(it), LinkOption.NOFOLLOW_LINKS) }
         val pdf =
@@ -56,7 +66,7 @@ class Notebooks(
                 val written = Files.createTempFile(scratch, "notebook", ".pdf")
                 try {
                     writePdf(background, written)
-                    copyPdfInto(resolve(into), written, notebookName(today)).path
+                    copyPdfInto(resolve(into), written, freeName(resolve(into), name)).path
                 } finally {
                     Files.deleteIfExists(written)
                 }
@@ -66,6 +76,21 @@ class Notebooks(
             writeSafely(InkFileStore(pdf).inkFile, InkFileCodec.encode(ink).toByteArray(Charsets.UTF_8))
         }
         return childPath(into, pdf.fileName.toString())
+    }
+
+    /**
+     * [name], or with `(2)`, `(3)` …, such that nothing of a Document is there under it. A deleted
+     * PDF, or one the sync still has to bring, leaves its ink behind, and that must not be written over.
+     */
+    private fun freeName(
+        into: Path,
+        name: String,
+    ): String {
+        val base = name.removeSuffix(PDF_SUFFIX)
+        return (sequenceOf(name) + generateSequence(2) { it + 1 }.map { "$base ($it)$PDF_SUFFIX" }).first {
+            val pdf = into.resolve(it)
+            listOf(pdf, InkFileStore(pdf).inkFile, PictureAssets(pdf).folder, ScratchStore(pdf).folder).none(::exists)
+        }
     }
 
     // One throw per kind of error is the point of it.
@@ -86,6 +111,7 @@ class Notebooks(
 
     companion object {
         const val PERSONAL_NOTES_FOLDER = "pnotes"
+        private const val PDF_SUFFIX = ".pdf"
 
         /**
          * Use the Focused Pane's Document, or on home the first Document in the Recent row.

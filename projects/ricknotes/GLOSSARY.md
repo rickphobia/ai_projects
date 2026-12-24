@@ -148,6 +148,10 @@ _Avoid_: continue, skip, advance
 The button that sends the student's own handwritten question, from a Question or from the Document's page. The study chat answers it and never marks it: an Ask is no answer. The AI panel lists it as **You asked**.
 _Avoid_: query, help, asked question (that one is the study chat's)
 
+**Start**:
+The button that opens a revise session with the study chat for a Course folder: to carry on, or to be taught one folder or PDF. It opens the **study Notebook**, the one the course's sessions go in: the Notebook last used there with the AI panel on, or else "Study notes". A Start leaves no marker.
+_Avoid_: begin, launch, new session
+
 **Confidence**:
 How sure the owner is of a Done answer: Guess 25%, Unsure 50%, Fairly sure 75% or Sure 100%, or left out. The tutor treats a miss at 75% or more as a misconception and a right answer at 50% or less as a guess.
 _Avoid_: certainty, rating

@@ -26,6 +26,7 @@ import com.rickphobia.ricknotes.core.studyfolder.StudyFolder
 import com.rickphobia.ricknotes.core.studyfolder.TreeNode
 import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.imports.PdfDrop
+import com.rickphobia.ricknotes.start.StartButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
@@ -139,6 +140,7 @@ private fun HomeActions(
             )
         }
         if (listing != null) {
+            StartButton()
             NotebookButton { editing.newNotebook(recent = listing.recent) }
             TextButton(
                 onClick = { addPdf?.invoke() },

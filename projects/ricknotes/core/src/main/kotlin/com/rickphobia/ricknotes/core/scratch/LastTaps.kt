@@ -19,10 +19,13 @@ internal class Tap(
 
 /** The last taps of one pad, and the timestamps they got. Its owner guards it. */
 internal class LastTaps {
-    /** An Ask is kept apart: a Next names the last answer, whatever was asked since. */
+    /** An Ask is kept apart: it is no answer, so it never stands in for one. */
     var answer: Tap? = null
         private set
     private var ask: Tap? = null
+
+    /** The last answer and the last Ask, the newest first. */
+    val latest: List<Tap> get() = listOfNotNull(answer, ask).sortedByDescending { it.timestamp }
     private var timestamp = -1L
 
     /** A new timestamp for [nowMs]. It names the marker, so two in one millisecond need two. */
