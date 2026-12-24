@@ -8,7 +8,6 @@ import java.nio.file.Path
  * that the student tapped its line away, and markers of another tablet are none of this one's waiting.
  * Trouble goes to [failed], each kind once, and the line still shows. Call it off the main thread.
  */
-@Suppress("TooManyFunctions") // One small step each, and all guard the same few fields.
 class AwaitedAnswers(
     pdf: Path,
     received: ReceivedItems,
@@ -24,6 +23,20 @@ class AwaitedAnswers(
     private var states = emptyMap<TapKey, TapState>()
     private var silentSinceMs: Long? = null
 
+    /** The [taps], read from the file the first time and written to it at each change. */
+    private var all: List<Awaited>
+        get() =
+            taps ?: record
+                .load()
+                // The app was stopped in between, so nobody knows how that went.
+                .map { if (it.way == SendWay.SENDING) it.copy(way = SendWay.SAVED) else it }
+                .also { taps = it }
+        set(now) {
+            if (now == taps) return
+            taps = now
+            record.save(now)
+        }
+
     /** The student tapped [tap]. It takes the place of one like it that couldn't be sent, or of the last Start. */
     @Synchronized
     fun tapped(tap: Awaited) {
@@ -33,7 +46,7 @@ class AwaitedAnswers(
                 replyBefore = tap.questionId?.let { here?.replies?.get(it) } ?: Awaited.NONE,
                 itemBefore = here?.newest ?: 0,
             )
-        keep(all().filterNot { (it.way == SendWay.FAILED && it.isLike(tap)) || (it.isStart && tap.isStart) } + now)
+        all = all.filterNot { (it.way == SendWay.FAILED && it.isLike(tap)) || (it.isStart && tap.isStart) } + now
     }
 
     /** It is known now which [way] the tap [key] went. */
@@ -43,17 +56,21 @@ class AwaitedAnswers(
         way: SendWay,
     ) {
         if (way == SendWay.SENT) silentSinceMs = null
-        keep(all().map { if (it.key == key) it.copy(way = way) else it })
+        all = all.map { if (it.key == key) it.copy(way = way) else it }
     }
 
     @Synchronized
-    fun hide(key: TapKey) = keep(all().map { if (it.key == key) it.copy(isHidden = true) else it })
+    fun hide(key: TapKey) {
+        all = all.map { if (it.key == key) it.copy(isHidden = true) else it }
+    }
 
     @Synchronized
     override fun coming(
         replies: Map<Int, Int>,
         sends: Map<TapKey, TapState>?,
-    ) = keep(all().notAnsweredBy(replies, sends.orEmpty()))
+    ) {
+        all = all.notAnsweredBy(replies, sends.orEmpty())
+    }
 
     // One the receiver doesn't name is only not known there, so what it said before still holds.
     @Synchronized
@@ -71,16 +88,15 @@ class AwaitedAnswers(
     /** Looks for answers, by the receiver or by the sync, and lets go of the taps that have theirs. */
     @Synchronized
     fun look() {
-        val waiting = all().filter { nowMs() - it.timestamp < KEPT_MS }
+        val waiting = all.filter { nowMs() - it.timestamp < KEPT_MS }
         // The items first: a Lesson for an Ask that already counts as answered would go to a Next.
         val open = items.look()?.takeIf { waiting.isNotEmpty() }?.let(waiting::stillWaiting) ?: waiting
         states = states.filterKeys { key -> open.any { it.key == key } }
-        keep(
+        all =
             open
                 .filterNot { states[it.key] == TapState.ANSWERED || states[it.key] == TapState.PASSED }
                 // Whatever the request looked like from here, the receiver has it.
-                .map { if (it.key in states && it.way != SendWay.SENDING) it.copy(way = SendWay.SENT) else it },
-        )
+                .map { if (it.key in states && it.way != SendWay.SENDING) it.copy(way = SendWay.SENT) else it }
     }
 
     /** What to show now, or null for nothing: the newest tap. Nothing before the first [look]. */
@@ -97,21 +113,8 @@ class AwaitedAnswers(
     /** What is known of the Start of [timestamp], or null when it no longer waits. [look] first. */
     @Synchronized
     fun startState(timestamp: Long): TapState? {
-        val start = all().firstOrNull { it.isStart && it.timestamp == timestamp } ?: return null
+        val start = all.firstOrNull { it.isStart && it.timestamp == timestamp } ?: return null
         return states[start.key] ?: TapState.RECEIVED
-    }
-
-    private fun all(): List<Awaited> =
-        taps ?: record
-            .load()
-            // The app was stopped in between, so nobody knows how that went.
-            .map { if (it.way == SendWay.SENDING) it.copy(way = SendWay.SAVED) else it }
-            .also { taps = it }
-
-    private fun keep(now: List<Awaited>) {
-        if (now == taps) return
-        taps = now
-        record.save(now)
     }
 
     companion object {

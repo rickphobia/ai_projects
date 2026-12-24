@@ -107,11 +107,11 @@ internal class StartWindow(
         if (address == null || isChoosing || wish != null) return
         isChoosing = true
         // What he just took off makes room for this, so Undo is over for it.
-        val leaving = if (picked.forQueue && isFull()) leave(takenOff.undoable) else emptySet()
+        val leaving = if (picked.forQueue && choices.isFull) takenOff.settle() else emptySet()
         parts.threads.inTurn({
-            val stuck = stuck(address, leaving)
+            val stuck = choices.stuck(address, leaving)
             // From the home screen the window may never have been open, or long ago.
-            if (picked.forQueue && (choices.kept() == null || isFull())) choices.ask(address)
+            if (picked.forQueue && (choices.kept() == null || choices.isFull)) choices.ask(address)
             stuck to if (picked.forQueue) null else parts.last()
         }) { (stuck, last) ->
             isChoosing = false
@@ -157,19 +157,11 @@ internal class StartWindow(
     /** Undo is over for [ids]. One that couldn't be taken off comes back. */
     fun settle(ids: Set<String> = takenOff.undoable) {
         val address = parts.address() ?: return
-        val leaving = leave(ids)
-        if (leaving.isNotEmpty()) parts.threads.inTurn({ stuck(address, leaving) }, ::comeBack)
+        val leaving = takenOff.settle(ids)
+        if (leaving.isEmpty()) return
+        steady.moved()
+        parts.threads.inTurn({ choices.stuck(address, leaving) }, ::comeBack)
     }
-
-    private fun isFull() = choices.kept()?.list?.isQueueFull == true
-
-    private fun leave(ids: Set<String>) = takenOff.settle(ids).also { if (it.isNotEmpty()) steady.moved() }
-
-    /** Tells the receiver to take [ids] off. Returns those that couldn't be. Slow. */
-    private fun stuck(
-        address: ReceiverAddress,
-        ids: Set<String>,
-    ) = ids.filter { choices.remove(address, it) != QueueAnswer.DONE }
 
     private fun comeBack(ids: List<String>) {
         if (ids.isEmpty()) return
@@ -180,3 +172,11 @@ internal class StartWindow(
 
     private fun say(note: Int) = if (isOpen) done = StartNote(note) else parts.tell(note)
 }
+
+private val StartsChoices<*>.isFull get() = kept()?.list?.isQueueFull == true
+
+/** Has the receiver take [ids] off the queue. Returns those that couldn't be. Slow. */
+private fun StartsChoices<*>.stuck(
+    address: ReceiverAddress,
+    ids: Set<String>,
+) = ids.filter { remove(address, it) != QueueAnswer.DONE }

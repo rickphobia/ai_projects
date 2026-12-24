@@ -26,7 +26,7 @@ internal class TakenOff {
     }
 
     /** Undo is over for [ids]. Returns those of them the receiver has to be told of. */
-    fun settle(ids: Set<String>): Set<String> {
+    fun settle(ids: Set<String> = undoable): Set<String> {
         val leaving = ids intersect undoable
         undoable = undoable - leaving
         gone = gone + leaving

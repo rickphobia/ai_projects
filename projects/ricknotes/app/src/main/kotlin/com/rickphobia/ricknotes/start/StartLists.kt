@@ -20,7 +20,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.StartEntry
 
-private const val LOW_SCREEN_DP = 700
-private const val WIDE_ENOUGH_DP = 600
+private val LOW_WINDOW = 700.dp
+private val WIDE_ENOUGH = 600.dp
 private val LOW_ROW = 44.dp
 private val ROW = 52.dp
 
@@ -44,9 +45,9 @@ internal fun StartLists(
     modifier: Modifier,
 ) {
     val list = window.list.startingWith(course)
-    // By the screen and not the room left, or the rows would change under the keyboard.
-    val screen = LocalConfiguration.current
-    val oneLine = screen.screenHeightDp < LOW_SCREEN_DP && screen.screenWidthDp >= WIDE_ENOUGH_DP
+    // By the app's window and not the room left, or the rows would change under the keyboard.
+    val size = LocalWindowInfo.current.containerSize
+    val oneLine = with(LocalDensity.current) { size.height.toDp() < LOW_WINDOW && size.width.toDp() >= WIDE_ENOUGH }
     val tap = { action: () -> Unit -> if (window.steady.takesTaps) action() }
     val pick = { entry: StartEntry -> tap { window.choose(StartWish(entry.course, entry = entry)) } }
     LazyColumn(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
