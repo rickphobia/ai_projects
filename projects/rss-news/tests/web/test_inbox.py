@@ -173,26 +173,26 @@ def test_an_item_fetched_again_on_a_later_tick_is_not_stored_twice(
     assert sorted(titles(client.get(INBOX).json())) == ["Next story", "Story"]
 
 
-def test_saved_feeds_from_each_family_arrive_in_the_inbox(
+def test_feeds_from_each_family_arrive_in_the_inbox(
     client: TestClient, wiring: Wiring, fetcher: FakeFeedFetcher
 ) -> None:
     def saved(name: str) -> Fetched:
         return Fetched((FEEDS / name).read_bytes(), "application/xml", None, None)
 
-    fetcher.answers[WORLD_FEED] = saved("bbc-world.rss.xml")
-    fetcher.answers[AI_FEED] = saved("reddit-localllama.atom.xml")
-    fetcher.answers[TECH_FEED] = saved("simon-willison.atom.xml")
+    fetcher.answers[WORLD_FEED] = saved("news.rss.xml")
+    fetcher.answers[AI_FEED] = saved("subreddit.atom.xml")
+    fetcher.answers[TECH_FEED] = saved("weblog.atom.xml")
 
     wiring.tick.run()
     items = client.get(INBOX, params={"limit": 50}).json()["items"]
 
     assert len(items) == 9
-    bbc = [item for item in items if item["source"] == "World News"]
-    assert all("at_medium" in item["url"] for item in bbc)
-    assert all(item["image_url"].startswith("https://ichef.bbci.co.uk/") for item in bbc)
-    simon = [item for item in items if item["source"] == "Tech News"]
-    assert simon
-    assert all(item["image_url"] is None for item in simon)
+    news = [item for item in items if item["source"] == "World News"]
+    assert all("at_medium" in item["url"] for item in news)
+    assert all(item["image_url"].startswith("https://img.news.example/") for item in news)
+    weblog = [item for item in items if item["source"] == "Tech News"]
+    assert weblog
+    assert all(item["image_url"] is None for item in weblog)
 
 
 def test_sources_are_not_fetched_again_until_the_interval_has_passed(

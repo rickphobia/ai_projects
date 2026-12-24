@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+    <channel>
+        <title><![CDATA[Example News]]></title>
+        <description><![CDATA[Example News - World]]></description>
+        <link>https://news.example/world</link>
+        <image>
+            <url>https://img.news.example/logo_120x60.gif</url>
+            <title>Example News</title>
+            <link>https://news.example/world</link>
+        </image>
+        <generator>RSS for Node</generator>
+        <lastBuildDate>Mon, 12 Oct 2026 08:02:54 GMT</lastBuildDate>
+        <atom:link href="https://feeds.news.example/world/rss.xml" rel="self" type="application/rss+xml"/>
+        <copyright><![CDATA[Made up for the tests of rss-news.]]></copyright>
+        <language><![CDATA[en-gb]]></language>
+        <ttl>15</ttl>
+        <item>
+            <title><![CDATA[Harbour town votes for 'quiet mornings' but says ferries continue to sound horns]]></title>
+            <description><![CDATA[The mayor says the trial will go on if ferry crews agree, after initially expressing surprise at the result.]]></description>
+            <link>https://news.example/articles/a1quiet0morn?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://news.example/articles/a1quiet0morn#0</guid>
+            <pubDate>Sun, 11 Oct 2026 21:36:40 GMT</pubDate>
+            <media:thumbnail width="240" height="134" url="https://img.news.example/standard/240/0001.jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[Records rewritten to hide lighthouse's missing lamp, council finds]]></title>
+            <description><![CDATA[Backdated paperwork also made the keeper’s ladders and ropes disappear from the stores, a review finds.]]></description>
+            <link>https://news.example/articles/b2lamp0lost?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://news.example/articles/b2lamp0lost#0</guid>
+            <pubDate>Mon, 12 Oct 2026 05:00:52 GMT</pubDate>
+            <media:thumbnail width="240" height="134" url="https://img.news.example/standard/240/0002.jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[Snow closes the only road to a mountain village]]></title>
+            <description><![CDATA[Deliveries are going up by cable car until the plough is mended.]]></description>
+            <link>https://news.example/articles/c3snow0road?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://news.example/articles/c3snow0road#0</guid>
+            <pubDate>Mon, 12 Oct 2026 03:12:09 GMT</pubDate>
+            <media:thumbnail width="240" height="134" url="https://img.news.example/standard/240/0003.jpg"/>
+        </item>
+    </channel>
+</rss>

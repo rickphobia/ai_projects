@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xml:lang="en-us" xmlns="http://www.w3.org/2005/Atom"><title>Example Weblog</title><link href="http://weblog.example/" rel="alternate"/><link href="http://weblog.example/atom/everything/" rel="self"/><id>http://weblog.example/</id><updated>2026-10-11T00:52:37+00:00</updated><author><name>Example Author</name></author><entry><title>The clock tower uses a pendulum now</title><link href="https://weblog.example/2026/Oct/11/clock-tower/" rel="alternate"/><published>2026-10-11T00:52:37+00:00</published><updated>2026-10-11T00:52:37+00:00</updated><id>https://weblog.example/2026/Oct/11/clock-tower/</id><summary type="html">
+    &lt;p&gt;I remember hearing that the clock tower didn't use a pendulum. That is &lt;em&gt;more&lt;/em&gt; than I expected.&lt;/p&gt;
+&lt;p&gt;I went looking, and the days without one appear to have ended:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;March 2013: &lt;a href="https://clocks.example/a?x=1&amp;amp;y=2"&gt;"I don’t use a pendulum -- I didn't like the ticking"&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;March 2023: &lt;a href="https://clocks.example/b"&gt;"There is a pendulum to look after now"&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Tags: &lt;a href="https://weblog.example/tags/clocks"&gt;clocks&lt;/a&gt;&lt;/p&gt;</summary><category term="made-up"/></entry><entry><title>Rye loaf added to the oven list</title><link href="https://weblog.example/2026/Oct/10/rye-loaf/" rel="alternate"/><published>2026-10-10T23:58:04+00:00</published><updated>2026-10-10T23:58:04+00:00</updated><id>https://weblog.example/2026/Oct/10/rye-loaf/</id><summary type="html">
+    
+&lt;p&gt;&lt;strong&gt;&lt;a href="https://bakery.example/commit/1"&gt;Rye loaf added to the oven list&lt;/a&gt;&lt;/strong&gt;&lt;/p&gt;
+A bit of a niche link:&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;code&gt;Look at the oven once an hour until the loaf is out&lt;/code&gt;&lt;/p&gt;
+&lt;/blockquote&gt;</summary><category term="made-up"/></entry><entry><title>Quoting The Example Paper</title><link href="https://weblog.example/2026/Oct/10/kites/" rel="alternate"/><published>2026-10-10T02:04:12+00:00</published><updated>2026-10-10T02:04:12+00:00</updated><id>https://weblog.example/2026/Oct/10/kites/</id><summary type="html">
+    &lt;blockquote cite="https://paper.example/kites"&gt;&lt;p&gt;The club described its kites in &lt;a href="https://club.example/post"&gt;a post&lt;/a&gt; on Friday, without naming the park.&lt;/p&gt;&lt;/blockquote&gt;
+&lt;p class="cite"&gt;&amp;mdash; &lt;a href="https://paper.example/kites"&gt;The Example Paper&lt;/a&gt;&lt;/p&gt;</summary><category term="made-up"/></entry></feed>

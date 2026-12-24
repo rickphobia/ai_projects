@@ -1,4 +1,4 @@
-"""Parsing saved feeds, one from each starter Source family: RSS, RDF, Atom and Reddit."""
+"""Parsing made-up feeds laid out like each starter Source family: RSS, RDF, Atom and Reddit."""
 
 from datetime import UTC, datetime
 from html import escape
@@ -16,42 +16,40 @@ def parse_saved(name: str) -> list[FeedEntry]:
 
 
 def test_an_rss_feed_gives_one_entry_per_item() -> None:
-    entries = parse_saved("bbc-world.rss.xml")
+    entries = parse_saved("news.rss.xml")
 
     assert len(entries) == 3
     assert entries[0] == FeedEntry(
-        title="Zelensky backs Trump's 'energy ceasefire' but says Russia continues to hit "
-        "power plants",
-        url="https://www.bbc.co.uk/news/articles/c6pvg4jyz1m0o?at_medium=RSS&at_campaign=rss",
-        excerpt="Ukraine's leader says he will support such a truce if Moscow does, after "
-        "initially expressing surprise at Donald Trump's announcement.",
+        title="Harbour town votes for 'quiet mornings' but says ferries continue to sound horns",
+        url="https://news.example/articles/a1quiet0morn?at_medium=RSS&at_campaign=rss",
+        excerpt="The mayor says the trial will go on if ferry crews agree, after initially "
+        "expressing surprise at the result.",
         published_at=datetime(2026, 10, 11, 21, 36, 40, tzinfo=UTC),
-        image_url="https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/16d8/live/"
-        "4817e400-c58a-11f1-bc2e-018d645d8d21.jpg",
-        body="Ukraine's leader says he will support such a truce if Moscow does, after "
-        "initially expressing surprise at Donald Trump's announcement.",
+        image_url="https://img.news.example/standard/240/0001.jpg",
+        body="The mayor says the trial will go on if ferry crews agree, after initially "
+        "expressing surprise at the result.",
     )
 
 
 def test_an_atom_feed_gives_entries_with_plain_text_excerpts() -> None:
-    entries = parse_saved("simon-willison.atom.xml")
+    entries = parse_saved("weblog.atom.xml")
 
     assert len(entries) == 3
     first = entries[0]
-    assert first.title == "Dwarf Fortress uses version control now"
-    assert first.url == "https://simonwillison.net/2026/Oct/11/dwarf-fortress/"
+    assert first.title == "The clock tower uses a pendulum now"
+    assert first.url == "https://weblog.example/2026/Oct/11/clock-tower/"
     assert first.published_at == datetime(2026, 10, 11, 0, 52, 37, tzinfo=UTC)
     assert first.excerpt
     assert "<" not in first.excerpt
 
 
 def test_a_reddit_feed_links_each_post_and_drops_the_html_table() -> None:
-    entries = parse_saved("reddit-localllama.atom.xml")
+    entries = parse_saved("subreddit.atom.xml")
 
     assert len(entries) == 3
     first = entries[0]
-    assert first.url.startswith("https://www.reddit.com/r/LocalLLaMA/comments/1x37tg6/")
-    assert first.title.startswith("Here\u2019s why RTX 5090 costs $5,000")
+    assert first.url.startswith("https://www.reddit.com/r/test/comments/1aaaaa1/")
+    assert first.title.startswith("Here\u2019s why garden gnomes cost $5,000")
     assert first.published_at is not None
     assert "<" not in first.excerpt
     assert "&#32;" not in first.excerpt
@@ -60,11 +58,11 @@ def test_a_reddit_feed_links_each_post_and_drops_the_html_table() -> None:
 
 
 def test_a_reddit_link_post_keeps_the_article_it_links_to() -> None:
-    first = parse_saved("reddit-localllama.atom.xml")[0]
+    first = parse_saved("subreddit.atom.xml")[0]
 
     assert first.linked_url == (
-        "https://videocardz.com/newz/heres-why-rtx-5090-costs-5000-ai-firms-are-buying-"
-        "gaming-gpus-by-the-pallet"
+        "https://gnomes.example/newz/heres-why-garden-gnomes-cost-5000-parks-are-buying-"
+        "them-by-the-pallet"
     )
     # No post text of its own, and none of Reddit's "submitted by" line.
     assert first.body == ""
@@ -72,11 +70,11 @@ def test_a_reddit_link_post_keeps_the_article_it_links_to() -> None:
 
 
 def test_a_reddit_text_post_keeps_its_whole_text_in_paragraphs() -> None:
-    second = parse_saved("reddit-localllama.atom.xml")[1]
+    second = parse_saved("subreddit.atom.xml")[1]
 
     assert second.linked_url is None
     assert second.body_complete is True
-    assert "Velvet Eclipse 2x12B" in second.body
+    assert "Copper Heron 2x12" in second.body
     assert "\n" in second.body
     assert "submitted by" not in second.body
     assert "<" not in second.body
@@ -166,10 +164,10 @@ def test_a_very_long_body_is_cut() -> None:
 
 
 def test_an_rdf_feed_gives_entries() -> None:
-    entries = parse_saved("nature.rdf.xml")
+    entries = parse_saved("journal.rdf.xml")
 
     assert len(entries) == 3
-    assert all(entry.url.startswith("https://www.nature.com/articles/") for entry in entries)
+    assert all(entry.url.startswith("https://journal.example/articles/") for entry in entries)
     assert all(entry.title for entry in entries)
 
 
@@ -215,7 +213,7 @@ def test_an_html_page_is_not_a_feed() -> None:
 
 def test_a_body_naming_a_local_file_is_parsed_as_text_not_opened() -> None:
     with pytest.raises(NotAFeed):
-        parse_feed(str(FEEDS / "bbc-world.rss.xml").encode(), content_type=None)
+        parse_feed(str(FEEDS / "news.rss.xml").encode(), content_type=None)
 
 
 MEDIA_NS = 'xmlns:media="http://search.yahoo.com/mrss/"'
@@ -231,7 +229,7 @@ def parse_one_item(item_xml: str) -> FeedEntry:
 
 
 def test_a_reddit_post_keeps_its_media_thumbnail() -> None:
-    first = parse_saved("reddit-localllama.atom.xml")[0]
+    first = parse_saved("subreddit.atom.xml")[0]
 
     assert first.image_url is not None
     assert first.image_url.startswith("https://")
