@@ -8,6 +8,7 @@ The Eraser now checks more points, so `core`'s `strokesTouched` skips the far pa
 **Also here:**
 
 - With a palm down before the pen, Android sent the points once a frame. The app now asks for them unbatched on every move, not only when the pen lands.
+- The Eraser asks for unbatched points too. A move sent once a frame ends in Android's guess at where the pen goes next, and at a corner that took a stroke 7 pt off the path, once in 40 erases.
 - A new display size keeps Undo, like turning the tablet (ticket 96): the Redo pad now reads the size for each stroke.
 
 **Blocked by:** 82, 93, 100
@@ -24,7 +25,7 @@ The Eraser now checks more points, so `core`'s `strokesTouched` skips the far pa
 - [x] A fast erase made before its Question's page is there keeps its corners (device test `SlowPagePenTest`)
 - [x] A new display size keeps the session, and ink on the Redo pad stays under the pen (device tests `TurnedScreenTest`, `RedoPadSizeTest`)
 - [x] 17 of these tests fail on the code before this ticket
-- [x] On the emulator, 20 fast erases across a page of strokes, checked against the strokes their path crosses; 20 Undos then bring back every stroke:
+- [x] On the emulator, 20 fast erases across a page of strokes, checked against the strokes their path crosses (now six runs at four pen speeds, all the same); 20 Undos then bring back every stroke:
 
 | Where | Crossed | Left | Taken though not crossed |
 |---|---|---|---|
