@@ -44,6 +44,7 @@ class DocumentSession private constructor(
     // Guarded by [lock], like [pendingConflicts]. Replaced only by Keep the other.
     private var content = opened.ink
     private var history = opened.ink.history(pageCount)
+    private val heldBack = HeldBack()
 
     // The Conflict copies found on open, each dropped once resolved. An unreadable Ink file isn't
     // offered them: it is never written.
@@ -55,9 +56,10 @@ class DocumentSession private constructor(
             opened.seen,
             clock,
             listener,
-            snapshot = { history.saved(content, pageCount) },
-        ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }
+            snapshot = { history.saved(content, pageCount, heldBack) },
+        ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }.apply { owes = { !heldBack.isEmpty } }
     private val lock = saving.lock
+    internal val ink = SessionInk(saving, heldBack, { history }) { !readOnly }
 
     /** Pending Conflict copy to resolve with [keepMine] or [keepTheOther] before writing, if any. */
     val conflictCopy: String? get() = synchronized(lock) { pendingConflicts.firstOrNull()?.fileName?.toString() }
@@ -102,7 +104,7 @@ class DocumentSession private constructor(
 
     val canUndo: Boolean get() = synchronized(lock) { history.canUndo }
 
-    val canRedo: Boolean get() = synchronized(lock) { history.canRedo }
+    val canRedo: Boolean get() = ink.hasRedo
 
     fun addStroke(stroke: Stroke) {
         checkWritable()
@@ -268,17 +270,13 @@ class DocumentSession private constructor(
 
     private fun checkWritable() = check(!readOnly) { "${store.fileName} is open read-only" }
 
-    /** Takes back the last change, or returns false if there is none. Saved like any change. */
-    fun undo(): Boolean = edit { history.undo() }
+    /** False if there is nothing to take back, or it is a Cut whose other side is closed now or lost its page. */
+    fun undo(): Boolean = ink.undoLast()
 
-    /** Makes the last undone change again, or returns false if there is none. Saved like any change. */
-    fun redo(): Boolean = edit { history.redo() }
+    /** Makes the last undone change again; false as for [undo]. */
+    fun redo(): Boolean = ink.redoNext()
 
-    // Makes a change to the strokes and, if [change] says it changed anything, schedules a save.
-    private fun edit(change: () -> Boolean): Boolean =
-        synchronized(lock) {
-            change().also { changed -> if (changed) saving.changed() }
-        }
+    private fun edit(change: () -> Boolean): Boolean = ink.edit { change() }
 
     /** Saves any changes now, for when the app goes to the background or the Document closes. */
     override fun saveNow() = saving.saveNow()

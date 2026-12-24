@@ -133,6 +133,46 @@ internal sealed interface Change {
         override fun undo(content: InkContent) = content.strokes.putBack(erased)
     }
 
+    /** New strokes, copies of others. [hidden] are the red ones: they weren't written here as a mistake. */
+    data class Pasted(
+        val strokes: List<Stroke>,
+        val hidden: Set<StrokeId>,
+    ) : Change {
+        override fun apply(content: InkContent) {
+            content.strokes.addAll(strokes)
+            content.hiddenStrokes += hidden
+        }
+
+        override fun undo(content: InkContent) {
+            val ids = strokes.ids()
+            content.strokes.removeAll { it.id in ids }
+            content.hiddenStrokes -= hidden
+        }
+    }
+
+    /** Ink cut and pasted in the same history. */
+    data class Moved(
+        val cut: Erased,
+        val pasted: Pasted,
+    ) : Change {
+        override fun apply(content: InkContent) {
+            cut.apply(content)
+            pasted.apply(content)
+        }
+
+        override fun undo(content: InkContent) {
+            pasted.undo(content)
+            cut.undo(content)
+        }
+    }
+
+    /** This side's [change] of a [cut] pasted on another side: it takes [strokes] away, or puts them here. */
+    class Half(
+        val change: Change,
+        val cut: PastedCut,
+        val strokes: List<Stroke>,
+    ) : Change by change
+
     /**
      * [before] and [after] are the same strokes before and after a [StrokeEdit], so undo puts them back
      * exactly, with no rounding. [hidden] are the ones it made red: hidden from the Red marks while it stands.

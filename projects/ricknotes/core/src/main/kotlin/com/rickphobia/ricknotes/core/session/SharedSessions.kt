@@ -113,6 +113,13 @@ class SharedSessions<H : Any>(
         return entries[path]?.held
     }
 
+    /** Whether a Tab or screen has [held] open now, so that it may still be changed. */
+    @Synchronized
+    fun isShown(
+        path: Path,
+        held: H,
+    ): Boolean = entries[path]?.let { it.held === held && it.users > 0 } == true
+
     /** Every open session, shown or still saving, without counting a Tab. */
     @Synchronized
     fun allHeld(): List<H> {

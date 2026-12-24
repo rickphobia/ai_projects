@@ -90,10 +90,11 @@ internal class AskedHead private constructor(
 
 /**
  * The Question a page shows, and the asked [head] at its top if there is one and it has been read. While
- * [zoomLocked] a pinch leaves its zoom alone.
+ * [zoomLocked] a pinch leaves its zoom alone. [onPaste] hears that ink was pasted on it.
  */
 internal class ShownQuestion(
     val number: Int,
     val head: AskedHead? = null,
     val zoomLocked: () -> Boolean = { false },
+    val onPaste: () -> Unit = {},
 )

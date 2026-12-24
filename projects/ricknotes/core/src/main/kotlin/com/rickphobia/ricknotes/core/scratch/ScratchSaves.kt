@@ -14,6 +14,7 @@ internal class ScratchSaves(
     private val listener: SaveListener,
 ) : ScratchSavingSession {
     private val unsaved = mutableMapOf<Int, Question>()
+    val handOvers: HandOvers = HandOvers(unsaved, ::changed) { clock.schedule(0, ::saveNow) }
     private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
     private val taps = LastTaps()
@@ -34,9 +35,10 @@ internal class ScratchSaves(
             }
         }
 
-    fun changed(question: Question) =
+    fun changed(question: Question): Unit =
         synchronized(unsaved) {
             unsaved[question.id] = question
+            handOvers.changed(question)
             if (status != SaveStatus.FAILED) status = SaveStatus.PENDING
             schedule.changed()
         }
@@ -49,6 +51,8 @@ internal class ScratchSaves(
         val now = clock.nowMs()
         synchronized(unsaved) {
             val sent = taps.tap(question, null, choice, now) ?: return
+            // The Send writes the page as it looks, without what is held back.
+            if (question.id in handOvers) changed(question)
             sends.add {
                 publish(sent, complete) {
                     store.send(question, sent.timestamp, choice)
@@ -142,7 +146,7 @@ internal class ScratchSaves(
 
     override fun whenSaved(close: () -> Unit) {
         synchronized(unsaved) {
-            if (unsaved.isNotEmpty()) {
+            if (unsaved.isNotEmpty() || !handOvers.isEmpty) {
                 waiting.add(close)
                 return
             }
@@ -159,13 +163,13 @@ internal class ScratchSaves(
         val (outgoing, batch) =
             synchronized(unsaved) {
                 schedule.started()
-                takeSends() to unsaved.values.toList()
+                takeSends() to unsaved.values.map { it to handOvers.fileOf(it) }
             }
         outgoing.forEach { it() }
         var failed = false
-        for (question in batch) {
+        for ((question, onDisk) in batch) {
             try {
-                store.save(question, clock.nowMs())
+                store.save(onDisk, clock.nowMs())
                 synchronized(unsaved) {
                     if (unsaved[question.id] === question) unsaved.remove(question.id)
                 }
@@ -174,9 +178,10 @@ internal class ScratchSaves(
                 listener.saveFailed(InkSaveFailed("${store.folder.fileName}/${question.id}.json", e))
             }
         }
+        handOvers.takeSaved().forEach { it() }
         val ready =
             synchronized(unsaved) {
-                if (unsaved.isNotEmpty()) {
+                if (unsaved.isNotEmpty() || !handOvers.isEmpty) {
                     if (failed) schedule.failed()
                     status = if (failed) SaveStatus.FAILED else SaveStatus.PENDING
                     return

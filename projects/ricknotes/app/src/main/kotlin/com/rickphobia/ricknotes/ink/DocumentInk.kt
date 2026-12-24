@@ -14,6 +14,7 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 import com.rickphobia.ricknotes.core.session.DocumentSnapshot
+import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.core.session.StrokeEdit
@@ -36,6 +37,7 @@ internal class DocumentInk private constructor(
     loaded: List<DrawnStroke>,
 ) : StrokeList {
     private val session = held.session
+    val side: InkSide = held.side
     private val strokes = mutableStateListOf<DrawnStroke>().apply { addAll(loaded) }
     private val pictures = mutableStateListOf<Picture>().apply { addAll(session.pictures) }
     private val pageList = mutableStateOf(session.pages)
@@ -72,7 +74,7 @@ internal class DocumentInk private constructor(
     val assetsFolder: File get() = session.assetsFolder.toFile()
     val warnings: List<SessionWarning> get() = changes.intValue.let { session.warnings }
     val saveStatus: SaveStatus get() = held.status.current.value
-    val canUndo: Boolean get() = changes.intValue.let { session.canUndo }
+    val canUndo: Boolean get() = changes.intValue.let { session.canUndo || copiedInk.canGiveUp(side) }
     val canRedo: Boolean get() = changes.intValue.let { session.canRedo }
 
     val eraser: EraserTool by lazy { EraserTool(this) }
@@ -189,9 +191,12 @@ internal class DocumentInk private constructor(
     }
 
     // A selection may hold strokes that an undo or redo takes away, so it is let go of.
-    fun undo() {
+
+    /** False, changing nothing, for a pasted Cut whose other side is closed or gone. */
+    fun undo(): Boolean {
         lasso.clear()
-        if (session.undo()) followSession() else AppLog.w("undo with nothing to undo")
+        if (copiedInk.giveUp(side)) return true
+        return session.undo().also { undone -> if (undone) followSession() else AppLog.w("nothing undone") }
     }
 
     fun redo() {

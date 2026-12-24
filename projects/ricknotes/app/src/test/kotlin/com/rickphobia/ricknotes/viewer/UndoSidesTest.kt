@@ -6,7 +6,7 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class UndoSidesTest {
-    private fun history() = UndoHistory(canUndo = false, canRedo = false, undo = {}, redo = {})
+    private fun history() = UndoHistory(canUndo = false, canRedo = false, undo = { true }, redo = {})
 
     private val page = history()
     private val question = history()

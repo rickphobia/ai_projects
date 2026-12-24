@@ -32,18 +32,21 @@ import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
+import com.rickphobia.ricknotes.ink.HeldFingerWatch
 import com.rickphobia.ricknotes.ink.HoverDot
 import com.rickphobia.ricknotes.ink.LocalHoverDot
 import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.askUnbuffered
+import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.ink.follow
 import com.rickphobia.ricknotes.ink.initSafely
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.pathOf
 import com.rickphobia.ricknotes.ink.timeOf
 import com.rickphobia.ricknotes.ink.toMesh
+import com.rickphobia.ricknotes.ink.withFaint
 import com.rickphobia.ricknotes.logging.AppLog
 import androidx.ink.strokes.Stroke as InkStroke
 
@@ -58,8 +61,9 @@ internal fun QuestionPage(
     switch: (Int) -> Unit,
 ) {
     val number = shown.number
-    val lasso = remember(current, number) { QuestionLasso(current, number) }
+    val lasso = rememberQuestionLasso(current, number)
     val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
+    val paste = rememberQuestionPaste(scroll, lasso, shown.onPaste)
     val landings = remember { PenLandings() }
     val dotOn = LocalHoverDot.current
     val besideThePage = MaterialTheme.colorScheme.surfaceVariant.toArgb()
@@ -71,14 +75,16 @@ internal fun QuestionPage(
                 view.mode = penMode
                 view.dot.show(penMode(), dotOn)
                 view.switch = switch
+                view.onHeld = paste::heldAt
                 view.head = shown.head
                 view.zoomLocked = shown.zoomLocked
                 view.setBackgroundColor(besideThePage)
-                // Read only so Compose runs this again after an edit from Undo, the Lasso or another Pane.
-                current.revision.let { view.refresh() }
+                // Read only so Compose runs this again after an edit from Undo, the Lasso or another Pane, or a Cut.
+                (current.revision to copiedInk.leaving).let { view.refresh() }
             },
         )
-        lasso.Menu()
+        QuestionLassoMenu(lasso)
+        paste.Menu()
     }
 }
 
@@ -95,6 +101,7 @@ private class QuestionView(
 ) : FrameLayout(context) {
     lateinit var mode: () -> PenMode
     lateinit var switch: (Int) -> Unit
+    lateinit var onHeld: (ScreenPoint) -> Unit
     lateinit var zoomLocked: () -> Boolean
 
     /** The asked question this page answers. It is drawn under the ink, and no touch reaches it. */
@@ -102,6 +109,7 @@ private class QuestionView(
     private val pad = current.pad
     private val pixelsPerMm = resources.displayMetrics.xdpi / MM_PER_INCH
     private val touch = TouchInterpreter(FingerGestures(), TouchThresholds(), pixelsPerMm)
+    private val held = HeldFingerWatch(this, touch, TouchThresholds()) { onHeld(it) }
     private val wet = InProgressStrokesView(context)
     private val renderer = CanvasStrokeRenderer.create()
     val dot = HoverDot(context, scroll::pageUnder)
@@ -169,8 +177,8 @@ private class QuestionView(
     ) {
         pad.question(number).asked?.let { head?.draw(canvas, it.headPt) }
         val selected = lasso.selection
-        for (stroke in strokes) {
-            val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: continue
+        canvas.withFaint(strokes, copiedInk.leaving, { it.id }) { stroke ->
+            val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: return@withFaint
             if (selected != null && stroke.id in selected.ids) {
                 canvas.withTranslation(selected.drag.dx, selected.drag.dy) {
                     renderer.draw(canvas, mesh, pageToView)
@@ -190,7 +198,7 @@ private class QuestionView(
         SteadyTouch.read(sent) { event ->
             for (pointer in endingPen(landings.touchesIn(event), event.actionMasked, pen)) {
                 if (pointer.penComes) fingers.penCame()
-                when (val action = touch.handle(pointer)) {
+                when (val action = touch.handle(pointer).also(held::after)) {
                     is TouchAction.StartStroke -> {
                         begin(event, pointer)
                         sample(event, pointer.pointerId)

@@ -88,8 +88,11 @@ _Avoid_: cursor, pointer
 The short list of pen colours that tapping the current pen in the toolbar cycles through.
 
 **Lasso**:
-The tool that draws a loop around part of a page. The loop selects your own strokes to move, recolour, resize or delete them, and can also be cut out as a Snip to add to a Revision log.
+The tool that draws a loop around part of a page. The loop selects your own strokes to move, recolour, resize, copy, cut or delete them, and can also be cut out as a Snip to add to a Revision log.
 _Avoid_: select tool
+
+**Cut**:
+Strokes taken with the Lasso to be pasted somewhere else. They stay where they are, faint, until they are pasted, so a Cut never loses ink.
 
 **Picture**:
 An image placed on a page, such as a dropped screenshot, drawn over the page and under the ink. Its image is kept in the Document's `.assets` folder and it is recorded in the Ink file; the PDF is never changed.

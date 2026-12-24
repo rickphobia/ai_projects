@@ -87,7 +87,7 @@ class SideBySideTest : InstrumentationTestCase() {
 
     private fun used(): WritingSide {
         SystemClock.sleep(SETTLE_MS)
-        val showing = WritingSide.entries.associateWith { UndoHistory(false, false, {}, {}) }
+        val showing = WritingSide.entries.associateWith { UndoHistory(false, false, { true }, {}) }
         return showing.entries.first { it.value === sides.history(showing) }.key
     }
 

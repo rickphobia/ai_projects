@@ -32,6 +32,7 @@ import com.rickphobia.ricknotes.core.ink.pageAt
 import com.rickphobia.ricknotes.imports.PdfDrop
 import com.rickphobia.ricknotes.imports.carriesPdf
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.ink.selection
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -168,7 +169,7 @@ internal class PictureDrop(
         }
         val placed =
             placer.place(PictureToPaste(shared.uri), page, point, shared.placing) { picture ->
-                ink.lasso.clear(selecting = picture)
+                ink.lasso.clear(selecting = picture.selection())
                 shared.placed(picture)
             }
         if (!placed) {

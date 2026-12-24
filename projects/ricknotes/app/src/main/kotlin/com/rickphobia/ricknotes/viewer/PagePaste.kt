@@ -1,52 +1,47 @@
 package com.rickphobia.ricknotes.viewer
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.window.PopupProperties
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
 import com.rickphobia.ricknotes.core.session.PageRect
+import com.rickphobia.ricknotes.core.session.PasteSpot
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.ink.InkCopier
+import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.ink.rect
+import com.rickphobia.ricknotes.ink.selection
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
- * Pastes the picture in [clip] onto a page of [ink], selected so the pen can move and resize it
- * straight away ([pickLasso] picks the tool for that). [placements] gives where each page is now.
- * The clipboard itself is only read once Paste is tapped.
+ * Pastes what was copied last onto a page of [ink], ink from the Lasso or the picture in [clip], selected
+ * so the pen can move and resize it straight away ([onPaste] picks the tool for that). [placements] gives
+ * where each page is now. The clipboard itself is only read once Paste is tapped.
  */
-internal class PicturePaste(
+internal class PagePaste(
     private val ink: DocumentInk,
+    private val copier: InkCopier,
     private val placer: PicturePlacer,
     private val clip: PictureClip,
     private val placements: () -> List<PagePlacement>,
-    private val pickLasso: () -> Unit,
+    private val onPaste: () -> Unit,
 ) {
-    private var pressed by mutableStateOf<ScreenPoint?>(null)
+    private val held = HeldPaste()
 
-    val offered: Boolean get() = !ink.readOnly && clip.holdsPicture
+    val offered: Boolean get() = !ink.readOnly && (copiedInk.isThere || clip.holdsPicture)
 
-    /** A finger was held at [point]: offers Paste there, on a page and not on one of its Pictures. */
+    private val pastesInk: Boolean get() = copiedInk.isNewerThan(if (clip.holdsPicture) clip.copiedMs else 0)
+
+    /** A finger was held at [point]: offers Paste there, on a page, but no picture on one of its Pictures. */
     fun heldAt(point: ScreenPoint) {
         val page = pageAt(placements(), point) ?: return
         val onPage = page.toPage(point)
-        if (ink.picturesOn(page.pageId).none { onPage in it.rect() } && offered) pressed = point
+        val isFree = pastesInk || ink.picturesOn(page.pageId).none { onPage in it.rect() }
+        if (isFree && offered) held.offerAt(point)
     }
 
     /** Pastes round [point] on the page there. */
@@ -66,6 +61,7 @@ internal class PicturePaste(
         page: PagePlacement,
         point: ScreenPoint,
     ) {
+        if (pastesInk) return pasteInk(page, point)
         val picture = clip.read()
         if (picture == null) {
             AppLog.w("nothing pasted: the clipboard holds no picture")
@@ -73,34 +69,26 @@ internal class PicturePaste(
             return
         }
         placer.place(picture, page, point) { placed ->
-            pickLasso()
-            ink.lasso.clear(selecting = placed)
+            copiedInk.drop()
+            onPaste()
+            ink.lasso.clear(selecting = placed.selection())
         }
     }
 
-    /**
-     * Paste where a finger was held. Touches beside it still reach the page, so a hand resting there
-     * never costs the pen a stroke. Put it over the pages, filling the screen.
-     */
-    @Composable
-    fun HeldMenu(scope: CoroutineScope) {
-        val point = pressed ?: return
-        Box(Modifier.offset { IntOffset(point.x.roundToInt(), point.y.roundToInt()) }) {
-            DropdownMenu(
-                expanded = true,
-                onDismissRequest = { pressed = null },
-                properties = PopupProperties(focusable = false),
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.paste)) },
-                    onClick = {
-                        pressed = null
-                        scope.launch { at(point) }
-                    },
-                )
-            }
-        }
+    private fun pasteInk(
+        page: PagePlacement,
+        point: ScreenPoint,
+    ) {
+        val spot = PasteSpot(page.pageId, page.toPage(point), page.widthPt, page.heightPt)
+        val strokes = copier.paste(spot) ?: return
+        ink.catchUp()
+        onPaste()
+        ink.lasso.clear(selecting = strokes.selection())
     }
+
+    /** Put it over the pages, filling the screen. */
+    @Composable
+    fun HeldMenu(scope: CoroutineScope) = held.Menu { point -> scope.launch { at(point) } }
 }
 
 /** The middle of the part of [page] that shows in a view of [screen]. */

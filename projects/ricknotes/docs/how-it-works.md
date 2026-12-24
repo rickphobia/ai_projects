@@ -194,13 +194,20 @@ An Entry's Snips use the same drawing (ticket 94): the front has the Pictures, t
 Entries saved before ticket 94 keep the Snips they have, without Pictures.
 Copy as picture writes it to the app's cache as `copied/<uuid>.png`, and `viewer/PictureClip` puts a link to it on the clipboard. Only the newest copy is kept.
 
-`viewer/PicturePaste` reads the clipboard only when Paste is tapped, since Android tells the student each time. It offers Paste from the clip's description, which shows no notice.
+`viewer/PagePaste` reads the clipboard only when Paste is tapped, since Android tells the student each time. It offers Paste from the clip's description, which shows no notice.
 A paste goes the way of a drop (`viewer/PicturePlacer`: the same checks, size and messages, but a copied area is never bigger than it was on its page), then is selected with the Lasso. Every placed Picture is saved at once, not after the save delay.
 
 Copy to new page places the area at the size it was, or smaller to fit (`core`'s `topOfPage`). The page and its Picture are one `PageInserted` step, so one Undo takes both. The view scrolls to the page and pans to its middle, where the Picture is, or at 3x it would be off the screen.
 
 A held finger sends no event, so `ink/InkLayer` asks `core`'s `touch/HeldFinger` half a second after one lands. It says no for a palm, a finger that moved or erases, two fingers, and while the pen is near.
 The menu it opens lets touches beside it through to the page, so the pen never loses a stroke to it. With Finger erase on, only the page menu has Paste.
+
+**Copy, cut and paste ink** (ticket 89): a side is a Document's pages or one Question (`core`'s `session/InkSide`). `session/InkClip` holds the strokes taken with the Lasso and where a Cut came from, and `ink/CopiedInk` keeps the last one for the whole app. It is in memory only, as Android's clipboard can't hold ink.
+Paste puts down what was copied last, ink or picture. Its `PasteSpot` places the ink round the finger and keeps it on the page, smaller only if it is too big for it. The strokes get new IDs and keep their time, so pasted ink isn't new to **Ask**. Red ones go in `hiddenStrokes`.
+
+A Cut changes no file. Its strokes are drawn faint until the paste. The paste takes them away in memory at once, but their file keeps them (`HeldBack`, and for Questions `scratch/HandOvers`) until the other side's file is saved. A stop in between leaves the ink on both sides, never on neither. Undo and Redo of it hand the ink over in the same order.
+
+That paste is one step in the histories of both sides, so either side's Undo takes it back whole. If one side is closed or gone, Undo changes nothing and a message says so. `CutOnDiskTest` looks at the files after every save step.
 
 **Inserted pages** (ticket 36): an Inserted page lives only in the Ink file's page list (format version 3), with an ID of its own (`inserted-<uuid>`) and its background, so inserting renumbers no stroke; the PDF is never changed. A version 1 or 2 Ink file opens unchanged, and an older app refuses a version 3 file rather than saving its Inserted pages back as PDF pages.
 

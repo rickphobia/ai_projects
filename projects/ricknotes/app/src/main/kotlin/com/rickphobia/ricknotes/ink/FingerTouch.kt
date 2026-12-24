@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.ink
 
 import android.view.MotionEvent
 import android.view.View
+import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
@@ -29,11 +30,16 @@ internal class FingerTouch(
             is TouchAction.Scroll -> navigation.scroll(action)
             is TouchAction.Pinch -> navigation.pinch(action)
             TouchAction.ScrollEnd -> navigation.scrollEnd()
-            TouchAction.Undo -> if (ink.canUndo) ink.undo() else AppLog.d("two-finger tap with nothing to undo")
+            TouchAction.Undo -> undo(view)
             TouchAction.Redo -> if (ink.canRedo) ink.redo() else AppLog.d("three-finger tap with nothing to redo")
             is TouchAction.Reject -> reject(action)
             else -> erase(view, event, action)
         }
+    }
+
+    private fun undo(view: View) {
+        if (!ink.canUndo) return AppLog.d("two-finger tap with nothing to undo")
+        if (!ink.undo()) view.context.tell(R.string.undo_not_possible)
     }
 
     private fun erase(
