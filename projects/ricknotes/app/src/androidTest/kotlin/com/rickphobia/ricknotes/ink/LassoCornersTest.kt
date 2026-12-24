@@ -26,17 +26,39 @@ internal class LassoCornersTest : PenPageTest() {
             assertEquals("strokes in a loop that reaches where the pen lifted", 1, strokesSelected())
         }
 
+    fun testAQuestionsLoopKeepsTheCornersInsideOneMove() =
+        onQuestion { kept ->
+            writeThenPickTheLasso(kept)
+            loopInOneMove()
+            assertTrue("the loop selects", lassoMovesTheStroke(kept))
+        }
+
+    fun testAQuestionsDragEndsAtTheNewestPointOfItsMove() =
+        onQuestion { kept ->
+            writeThenPickTheLasso(kept)
+            loopInOneMove()
+            dragInOneMove()
+            assertDragged(kept)
+        }
+
     fun testADragEndsAtTheNewestPointOfItsMove() =
         onDocument { kept ->
             writeThenPickTheLasso(kept)
             loopInOneMove()
-            window.send(MotionEvent.ACTION_DOWN, pen(700f, WRITTEN_Y))
-            window.sendBatched(listOf(pen(900f, WRITTEN_Y - 300f), pen(800f, WRITTEN_Y - 200f)))
-            window.send(MotionEvent.ACTION_UP, pen(800f, WRITTEN_Y - 200f))
-            val moved = kept(1).single()
-            assertEquals("across: $moved", 600f, moved.left, TOLERANCE_PX)
-            assertEquals("down: $moved", WRITTEN_Y - 200f, moved.top, TOLERANCE_PX)
+            dragInOneMove()
+            assertDragged(kept)
         }
+
+    private fun dragInOneMove() =
+        window.sendFast(
+            listOf(pen(700f, WRITTEN_Y), pen(900f, WRITTEN_Y - 300f), pen(800f, WRITTEN_Y - 200f)),
+        )
+
+    private fun assertDragged(kept: KeptStrokes) {
+        val moved = kept(1).single()
+        assertEquals("across: $moved", 600f, moved.left, TOLERANCE_PX)
+        assertEquals("down: $moved", WRITTEN_Y - 200f, moved.top, TOLERANCE_PX)
+    }
 
     private fun selectsWithBatchedCorners(pixelsPerPoint: Float) =
         onDocumentAt(pageAt(left = 100f, top = -300f, pixelsPerPoint), { it() }) { kept ->
@@ -65,8 +87,6 @@ internal class LassoCornersTest : PenPageTest() {
     }
 
     private fun loopInOneMove() {
-        window.send(MotionEvent.ACTION_DOWN, ROUND_WRITTEN.first())
-        window.sendBatched(ROUND_WRITTEN.drop(1))
-        window.send(MotionEvent.ACTION_UP, ROUND_WRITTEN.last())
+        window.sendFast(ROUND_WRITTEN)
     }
 }

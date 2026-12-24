@@ -26,6 +26,32 @@ internal class QuestionStroke(
 ) {
     private val points = mutableListOf<StrokePoint>()
 
+    /** Adds every point of [pointer] in [event], on a page [scale] pixels a point and scrolled by [offsetPt]. */
+    fun sample(
+        event: MotionEvent,
+        pointer: Int,
+        scale: Float,
+        offsetPt: Float,
+    ) {
+        val index = event.findPointerIndex(pointer)
+
+        fun add(
+            x: Float,
+            y: Float,
+            pressure: Float,
+            timeMs: Long,
+        ) = sample(StrokePoint(x / scale, offsetPt + y / scale, pressure.coerceIn(0f, 1f), timeMs - event.downTime))
+        for (i in 0 until event.historySize) {
+            add(
+                event.getHistoricalX(index, i),
+                event.getHistoricalY(index, i),
+                event.getHistoricalPressure(index, i),
+                event.getHistoricalEventTime(i),
+            )
+        }
+        add(event.getX(index), event.getY(index), event.getPressure(index), event.eventTime)
+    }
+
     fun sample(point: StrokePoint) {
         points += point
     }

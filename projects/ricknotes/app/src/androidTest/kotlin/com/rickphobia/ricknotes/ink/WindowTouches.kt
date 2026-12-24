@@ -50,6 +50,13 @@ internal class WindowTouches(
         dispatch(move)
     }
 
+    /** A whole gesture so fast that Android brings all of [path] after its first point in one move. */
+    fun sendFast(path: List<Touch>) {
+        send(MotionEvent.ACTION_DOWN, path.first())
+        sendBatched(path.drop(1))
+        send(MotionEvent.ACTION_UP, path.last())
+    }
+
     private fun event(
         action: Int,
         touches: Array<out Touch>,

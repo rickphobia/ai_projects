@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.ink
 
 import android.view.MotionEvent
+import android.view.View
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchEvent
@@ -31,13 +32,19 @@ internal fun MotionEvent.toTouchEvents(): List<TouchEvent> =
 
 /**
  * Every point pointer [pointerId] went through in this event, oldest first. Android may batch several into
- * one move, a corner among them, and [toTouchEvents] gives only the newest.
+ * one move, a corner among them, and [toTouchEvents] gives only the newest: whatever follows a path reads it here.
  */
 internal fun MotionEvent.pathOf(pointerId: Int): List<ScreenPoint> {
     val pointer = findPointerIndex(pointerId)
     val passed = List(historySize) { ScreenPoint(getHistoricalX(pointer, it), getHistoricalY(pointer, it)) }
     return passed + ScreenPoint(getX(pointer), getY(pointer))
 }
+
+/**
+ * Asks Android for the pen's points as they come, on each [move] of a stroke. Asking when the pen lands isn't enough:
+ * Android doesn't listen then if a palm was down first, or if the landing was held for its page ([PenHold]).
+ */
+internal fun View.keepUnbuffered(move: MotionEvent) = requestUnbufferedDispatch(move)
 
 private fun MotionEvent.rawPointer(index: Int) =
     RawPointer(

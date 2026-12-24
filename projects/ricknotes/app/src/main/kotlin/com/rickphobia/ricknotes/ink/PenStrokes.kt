@@ -80,6 +80,8 @@ internal class PenStrokes(
         writing[pointerId] = Writing(id, pageId, tool, clockMs(), PenInputs(event, pointerId, eventToPage))
     }
 
+    fun isWriting(pointerId: Int): Boolean = pointerId in writing
+
     /** Does nothing for a pointer that isn't writing, like [finish] and [cancel]. */
     fun extend(
         event: MotionEvent,

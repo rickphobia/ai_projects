@@ -21,7 +21,6 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
-import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.session.strokesTouched
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.TouchAction
@@ -34,6 +33,8 @@ import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.follow
 import com.rickphobia.ricknotes.ink.initSafely
 import com.rickphobia.ricknotes.ink.inkBrush
+import com.rickphobia.ricknotes.ink.keepUnbuffered
+import com.rickphobia.ricknotes.ink.pathOf
 import com.rickphobia.ricknotes.ink.timeOf
 import com.rickphobia.ricknotes.ink.toMesh
 import kotlin.math.abs
@@ -166,6 +167,7 @@ private class QuestionView(
                     }
 
                     is TouchAction.ExtendStroke -> {
+                        keepUnbuffered(event)
                         if (active is PenMode.Draw) wet.addToStroke(event, pointer.pointerId)
                         sample(event, pointer.pointerId)
                     }
@@ -243,31 +245,20 @@ private class QuestionView(
         event: MotionEvent,
         pointer: Int,
     ) {
-        val index = event.findPointerIndex(pointer)
-        val point = PagePoint(event.getX(index) / scale, offsetPt + event.getY(index) / scale)
-        if (active == PenMode.Lasso) {
-            if (last == null) lasso.down(point)
-            last = point
-            lasso.sample(point)
-            invalidate()
-        } else if (active == PenMode.Erase) {
+        if (active is PenMode.Draw) return stroke.sample(event, pointer, scale, offsetPt)
+        for (at in event.pathOf(pointer)) goTo(PagePoint(at.x / scale, offsetPt + at.y / scale))
+        invalidate()
+    }
+
+    // The Eraser or the Lasso goes on to [point].
+    private fun goTo(point: PagePoint) {
+        if (active == PenMode.Erase) {
             erased += strokesTouched(strokes, QUESTION_PAGE, last ?: point, point).map { it.id }
-            last = point
-            invalidate()
-        } else if (active is PenMode.Draw) {
-            for (i in 0 until event.historySize) {
-                stroke.sample(
-                    StrokePoint(
-                        event.getHistoricalX(index, i) / scale,
-                        offsetPt + event.getHistoricalY(index, i) / scale,
-                        event.getHistoricalPressure(index, i).coerceIn(0f, 1f),
-                        event.getHistoricalEventTime(i) - event.downTime,
-                    ),
-                )
-            }
-            val pressure = event.getPressure(index).coerceIn(0f, 1f)
-            stroke.sample(StrokePoint(point.x, point.y, pressure, event.eventTime - event.downTime))
+        } else {
+            if (last == null) lasso.down(point)
+            lasso.sample(point)
         }
+        last = point
     }
 
     // Commit at pen-up so folding immediately can't lose a stroke waiting for Jetpack Ink's handoff.

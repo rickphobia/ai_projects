@@ -32,19 +32,27 @@ internal class StrokeEraser(
         ink.eraser.along(page.pageId, point, point)
     }
 
-    /** Does nothing for a pointer that isn't erasing. */
+    /** The pointer went through every point of [path], in order. Does nothing for one that isn't erasing. */
     fun extend(
         pointerId: Int,
-        at: ScreenPoint,
+        path: List<ScreenPoint>,
     ) {
-        val last = erasers[pointerId] ?: return
-        val page = placements().firstOrNull { it.pageId == last.pageId } ?: return
-        val point = page.toPage(at)
-        ink.eraser.along(last.pageId, last.point, point)
-        erasers[pointerId] = last.copy(point = point)
+        val from = erasers[pointerId] ?: return
+        val page = placements().firstOrNull { it.pageId == from.pageId } ?: return
+        var last = from.point
+        for (point in path.map(page::toPage)) {
+            ink.eraser.along(page.pageId, last, point)
+            last = point
+        }
+        erasers[pointerId] = from.copy(point = last)
     }
 
-    fun end(pointerId: Int) {
+    /** The pointer lifted, after going along [path]. */
+    fun end(
+        pointerId: Int,
+        path: List<ScreenPoint>,
+    ) {
+        extend(pointerId, path)
         if (erasers.remove(pointerId) != null) ink.eraser.finish()
     }
 

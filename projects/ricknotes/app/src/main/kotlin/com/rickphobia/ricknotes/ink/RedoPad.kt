@@ -108,13 +108,10 @@ private class RedoPadView(
 ) : FrameLayout(context) {
     private val inProgress = InProgressStrokesView(context)
     private val penStrokes = PenStrokes(inProgress, strokes, System::currentTimeMillis)
-    private val pixelsToPoints =
-        Matrix().apply {
-            setScale(
-                1 / resources.displayMetrics.density,
-                1 / resources.displayMetrics.density,
-            )
-        }
+
+    // Read for each stroke: the student may change the display size while the pad is open.
+    private val pixelsToPoints
+        get() = Matrix().apply { resources.displayMetrics.density.let { setScale(1 / it, 1 / it) } }
 
     // The pen's pointer, while it is down.
     private var pen: Int? = null
@@ -152,6 +149,7 @@ private class RedoPadView(
             touch.pointerId != id -> {}
 
             touch.phase == TouchPhase.MOVE -> {
+                keepUnbuffered(event)
                 penStrokes.extend(event, id)
             }
 
