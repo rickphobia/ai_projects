@@ -75,13 +75,23 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         SystemClock.sleep(SETTLE_MS)
     }
 
-    protected fun button(label: String) = clickable(checkNotNull(find(label)) { "no $label" })
+    protected fun button(label: String) = buttons(label).first()
 
-    protected fun clickable(node: AccessibilityNodeInfo) = generateSequence(node) { it.parent }.first { it.isClickable }
+    // Waits for it: on a slow start the window comes a while after the activity.
+    protected fun buttons(label: String): List<AccessibilityNodeInfo> {
+        val deadline = SystemClock.uptimeMillis() + SHOWN_BY_MS
+        while (SystemClock.uptimeMillis() < deadline) {
+            findAll(label).takeIf { it.isNotEmpty() }?.let { found -> return found.map(::clickable) }
+            SystemClock.sleep(POLL_MS)
+        }
+        throw AssertionError("no $label")
+    }
+
+    private fun clickable(node: AccessibilityNodeInfo) = generateSequence(node) { it.parent }.first { it.isClickable }
 
     protected fun find(label: String): AccessibilityNodeInfo? = findAll(label).firstOrNull()
 
-    protected fun findAll(label: String): List<AccessibilityNodeInfo> =
+    private fun findAll(label: String): List<AccessibilityNodeInfo> =
         instrumentation.uiAutomation.rootInActiveWindow?.let(::nodes).orEmpty().toList().filter {
             label == it.text?.toString() || label == it.contentDescription?.toString()
         }
@@ -135,6 +145,8 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
         const val THIRD = "third.pdf"
         const val LONG = "long.pdf"
         const val SETTLE_MS = 1_500L
+        private const val SHOWN_BY_MS = 10_000L
+        private const val POLL_MS = 100L
         val TOP = TabPosition(pageIndex = 0, zoom = 1f)
     }
 }

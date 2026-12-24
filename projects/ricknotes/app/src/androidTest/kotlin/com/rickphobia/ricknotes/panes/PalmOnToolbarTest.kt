@@ -70,7 +70,7 @@ class PalmOnToolbarTest : PaneScreenTestCase() {
     fun testAPalmOnTheOtherPanesToolbarPressesNothing() =
         onPanes({ open(FIRST, TOP).split().open(SECOND, TOP) }) {
             // Undo is scrolled out of sight in half a screen.
-            val split = findAll("Open in the other Pane").map(::placeOf).maxBy { it.left }
+            val split = buttons("Open in the other Pane").map(::placeOf).maxBy { it.left }
             val firstPane = {
                 layout.layout.panes
                     .first()
@@ -118,7 +118,7 @@ class PalmOnToolbarTest : PaneScreenTestCase() {
 
     private fun placeOf(label: String) = placeOf(button(label))
 
-    private fun placeOf(node: AccessibilityNodeInfo) = Rect().also(clickable(node)::getBoundsInScreen)
+    private fun placeOf(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
 
     private fun settle() = SystemClock.sleep(SETTLE_MS)
 
