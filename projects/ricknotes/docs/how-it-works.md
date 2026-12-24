@@ -24,6 +24,7 @@ A page jump counts as the indicator does: in a Notebook with Chapters, within th
 A Question in the scratch pad zooms the same way, with the same limits and padlock. `viewer/QuestionPlace` keeps the page point at the panel's top left and the zoom, never pixels, so another panel width keeps the place. It is saved with how the panel was left (`viewer/ScratchView`).
 `viewer/QuestionScroll` turns that into one `PagePlacement`, which drawing, the pen, the Eraser and the Lasso all use. A stroke keeps the one it began with. A Send's picture is drawn from the saved Question alone, so the zoom can't change it.
 `viewer/QuestionFingers` has the finger rules: only a page no wider than the panel turns with a swipe, and a pinch that ends within 5% of the panel's width settles on it.
+A two- or three-finger tap goes to `viewer/QuestionTaps`, which undoes or redoes that Question as the toolbar does; Finger erase stays off there.
 
 The Chapter bar (`viewer/ChapterBar`) is one 48 dp row above a Notebook's pages, there from the first frame, so the page never moves for it. `ShownChapter.hasBar` says when: never on a lecture PDF, and on a read-only Notebook only with two or more Chapters.
 Where the row is narrower than 320 dp, **+ Chapter** is only **+**. A palm on it is kept off as on the row under the writing side (`palmsOff` in `viewer/PenNearby`).
@@ -667,7 +668,7 @@ A state the app doesn't know counts as `received`, and an entry it can't read is
 
 **Where it is kept:** `waiting.json` in the app's private folder for the Document. The markers aren't enough: they don't tell whether the receiver got one or that the line was tapped away, and another tablet's come with the sync. One that can't be read counts as empty.
 
-**Where it shows:** between the buttons under the writing, or above them where fewer than 224 dp are free there (`viewer/WritingRow`). That room is there with nothing to say too, so neither the page nor a button moves.
+**Where it shows:** between the buttons under the writing, or above them where fewer than 224 dp are free there (`viewer/WritingRow`). That room is there with nothing to say too, so neither the page nor a button moves. The row is above Android's gesture strip, which loses quick taps (ticket 114).
 
 ## Folder layout
 

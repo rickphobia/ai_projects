@@ -6,7 +6,7 @@ The row, every field and the ring: `docs/how-it-works.md`, "Stop and Rest".
 **Choices made here,** not the owner's picks:
 
 - **A row under the AI panel.** The toolbar is full, and beside **Next** a wrong tap would stop a session. With the AI panel off there is no row; the end of a break then shows on a card.
-- **It is above Android's gesture strip,** unlike the row with **Next**. In the strip the test tablet lost up to 4 of 10 taps that came soon after another.
+- **It is above Android's gesture strip,** as the row with **Next** is since ticket 114. In the strip the test tablet lost up to 4 of 10 taps that came soon after another.
 - **"I'm back" on the notification opens the app** and sends the Back from there, to the Document of the Rest.
 - **Next and Start in a running break ask,** as they want new work. Done, Stuck and Ask go at once and end it.
 - **Stop needs a receiver that says it knows it.** An older one would mark the unfinished writing as a finished answer.
