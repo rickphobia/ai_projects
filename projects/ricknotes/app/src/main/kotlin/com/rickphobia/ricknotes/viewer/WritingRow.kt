@@ -16,9 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
@@ -27,21 +28,47 @@ import kotlinx.coroutines.delay
 
 private const val LOOK_AGAIN_MS = 100L
 
+// Room for the longest line about a tap in three rows of small print, as high as the buttons. Half a
+// tablet held upright has 231 dp under the page, and 133 dp under a Question.
+private val LINE_MIN_WIDTH = 224.dp
+
 /**
  * The buttons under a writing side: [left], then Next at the right end, where it stays in a narrow
- * panel. A palm resting there while the [pen] writes above presses nothing.
+ * panel. Between them is the line that says what the last tap waits for, or above them where that is
+ * too narrow. The room for it is there with nothing to say too, so neither the page nor a button ever moves.
+ * A palm resting there while the [pen] writes above presses nothing.
  */
 @Composable
 internal fun WritingRow(
+    waiting: WaitingState,
     pen: PenNearby,
     next: @Composable () -> Unit,
     left: @Composable () -> Unit,
-) = Row(
-    Modifier.fillMaxWidth().palmsOff(pen).padding(horizontal = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { left() }
-    next()
+) = Layout(
+    contents =
+        listOf(
+            { Row(Modifier.horizontalScroll(rememberScrollState())) { left() } },
+            { Box { next() } },
+            { WaitingRow(waiting) },
+        ),
+    modifier = Modifier.fillMaxWidth().palmsOff(pen).padding(horizontal = 8.dp),
+) { (buttons, end, line), constraints ->
+    val width = constraints.maxWidth
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val nextButton = end.single().measure(loose)
+    val sends = buttons.single().measure(loose.copy(maxWidth = (width - nextButton.width).coerceAtLeast(0)))
+    val height = maxOf(nextButton.height, sends.height)
+    val between = width - nextButton.width - sends.width
+    val fits = between >= LINE_MIN_WIDTH.roundToPx()
+    val room =
+        if (fits) Constraints.fixed(between, height) else Constraints.fixed(width, SLOT_HEIGHT.roundToPx())
+    val says = line.single().measure(room)
+    val above = if (fits) 0 else says.height
+    layout(width, above + height) {
+        sends.placeRelative(0, above + (height - sends.height) / 2)
+        nextButton.placeRelative(width - nextButton.width, above + (height - nextButton.height) / 2)
+        says.placeRelative(if (fits) sends.width else 0, 0)
+    }
 }
 
 /**

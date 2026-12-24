@@ -33,6 +33,9 @@ class ReceivedItems(
     /** Where [AskedQuestions] notes those passed over. */
     val skipRecord: Path = folder.resolve("skipped.json")
 
+    /** Where [AwaitedAnswers] keeps the taps that wait. */
+    val waitingRecord: Path = folder.resolve("waiting.json")
+
     /** Where the receiver's last answer said to go on from, or null to ask for everything it has. */
     fun cursor(): Long? =
         try {

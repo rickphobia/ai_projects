@@ -82,7 +82,8 @@ internal class SendMarkers(
     }
 }
 
-internal const val NEXT = "next"
+/** The kind of a Next, as the kinds in [ScratchSend]. */
+const val NEXT = "next"
 
 /** The text of [file], read again if it can't be read; [readAgain] gets the first error if that worked. */
 internal fun readText(

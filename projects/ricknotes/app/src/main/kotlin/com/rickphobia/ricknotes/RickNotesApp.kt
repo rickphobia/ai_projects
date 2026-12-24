@@ -47,6 +47,7 @@ import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
 import com.rickphobia.ricknotes.viewer.ReadingPositions
+import com.rickphobia.ricknotes.viewer.forgetWaiting
 import com.rickphobia.ricknotes.viewer.showPage
 import java.io.File
 import java.io.IOException
@@ -89,6 +90,8 @@ class AppStorage<S>(
                 readingPositions.delete(oldPath)
             }
             receivedRenamed(File(oldPath), File(newPath))
+            forgetWaiting(oldPath)
+            forgetWaiting(newPath)
         }
         RevisionLogSessions.followRename(File(studyFolder), from, to)
     }

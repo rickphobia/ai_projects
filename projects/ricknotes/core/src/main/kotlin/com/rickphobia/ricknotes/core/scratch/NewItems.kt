@@ -18,11 +18,24 @@ internal class NewItem(
     enum class Kind { ASKED, REPLY, LESSON }
 }
 
-/** The receiver's answer: the [items] since the last one, and what to ask with [next] time. */
+/**
+ * The receiver's answer: the [items] since the last one, what to ask with [next] time, and how the
+ * student's own [sends] stand, or null from a receiver that doesn't tell.
+ */
 internal class NewItems(
     val next: Long,
     val items: List<NewItem>,
-)
+    val sends: Map<TapKey, TapState>? = null,
+) {
+    /** The newest Reply to each Question. */
+    val replies: Map<Int, Int>
+        get() =
+            items
+                .filter { it.kind == NewItem.Kind.REPLY }
+                .mapNotNull { replyKey(it.id + WORDS) }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { it.value.max() }
+}
 
 /** What came back for one request. */
 class ReceiverAnswer(
@@ -52,14 +65,24 @@ class NewItemsPoll(
 ) {
     private var lastProblem: String? = null
 
-    /** Asks once, and tells whether that worked. Slow: call it off the main thread. */
+    /** Asks once, and tells whether that worked; [hears] gets how. Slow: call it off the main thread. */
+    fun ask(
+        address: ReceiverAddress,
+        hears: HearsReceiver = HearsReceiver.Nobody,
+    ): Boolean = answered(address, hears).also { if (!it) hears.silent() }
+
     @Suppress("TooGenericExceptionCaught") // Whatever the receiver answers, the synced files still come.
-    fun ask(address: ReceiverAddress): Boolean =
+    private fun answered(
+        address: ReceiverAddress,
+        hears: HearsReceiver,
+    ): Boolean =
         try {
             val answer = get.get(address, document, received.cursor())
             if (answer.status == OK) {
                 val new = decodeNewItems(answer.body) { log("receiver: passed over an item it can't read") }
+                hears.coming(new.replies, new.sends)
                 received.store(new)
+                hears.answered(new.sends)
                 if (new.items.isNotEmpty()) log("receiver: ${new.items.size} new items")
                 lastProblem = null
             } else {
@@ -104,6 +127,7 @@ private data class AnswerMessage(
     val v: Int,
     val next: Long,
     val items: List<JsonElement>,
+    val sends: JsonElement? = null,
 )
 
 @Serializable
@@ -131,7 +155,7 @@ internal fun decodeNewItems(
                 null
             }.also { if (it == null) passedOver() }
         }
-    return NewItems(answer.next, items)
+    return NewItems(answer.next, items, decodeSendStates(answer.sends))
 }
 
 // The ID becomes a file's name, so only the names the sync would bring are taken.
