@@ -60,7 +60,7 @@ internal fun QuestionPage(
     val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
     val landings = remember { PenLandings() }
     val besideThePage = MaterialTheme.colorScheme.surfaceVariant.toArgb()
-    Box(Modifier.fillMaxSize().clipToBounds().mouseWheel { scroll.by(down = it) }) {
+    Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(taken = false) { scroll.by(down = it) }) {
         AndroidView(
             modifier = Modifier.fillMaxSize().then(landings.modifier),
             factory = { scrolls.place.follow(QuestionView(it, current, number, scroll, lasso, landings), number) },

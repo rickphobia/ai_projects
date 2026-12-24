@@ -105,7 +105,7 @@ internal fun PageColumn(
     val strokeRenderer = remember { CanvasStrokeRenderer.create() }
 
     val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds()
-    BoxWithConstraints(modifier = viewport.mouseWheel(listState, position::moved)) {
+    BoxWithConstraints(modifier = viewport.mouseWheel(listState, taken = false, position::moved)) {
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val pageWidthPx = zoomedListWidth(screen, view.value) - gapPx * 2
