@@ -14,7 +14,11 @@ import java.lang.reflect.Proxy
  * drawn by a task Ink's UI executor is given, so [executor] stands in for that one and notes whose task it is.
  *
  * It reads private parts of Ink by name. `InkVersionTest` stops an update that renames one, and `InkCloseTest` counts
- * the buffers left. UI thread only.
+ * the buffers left. A buffer left open costs memory and a crash costs the app, so on any error it logs and gives up.
+ *
+ * UI thread only, though Ink's executor is not: Ink's own thread and Android's render thread give it tasks too. Those
+ * hold no renderer and go straight on. The tasks that do hold one come from `drawAsync`, which Ink calls with this
+ * executor on the UI thread alone, and they run there. So only the UI thread touches the sets below.
  *
  * @param inkThread closes the buffers: that waits for Android's render thread, which the UI thread has no time for.
  */
@@ -27,25 +31,44 @@ internal class InkBuffers private constructor(
     private var viewport: Any? = null
     private var before = emptySet<Any>()
 
+    // Set on Ink's thread too, where the buffers close.
+    @Volatile private var gaveUp = false
+
     /** Before Ink hears that its surface goes or changes. */
-    fun beforeInk() {
-        renderers.removeAll { it.isClosed() }
-        viewport = helper.read(VIEWPORT)
-        before = renderers.toSet()
-    }
+    fun beforeInk() =
+        orGiveUp {
+            renderers.removeAll { it.isClosed() }
+            viewport = helper.read(VIEWPORT)
+            before = renderers.toSet()
+        }
 
     /** After Ink has: what it closed is closed, and what it opened is new. */
-    fun afterInk() {
-        val left = viewport ?: return
-        viewport = null
-        if (helper.read(VIEWPORT) === left) return
+    fun afterInk() =
+        orGiveUp {
+            val left = viewport
+            viewport = null
+            if (left != null && helper.read(VIEWPORT) !== left) closeForgotten()
+        }
+
+    private fun closeForgotten() {
         for (renderer in before.filterNot { it.isClosed() }) {
             renderers -= renderer
             // Nothing draws into it while it closes. Ink's thread draws only into buffers Ink knows, and is the one
             // that closes. The UI thread leaves it alone from here on. And Android destroys it on its render thread,
             // after any draw going on there.
             forgotten += renderer
-            inkThread.post { renderer.close() }
+            inkThread.post { orGiveUp { if (!renderer.isClosed()) renderer.close() } }
+        }
+    }
+
+    // What a call by name throws, whatever it is, comes wrapped in a ReflectiveOperationException.
+    private fun orGiveUp(work: () -> Unit) {
+        if (gaveUp) return
+        try {
+            work()
+        } catch (e: ReflectiveOperationException) {
+            gaveUp = true
+            AppLog.w("no longer closing the buffers Jetpack Ink forgets on this page", e)
         }
     }
 
@@ -64,7 +87,9 @@ internal class InkBuffers private constructor(
     }
 
     private fun watched(task: Runnable): Runnable {
-        val renderer = task.rendererItDraws() ?: return task
+        var drawn: Any? = null
+        orGiveUp { drawn = task.rendererItDraws() }
+        val renderer = drawn ?: return task
         renderers += renderer
         return Runnable { if (!forgotten.remove(renderer)) task.run() }
     }

@@ -51,7 +51,7 @@ crash is possible again. It depends on how Ink works inside: the thread's name e
 in the way 1.0.0 does it. If the thread isn't found, the log says "no Ink thread to hold". Android 12 and older use another
 part of Ink, so there the log says that too. `InkBuffers` reads private parts of Ink and of the graphics library by name
 (`InkVersionTest` checks them). If one is missing, the log says "Jetpack Ink isn't built as expected" and the buffers stay
-as Ink leaves them; before Android 14 they stay too, because the library draws them another way.
+as Ink leaves them. If a call fails later, the log says "no longer closing the buffers" and that page's stay the same way; before Android 14 they stay too, because the library draws them another way.
 
 **When Jetpack Ink changes** (`InkVersionTest` fails), first run `PenInputsTest` on the emulator: `ink/PenInputs` reads the
 pen as Ink 1.0.0 does. Then:
