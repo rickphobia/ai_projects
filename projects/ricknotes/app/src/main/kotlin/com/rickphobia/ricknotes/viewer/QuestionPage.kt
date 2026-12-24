@@ -83,7 +83,7 @@ internal fun QuestionPage(
                 (current.revision to copiedInk.leaving).let { view.refresh() }
             },
         )
-        lasso.Menu()
+        QuestionLassoMenu(lasso)
         paste.Menu()
     }
 }

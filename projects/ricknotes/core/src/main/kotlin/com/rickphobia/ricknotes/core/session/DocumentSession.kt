@@ -57,8 +57,7 @@ class DocumentSession private constructor(
             clock,
             listener,
             snapshot = { history.saved(content, pageCount, heldBack) },
-            owes = { !heldBack.isEmpty },
-        ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }
+        ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }.apply { owes = { !heldBack.isEmpty } }
     private val lock = saving.lock
     internal val ink = SessionInk(saving, heldBack, { history }) { !readOnly }
 

@@ -1,10 +1,7 @@
 package com.rickphobia.ricknotes.core.scratch
 
-import com.rickphobia.ricknotes.core.ink.Stroke
-import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
-import com.rickphobia.ricknotes.core.session.HeldBack
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveSchedule
@@ -17,11 +14,7 @@ internal class ScratchSaves(
     private val listener: SaveListener,
 ) : ScratchSavingSession {
     private val unsaved = mutableMapOf<Int, Question>()
-
-    // By Question, what its file still holds of a Cut, and the Question as it shows now.
-    private val heldBack = mutableMapOf<Int, HeldBack>()
-    private val holding = mutableMapOf<Int, Question>()
-    private val onceSaved = mutableListOf<Pair<Int, () -> Unit>>()
+    val handOvers: HandOvers = HandOvers(unsaved, ::changed) { clock.schedule(0, ::saveNow) }
     private val sends = mutableListOf<() -> Unit>()
     private val waiting = mutableListOf<() -> Unit>()
     private val taps = LastTaps()
@@ -42,48 +35,13 @@ internal class ScratchSaves(
             }
         }
 
-    fun changed(question: Question) =
+    fun changed(question: Question): Unit =
         synchronized(unsaved) {
             unsaved[question.id] = question
-            if (question.id in heldBack) holding[question.id] = question
+            handOvers.changed(question)
             if (status != SaveStatus.FAILED) status = SaveStatus.PENDING
             schedule.changed()
         }
-
-    /** These leave Question [id] with its next change, but not its file before [letGo]. */
-    fun holdBack(
-        id: Int,
-        leaving: List<Stroke>,
-    ) = synchronized(unsaved) { heldBack.getOrPut(id) { HeldBack() }.add(leaving) }
-
-    fun letGo(
-        id: Int,
-        ids: Set<StrokeId>,
-    ) = synchronized(unsaved) {
-        val held = heldBack[id] ?: return@synchronized
-        held.letGo(ids)
-        if (!held.isEmpty) return@synchronized
-        heldBack.remove(id)
-        holding.remove(id)?.let(::changed)
-    }
-
-    /** Runs [action] once every change made so far to Question [id] is on disk. */
-    fun whenSaved(
-        id: Int,
-        action: () -> Unit,
-    ) {
-        synchronized(unsaved) {
-            if (id in unsaved) {
-                onceSaved.add(id to action)
-                return
-            }
-        }
-        action()
-    }
-
-    fun saveSoon() {
-        clock.schedule(0, ::saveNow)
-    }
 
     fun send(
         question: Question,
@@ -94,7 +52,7 @@ internal class ScratchSaves(
         synchronized(unsaved) {
             val sent = taps.tap(question, null, choice, now) ?: return
             // The Send writes the page as it looks, without what is held back.
-            if (question.id in heldBack) changed(question)
+            if (question.id in handOvers) changed(question)
             sends.add {
                 publish(sent, complete) {
                     store.send(question, sent.timestamp, choice)
@@ -188,7 +146,7 @@ internal class ScratchSaves(
 
     override fun whenSaved(close: () -> Unit) {
         synchronized(unsaved) {
-            if (unsaved.isNotEmpty() || heldBack.isNotEmpty()) {
+            if (unsaved.isNotEmpty() || !handOvers.isEmpty) {
                 waiting.add(close)
                 return
             }
@@ -205,7 +163,7 @@ internal class ScratchSaves(
         val (outgoing, batch) =
             synchronized(unsaved) {
                 schedule.started()
-                takeSends() to unsaved.values.map { it to it.withHeldBack() }
+                takeSends() to unsaved.values.map { it to handOvers.fileOf(it) }
             }
         outgoing.forEach { it() }
         var failed = false
@@ -220,10 +178,10 @@ internal class ScratchSaves(
                 listener.saveFailed(InkSaveFailed("${store.folder.fileName}/${question.id}.json", e))
             }
         }
-        synchronized(unsaved) { takeSaved() }.forEach { it() }
+        handOvers.takeSaved().forEach { it() }
         val ready =
             synchronized(unsaved) {
-                if (unsaved.isNotEmpty() || heldBack.isNotEmpty()) {
+                if (unsaved.isNotEmpty() || !handOvers.isEmpty) {
                     if (failed) schedule.failed()
                     status = if (failed) SaveStatus.FAILED else SaveStatus.PENDING
                     return
@@ -232,15 +190,6 @@ internal class ScratchSaves(
                 waiting.toList().also { waiting.clear() }
             }
         ready.forEach { it() }
-    }
-
-    private fun Question.withHeldBack() = heldBack[id]?.let { copy(strokes = it.with(strokes)) } ?: this
-
-    private fun takeSaved(): List<() -> Unit> {
-        val (saved, open) = onceSaved.partition { it.first !in unsaved }
-        onceSaved.clear()
-        onceSaved.addAll(open)
-        return saved.map { it.second }
     }
 
     companion object {

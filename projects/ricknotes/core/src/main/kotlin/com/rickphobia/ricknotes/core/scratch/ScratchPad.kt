@@ -58,15 +58,15 @@ class ScratchPad private constructor(
             ids: Set<StrokeId>,
             change: (InkHistory) -> Boolean,
         ): Boolean {
-            saves.holdBack(question.id, question.strokes.filter { it.id in ids })
+            saves.handOvers.holdBack(question.id, question.strokes.filter { it.id in ids })
             return edit(change)
         }
 
-        override fun letGo(ids: Set<StrokeId>) = saves.letGo(question.id, ids)
+        override fun letGo(ids: Set<StrokeId>) = saves.handOvers.letGo(question.id, ids)
 
-        override fun whenSaved(action: () -> Unit) = saves.whenSaved(question.id, action)
+        override fun whenSaved(action: () -> Unit) = saves.handOvers.whenSaved(question.id, action)
 
-        override fun saveSoon() = saves.saveSoon()
+        override fun saveSoon() = saves.handOvers.saveSoon()
     }
 
     private val open =
@@ -150,22 +150,12 @@ class ScratchPad private constructor(
         edit: StrokeEdit,
     ) = open.getValue(id).edit { it.edit(strokeIds, edit) }
 
-    /** Question [id] as a side to cut from and paste on, as long as [isShown]. */
-    fun side(
-        id: Int,
-        isShown: () -> Boolean,
-        changed: () -> Unit,
-    ) = InkSide(open.getValue(id), isShown, changed)
+    internal fun ink(id: Int): SideInk = open.getValue(id)
 
     /** False if there is nothing to take back, or it is a Cut whose other side is closed now or lost its page. */
     fun undo(id: Int) = open.getValue(id).undoLast()
 
     fun redo(id: Int) = open.getValue(id).redoNext()
-
-    fun historyState(id: Int): QuestionHistoryState {
-        val question = open.getValue(id)
-        return QuestionHistoryState(question.history.canUndo, question.hasRedo)
-    }
 
     companion object {
         const val START_HEIGHT_PT = Paper.HEIGHT_PT.toFloat()
@@ -197,6 +187,16 @@ class ScratchPad private constructor(
         }
     }
 }
+
+/** Question [id] as a side to cut from and paste on, as long as [isShown]. */
+fun ScratchPad.side(
+    id: Int,
+    isShown: () -> Boolean,
+    changed: () -> Unit,
+) = InkSide(ink(id), isShown, changed)
+
+fun ScratchPad.historyState(id: Int): QuestionHistoryState =
+    ink(id).run { QuestionHistoryState(read { it.canUndo }, hasRedo) }
 
 /** Whether Question [id] is a page with nothing on it, not even an asked question. */
 fun ScratchPad.isBlank(id: Int): Boolean = question(id).run { strokes.isEmpty() && asked == null }

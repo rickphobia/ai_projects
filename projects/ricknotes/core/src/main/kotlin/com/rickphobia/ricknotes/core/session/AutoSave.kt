@@ -77,20 +77,21 @@ interface SavingSession {
  *
  * The owner guards its contents with [lock], so changes and saves never interleave, and calls
  * [changed] with it held after each change.
- * [snapshot] is called with [lock] held, so it should only copy; [encode] runs outside it. While [owes], also
- * asked with it held, another change is still to come by itself, so the file doesn't count as saved.
+ * [snapshot] is called with [lock] held, so it should only copy; [encode] runs outside it.
  */
 internal class AutoSave<T>(
     private val file: Path,
     seen: SeenFile?,
-    private val clock: Clock,
+    val clock: Clock,
     private val listener: SaveListener,
     private val snapshot: () -> T,
-    private val owes: () -> Boolean = { false },
     private val encode: (T) -> ByteArray,
 ) {
     /** The owner's lock: held for every change to its contents and while [snapshot] runs. */
     val lock = Any()
+
+    /** Asked with [lock] held: whether another change is still to come by itself, so the file isn't whole yet. */
+    var owes: () -> Boolean = { false }
 
     private val fileName: String = file.fileName.toString()
     private val versions = VersionStore(file)
@@ -153,11 +154,6 @@ internal class AutoSave<T>(
             }
         }
         action()
-    }
-
-    /** As [saveNow], without waiting here. */
-    fun saveSoon() {
-        clock.schedule(0, ::save)
     }
 
     /** Saves any changes now, for when the app goes to the background or the file closes. */
@@ -241,4 +237,9 @@ internal class AutoSave<T>(
         /** While changing, a Version is taken at most this often. */
         const val VERSION_INTERVAL_MS = 15 * 60_000L
     }
+}
+
+/** As [AutoSave.saveNow], without waiting here. */
+internal fun AutoSave<*>.saveSoon() {
+    clock.schedule(0, ::saveNow)
 }

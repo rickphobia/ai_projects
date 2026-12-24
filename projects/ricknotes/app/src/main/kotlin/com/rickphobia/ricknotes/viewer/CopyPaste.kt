@@ -28,7 +28,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Copying and pasting ink and pictures in one page view: what its menus call. [newPage] is a page just added, to scroll to. */
+/**
+ * Copying and pasting ink and pictures in one page view: what its menus call. [newPage] is a page just added,
+ * to scroll to.
+ */
 internal class CopyPaste(
     private val scope: CoroutineScope,
     private val ink: DocumentInk,

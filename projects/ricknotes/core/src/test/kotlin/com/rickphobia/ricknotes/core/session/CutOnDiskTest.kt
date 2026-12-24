@@ -9,6 +9,7 @@ import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.ScratchStore
+import com.rickphobia.ricknotes.core.scratch.side
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

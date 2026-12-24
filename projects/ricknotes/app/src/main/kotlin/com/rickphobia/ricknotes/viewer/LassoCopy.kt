@@ -4,6 +4,7 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.copiedInk
+import com.rickphobia.ricknotes.ink.selection
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.snip.AreaPicture
 import com.rickphobia.ricknotes.snip.SnipRegion
@@ -35,7 +36,7 @@ internal class LassoCopy(
     suspend fun toNewPage() =
         withArea { area, from ->
             placer.placeOnNewPage(area, from) { picture ->
-                ink.lasso.clear(selecting = picture)
+                ink.lasso.clear(selecting = picture.selection())
                 onNewPage(picture.pageId)
             }
         }

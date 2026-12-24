@@ -6,9 +6,7 @@ import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.PenColour
-import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureId
-import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.resizedPicture
 import com.rickphobia.ricknotes.core.session.PageOffset
@@ -141,19 +139,13 @@ internal class LassoTool(
 
     /**
      * Lets go of the selection and any loop, for when the strokes change under it or the tool changes.
-     * With [selecting], selects that Picture instead, as a tap on it would: a shared image is placed
-     * this way, ready to move.
+     * With [selecting], selects that instead, as a tap or a loop would: a shared image and pasted ink
+     * are placed this way, ready to move.
      */
-    fun clear(selecting: Picture? = null) {
+    fun clear(selecting: LassoSelection? = null) {
         loop = null
         grabbedAt = null
-        selection = selecting?.selection()
-    }
-
-    /** Selects [strokes], all of one page, as a loop round them would: ink that was just pasted. */
-    fun select(strokes: List<Stroke>) {
-        clear()
-        selection = strokes.selection()
+        selection = selecting
     }
 
     private fun select(drawn: LassoLoop) {

@@ -12,6 +12,7 @@ import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.InkCopier
 import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.ink.rect
+import com.rickphobia.ricknotes.ink.selection
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -70,7 +71,7 @@ internal class PagePaste(
         placer.place(picture, page, point) { placed ->
             copiedInk.drop()
             onPaste()
-            ink.lasso.clear(selecting = placed)
+            ink.lasso.clear(selecting = placed.selection())
         }
     }
 
@@ -82,7 +83,7 @@ internal class PagePaste(
         val strokes = copier.paste(spot) ?: return
         ink.catchUp()
         onPaste()
-        ink.lasso.select(strokes)
+        ink.lasso.clear(selecting = strokes.selection())
     }
 
     /** Put it over the pages, filling the screen. */

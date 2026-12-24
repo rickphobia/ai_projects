@@ -9,8 +9,10 @@ import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.WritingSide
 import com.rickphobia.ricknotes.core.scratch.emptyQuestion
+import com.rickphobia.ricknotes.core.scratch.historyState
 import com.rickphobia.ricknotes.core.scratch.isBlank
 import com.rickphobia.ricknotes.core.scratch.reopen
+import com.rickphobia.ricknotes.core.scratch.side
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.SharedSessions

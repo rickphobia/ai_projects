@@ -8,9 +8,11 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
+import com.rickphobia.ricknotes.core.scratch.side
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.PasteSpot
+import com.rickphobia.ricknotes.core.session.Scheduled
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -37,7 +39,7 @@ class InkCopierTest {
         override fun schedule(
             delayMs: Long,
             task: () -> Unit,
-        ) = Unit
+        ) = Scheduled {}
     }
 
     private fun side(number: Int) = pad.side(number, { open }, {})
