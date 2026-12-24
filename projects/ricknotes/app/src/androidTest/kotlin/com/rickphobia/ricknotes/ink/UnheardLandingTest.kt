@@ -4,8 +4,7 @@ import android.view.MotionEvent
 
 /**
  * What a page does with a touch Compose keeps from it after a hover jumped between the two pages: the pen's comes
- * through once, a palm's not at all. Which of the two pages is left out is Compose's choice, so each kind of page is
- * tested on both sides.
+ * through once, a palm's not at all.
  */
 internal class UnheardLandingTest : SplitPenTest() {
     fun testLeftDocument() = onDocumentAt(PAGE, onTheLeft) { everyLanding(it, LEFT) }
@@ -64,8 +63,9 @@ internal class UnheardLandingTest : SplitPenTest() {
         window.send(MotionEvent.ACTION_UP, pen(side.penX, WRITTEN_Y))
     }
 
+    // Once only: it is the page the pen comes to that Compose leaves out.
     private fun jump(side: Side) {
         val far = if (side == LEFT) RIGHT else LEFT
-        for (x in listOf(side.penX, far.penX, side.penX)) window.send(MotionEvent.ACTION_HOVER_MOVE, pen(x, WRITTEN_Y))
+        for (x in listOf(far.penX, side.penX)) window.send(MotionEvent.ACTION_HOVER_MOVE, pen(x, WRITTEN_Y))
     }
 }
