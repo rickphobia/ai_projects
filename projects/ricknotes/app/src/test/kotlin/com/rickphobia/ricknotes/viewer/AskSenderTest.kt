@@ -1,6 +1,5 @@
 package com.rickphobia.ricknotes.viewer
 
-import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
@@ -11,6 +10,7 @@ import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
 import com.rickphobia.ricknotes.core.scratch.PageAsk
 import com.rickphobia.ricknotes.core.scratch.SendPost
+import com.rickphobia.ricknotes.core.scratch.Waiting
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import org.junit.Assert.assertEquals
@@ -22,7 +22,7 @@ import java.io.IOException
 internal class AskSenderTest : AskedStateSetup() {
     private val sent get() = File(temp.root, "Week 1.pdf.scratch/sent")
     private val asks by lazy { Asks(File(temp.root, "Week 1.pdf").toPath(), File(temp.root, "private").toPath()) }
-    private val notes = mutableListOf<Int>()
+    private val line by lazy { waitingFor(File(temp.root, "Week 1.pdf"), File(temp.root, "private")) { NOW } }
     private val posted = mutableListOf<String>()
     private val cuts = mutableListOf<PagePart>()
     private var tapped = 0
@@ -48,11 +48,7 @@ internal class AskSenderTest : AskedStateSetup() {
                 cuts.add(part)
                 png
             }
-        val text = { id: Int, args: Array<Any> ->
-            // A note names its place, whose own text is only its number here.
-            if (id == R.string.ask_page || id == R.string.scratch_question) "${args.single()}" else "$id"
-        }
-        return AskSender("Week 1.pdf", route, shelf, text, { tapped++ }) { note, _ -> notes.add(note.toInt()) }
+        return AskSender("Week 1.pdf", route, shelf, line) { tapped++ }
     }
 
     private fun toAsk(
@@ -79,9 +75,10 @@ internal class AskSenderTest : AskedStateSetup() {
             ).page(pad, toAsk())
             assertEquals(listOf("ask-$NOW.json"), sent.list()?.toList())
             assertTrue(posted.isEmpty())
+            assertEquals(Waiting.SENDING, line.says)
             threads.removeFirst().run()
             assertTrue("\"kind\":\"ask\"" in posted.single() && "\"png\":\"AQ==\"" in posted.single())
-            assertEquals(listOf(R.string.ask_sending, R.string.ask_sent), notes)
+            assertEquals(Waiting.SENT, line.says)
             assertEquals("the box with its margin", listOf(PagePart(0.1f, 0.2f)), cuts)
             assertEquals(1, tapped)
         }
@@ -95,26 +92,26 @@ internal class AskSenderTest : AskedStateSetup() {
             threads.removeFirst().run()
             assertTrue("\"questionId\":1" in posted.single() && "\"kind\":\"ask\"" in posted.single())
             assertEquals(1, asks.look().single().questionId)
-            assertEquals(listOf(R.string.ask_sending, R.string.ask_sent), notes)
+            assertEquals(Waiting.SENT, line.says)
         }
 
     @Test
-    fun `refused, unreachable, too big or not drawn, the marker stands and the note says so`() {
+    fun `refused, unreachable, too big or not drawn, the marker stands and the line says so`() {
         val hangs = { throw IOException("nothing answers") }
         val ways =
             listOf(
-                Triple({ 400 }, toAsk(), R.string.ask_by_sync),
-                Triple(hangs, toAsk(), R.string.ask_by_sync),
-                Triple({ 200 }, toAsk { throw IOException("the Tab closed") }, R.string.ask_by_sync),
-                Triple({ 200 }, toAsk { null }, R.string.ask_by_sync_too_big),
+                Triple({ 400 }, toAsk(), Waiting.BY_SYNC),
+                Triple(hangs, toAsk(), Waiting.BY_SYNC),
+                Triple({ 200 }, toAsk { throw IOException("the Tab closed") }, Waiting.BY_SYNC),
+                Triple({ 200 }, toAsk { null }, Waiting.TOO_BIG),
             )
-        for ((answer, asked, note) in ways) {
+        for ((answer, asked, says) in ways) {
             sent.deleteRecursively()
             open {
                 sender(route(answer)).page(pad, asked)
                 threads.removeFirst().run()
                 assertEquals(1, sent.list()?.size)
-                assertEquals(note, notes.last())
+                assertEquals(says to 3, line.line?.run { this.says to pageNumber })
             }
         }
     }
@@ -123,7 +120,7 @@ internal class AskSenderTest : AskedStateSetup() {
     fun `without a receiver the picture still reaches the panel`() =
         open {
             sender(route = null).page(pad, toAsk())
-            assertEquals(listOf(R.string.ask_saved), notes)
+            assertEquals(Waiting.SAVED, line.says)
             threads.removeFirst().run()
             assertEquals(3 to 1L, asks.look().single().run { pageNumber to picture?.bytes })
         }
@@ -134,7 +131,7 @@ internal class AskSenderTest : AskedStateSetup() {
             sender(route { 200 }).page(pad, toAsk(saveInk = { false }))
             assertEquals(null, sent.list())
             assertTrue(threads.isEmpty())
-            assertEquals(listOf(R.string.ask_failed), notes)
+            assertEquals(Waiting.NOT_SENT to 3, line.line?.run { says to pageNumber })
         }
 
     @Test

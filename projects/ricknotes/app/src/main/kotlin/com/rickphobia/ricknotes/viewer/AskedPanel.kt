@@ -18,6 +18,7 @@ import com.rickphobia.ricknotes.adapters.receiver.HttpNewItems
 import com.rickphobia.ricknotes.core.scratch.Asked
 import com.rickphobia.ricknotes.core.scratch.AskedQuestions
 import com.rickphobia.ricknotes.core.scratch.AskedQueue
+import com.rickphobia.ricknotes.core.scratch.HearsReceiver
 import com.rickphobia.ricknotes.core.scratch.NewItemsPoll
 import com.rickphobia.ricknotes.core.scratch.PollPace
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
@@ -34,13 +35,16 @@ internal fun receivedFolder(context: Context): File = File(context.noBackupFiles
 
 /**
  * Asks [receiver] again and again until cancelled, or not even once without one. What came shows at
- * the next look.
+ * the next look, and [hears] gets each answer.
  */
-internal suspend fun NewItemsPoll.keepAsking(receiver: ReceiverAddress?) {
+internal suspend fun NewItemsPoll.keepAsking(
+    receiver: ReceiverAddress?,
+    hears: HearsReceiver = HearsReceiver.Nobody,
+) {
     if (receiver == null) return
     val pace = PollPace()
     while (true) {
-        val answered = withContext(Dispatchers.IO) { ask(receiver) }
+        val answered = withContext(Dispatchers.IO) { ask(receiver, hears) }
         delay(pace.next(answered))
     }
 }
@@ -62,12 +66,15 @@ internal class AskedPanel private constructor(
 
     /** Looks and asks while the app is on the screen. [then] runs after each look, as in [AskedState.watch]. */
     @Composable
-    fun Watch(then: suspend (Long?) -> Unit) {
+    fun Watch(
+        hears: HearsReceiver,
+        then: suspend (Long?) -> Unit,
+    ) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(state, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { state.watch(then) }
-                launch { poll.keepAsking(receiver) }
+                launch { poll.keepAsking(receiver, hears) }
             }
         }
     }

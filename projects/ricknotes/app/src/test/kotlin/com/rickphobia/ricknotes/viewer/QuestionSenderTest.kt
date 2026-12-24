@@ -1,6 +1,5 @@
 package com.rickphobia.ricknotes.viewer
 
-import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
@@ -11,6 +10,7 @@ import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.SendPost
+import com.rickphobia.ricknotes.core.scratch.Waiting
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
@@ -27,7 +27,7 @@ class QuestionSenderTest {
 
     private val pdf by lazy { temp.newFile("Tutorial 3.pdf") }
     private val sentFolder by lazy { temp.root.resolve("Tutorial 3.pdf.scratch/sent") }
-    private val notes = mutableListOf<String>()
+    private val line by lazy { waitingFor(pdf, temp.newFolder("private")) { 1_000L } }
     private val posted = mutableListOf<String>()
     private val drawn = mutableListOf<Question>()
 
@@ -70,8 +70,7 @@ class QuestionSenderTest {
                     picture
                 }
             }
-        val text = { id: Int, args: Array<Any> -> (listOf(NAMES.getValue(id)) + args).joinToString(" ") }
-        return QuestionSender("circuit/Tutorial 3.pdf", route, text) { note, _ -> notes.add(note) }
+        return QuestionSender("circuit/Tutorial 3.pdf", route, line)
     }
 
     private fun send(
@@ -93,11 +92,11 @@ class QuestionSenderTest {
         send(ScratchSend.FAIRLY_SURE) { 200 }
         assertEquals(listOf("1-1000.json"), markers())
         assertEquals(emptyList<String>(), posted)
-        assertEquals(listOf("sending 1 done 75%"), notes)
+        assertEquals(Waiting.SENDING, line.says)
         waiting.removeFirst().run()
         assertTrue(waiting.isEmpty())
         assertTrue("\"timestamp\":1000" in posted.single() && "\"confidence\":75" in posted.single())
-        assertEquals(listOf("sending 1 done 75%", "sent 1 done 75%"), notes)
+        assertEquals(Waiting.SENT, line.says)
     }
 
     @Test
@@ -110,12 +109,11 @@ class QuestionSenderTest {
     }
 
     @Test
-    fun `unreachable, refused or late leaves exactly the marker and the note`() {
+    fun `unreachable, refused or late leaves exactly the marker and the line`() {
         val answers =
             listOf<() -> Int>({ throw IOException("refused") }, { 500 }, { throw SocketTimeoutException("late") })
         for (answer in answers) {
             sentFolder.deleteRecursively()
-            notes.clear()
             posted.clear()
             // A new pad each time: the same Question sent again at once is a double tap.
             val again = ScratchPad.open(pdf.toPath(), AtOnce)
@@ -128,30 +126,29 @@ class QuestionSenderTest {
             assertEquals(1, posted.size)
             assertTrue(waiting.isEmpty())
             assertEquals(listOf("1-1000.json"), markers())
-            assertEquals(listOf("sending 1 stuck", "by sync 1 stuck"), notes)
+            assertEquals(Waiting.BY_SYNC, line.says)
         }
     }
 
     @Test
-    fun `a page that is too big isn't sent and the note says so`() {
+    fun `a page that is too big isn't sent and the line says so`() {
         for (tooBig in listOf(null, ByteArray(InstantSend.MAX_BODY_BYTES))) {
             sentFolder.deleteRecursively()
-            notes.clear()
             picture = tooBig
             val again = ScratchPad.open(pdf.toPath(), AtOnce).apply { add(newQuestion(), stroke("working")) }
             sender("https://example.test") { _, _ -> error("asked") }.send(again, again.ids.last(), ScratchSend.STUCK)
             waiting.removeFirst().run()
             assertEquals(1, markers().size)
-            assertEquals("too big", notes.last().substringBefore(" ${again.ids.last()}"))
+            assertEquals(Waiting.TOO_BIG, line.says)
         }
     }
 
     @Test
-    fun `no address means no request and the note as before`() {
+    fun `no address means no request, and the line says it is saved`() {
         send(ScratchSend.SURE, receiver = "") { error("asked") }
         assertTrue(waiting.isEmpty())
         assertEquals(1, markers().size)
-        assertEquals(listOf("sent 1 done 100%"), notes)
+        assertEquals(Waiting.SAVED, line.says)
     }
 
     @Test
@@ -160,19 +157,6 @@ class QuestionSenderTest {
         assertTrue(sentFolder.createNewFile())
         sender("https://example.test") { _, _ -> error("asked") }.send(pad, 1, ScratchSend.STUCK)
         assertTrue(waiting.isEmpty())
-        assertEquals(listOf("marker failed 1"), notes)
-    }
-
-    private companion object {
-        val NAMES =
-            mapOf(
-                R.string.scratch_done to "done",
-                R.string.scratch_stuck to "stuck",
-                R.string.scratch_sending to "sending",
-                R.string.scratch_sent to "sent",
-                R.string.scratch_sent_by_sync to "by sync",
-                R.string.scratch_sent_by_sync_too_big to "too big",
-                R.string.scratch_marker_failed to "marker failed",
-            )
+        assertEquals(Waiting.NOT_SENT to 1, line.line?.run { says to questionId })
     }
 }
