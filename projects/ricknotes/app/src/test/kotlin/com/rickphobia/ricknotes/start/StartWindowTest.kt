@@ -2,132 +2,12 @@ package com.rickphobia.ricknotes.start
 
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.LastStart
-import com.rickphobia.ricknotes.core.scratch.ReceiverAnswer
-import com.rickphobia.ricknotes.core.scratch.StartsChoices
-import com.rickphobia.ricknotes.core.scratch.StartsReceiver
 import com.rickphobia.ricknotes.core.scratch.TapState
-import com.rickphobia.ricknotes.core.settings.ReceiverAddress
-import com.rickphobia.ricknotes.core.settings.SettingsSource
-import com.rickphobia.ricknotes.core.settings.SettingsStore
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
-class StartWindowTest {
-    private object Settings : SettingsSource, SettingsStore {
-        val stored = mutableMapOf<String, String>()
-
-        override fun read(key: String): String? = stored[key]
-
-        override fun write(
-            key: String,
-            value: String,
-        ) {
-            stored[key] = value
-        }
-    }
-
-    private var status = 200
-    private var ids = listOf("1", "2")
-    private val courseOf = mutableMapOf<String, String>()
-    private var isAway = false
-    private var last: SentStart? = null
-    private var now = 1_000_000L
-    private val posts = mutableListOf<String>()
-    private val told = mutableListOf<Int>()
-    private val waiting = mutableListOf<Runnable>()
-    private val receiver =
-        object : StartsReceiver {
-            override fun get(address: ReceiverAddress): ReceiverAnswer {
-                if (isAway) throw IOException()
-                val queue =
-                    ids.joinToString(
-                        ",",
-                    ) { """{"id":"$it","title":"T$it","course":"${courseOf[it] ?: "a/x"}"}""" }
-                return ReceiverAnswer(status, """{"v":1,"queue":[$queue]}""".encodeToByteArray())
-            }
-
-            override fun post(
-                address: ReceiverAddress,
-                body: ByteArray,
-            ): Int {
-                posts.add(body.decodeToString())
-                if (isAway) throw IOException()
-                return status
-            }
-        }
-
-    init {
-        Settings.stored.clear()
-    }
-
-    private val window =
-        StartWindow(
-            StartWindowParts(
-                address = { ReceiverAddress.parse("https://example.test") },
-                choices = StartsChoices(Settings, receiver, { now }) {},
-                last = { last },
-                threads = WindowThreads(waiting::add, Runnable::run),
-                tell = told::add,
-                nowMs = { now },
-            ),
-        )
-
-    private fun runAll() {
-        while (waiting.isNotEmpty()) waiting.removeAt(0).run()
-    }
-
-    private fun open() {
-        window.open()
-        runAll()
-        now += SteadyList.SETTLED_AFTER_MS
-    }
-
-    private fun shown() = window.list.queue.map { it.id }
-
-    @Test
-    fun `the kept list shows at once, and the new one only when nothing touches the window`() {
-        open()
-        window.close()
-        ids = listOf("1", "2", "3")
-        window.open()
-        assertEquals(listOf("1", "2"), shown())
-        window.steady.touched(true)
-        runAll()
-        assertEquals("not under his finger", listOf("1", "2"), shown())
-        assertTrue(window.steady.takesTaps)
-        window.steady.touched(false)
-        assertEquals(listOf("1", "2", "3"), shown())
-        assertFalse("it has just changed", window.steady.takesTaps)
-        now += SteadyList.SETTLED_AFTER_MS
-        assertTrue(window.steady.takesTaps)
-    }
-
-    @Test
-    fun `his course comes first once it is known, but never under his finger`() {
-        courseOf["2"] = "a/y"
-        open()
-        window.steady.touched(true)
-        window.steady.startWith("a/y")
-        assertEquals("not under his finger", listOf("1", "2"), shown())
-        assertTrue(window.steady.takesTaps)
-        ids = listOf("1", "2", "3")
-        window.steady.touched(false)
-        assertEquals(listOf("2", "1"), shown())
-        assertFalse("it has just changed", window.steady.takesTaps)
-        now += SteadyList.SETTLED_AFTER_MS
-
-        window.open()
-        assertEquals("the same order at the next opening", listOf("2", "1"), shown())
-        window.steady.startWith("a/y")
-        assertTrue("nothing moved", window.steady.takesTaps)
-        runAll()
-        assertEquals("a new list too", listOf("2", "1", "3"), shown())
-    }
-
+internal class StartWindowTest : StartWindowTestCase() {
     @Test
     fun `each answer has its note, and an older receiver is asked again at each opening`() {
         isAway = true
@@ -207,6 +87,23 @@ class StartWindowTest {
         runAll()
         assertEquals(StartNote(R.string.start_added), window.note)
         assertEquals("", window.typed)
+    }
+
+    @Test
+    fun `adding the same twice while the first is on its way is one entry`() {
+        open()
+        val wish = StartWish("a/x", words = "w", forQueue = true)
+        window.add(wish)
+        assertEquals(StartNote(R.string.start_adding), window.note)
+        window.add(wish)
+        window.add(StartWish("a/x", words = "another", forQueue = true))
+        runAll()
+        assertEquals("two different ones", 2, posts.size)
+        assertEquals(StartNote(R.string.start_added), window.note)
+        now++
+        window.add(wish)
+        runAll()
+        assertEquals("again later is another", 3, posts.size)
     }
 
     @Test

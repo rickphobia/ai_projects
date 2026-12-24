@@ -25,11 +25,12 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Keyboard and mouse** (ticket 56) — With the Scratch pad open and no text box focused, press **1–4** for Done at **100%, 75%, 50% or 25%** respectively, or **5** for Stuck. Holding a key sends once. Roll the mouse wheel over the Document or Question to scroll it.
   - **Notebook Chapters** (tickets 57 and 107) — The bar above a Notebook’s pages always shows which Chapter you are in. Tap **+ Chapter** at its end to start a new Chapter at the end with the Notebook’s paper. Use **‹** and **›** to switch Chapters and return to your place. **Add page** extends the current Chapter.
     The page counter starts over in each Chapter, and **Export with ink** includes them all in order.
-  - **Chapter links** (ticket 58) — Once a Notebook has two Chapters, long-press a Chapter’s name to rename it. **Undo** restores the old name. Tap the page counter to jump to a page of the Chapter shown. Red ink rows and **Open in Document** in the Revision log switch to the Chapter that holds the page.
+  - **Chapter links** (ticket 58) — Long-press a Chapter name to rename it. **Undo** restores the old name. Tap the page counter to jump to a page of the Chapter shown. Red ink rows and **Open in Document** in the Revision log switch to the Chapter that holds the page.
   - **Course folders two levels in** (ticket 67) — `y1s1/circuit` is a Course folder without marking it, and home opens on the semester. Marks made by hand and existing Revision logs keep working.
   - **Add PDF** (ticket 68) — Tap **Add PDF** on the home screen, pick a PDF, then its folder. It starts on the course you last read. The copy opens, and a name already there gets `(2)`.
   - **Zoom out and lock** (ticket 70) — Pinch out to half size to see more pages at once. Tap the padlock in the toolbar to keep the zoom as it is: two fingers then only scroll. Tap it again to unlock. The lock is for that Tab only, and goes when you close the Tab or go home.
   - **Scratch pad zoom** (ticket 87) — Pinch a Question to zoom it from half size to 5x. One finger then moves it, sideways too. At the panel's width or smaller, a swipe still turns to the next Question. The padlock works here as well, and **Done** or **Stuck** always sends the whole page.
+  - **Dot under the pen** (ticket 75) — While the pen hovers over a page, a dot shows where it will write, in the pen's colour and width, or how far the Eraser reaches. Turn it off with **Settings → Dot under the pen**.
   - **Page sidebar** (ticket 72) — Tap **Page sidebar** in the toolbar to see the pages as thumbnails with their ink, and tap one to go there. A PDF with its own Outline has a second tab with its headings; the arrow unfolds one. Tap the button again, or swipe the sidebar left, to fold it away.
   - **Lasso colour and size** (ticket 73) — Loop some strokes, then tap a colour in the menu to recolour them, or drag the box's bottom-right corner to resize them. Each is one **Undo**. Ink made red this way isn't offered in the Red ink list. There is a grey pen too. On a Question the Lasso recolours but doesn't resize.
   - **Copy and paste pictures** (ticket 74) — Loop part of a page with the Lasso and tap **Copy as picture**, then **Paste** it on another page or in another app. To paste, use the page menu or hold a finger on the page. **Copy to new page** puts the area at the top of a new blank page after this one. Pictures copied in other apps paste too.
@@ -83,7 +84,7 @@ scripts/setup-android-sdk.sh   # installs the pinned Android SDK into ~/Android/
 
 Set `ANDROID_HOME` first to put the SDK somewhere else. The script is safe to run again. Since command-line tools 23.0 the SDK installer is the `android` CLI (it replaced `sdkmanager`); on first use it unpacks itself into `~/.android/cli`. The script runs it with `--no-metrics`.
 
-A debug build needs nothing from `.env.example`. A release or Preview build needs the signing variables (see [Signing key](#signing-key)).
+A debug build needs nothing from `.env.example`. A release build and a Preview build each need their own signing variables (see [Signing key](#signing-key)).
 
 ## Build
 
@@ -143,6 +144,7 @@ Obtainium reads the version from the tag `ricknotes-v<N>` and the installed app'
 ### RickNotes Preview, from a pull request
 
 Open the "▶ Try this version" link in the PR on the tablet; it downloads the APK. Open it and allow the browser to install apps. It installs as "RickNotes Preview" beside RickNotes; point it at a copy of the Study folder. A newer Preview installs over an older one; a build with a lower number (an older PR's rerun) won't, so uninstall the Preview first.
+A Preview from before 24 Dec 2026 has the old key, so remove that one once too; RickNotes itself isn't touched.
 
 ### A local build, by hand
 
@@ -153,7 +155,19 @@ A debug build is signed with this machine's debug key, so it won't install over 
 
 ## Signing key
 
-Android installs an update only if it is signed with the same key as the installed app, so every RickNotes and Preview APK is signed with one release key. Losing it means uninstalling RickNotes (losing its settings) to install a build signed with a new one.
+Android installs an update only if it is signed with the same key as the installed app, so each app keeps one key of its own:
+
+| App | Key | Who gets it |
+|-----|-----|-------------|
+| RickNotes | the release key | only the CI step that runs on a push to `main` (`scripts/tests/ci-workflow.test.sh` at the repo root checks this) |
+| RickNotes Preview | a throwaway key, which signs nothing else | pull request builds, which run the code the pull request holds |
+
+**Known limit:** this keeps the release key away from the code a pull request builds, not from someone who can push a branch to this repo.
+A branch that edits the workflow file could still name the release secrets. Closing that needs the release key moved into a GitHub environment that only `main` may use. Pull requests from forks get no secrets at all.
+
+### The release key
+
+Losing it means uninstalling RickNotes (losing its settings) to install a build signed with a new one.
 
 Generate it once, on the home server, outside the repo (`keytool` comes with the JDK; `sudo apt install openjdk-21-jdk-headless` if it's missing):
 
@@ -177,6 +191,13 @@ It asks for a password; with PKCS12 the key password is the same as the store pa
 | `RICKNOTES_KEY_PASSWORD` | the password again |
 
 **Build a signed APK locally:** export the four `RICKNOTES_KEY*` variables from `.env.example` (with `RICKNOTES_KEYSTORE_FILE` pointing at the `.jks`), then `./gradlew assembleRelease`. Without them it fails with `Release signing is not configured: set <names>`.
+
+### The preview key
+
+Only GitHub holds it, as the secrets `RICKNOTES_PREVIEW_KEYSTORE_BASE64`, `RICKNOTES_PREVIEW_KEYSTORE_PASSWORD`, `RICKNOTES_PREVIEW_KEY_ALIAS` and `RICKNOTES_PREVIEW_KEY_PASSWORD`.
+There is no backup, on purpose: if it is lost or leaks, make a new one the same way and set the four secrets again (`gh secret set NAME < FILE`). The old Preview app must then be uninstalled once; RickNotes isn't touched.
+
+To build a signed Preview locally, use any key: export the four `RICKNOTES_PREVIEW_KEY*` variables from `.env.example`, then `./gradlew assemblePreview`. It never falls back to the release key.
 
 ## Reference
 

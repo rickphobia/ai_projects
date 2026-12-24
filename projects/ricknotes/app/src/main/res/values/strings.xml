@@ -199,6 +199,8 @@
   <string name="finger_erase_help">One finger erases whole strokes instead of scrolling.</string>
   <string name="two_finger_tap_undo">Two-finger tap to undo</string>
   <string name="three_finger_tap_redo">Three-finger tap to redo</string>
+  <string name="hover_dot">Dot under the pen</string>
+  <string name="hover_dot_help">While the pen hovers over a page, a dot shows where it will write.</string>
   <string name="picture_drop_unreadable">Couldn\'t read that image, so nothing was added.</string>
   <string name="picture_drop_not_image">Only PNG, JPEG and WebP images can go on a page.</string>
   <string name="picture_drop_too_big">That image is over 50 MB, so it wasn\'t added.</string>

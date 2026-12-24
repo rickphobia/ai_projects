@@ -12,7 +12,8 @@ Documents open as Tabs in up to two Panes side by side (in landscape) with a dra
 2. Tap `Study folder tree` (`tap-text.sh "Study folder tree"`), dump the UI, and tap `second.pdf` to open a second Tab in the same Pane; close the drawer with `Close the tree` if still open.
 3. Tap `Open in the other Pane` (`tap-text.sh "Open in the other Pane"`), dump the UI, and capture a screenshot showing two side-by-side Panes.
 4. Force-stop and relaunch without `--fresh` (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell am force-stop com.rickphobia.ricknotes && adb -s "$serial" shell monkey -p com.rickphobia.ricknotes -c android.intent.category.LAUNCHER 1`), dump the UI, and confirm the two-Pane Layout is restored. Capture screenshot and logcat.
-5. Dragging Tabs across Panes and dragging/double-tapping the divider are best verified on the tablet if emulator touch drags are flaky.
+5. **Divider:** `input swipe` from the gap between the Panes moves it, and two quick `input tap`s on it make them equal. The pen can't drag it, nor a palm while the pen writes.
+6. **A Tab to the other Pane:** `input motionevent DOWN` on the Tab, wait 0.9 s, `MOVE` in a few steps, wait 0.3 s, `UP` over the other Pane. `input draganddrop` often fails to pick the Tab up.
 
 ## Evidence
 

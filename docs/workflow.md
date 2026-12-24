@@ -11,13 +11,14 @@ Experienced engineers all land on the same loop: **spec → plan → build in sm
 | 1 | Start a session on `main`: in the cloud (claude.ai/code), or on the home server in your checkout of the repo | "New project: `pdf-summarizer`" (or "work on `projects/pdf-summarizer`") | Claude knows which folder it owns |
 | 2 | Describe it | What you want and what the finished product looks like | — |
 | 3 | Get grilled | `/grill-with-docs` | Rounds of questions in Claude Code's question picker, your recommended answer first. Builds `GLOSSARY.md` and decision records as you go |
-| 4 | Write the spec | `/to-spec` | `docs/spec.md`. **Read it.** |
-| 5 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
-| 6 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
-| 7 | Build in parallel | `scripts/next-tickets.sh <name>`: one background session per ticket that can start now | One PR per ticket |
-| 8 | Review and merge | The timer merges eligible ticket PRs. The lead session merges the others (see "Merging without you"). To try one, use its `▶ Try this version` link (see "Previews"). GitHub only allows a merge once `ci-gate` is green | Tickets marked `done` on `main` |
-| 9 | Deploy | On the home server: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
-| 10 | Repeat 7–9 | Tell your main session "merged": it **first** runs `scripts/stop-merged.sh <name>` (stops the finished sessions), then `scripts/next-tickets.sh <name>` again | — |
+| 4 | Try the ugly page (projects with a screen) | Click through it on your phone and say what is wrong | One plain HTML page with made-up data and every main feature, no design; a game has only its main part, no menus. It changes until you say yes; then the spec |
+| 5 | Write the spec | `/to-spec` | `docs/spec.md`. **Read it.** |
+| 6 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
+| 7 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
+| 8 | Build in parallel | `scripts/next-tickets.sh <name>`: one background session per ticket that can start now | One PR per ticket |
+| 9 | Review and merge | The timer merges eligible ticket PRs. The lead session merges the others (see "Merging without you"). To try one, use its `▶ Try this version` link (see "Previews"). GitHub only allows a merge once `ci-gate` is green | Tickets marked `done` on `main` |
+| 10 | Deploy | On the home server: `projects/<name>/deploy/update-site.sh`, or ask a local session to run it | Live at `rickphobia.com/ai-projects/<name>/` |
+| 11 | Repeat 8–10 | Tell your main session "merged": it **first** runs `scripts/stop-merged.sh <name>` (stops the finished sessions), then `scripts/next-tickets.sh <name>` again | — |
 
 New feature on an existing project: start again at step 2 — `/to-spec` writes `docs/specs/<feature>.md` and `/to-tickets` continues the numbering.
 
@@ -52,7 +53,7 @@ Limits keep the home server usable (4 cores, 15 GB):
 - At most 5 ticket sessions run at once across all projects (`NEXT_TICKETS_MAX_SESSIONS` changes that).
 - A project can set its own limit in `docs/tickets/.max-parallel`. RickNotes sets 3: builds run on the laptop and VMs, and builders take turns on the test tablets.
 
-Each one runs as `claude --bg` with Opus 5.6 in auto permission mode, at the ticket's **Effort** (default: medium for 01, low otherwise), and moves into its own worktree before it edits anything. Each is started in its own systemd user scope (`systemd-run --user --scope -p OOMPolicy=continue`; `NEXT_TICKETS_OWN_SCOPE=0` turns that off): the first `claude --bg` starts the background service that hosts every session, and without its own scope that service dies with whatever started it, such as the after-merge timer's run or a restarted remote-control session.
+Each one runs as `claude --bg` with Opus 5.6 in auto permission mode, at the ticket's **Effort** (default: medium for 01, low otherwise), and moves into its own worktree before it edits anything. Each is started in its own systemd user scope (`systemd-run --user --scope -p OOMPolicy=continue`; `NEXT_TICKETS_OWN_SCOPE=0` turns that off): the first `claude --bg` starts the background service that hosts every session, and without its own scope that service dies with whatever started it, such as a restarted remote-control session.
 
 `OOMPolicy=continue` keeps the scope, and so every session in it, alive when the kernel kills one process in it for memory.
 
@@ -60,34 +61,33 @@ Each one runs as `claude --bg` with Opus 5.6 in auto permission mode, at the tic
 
 **Stopping them after merge.** A finished session stays idle until it exits, holding 200–400 MB of RAM. `scripts/stop-merged.sh [<name>] [--dry-run]` stops every background ticket session whose PR is merged (it leaves a session that is still working, or whose ticket has another open PR). Its conversation is kept: `claude attach <id>` reopens it. When you tell a local session a PR is merged, it runs this for you, before anything else. If `scripts/stop-merged.sh` is missing, the repo root is behind `origin/main` (it doesn't pull by itself): fast-forward it with `git fetch origin main && git merge --ff-only origin/main`, then run the script. A stale root also means new sessions read an old `AGENTS.md`. Anything you miss is caught by `claude-reaper` after 2 h idle.
 
-**Doing it without being told.** On the home server, check that `python3 -I -c 'import yaml'` works (PyYAML). Keep RickNotes off until the owner enables it after AI-59, AI-58 and RickNotes tickets 55–60. **Before install**, run both opt-outs from the updated checkout. Move the reviewed tag as described below before installing.
+**Doing it without being told.** On the home server a timer merges tested ticket PRs, stops their sessions and sends alerts. It never starts a ticket: RickNotes tickets are started by the owner's task board, which is outside this repo, and `scripts/next-tickets.sh` starts any project's by hand.
+
+Before installing the timer, check that `python3 -I -c 'import yaml'` works (PyYAML). To keep a project's merges with you, switch them off first, from the updated checkout. Move the reviewed tag as described below before installing.
 
 ```bash
-scripts/after-merge.sh off ricknotes
-scripts/after-merge.sh automerge off ricknotes
+scripts/after-merge.sh automerge off ricknotes   # only if its PRs should wait
 scripts/after-merge.sh install
 ```
 
-Before enabling the timer and starting the first pass, installation lists which projects will start tickets and which will merge. For every CI project, it warns once per switch still using its default and prints the command to turn that switch off. Installation continues immediately.
+Before the first pass, installation lists which projects will merge. It warns once for each CI project still using the default and prints the command to turn that off. Installation continues immediately.
 
-Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name enables both ticket starts and auto-merge by default, including for future projects.
+Every five minutes the timer reads the project directories and `.github/workflows/ci.yml` on `origin/main`. A job ID matching a project name turns auto-merge on by default, including for future projects.
 
 If the workflow is missing, malformed or has no jobs, the timer logs one warning and uses only explicit opt-ins for that pass. Session cleanup and PR alerts still run.
 
-Each pass runs `auto-merge.sh` and `fix-conflicts.sh` for projects with merging enabled, stops merged sessions for every project, then runs `next-tickets.sh <project> --yes` where starts are enabled. Newly unblocked tickets can start in that same pass, within the session limits above. A branch without a running session stays paused. Each session costs tokens.
+Each pass runs `auto-merge.sh` and `fix-conflicts.sh` for projects with merging enabled, then stops merged sessions for every project. A conflict fix is the only session a pass starts, and it costs tokens.
 
-Each pass then runs `stop-idle-vm.sh` (even when RickNotes starts and auto-merge are off) and `pr-alerts.sh`. Without `~/.config/ai-projects/emulator-vm.env`, `stop-idle-vm.sh` does nothing. If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass.
+Each pass then runs `stop-idle-vm.sh` (even when RickNotes auto-merge is off) and `pr-alerts.sh`. Without `~/.config/ai-projects/emulator-vm.env`, `stop-idle-vm.sh` does nothing. If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass.
 
-The two switches are independent. Run `scripts/after-merge.sh status` to see both settings and their reasons for every project. Overrides persist in the timer's state folder across installs. `uninstall` removes the timer, installed scripts and explicit opt-ins. Both opt-outs survive a reinstall. Use `uninstall --purge` to remove them too.
+Run `scripts/after-merge.sh status` to see each project's setting and its reason. Settings persist in the timer's state folder across installs. `uninstall` removes the timer, installed scripts and explicit opt-ins. Opt-outs survive a reinstall. Use `uninstall --purge` to remove them too.
 
 | Command after `scripts/after-merge.sh` | Effect |
 |---|---|
-| `off <project>` | Stop automatic starts, including after new merges. |
 | `automerge off <project>` | Stop the timer's merges and disable automatic conflict fixes. |
-| `on <project>` | Clear the start opt-out. Without a CI job, explicitly enable starts. |
 | `automerge on <project>` | Clear the merge opt-out. Without a CI job, explicitly enable merging. |
 
-Both `on` commands check that the project exists on `origin/main`. Projects without a matching job stay off unless explicitly enabled, including by an existing opt-in. To pause a project completely, use both `off` commands. To see the log, run `journalctl --user -u ai-projects-after-merge --since today`.
+`automerge on` checks that the project exists on `origin/main`. Projects without a matching job stay off unless explicitly enabled, including by an existing opt-in. To see the log, run `journalctl --user -u ai-projects-after-merge --since today`.
 
 **Merging without you.** Only the timer merges eligible tickets. The timer requires a branch named `<project>/<NN>-…`, a PR out of draft with no `needs-owner` label, a green `ci-gate`, no merge conflict and a fresh `app-tested` label. It merges the exact commit whose checks passed and sends "PR #N merged by itself" to your phone.
 
@@ -154,7 +154,7 @@ The alert includes the preview button when there is a preview, except for failed
 
 For phone alerts, run `scripts/pr-alerts.sh setup` on the home server to create a random [ntfy](https://ntfy.sh) topic. Keep it private. Anyone who knows the topic can read it. Subscribe in the ntfy app and check with `scripts/pr-alerts.sh test`. Without a topic, alerts only go to the log.
 
-**Which scripts the timer runs.** Each pass installs the five commands (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `next-tickets.sh`, `pr-alerts.sh`) and their shared `ticket-checks.sh` from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself.
+**Which scripts the timer runs.** Each pass installs the four commands (`auto-merge.sh`, `fix-conflicts.sh`, `stop-merged.sh`, `pr-alerts.sh`) and their shared `ticket-checks.sh` from the tag `server-scripts`, never from `main`, so a merge can't change what the home server runs by itself.
 
 When the tag includes `stop-idle-vm.sh`, it also installs `stop-idle-vm.sh` and `emulator-vm.sh` together; an older tag without `stop-idle-vm.sh` keeps the other steps running and warns if the VM config exists. Once you have read what changed in `scripts/` on `main`, move the tag from your checkout:
 
@@ -166,11 +166,11 @@ The installed timer, its workflow reader `ci-jobs.py` and its own check `stale-t
 
 It starts a pass immediately. Until then, each new tag commit gives one log warning and one phone alert, and the installed copy keeps running.
 
-The unit sets `BOARD_OWNER=job:ai-projects-after-merge`, the name by which the home server's merge guard lets the timer land tested ticket PRs. A timer installed before that line existed needs a reinstall to get it. The sessions the timer starts don't inherit it.
+The unit sets `BOARD_OWNER=job:ai-projects-after-merge`, the name by which the home server's merge guard lets the timer land tested ticket PRs. A timer installed before that line existed needs a reinstall to get it. The conflict fixes the timer starts don't inherit it.
 
 The next pass (within 5 minutes) installs them and logs the commit. If the tag can't be fetched, isn't a commit or lacks a required file, the pass logs one warning and runs the copies installed earlier. With no tag and nothing installed yet, the pass fails and says how to make the tag. `AFTER_MERGE_TAG` names another tag.
 
-If the tagged or cached merge script lacks support for `needs-owner` or the check suite time comparison for `app-tested`, the timer logs a pause and withholds all automatic merges and CI defaults. Explicit ticket starts, session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports configured switches. Check the log for a paused pass.
+If the tagged or cached merge script lacks support for `needs-owner` or the check suite time comparison for `app-tested`, the timer logs a pause and withholds all automatic merges. Session cleanup and alerts continue. Move the tag to the reviewed version to resume. `status` reports the configured settings. Check the log for a paused pass.
 
 **Cost.** A background session costs the same as opening a new session by hand: same model, same prompt caching, same start-up read of `AGENTS.md` and the ticket. Running three at once spends the same tokens sooner; it doesn't add any. Two things do add cost: a session left waiting for more than an hour loses its cache, so answer within the hour; and auto mode's safety check on risky actions uses a little extra.
 
@@ -201,14 +201,6 @@ Its flock is `$AFTER_MERGE_STATE/emulator-vm-2.lock`, and trouble with one VM do
 ## Previews
 
 The home server never fetches or builds pull request code: a build runs that code as the server's user, and the repo is public. RickNotes (Android) gets a Preview APK from CI, which writes its link into the PR body's `▶ Try this version:` line (`projects/ricknotes/scripts/pr-try-link.sh`). A project with something to look at gets an Artifact link from its session (`/implement` step 6).
-
-The old web previews are off. `scripts/previews.sh sync`, which the old previews timer still runs every minute, only stops any preview left running. Switch that timer off for good from your checkout:
-
-```bash
-scripts/previews.sh uninstall
-```
-
-`scripts/try-pr.sh` builds nothing; it stays until that timer is off, because the timer copies it from `main` once more.
 
 ## What protects `main`
 

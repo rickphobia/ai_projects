@@ -30,12 +30,16 @@ Build-time values come from environment variables listed in `.env.example`:
 |----------|----------|--------------|
 | `ANDROID_HOME` | no | Where the Android SDK lives. Default `~/Android/Sdk`; `local.properties` (written by the setup script) also points Gradle at it |
 | `RICKNOTES_BUILD_NUMBER` | no | `versionCode` and `versionName`. Default 1; CI sets the run number plus 1000 |
-| `RICKNOTES_KEYSTORE_FILE` | for release and Preview builds | Path to the release keystore (`.jks`) |
-| `RICKNOTES_KEYSTORE_PASSWORD` | for release and Preview builds | The keystore's password |
-| `RICKNOTES_KEY_ALIAS` | for release and Preview builds | The key's alias in the keystore (`ricknotes`) |
-| `RICKNOTES_KEY_PASSWORD` | for release and Preview builds | The key's password |
+| `RICKNOTES_KEYSTORE_FILE` | for release builds | Path to the release keystore (`.jks`) |
+| `RICKNOTES_KEYSTORE_PASSWORD` | for release builds | The keystore's password |
+| `RICKNOTES_KEY_ALIAS` | for release builds | The key's alias in the keystore (`ricknotes`) |
+| `RICKNOTES_KEY_PASSWORD` | for release builds | The key's password |
+| `RICKNOTES_PREVIEW_KEYSTORE_FILE` | for Preview builds | Path to the preview keystore, never the release one |
+| `RICKNOTES_PREVIEW_KEYSTORE_PASSWORD` | for Preview builds | The preview keystore's password |
+| `RICKNOTES_PREVIEW_KEY_ALIAS` | for Preview builds | The preview key's alias |
+| `RICKNOTES_PREVIEW_KEY_PASSWORD` | for Preview builds | The preview key's password |
 
-In CI the keystore comes from the `RICKNOTES_KEYSTORE_BASE64` secret, decoded to a temporary file for the build and deleted after it.
+In CI the keystore comes from the `RICKNOTES_KEYSTORE_BASE64` secret on `main` and `RICKNOTES_PREVIEW_KEYSTORE_BASE64` on a pull request, decoded to a temporary file for the build and deleted after it.
 
 ## Pinned versions
 
@@ -67,7 +71,7 @@ The app requires API 36 (Android 16, the tablet's version) and targets API 37. A
 ### Dependencies
 
 Direct versions in `gradle/libs.versions.toml` and `settings.gradle.kts` are exact, but transitive dependency versions and downloaded artifact bytes are not pinned by version declarations alone.
-Because the build holds the release signing key, every Gradle configuration (settings, build scripts, root, `core`, and `app`) has dependency locking enabled
+Because `main`'s build holds the release signing key, every Gradle configuration (settings, build scripts, root, `core`, and `app`) has dependency locking enabled
 (`settings-gradle.lockfile`, `buildscript-gradle.lockfile`, `gradle.lockfile`, and each module's `buildscript-gradle.lockfile` and `gradle.lockfile`), and `gradle/verification-metadata.xml` pins the SHA-256 checksum of every resolved artifact and metadata file.
 
 CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, `assembleDebugAndroidTest` (compiles the device tests without running them), and then either `assembleRelease` (on `main`) or `assemblePreview` (on pull requests).
@@ -88,7 +92,7 @@ The empty `GRADLE_USER_HOME` makes Gradle download and read every file, as CI's 
 With a warm cache it skips parent POMs and BOM modules it has already read, leaves their checksums out, and CI then fails verification.
 `rm -f gradle/verification-metadata.xml` clears old-version entries before regenerating;
 `--no-configuration-cache --rerun-tasks` prevents cached tasks from skipping resolution.
-Without the four `RICKNOTES_KEY*` signing variables exported, `assembleRelease` and `assemblePreview` stop at `checkReleaseSigning`; add `-x checkReleaseSigning` to refresh lock files and checksums without loading the release key.
+Without their signing variables exported, `assembleRelease` stops at `checkReleaseSigning` and `assemblePreview` at `checkPreviewSigning`; add `-x checkReleaseSigning -x checkPreviewSigning` to refresh lock files and checksums without loading a key.
 
 Then verify the build passes offline with the new files, and online from a second empty Gradle home, as CI runs it:
 

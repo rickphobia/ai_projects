@@ -96,11 +96,21 @@ These entries describe the file before the split above; the sections they name n
 
 ### The loop
 
+- **2026-12-24: a project with a screen gets an ugly page to click through, between the questions and the spec.** New step 4; the old steps 4 to 10 are now 5 to 11. `AGENTS.md` names it in the short loop; to stay under 6,000 bytes, its line on merged PRs lost ", before anything else" and "If it is missing", which say nothing that "first" and "Missing?" don't.
+  - Why: the owner wants to see what is going on before it is built. "I want interactive HTML to be the first thing, the first ugly. … It has the main feature, it basically has everything. Colours just ugly and simplified. If it's games, no UI, just the main part."
+  - RickNotes tried it first: clicking through its page took the PDF off the learning screen before anything was built. The owner then picked "Before the plan" and approved the exact words of the new step.
+
 - **2026-12-22: the lead session merges what the timer leaves.** Step 8 was "For the others, try the PR using its `▶ Try this version` link (see "Previews"), skim the diff, check its `Review:` line, then merge. GitHub only allows it once `ci-gate` is green".
   - Under Rules for parallel work: "so a PR only waits on you once it is green" and "You review and merge PRs the timer leaves for you." In the skills table: "keep it green until you merge". Why: see `AGENTS.md` › Safety, 2026-12-22.
 - **2026-11-23: step 3 says the questions come in the question picker.** Was "Rounds of numbered questions, each with a recommended answer." Why: see `.claude/skills/grilling/SKILL.md` › Rounds paragraph.
 
 ### Starting tickets with `scripts/next-tickets.sh`
+
+- **2026-12-24: the after-merge timer starts no tickets.** The owner was asked "New RickNotes work is started by your task board now. Shall the board be the only starter, so RickNotes' own timer stops starting work?" and picked "Yes, only the board".
+  - Each pass ended by running "`next-tickets.sh <project> --yes` where starts are enabled". A CI job turned on "both ticket starts and auto-merge by default", and `after-merge.sh on <project>` and `off <project>` switched starts.
+  - "Keep RickNotes off until the owner enables it after AI-59, AI-58 and RickNotes tickets 55–60" went too: AI-58, a builder launcher for the timer's starts, is not needed.
+  - Starts went for every project, not only RickNotes. The one other project switched on, unfinished-business (since 30 Nov 2026), had all its tickets done. Its merging stays on.
+  - The timer ignores the old `projects` and `projects.off` files in its state folder; `uninstall` removes them.
 
 - **2026-12-23: a lint limit no longer needed drops to 0 and keeps its line.** `scripts/lint-ratchet.py` deleted the line, and each number stood beside its file name.
   - Why: two RickNotes PRs that dropped neighbouring limits conflicted twice on 22 Dec (merges `7c404e4c` and `3ebc1be5`), because git can't merge changes to touching lines.
@@ -169,6 +179,9 @@ These entries describe the file before the split above; the sections they name n
 
 ### Previews (was "Previews on the home server")
 
+- **2026-12-24: the old previews' leftovers are gone.** The section ended with "The old web previews are off", the command `scripts/previews.sh uninstall`, and "`scripts/try-pr.sh` builds nothing; it stays until that timer is off, because the timer copies it from `main` once more."
+  - Why: that last copy was made on 13 Dec 2026. The installed timer runs only its own copy, which has the same `uninstall`, and no preview is left for it to stop. Both scripts and their tests were removed.
+
 - **2026-12-13: the home server builds no PR.** Was a timer (`scripts/previews.sh`) that built each green PR of the web projects in `scripts/try-pr.sh` and served it over Tailscale HTTPS, with `list`, `stop` and `try-pr.sh <N>` commands, and wrote its link into the PR body. Step 8 of the loop said to try a PR "on the home server `pr-list`". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).
 
 - **2026-11-01: says the timer replaces any `▶` line.** Was "replacing the session's "No Artifact preview" placeholder", and opened with "my-piggy's build is too big for a `▶ Try this version` link, so the home server serves every PR itself". Why: `scripts/previews.sh` (`body_with_link`) replaces the first `▶` line, Artifact link included, and serves every web project in `scripts/try-pr.sh`, not only my-piggy. The owner confirmed the home-server link should win (doc-audit).
@@ -214,6 +227,7 @@ These entries describe the file before the split above; the sections they name n
 
 ### 5. Write the tickets
 
+- **2026-12-24: merging the PR lets tickets start, it doesn't start them.** Was "so they start once that PR is merged". Why: the after-merge timer starts no tickets any more (see `docs/workflow.md`, 2026-12-24). The owner approved the exact words.
 - **2026-12-22: tickets start once their PR is merged, whoever merges it.** Was "once the owner merges that PR". Why: see `AGENTS.md` › Safety, 2026-12-22.
 - **2026-11-01: says how tickets reach `main`, and which branch names to avoid.** Was "Commit the ticket files on their own (`<name>: Add tickets for <feature>`) so every parallel session starts from the same list." Why: `scripts/next-tickets.sh` reads tickets from `origin/main` and treats a `<project>/<NN>-…` branch as ticket NN in progress, so a docs branch with that name blocks the ticket. The guard was only in Claude's memory. The practice (one spec-and-tickets PR on `<project>/<feature>-spec`, e.g. #310, #317) is now written down. Owner's call (doc-audit).
 
@@ -329,3 +343,15 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-14: moved shared skills from `.claude/skills/` to `.agents/skills/`, with `.claude/skills` as a symlink to `../.agents/skills`.** Why: Codex and Antigravity read `.agents/skills/` and Claude Code follows the symlink, giving all three tools one folder (plan task AI-37).
   - Old `## .claude/skills/...` headings in this file were renamed to `## .agents/skills/...`; past entries stay as records.
+
+## .agents/skills/verify-ricknotes/
+
+### What the emulator can check
+
+- **2026-12-24: eleven feature pages say what the emulator checks.** Nine were "Needs the tablet: not checkable on the emulator", and so was pinch in `zoom-jump-resume.md`; `split-view-and-tabs.md` called Tab and divider drags "best verified on the tablet". `SKILL.md` said to stop at such a page and "do not invent emulator steps for a stylus, second app, or sync app".
+  - Why: builders had been driving most of it on the emulator since 20 Dec. A new builder who believed the pages would skip the check or ask the owner, against his rule of 22 Dec: "The emulator does the owner's test."
+  - `pen-writing-and-tools.md` gave as its reason that `adb shell input` sends finger events. `input stylus` sends a pen's.
+  - `helpers/touches.sh` is new: `adb shell input` can't put two touches down at once.
+  - `ink-saving-and-versions.md` said only "2 s after the last stroke". Tickets 84 and 85 added the longest wait of 10 s and keeping the stroke at pen-up.
+  - The list of cancelled gestures was asked for by the outside check of ticket 69.
+- **2026-12-24: three lines of `emulator-vm.md`.** They said a tablet is left out only when its machine won't start, that a further VM stops after 10 minutes without a holder, and that `emu-tunnel` is the first VM's session. The outside check of PR #438 found that a start check failing at boot counts too, that a waiting chat keeps the VM on, and that the name holds with one tablet only.

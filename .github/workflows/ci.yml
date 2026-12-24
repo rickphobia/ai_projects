@@ -142,7 +142,7 @@ jobs:
     outputs:
       # Not the APK's name: GitHub drops an output that contains a secret's value, and the key
       # alias ("ricknotes") is a secret. The publish jobs find the APK in the artifact instead.
-      signed: ${{ steps.signed.outcome }}
+      preview: ${{ steps.preview.outcome }}
       build-number: ${{ steps.build-number.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,24 +172,16 @@ jobs:
       # assembleDebugAndroidTest only compiles the device tests: no emulator runs here, and without
       # it a merge can break them unseen.
       - run: scripts/retry-on-download-error.sh ./gradlew lintAll test assembleDebug assembleDebugAndroidTest
-      # main builds RickNotes, a pull request builds RickNotes Preview. Pull requests from forks
-      # and Dependabot stop here: GitHub gives their runs no repository secrets.
-      - id: signed
-        if: >-
-          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
-           github.actor != 'dependabot[bot]')
+      # main builds RickNotes, signed with the release key. Only this step may name that key: a pull
+      # request's code must never run beside it (scripts/tests/ci-workflow.test.sh checks the `if:`).
+      - id: release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           RICKNOTES_KEYSTORE_BASE64: ${{ secrets.RICKNOTES_KEYSTORE_BASE64 }}
           RICKNOTES_KEYSTORE_PASSWORD: ${{ secrets.RICKNOTES_KEYSTORE_PASSWORD }}
           RICKNOTES_KEY_ALIAS: ${{ secrets.RICKNOTES_KEY_ALIAS }}
           RICKNOTES_KEY_PASSWORD: ${{ secrets.RICKNOTES_KEY_PASSWORD }}
         run: |
-          if [[ $GITHUB_EVENT_NAME == push ]]; then
-            build_type=release apk=ricknotes-$RICKNOTES_BUILD_NUMBER.apk
-          else
-            build_type=preview apk=ricknotes-preview-$RICKNOTES_BUILD_NUMBER.apk
-          fi
           if [[ -z $RICKNOTES_KEYSTORE_BASE64 ]]; then
             echo "::error::The RICKNOTES_KEYSTORE_BASE64 secret is not set; see the README's \"Signing key\" section."
             exit 1
@@ -197,10 +189,34 @@ jobs:
           export RICKNOTES_KEYSTORE_FILE="$RUNNER_TEMP/ricknotes.jks"
           trap 'rm -f "$RICKNOTES_KEYSTORE_FILE"' EXIT
           base64 --decode <<<"$RICKNOTES_KEYSTORE_BASE64" >"$RICKNOTES_KEYSTORE_FILE"
-          scripts/retry-on-download-error.sh ./gradlew "assemble${build_type^}"
+          scripts/retry-on-download-error.sh ./gradlew assembleRelease
           mkdir "$RUNNER_TEMP/apk"
-          cp "app/build/outputs/apk/$build_type/app-$build_type.apk" "$RUNNER_TEMP/apk/$apk"
-      - if: steps.signed.outcome == 'success'
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/ricknotes-$RICKNOTES_BUILD_NUMBER.apk"
+      # A pull request builds RickNotes Preview, signed with a throwaway key that signs nothing else.
+      # Pull requests from forks and Dependabot stop here: GitHub gives their runs no repository secrets.
+      - id: preview
+        if: >-
+          github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]'
+        env:
+          RICKNOTES_PREVIEW_KEYSTORE_BASE64: ${{ secrets.RICKNOTES_PREVIEW_KEYSTORE_BASE64 }}
+          RICKNOTES_PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.RICKNOTES_PREVIEW_KEYSTORE_PASSWORD }}
+          RICKNOTES_PREVIEW_KEY_ALIAS: ${{ secrets.RICKNOTES_PREVIEW_KEY_ALIAS }}
+          RICKNOTES_PREVIEW_KEY_PASSWORD: ${{ secrets.RICKNOTES_PREVIEW_KEY_PASSWORD }}
+        run: |
+          for name in RICKNOTES_PREVIEW_{KEYSTORE_BASE64,KEYSTORE_PASSWORD,KEY_ALIAS,KEY_PASSWORD}; do
+            if [[ -z ${!name} ]]; then
+              echo "::error::The $name secret is not set; see the README's \"Signing key\" section."
+              exit 1
+            fi
+          done
+          export RICKNOTES_PREVIEW_KEYSTORE_FILE="$RUNNER_TEMP/ricknotes-preview.jks"
+          trap 'rm -f "$RICKNOTES_PREVIEW_KEYSTORE_FILE"' EXIT
+          base64 --decode <<<"$RICKNOTES_PREVIEW_KEYSTORE_BASE64" >"$RICKNOTES_PREVIEW_KEYSTORE_FILE"
+          scripts/retry-on-download-error.sh ./gradlew assemblePreview
+          mkdir "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/preview/app-preview.apk "$RUNNER_TEMP/apk/ricknotes-preview-$RICKNOTES_BUILD_NUMBER.apk"
+      - if: steps.release.outcome == 'success' || steps.preview.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ricknotes-apk
@@ -251,7 +267,7 @@ jobs:
   # One prerelease per pull request, replaced on every green run, installed as RickNotes Preview.
   ricknotes-preview:
     needs: ricknotes
-    if: github.event_name == 'pull_request' && needs.ricknotes.outputs.signed == 'success'
+    if: github.event_name == 'pull_request' && needs.ricknotes.outputs.preview == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

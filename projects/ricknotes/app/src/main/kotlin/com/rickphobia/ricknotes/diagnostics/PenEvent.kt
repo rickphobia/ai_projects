@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.diagnostics
 
 import android.view.MotionEvent
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** One stylus event as the pen test screen shows it, already turned into plain names. */
 data class PenEvent(
@@ -12,6 +13,7 @@ data class PenEvent(
     val buttonState: Int,
     val pressure: Float,
     val hovering: Boolean,
+    val tiltDegrees: Int,
     val keyCode: String?,
 ) {
     enum class Kind { MOTION, KEY }
@@ -20,10 +22,13 @@ data class PenEvent(
         buildString {
             append("$timeMs $kind $action tool=$toolType buttons=${buttonNames(buttonState)}")
             append(" pressure=${String.format(Locale.ROOT, "%.2f", pressure)}")
-            append(" hover=${if (hovering) "yes" else "no"}")
+            append(" hover=${if (hovering) "yes" else "no"} tilt=$tiltDegrees°")
             keyCode?.let { append(" key=$it") }
         }
 }
+
+/** Android's tilt in whole degrees: 0 for a pen held upright, 90 for one lying flat. */
+fun tiltDegrees(radians: Float): Int = Math.toDegrees(radians.toDouble()).roundToInt()
 
 private val NAMED_BUTTONS =
     listOf(

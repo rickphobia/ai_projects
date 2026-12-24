@@ -3,7 +3,6 @@ package com.rickphobia.ricknotes.viewer
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
@@ -60,18 +59,6 @@ class ChapterBarOnDeviceTest : PaneScreenTestCase() {
 
     private fun makeNotebook() =
         inkFile.writeText(InkFileCodec.encode(InkFile.empty(1).copy(notebook = PageBackground.LINED)))
-
-    private fun button(label: String) =
-        generateSequence(checkNotNull(find(label)) { "no $label" }) { it.parent }.first { it.isClickable }
-
-    private fun find(label: String): AccessibilityNodeInfo? =
-        instrumentation.uiAutomation.rootInActiveWindow?.let(::nodes)?.firstOrNull {
-            label == it.text?.toString() || label == it.contentDescription?.toString()
-        }
-
-    // Compose doesn't answer Android's own search by text.
-    private fun nodes(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> =
-        sequenceOf(node) + (0 until node.childCount).asSequence().mapNotNull(node::getChild).flatMap(::nodes)
 
     private companion object {
         const val ADD = "+ Chapter"

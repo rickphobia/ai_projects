@@ -22,9 +22,9 @@ object SettingsLoader {
     fun loadFingerGestures(source: SettingsSource): FingerGestures {
         val defaults = FingerGestures()
         return FingerGestures(
-            fingerErase = readSwitch(source, FINGER_ERASE_KEY) ?: defaults.fingerErase,
-            twoFingerTapUndo = readSwitch(source, TWO_FINGER_TAP_UNDO_KEY) ?: defaults.twoFingerTapUndo,
-            threeFingerTapRedo = readSwitch(source, THREE_FINGER_TAP_REDO_KEY) ?: defaults.threeFingerTapRedo,
+            fingerErase = source.readSwitch(FINGER_ERASE_KEY) ?: defaults.fingerErase,
+            twoFingerTapUndo = source.readSwitch(TWO_FINGER_TAP_UNDO_KEY) ?: defaults.twoFingerTapUndo,
+            threeFingerTapRedo = source.readSwitch(THREE_FINGER_TAP_REDO_KEY) ?: defaults.threeFingerTapRedo,
         )
     }
 
@@ -35,14 +35,6 @@ object SettingsLoader {
         store.write(FINGER_ERASE_KEY, gestures.fingerErase.toString())
         store.write(TWO_FINGER_TAP_UNDO_KEY, gestures.twoFingerTapUndo.toString())
         store.write(THREE_FINGER_TAP_REDO_KEY, gestures.threeFingerTapRedo.toString())
-    }
-
-    private fun readSwitch(
-        source: SettingsSource,
-        key: String,
-    ): Boolean? {
-        val value = source.read(key) ?: return null
-        return value.toBooleanStrictOrNull() ?: throw InvalidSettingException(key, value, "is neither true nor false")
     }
 
     /** @throws InvalidSettingException if a stored value can't be used. */

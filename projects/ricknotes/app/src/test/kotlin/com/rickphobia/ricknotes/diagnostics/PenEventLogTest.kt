@@ -5,7 +5,17 @@ import org.junit.Test
 
 class PenEventLogTest {
     private fun event(timeMs: Long) =
-        PenEvent(timeMs, PenEvent.Kind.KEY, "ACTION_DOWN", "-", 0, 0f, hovering = false, keyCode = null)
+        PenEvent(
+            timeMs,
+            PenEvent.Kind.KEY,
+            action = "ACTION_DOWN",
+            toolType = "-",
+            buttonState = 0,
+            pressure = 0f,
+            hovering = false,
+            tiltDegrees = 0,
+            keyCode = null,
+        )
 
     @Test
     fun `newest event comes first`() {

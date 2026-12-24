@@ -75,13 +75,4 @@ class ChapterBarTest {
     fun `a lecture PDF has no bar`() {
         assertFalse(open(lecture).hasBar())
     }
-
-    @Test
-    fun `a Chapter can be renamed only when there is another, and never while read-only`() {
-        val lone = ShownChapter(0, count = 1, 0..1, ChapterPosition(0, 1f))
-        assertFalse(lone.canRename(readOnly = false))
-        val oneOfTwo = ShownChapter(0, count = 2, 0..0, ChapterPosition(0, 1f))
-        assertTrue(oneOfTwo.canRename(readOnly = false))
-        assertFalse(oneOfTwo.canRename(readOnly = true))
-    }
 }

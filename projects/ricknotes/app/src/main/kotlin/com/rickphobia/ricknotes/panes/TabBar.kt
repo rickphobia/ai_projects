@@ -60,13 +60,14 @@ internal class TabActions(
 internal fun TabBar(
     pane: Pane,
     actions: TabActions,
+    modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(pane.selected, pane.tabs.size) { listState.animateScrollToItem(pane.selected) }
     LazyRow(
         state = listState,
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         itemsIndexed(pane.tabs, key = { _, tab -> tab.path }) { index, tab ->
             TabChip(

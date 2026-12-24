@@ -7,7 +7,10 @@ import android.test.InstrumentationTestCase
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.MainActivity
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.ink.PageId
@@ -41,7 +44,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     lateinit var activity: MainActivity
     lateinit var ink: DocumentInk
     lateinit var window: WindowTouches
-    var penMode: PenMode = PenMode.Draw(InkTool.Pen(PenColour.BLACK))
+    var penMode: PenMode by mutableStateOf(PenMode.Draw(InkTool.Pen(PenColour.BLACK)))
     var gestures = FingerGestures()
 
     /** The Question [onQuestion] shows, in the scratch pad it is in. */

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.QueueAnswer
+import com.rickphobia.ricknotes.core.scratch.QueueWish
 import com.rickphobia.ricknotes.core.scratch.StartWords
 import com.rickphobia.ricknotes.core.scratch.StartsChoices
 import com.rickphobia.ricknotes.core.scratch.StartsList
@@ -58,6 +59,9 @@ internal class StartWindow(
     private var done by mutableStateOf<StartNote?>(null)
     private var state by mutableStateOf<StartNote?>(null)
     private var isChoosing = false
+
+    // On their way to the queue, so that a second tap on a slow connection isn't another entry.
+    private val adding = mutableSetOf<QueueWish>()
 
     /** The newest thing to say, or null. */
     val note: StartNote? get() = done ?: state
@@ -142,10 +146,14 @@ internal class StartWindow(
         }
     }
 
-    /** Puts [picked], which nothing is left to ask about, in the queue. */
+    /** Puts [picked], which nothing is left to ask about, in the queue, unless the same is on its way there. */
     fun add(picked: StartWish) {
         val address = parts.address() ?: return
-        parts.threads.inTurn({ choices.add(address, picked.queued()) }) { answer ->
+        val queued = picked.queued()
+        if (!adding.add(queued)) return
+        if (isOpen) done = StartNote(R.string.start_adding)
+        parts.threads.inTurn({ choices.add(address, queued) }) { answer ->
+            adding.remove(queued)
             if (answer == QueueAnswer.DONE) {
                 sent(picked.words)
                 steady.show(choices.kept())

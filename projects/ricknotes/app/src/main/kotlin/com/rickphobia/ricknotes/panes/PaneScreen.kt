@@ -39,6 +39,7 @@ import com.rickphobia.ricknotes.viewer.PenNearby
 import com.rickphobia.ricknotes.viewer.ReadingPositions
 import com.rickphobia.ricknotes.viewer.SharedImage
 import com.rickphobia.ricknotes.viewer.fingersOnly
+import com.rickphobia.ricknotes.viewer.palmsOff
 
 // Thin enough not to cover the page, but visible beside the other Pane.
 private val FOCUS_MARK_WIDTH = 2.dp
@@ -69,11 +70,15 @@ internal class PaneContext(
     val navigation: PaneNavigation,
 )
 
-/** What every Pane shares: the drags between Panes, the toolbar's tree drawer button, and the Tabs' switches. */
+/**
+ * What every Pane shares: the drags between Panes, the toolbar's tree drawer button, the Tabs' switches, and
+ * the [pen] in any Pane, which keeps palms off the tab bars and toolbars of them all.
+ */
 internal class PaneControls(
     val dragging: TabDragging,
     val toggleTree: () -> Unit,
     val switches: OpenTabSwitches,
+    val pen: PenNearby,
 )
 
 /**
@@ -108,13 +113,13 @@ internal fun PaneScreen(
         moved.keepOpenTabs(layout.layout)
     }
     DisposableEffect(moved) { onDispose { moved.letGoAll() } }
-    val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, switches)
+    val pen = remember { PenNearby(PenNearby.PUT_AWAY_MS) }
+    val controls = PaneControls(dragging, toggleTree = { treeOpen = !treeOpen }, switches, pen)
     val pane: @Composable (Int, Modifier) -> Unit = { index, modifier ->
         OnePane(context, index, sharedImage, controls, modifier)
     }
     // Follows the finger while the divider is dragged; the Layout is changed (and saved) when it lets go.
     var share by remember(layout.layout.divider) { mutableFloatStateOf(layout.layout.divider) }
-    val pen = remember { PenNearby(PenNearby.PUT_AWAY_MS) }
 
     // Each Pane is keyed by its place, outside any condition, so its Tabs stay open when the other closes.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().then(pen.modifier)) {
@@ -214,6 +219,7 @@ private fun OnePane(
                 dragged = { _, at -> dragging.dragged(index, at) },
                 dropped = { tab, at -> dragging.dropped(index, tab, at) },
             ),
+            Modifier.palmsOff(controls.pen),
         )
         PaneTabs(context, index, shared, controls, Modifier.fillMaxWidth().weight(1f))
     }

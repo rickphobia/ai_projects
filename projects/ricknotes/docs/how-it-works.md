@@ -38,6 +38,10 @@ Every touch on the pages goes to the ink layer over them (`ink/InkLayer`), an An
 
 `core`'s `HandRejection` keeps a resting hand out: a finger that lands while the pen hovers or touches, or within `penLockoutMs` after, is ignored until it lifts, and so is one whose contact is ever wider than `maxFingertipMm`. A finger already down when the pen comes near does nothing until the pen has gone, and an erase it was making is called off. A palm the screen itself detects arrives as a pointer Android cancels, which is dropped too, while the pen writes on. When Android cancels the whole gesture, every touch ends and nothing is saved for it, whatever pointer the event names: Compose's own cancel names only a pointer 0 of unknown tool type.
 
+While the pen hovers, `ink/HoverDot` shows where it will land. It is a small view of its own over the ink view, moved and
+hidden without a new drawing or layout of the page. It finds the page the way a stroke does when it starts, and it is no
+part of the ink, so no save, Send, export or copy has it. `LocalHoverDot` carries its setting to both kinds of page.
+
 A palm may also land before the pen and lift while it writes. Compose would take the pen for a new device then and drop the rest of the stroke, so `MainActivity` passes every touch through `ink/SteadyTouch`, which shows Compose the tool the gesture began with; the ink views read the real event back (decision [0012](decisions/0012-compose-sees-one-tool-per-gesture.md)).
 
 While that palm rests on a page, Compose also sends the page a pen's tap on the toolbar, the Lasso menu or the other
@@ -97,7 +101,7 @@ The Lasso (`ink/LassoTool`, `ink/LassoMenu`) changes the strokes it holds with o
 
 A resize scales points and width from the box's top-left corner. `session/StrokeResize` keeps it on the page, its longer side at least 10 pt and every width between 0.3 and 48 pt. A loop never selects Pictures, so neither touches one; a tapped Picture has its own corner (`core`'s `resizedPicture`) and no colours.
 
-Ink is saved by `core`'s Document session (`session/DocumentSession`), which `ink/DocumentInk` gets from `ink/InkSessions` (one session per PDF) (decision [0003](decisions/0003-ink-beside-the-pdf.md)). `Week 1.pdf` gets `Week 1.pdf.ink.json`: readable JSON (`inkfile/InkFileCodec`) with a format version, the PDF's page count, the page list (`pdf-1`, `pdf-2`, ...) and the strokes, whose points are packed as difference-encoded whole numbers in text (`inkfile/PointPacking`, positions to 1/100 PDF point). A Notebook's `chapters` list is optional: without it there is one, "Chapter 1", and it is written once another is added. So the only Chapter can't be renamed (`ShownChapter.canRename`): its new name would be lost. A bad one (an unknown page, out of order, not starting at the first page) never makes the file damaged: the Notebook opens as one Chapter with a warning, its ink stays editable, and the next save leaves the bad list out. The Version taken on opening still has it.
+Ink is saved by `core`'s Document session (`session/DocumentSession`), which `ink/DocumentInk` gets from `ink/InkSessions` (one session per PDF) (decision [0003](decisions/0003-ink-beside-the-pdf.md)). `Week 1.pdf` gets `Week 1.pdf.ink.json`: readable JSON (`inkfile/InkFileCodec`) with a format version, the PDF's page count, the page list (`pdf-1`, `pdf-2`, ...) and the strokes, whose points are packed as difference-encoded whole numbers in text (`inkfile/PointPacking`, positions to 1/100 PDF point). A Notebook's `chapters` list is optional: without it there is one, "Chapter 1", and it is written once another is added or that one is renamed. A bad one (an unknown page, out of order, not starting at the first page) never makes the file damaged: the Notebook opens as one Chapter with a warning, its ink stays editable, and the next save leaves the bad list out. The Version taken on opening still has it.
 
 A save runs 2 seconds after the last stroke, or 10 seconds after the oldest unsaved one if you write without a pause (`session/SaveSchedule`, also used by the Revision log and the scratch pad), and at once when the app goes to the background or the Document closes, on the app's one save thread (`ink/SaveThread`). It writes the hidden `.Week 1.pdf.ink.json.tmp`, flushes it to disk, and renames it over the Ink file in one step, so a crash mid-save leaves the old file whole; a temporary file left behind is ignored on open and written over by the next save.
 
@@ -161,6 +165,9 @@ Ink is also in the nightly ink backup on the home server, and the course-files j
 Opening such a Document shows a warning naming the copy, with **Keep mine** and **Keep the other**, and the pen draws nothing until one is picked (the Document session is read-only until then, in every Tab that shows it). Keep mine moves the Conflict copy into `.versions` as a Version (a rename, so it's never copied and deleted).
 
 Keep the other reads the copy first (a damaged one is refused with a message and nothing moves), takes a Version of the current Ink file, then renames the copy over it in one step, as the safe write does, and shows its ink. Either way no file is deleted, and with two copies each is asked about in turn. Nothing is ever merged.
+
+A choice is finished and drawn in every Tab even though the warning leaves the screen halfway, and only
+one is made at a time (`ink/ConflictChoice.kt`).
 
 A Version taken in the same millisecond as another goes one millisecond later rather than writing over it. Renaming or moving the Document in the app carries its Conflict copies too. The log says which copy was found and which side was kept, by file name only. An unreadable Ink file isn't offered its copies, since it is never written; copy one over it by hand.
 
@@ -231,6 +238,8 @@ Opening a Document adds a Tab after the others in the Focused Pane, or selects i
 `panes/PaneScreen` draws one or two Panes (side by side when wider than tall, stacked otherwise) with a draggable `panes/PaneDivider` (double-tap makes them equal), `panes/TabBar`, and `panes/TabDragging` to drag a Tab to the other Pane. Each selected Tab draws pages; background Tabs keep their session and position without drawing. Opening the same Document in both Panes shares one session through `ink/InkSessions` (`core`'s `session/SharedSessions`), so ink and undo history stay live across both until its last Tab closes.
 
 Only a finger drags the divider, and not while the pen writes or just after (`fingersOnly` in `viewer/PenNearby`, as on the bar beside the scratch pad), so a resting palm leaves it alone.
+
+The tab bar and the toolbar of both Panes keep palms off by the same rule (`palmsOff`): while the pen writes or hovers in either Pane, and for half a second after, a touch there presses nothing until it lifts. The pen itself always works there.
 
 A Tab dragged across closes in its old place before it opens in the new one, so `panes/MovedTabs` keeps its session until it leaves the new place. That holds even if it never opened there: a session nobody lets go would refuse Rename and Move.
 
@@ -429,7 +438,7 @@ An older receiver refuses the kind, and the waiting line says it goes by sync. A
 
 - **Carry on** with the course on it: the one of the Document showing, or else of the newest Recent Document. **Another course** changes it.
 - **Suggested** and **My queue,** the student's own list for later. A tap on an entry starts it; the **×** takes one off the queue.
-- **A box for his own words,** with **Start** and **Add to queue**.
+- **A box for his own words,** with **Start** and **Add to queue**. While an entry is on its way to the queue, adding the same one again does nothing.
 - **Pick a file:** the course's folders and PDFs (`start/StartDialog`), each with its own **Add to queue**.
 
 What was picked then goes these steps:
@@ -702,7 +711,7 @@ docs/                  spec, specs, tickets, decisions, history
 
 ## Pen buttons
 
-Which buttons of the Lenovo Xiaoxin Stylus 2023 reach the app on ZUXOS, as seen on the pen test screen (Settings, long-press the "Settings" title). Draw, hover or press buttons in the grey area; each row shows the event, tool type, buttons held, pressure, hover state and key code. Rows are also logged at debug level (`adb logcat RickNotes:D '*:S'`). Ticket 15 was to build the Pen button settings from this table; see the results below.
+Which buttons of the Lenovo Xiaoxin Stylus 2023 reach the app on ZUXOS, as seen on the pen test screen (Settings, long-press the "Settings" title). Draw, hover or press buttons in the grey area; each row shows the event, tool type, buttons held, pressure, hover state, tilt in degrees from upright and key code. Rows are also logged at debug level (`adb logcat RickNotes:D '*:S'`). Ticket 15 was to build the Pen button settings from this table; see the results below.
 
 Results, 2026-10-04 (ZUXOS 1.15.10.060, Android 16):
 

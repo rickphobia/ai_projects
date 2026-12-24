@@ -80,6 +80,10 @@ _Avoid_: touch eraser, palm mode
 A palm or the side of a hand on the screen while writing. The app ignores it: it never scrolls, marks or erases. A finger counts as one if it lands while the pen hovers or touches or just after, or if its contact is wider than a fingertip.
 _Avoid_: palm mode, touch rejection
 
+**Hover dot**:
+The dot that shows where the pen will land while it hovers over a page: the pen's colour and width, or how far the Eraser reaches. It is never ink. The setting calls it "Dot under the pen".
+_Avoid_: cursor, pointer
+
 **Favourite pens**:
 The short list of pen colours that tapping the current pen in the toolbar cycles through.
 

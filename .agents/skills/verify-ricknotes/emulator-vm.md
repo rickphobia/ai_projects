@@ -81,13 +81,13 @@ Inside it, plain `adb` reaches the tablet you hold. **A script with a fixed `-s 
 adb -s "$ANDROID_SERIAL" shell input tap 100 200
 ```
 
-**A tablet that can't be used doesn't hold up the line.** While its start check fails, the lock doesn't hand it out. When its machine won't start, the chat loses that turn, and the lock leaves the tablet out for 15 minutes. `emulator-lock.sh who` says why.
+**A tablet that can't be used doesn't hold up the line.** While its start check fails, the lock doesn't hand it out. When the check fails at boot, or its machine won't start, the chat loses that turn, and the lock leaves the tablet out for 15 minutes. `emulator-lock.sh who` says why.
 
-**It stops by itself.** The timer stops a further tablet's VM once nobody has held it for 10 minutes, even while RickNotes sessions work. `emulator-lock.sh waits` shows per day how long chats waited and held, to judge whether another tablet is worth its cost.
+**It stops by itself.** The timer stops a further tablet's VM once nobody has held it, or waited for it, for 10 minutes, even while RickNotes sessions work. It looks every five minutes, so the VM is off 10 to 20 minutes after the last turn. `emulator-lock.sh waits` shows per day how long chats waited and held, to judge whether another tablet is worth its cost.
 
 ## Operation
 
-Follow [Launch](SKILL.md#launch). Reserve the tmux session `emu-tunnel` and both local ports for the first VM. The helper retries dropped SSH forwards. Check `tmux capture-pane -pt emu-tunnel` locally for connection failures and `/tmp/emu.log` on the VM for boot failures. Keep identifying output private.
+Follow [Launch](SKILL.md#launch). With one tablet, reserve the tmux session `emu-tunnel` and local ports 5554 and 5555 for its VM. The helper retries dropped SSH forwards. Check `tmux capture-pane -pt emu-tunnel` locally for connection failures and `/tmp/emu.log` on the VM for boot failures. Keep identifying output private.
 
 Run `shutdown.sh` to disconnect. The timer keeps the first VM on only for registered builders, ticket sessions and the chat that holds it. For manual work follow the [launcher contract](../../../docs/workflow.md#emulator-vm-launcher-contract) when the timer is enabled. Without the timer, always stop the VM after disconnecting, including after a failed boot.
 
