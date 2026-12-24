@@ -40,7 +40,7 @@ private const val FAINT = 0.3f
 /** What the last tap waits for, in whatever room there is: empty while nothing waits. */
 @Composable
 internal fun WaitingRow(state: WaitingState) =
-    Row(Modifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxSize().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         val line = state.line ?: return@Row
         val context = LocalContext.current
         if (line.says.isMoving) MovingDots()
@@ -53,10 +53,10 @@ internal fun WaitingRow(state: WaitingState) =
         )
         if (line.more > 0) {
             val more = stringResource(R.string.waiting_more, line.more)
-            Text(more, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
+            Text(more, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium)
         }
         // Only here, so a dot of the pen near the page's end doesn't take the line away.
-        val hide = Modifier.width(40.dp).fillMaxHeight().clickable { state.hide(line.tap) }
+        val hide = Modifier.width(32.dp).fillMaxHeight().clickable { state.hide(line.tap) }
         Box(hide, contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_close), stringResource(R.string.waiting_hide), Modifier.size(16.dp))
         }
@@ -73,7 +73,7 @@ private fun Context.text(
 private fun MovingDots() {
     val step = produceState(0) { while (true) delay(DOT_STEP_MS).also { value = (value + 1) % DOTS } }
     val colour = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.padding(end = 6.dp).size(width = 18.dp, height = 6.dp)) {
+    Canvas(Modifier.padding(end = 4.dp).size(width = 15.dp, height = 5.dp)) {
         repeat(DOTS) { dot ->
             val alpha = if (dot == step.value) 1f else FAINT
             drawCircle(colour, size.height / 2, center.copy(x = size.width * (2 * dot + 1) / (2 * DOTS)), alpha)

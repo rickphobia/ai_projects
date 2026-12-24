@@ -276,7 +276,7 @@ With a receiver's address in Settings, `viewer/QuestionSender` then also hands t
 1. It shows "Sending…" and moves to a thread of its own, so neither the pen nor the save thread waits.
 2. `viewer/QuestionPicture` draws the Question as it was at the tap: the whole page on white, 2 pixels to the point, with the asked question at its top if it answers one.
 3. `core`'s `scratch/InstantSend` builds the request, and `adapters/receiver/HttpSendPost` posts it once.
-4. The note then says "Sent", or "Sent by sync" when it didn't get there.
+4. [The waiting line](#the-waiting-line) then says it was sent, or goes by the folder sync when it didn't get there.
 
 **The request:** `POST <address>/send`, `Content-Type: application/json`, at most 10 MB (10,000,000 bytes), with these fields:
 
@@ -294,7 +294,7 @@ With a receiver's address in Settings, `viewer/QuestionSender` then also hands t
 
 **The answer:** any 2xx means the receiver has stored the Send. Anything else, a redirect included, or no answer within 5 seconds counts as not delivered. There is no retry, since the marker comes with the sync anyway.
 So a receiver can get the same Send twice, by POST and later by sync, and tells by `questionId` and `timestamp`.
-A request over 10 MB, or a Question over about 20 A4 pages tall, isn't sent, and the note says so.
+A request over 10 MB, or a Question over about 20 A4 pages tall, isn't sent, and [the waiting line](#the-waiting-line) says so.
 
 The log has one line per try: the Question's number and the HTTP status or the kind of error. It never has the address or the picture.
 Only `https` works, with a certificate Android trusts: decision [0013](decisions/0013-instant-send-over-https-only.md).
@@ -319,7 +319,7 @@ Only `https` works, with a certificate Android trusts: decision [0013](decisions
 - **A double tap** counts once. After a tap Next is off until a Lesson or question arrives, or for 5 seconds, and in any case while it is still on its way (`core`'s `scratch/NextPause`).
 - **A palm** resting on the row does nothing while the pen writes and for half a second after. The pen itself always works there.
 
-An older receiver answers a Next with an error. The note then says it goes by sync, as when nothing answers.
+An older receiver answers a Next with an error. The waiting line then says it goes by sync, as when nothing answers.
 
 ## Ask
 
@@ -343,12 +343,12 @@ An older receiver answers a Next with an error. The note then says it goes by sy
 
 - **The box** counts from the top left corner of the page as it shows, so a place on the picture is `boxPt` × (picture width ÷ `width`). New is the ink drawn since the last Lesson, Reply or asked question, or since the last Ask if that is later. Pasted and moved ink keeps its old time.
 - **Which page:** the one on the screen last written on since then, or else the first with ink, the current page before the others (`viewer/PageToAsk`). With no ink on any of them Ask is grey.
-- **The ink is saved first,** on the save thread, and only then the marker. If the save fails there is no marker, and the note says so.
+- **The ink is saved first,** on the save thread, and only then the marker. If the save fails there is no marker, and the waiting line says so.
 - **It is no answer.** Next still asks about the writing, and the page doesn't give way to a new question. A request for a Next still waits until that of an Ask before it has ended.
 - **A double tap** on the same page or Question within a second counts once.
 - **"You asked"** in the AI panel comes from the markers (`core`'s `scratch/Asks`). Its picture is only the part asked about, kept in the app's private folder for the Document (`you-asked/`), the newest 100.
 
-An older receiver refuses the kind, and the note says it went by sync. An older RickNotes passes over `ask-` markers, but takes a Question's Ask for an answer after a restart.
+An older receiver refuses the kind, and the waiting line says it goes by sync. An older RickNotes passes over `ask-` markers, but takes a Question's Ask for an answer after a restart.
 
 ## Start
 
@@ -434,6 +434,7 @@ A question asked over a day ago waits behind the badge. One passed with **Next**
 |-------|-------|
 | `v` | 1 |
 | `next` | a whole number, sent back as `since` next time |
+| `sends` | optional: what became of the student's taps, see [the waiting line](#the-waiting-line) |
 | `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), and `questionId` for a Reply |
 
 Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
@@ -477,6 +478,53 @@ Only if nothing was written, on either side, since the last Done, Stuck, Ask or 
 With one Document in both Panes only one of them turns to a new question, as they share the scratch pad.
 
 An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the receiver.
+
+## The waiting line
+
+After a Done, Stuck, Next or Ask one line says what became of it, until its answer comes (`viewer/WaitingRow`, `viewer/WaitingState`, `core`'s `scratch/AwaitedAnswers`). It is about the Document, so both Panes show the same one. The first of these that fits wins:
+
+| The line | When |
+|---|---|
+| Q1 couldn’t be sent. Try again | the marker couldn't be written |
+| Sending Q1 … | the marker is written and the request is under way |
+| Q1 sent · can’t reach your computer now | `/new` has had no answer for a minute |
+| Q1 sent. No study chat is open: open one or tap Start | `no_chat` |
+| No reply to Q1 after 10 min. Look in your study chat | 10 minutes after the tap, also while a chat works on it |
+| Q1 sent · your study chat is working on it | `working` |
+| Couldn’t reach your computer. Q1 goes by the folder sync | the request failed, and `/new` hasn't named it since |
+| Q1 is a big page, so it goes by the folder sync | it is too big for a request |
+| Q1 saved · it goes with the folder sync | there is no receiver, or the app was stopped while sending |
+| Q1 sent · waiting for your study chat | otherwise |
+
+From one minute on it also shows the minutes since the tap. Of several the newest shows, with **+1** for the others. The **×** takes away the one showing. After an hour a tap is forgotten.
+
+**What ends it:**
+
+| Tap | Ends with |
+|---|---|
+| Done, Stuck | a Reply to that Question with a higher number than the newest at the tap |
+| Next | an asked question or a Lesson newer than the newest at the tap |
+| Ask | a Reply to that Question as for Done, or a Lesson as for Next |
+
+- **An Ask and a Next** can both wait for a Lesson. It ends the older one only, since a Lesson that answers an Ask isn't the Next's.
+- **Several on one Question:** a Reply ends them all, but not those the receiver still calls `received` in the same answer.
+- `answered` and `passed` end a line too.
+
+**What the receiver tells:** its answer to `/new` can have `sends`, a list with one entry for each tap on this Document in the last hour: `kind`, `timestamp`, `questionId` if it had one, and `state`:
+
+| `state` | Meaning |
+|---|---|
+| `received` | stored, and a study chat is there that will take it |
+| `working` | a study chat was told of it and still runs |
+| `no_chat` | no study chat will take it now |
+| `answered` | the study chat has sent its answer |
+| `passed` | no study chat will act on it any more |
+
+A state the app doesn't know counts as `received`, and an entry it can't read is passed over. A tap that isn't listed is only not known there, so its line stays. Without `sends`, from an older receiver, or while nothing answers, the line never says that a chat is working.
+
+**Where it is kept:** `waiting.json` in the app's private folder for the Document. The markers aren't enough: they don't tell whether the receiver got one or that the line was tapped away, and another tablet's come with the sync. One that can't be read counts as empty.
+
+**Where it shows:** between the buttons under the writing, or above them where fewer than 224 dp are free there (`viewer/WritingRow`). That room is there with nothing to say too, so neither the page nor a button moves.
 
 ## Folder layout
 

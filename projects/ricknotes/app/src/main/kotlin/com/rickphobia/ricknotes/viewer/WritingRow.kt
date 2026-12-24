@@ -28,8 +28,9 @@ import kotlinx.coroutines.delay
 
 private const val LOOK_AGAIN_MS = 100L
 
-// Room for the longest line about a tap in three rows of small print, as high as the buttons.
-private val LINE_MIN_WIDTH = 240.dp
+// Room for the longest line about a tap in three rows of small print, as high as the buttons. Half a
+// tablet held upright has 231 dp under the page, and 133 dp under a Question.
+private val LINE_MIN_WIDTH = 224.dp
 
 /**
  * The buttons under a writing side: [left], then Next at the right end, where it stays in a narrow

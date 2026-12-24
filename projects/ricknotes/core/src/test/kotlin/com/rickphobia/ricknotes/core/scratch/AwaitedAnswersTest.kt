@@ -2,80 +2,11 @@ package com.rickphobia.ricknotes.core.scratch
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 
-private const val NOW = 1_766_400_000_000
 private const val MINUTE = 60_000L
 
-class AwaitedAnswersTest {
-    @get:Rule val temp = TemporaryFolder()
-    private val pdf by lazy { temp.newFile("Week 1.pdf").toPath() }
-    private val received by lazy { ReceivedItems(temp.root.toPath().resolve("private"), pdf) }
-    private val troubles = mutableListOf<Exception>()
-    private var nowMs = NOW
-    private lateinit var answers: AwaitedAnswers
-
-    @Before
-    fun open() {
-        answers = start()
-    }
-
-    private fun start() = AwaitedAnswers(pdf, received, { nowMs }, troubles::add)
-
-    private fun restart() {
-        answers = start()
-        answers.look()
-    }
-
-    private fun tap(
-        kind: String,
-        questionId: Int? = null,
-        way: SendWay = SendWay.SENT,
-        pageNumber: Int? = null,
-    ): TapKey {
-        nowMs++
-        val tap = Awaited(kind, nowMs, questionId, pageNumber, SendWay.SENDING)
-        answers.tapped(tap)
-        if (way != SendWay.SENDING) answers.went(tap.key, way)
-        return tap.key
-    }
-
-    private fun arrive(
-        folder: String,
-        name: String,
-        direct: Boolean = false,
-    ) {
-        val root = if (direct) received.replies.parent.toFile() else File(temp.root, "Week 1.pdf.scratch")
-        File(root, folder).run {
-            mkdirs()
-            File(this, "$name.md").writeText("words")
-        }
-    }
-
-    private fun says(): Waiting? {
-        answers.look()
-        return answers.line()?.says
-    }
-
-    private fun shown(): TapKey? {
-        answers.look()
-        return answers.line()?.tap
-    }
-
-    private fun tell(
-        vararg states: Pair<TapKey, TapState>,
-        replies: Map<Int, Int> = emptyMap(),
-    ) {
-        answers.coming(replies, states.toMap())
-        replies.forEach { (question, number) -> arrive("replies", "$question-$number", direct = true) }
-        answers.answered(states.toMap())
-    }
-
+internal class AwaitedAnswersTest : AwaitedAnswersSetup() {
     @Test
     fun `it says what the app knows by itself`() {
         assertNull(says())
@@ -189,101 +120,6 @@ class AwaitedAnswersTest {
         assertEquals("this tells him more", Waiting.NO_CHAT, says())
         nowMs += AwaitedAnswers.KEPT_MS
         assertNull(says())
-    }
-
-    @Test
-    fun `a new Reply to the Question ends it, by the receiver or by the sync`() {
-        for (direct in listOf(true, false)) {
-            val question = if (direct) 1 else 2
-            arrive("replies", "$question-1", direct)
-            for (kind in listOf("done", "stuck", "ask")) tap(kind, question)
-            arrive("replies", "9-9", direct)
-            arrive("lessons", "1", direct = true)
-            assertEquals("that is of another Question", Waiting.SENT, says())
-            arrive("replies", "$question-2", direct)
-            assertNull(says())
-        }
-    }
-
-    @Test
-    fun `the same Reply by the sync as well is nothing new`() {
-        arrive("replies", "1-1", direct = true)
-        tap("done", 1)
-        arrive("replies", "1-1")
-        assertEquals(Waiting.SENT, says())
-    }
-
-    @Test
-    fun `a Next ends with a question or a Lesson, however far apart the clocks are`() {
-        for ((folder, id) in listOf("asked" to 5_000L, "lessons" to 6_000L, "asked" to NOW * 2, "lessons" to NOW * 3)) {
-            tap("next")
-            arrive("replies", "1-$id".take(9))
-            assertEquals("a marking is no answer to it", Waiting.SENT, says())
-            arrive(folder, "$id")
-            assertNull(says())
-        }
-    }
-
-    @Test
-    fun `a Lesson for an Ask isn't the Next's, and the other way round`() {
-        val ask = tap("ask", pageNumber = 3)
-        val next = tap("next")
-        arrive("lessons", "10")
-        assertEquals(next to 0, shown() to answers.line()?.more)
-        restart()
-        assertEquals("not at a later look either", next, shown())
-        arrive("lessons", "20")
-        assertNull(shown())
-
-        tap("next")
-        tap("next")
-        val second = tap("ask", questionId = 1)
-        arrive("lessons", "30")
-        assertEquals("one does for both Nexts", second to 0, shown() to answers.line()?.more)
-        arrive("lessons", "40")
-        assertNull(shown())
-        assertTrue(ask != second)
-    }
-
-    @Test
-    fun `an Ask tapped away or answered still takes its own Lesson`() {
-        answers.hide(tap("ask", pageNumber = 3))
-        val next = tap("next")
-        arrive("lessons", "10")
-        assertEquals(next, shown())
-        val ask = tap("ask", pageNumber = 3)
-        val later = tap("next")
-        arrive("asked", "15")
-        tell(ask to TapState.ANSWERED)
-        arrive("lessons", "20")
-        assertNull("the question was for both Nexts, the state for the Ask", shown())
-        assertTrue(later != next)
-    }
-
-    @Test
-    fun `of several on one Question the receiver says which one a Reply answers`() {
-        val done = tap("done", 1)
-        val ask = tap("ask", 1)
-        tell(done to TapState.WORKING, ask to TapState.RECEIVED, replies = mapOf(1 to 1))
-        assertEquals(ask to 0, shown() to answers.line()?.more)
-        tell(ask to TapState.RECEIVED, replies = mapOf(1 to 2))
-        assertNull("alone, the Reply is its own, whatever the state says", shown())
-    }
-
-    @Test
-    fun `without that, one Reply ends them all`() {
-        tap("done", 1)
-        tap("done", 1)
-        answers.coming(mapOf(1 to 1), null)
-        arrive("replies", "1-1", direct = true)
-        answers.answered(null)
-        assertNull(shown())
-
-        val done = tap("done", 1)
-        val ask = tap("ask", 1)
-        tell(done to TapState.RECEIVED, ask to TapState.RECEIVED)
-        arrive("replies", "1-2")
-        assertNull("it came by the sync", shown())
     }
 
     @Test

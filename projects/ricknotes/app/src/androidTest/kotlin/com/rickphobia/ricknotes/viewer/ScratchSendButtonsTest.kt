@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.MainActivity
+import com.rickphobia.ricknotes.core.scratch.AwaitedAnswers
+import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.ScratchStore
@@ -27,7 +29,8 @@ class ScratchSendButtonsTest : InstrumentationTestCase() {
             val pdf = File(folder, "Week 3.pdf").apply { writeText("a Document") }
             val pad = ScratchPad.open(pdf.toPath(), SaveThread)
             val id = pad.newQuestion()
-            val waiting = waitingOf(context, pdf.path)
+            val received = ReceivedItems(File(folder, "private").toPath(), pdf.toPath())
+            val waiting = WaitingState(AwaitedAnswers(pdf.toPath(), received, System::currentTimeMillis))
             val sender = QuestionSender.of(pdf.name, null, waiting, tapped = {}, picture = { null })
             instrumentation.runOnMainSync {
                 activity.setContent { Row(Modifier.safeDrawingPadding()) { ScratchSendButtons(pad, id, sender) } }
