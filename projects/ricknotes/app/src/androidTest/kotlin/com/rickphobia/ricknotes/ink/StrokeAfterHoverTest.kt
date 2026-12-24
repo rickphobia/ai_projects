@@ -1,10 +1,14 @@
 package com.rickphobia.ricknotes.ink
 
 import android.view.MotionEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.panes.SideBySide
 import com.rickphobia.ricknotes.panes.SideShare
+import com.rickphobia.ricknotes.viewer.mouseWheel
 
 /**
  * The first stroke after the pen hovered over the bar beside the page, or after a turn of the mouse wheel on it. Both
@@ -22,6 +26,12 @@ internal class StrokeAfterHoverTest : SplitPenTest() {
 
     fun testAStrokeOnAQuestionAfterHoveringOverTheBar() =
         onQuestionAt(widthShare = 0.5f, leftOfTheBar) { kept -> strokesAfter(::hoverOverTheBarAndBack, kept) }
+
+    // The worst case, where the turn is taken: the real pages leave it.
+    fun testAStrokeOnADocumentAfterAMouseWheelTurn() =
+        onDocumentAt(FULL_SIZE, { page -> Box(Modifier.fillMaxSize().mouseWheel {}) { page() } }) { kept ->
+            strokesAfter({ window.turnWheel(700f, WRITTEN_Y) }, kept)
+        }
 
     fun testAStrokeOnAQuestionAfterAMouseWheelTurn() =
         onQuestion { kept -> strokesAfter({ window.turnWheel(700f, WRITTEN_Y) }, kept) }

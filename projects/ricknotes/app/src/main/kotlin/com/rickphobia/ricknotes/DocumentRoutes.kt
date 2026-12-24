@@ -3,8 +3,6 @@ package com.rickphobia.ricknotes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import com.rickphobia.ricknotes.core.ink.FavouritePens
-import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.panes.PaneContext
@@ -13,6 +11,7 @@ import com.rickphobia.ricknotes.panes.PaneScreen
 import com.rickphobia.ricknotes.panes.PaneSources
 import com.rickphobia.ricknotes.revisionlog.CourseFolder
 import com.rickphobia.ricknotes.settings.CourseFoldersSetting
+import com.rickphobia.ricknotes.settings.PenSettings
 import com.rickphobia.ricknotes.viewer.DocumentSettings
 import com.rickphobia.ricknotes.viewer.SharedImage
 
@@ -63,10 +62,12 @@ internal fun documentSettings(
     route: Screen.Document,
     storage: AppStorage<*>,
     courses: CourseFoldersSetting<*>,
-    pens: FavouritePens,
-    gestures: FingerGestures,
-): (PdfEntry) -> DocumentSettings =
-    { pdf ->
+    pen: PenSettings<*>,
+): (PdfEntry) -> DocumentSettings {
+    val pens = pen.favouritePens.pens
+    val gestures = pen.fingerGestures.gestures
+    return { pdf ->
         val course = CourseFolder.of(pdf, route.studyFolder, courses.folders)
         DocumentSettings(pens, gestures, course, route.studyFolder, storage.receiver.address)
     }
+}

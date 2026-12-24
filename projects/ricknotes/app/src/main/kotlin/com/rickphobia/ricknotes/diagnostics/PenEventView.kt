@@ -62,6 +62,7 @@ class PenEventView(
                 buttonState = event.buttonState,
                 pressure = event.getPressure(index),
                 hovering = event.actionMasked in HOVER_ACTIONS,
+                tiltDegrees = tiltDegrees(event.getAxisValue(MotionEvent.AXIS_TILT, index)),
                 keyCode = null,
             ),
         )
@@ -77,6 +78,7 @@ class PenEventView(
                 buttonState = 0,
                 pressure = 0f,
                 hovering = false,
+                tiltDegrees = 0,
                 keyCode = KeyEvent.keyCodeToString(event.keyCode),
             ),
         )

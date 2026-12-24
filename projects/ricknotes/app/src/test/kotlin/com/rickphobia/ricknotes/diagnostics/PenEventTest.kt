@@ -18,13 +18,14 @@ class PenEventTest {
         buttonState = buttonState,
         pressure = 0.5f,
         hovering = true,
+        tiltDegrees = 35,
         keyCode = keyCode,
     )
 
     @Test
     fun `a hover with the stylus side button held names the button`() {
         assertEquals(
-            "1234 MOTION ACTION_HOVER_MOVE tool=STYLUS buttons=STYLUS_PRIMARY pressure=0.50 hover=yes",
+            "1234 MOTION ACTION_HOVER_MOVE tool=STYLUS buttons=STYLUS_PRIMARY pressure=0.50 hover=yes tilt=35°",
             event(buttonState = MotionEvent.BUTTON_STYLUS_PRIMARY).describe(),
         )
     }
@@ -45,12 +46,20 @@ class PenEventTest {
     @Test
     fun `a key event shows its key code`() {
         assertEquals(
-            "1234 KEY ACTION_DOWN tool=STYLUS buttons=none pressure=0.50 hover=yes key=KEYCODE_STYLUS_BUTTON_PRIMARY",
+            "1234 KEY ACTION_DOWN tool=STYLUS buttons=none pressure=0.50 hover=yes tilt=35° " +
+                "key=KEYCODE_STYLUS_BUTTON_PRIMARY",
             event(
                 kind = PenEvent.Kind.KEY,
                 action = "ACTION_DOWN",
                 keyCode = "KEYCODE_STYLUS_BUTTON_PRIMARY",
             ).describe(),
         )
+    }
+
+    @Test
+    fun `tilt is shown in whole degrees from upright`() {
+        assertEquals(0, tiltDegrees(0f))
+        assertEquals(35, tiltDegrees(0.61f))
+        assertEquals(90, tiltDegrees((Math.PI / 2).toFloat()))
     }
 }

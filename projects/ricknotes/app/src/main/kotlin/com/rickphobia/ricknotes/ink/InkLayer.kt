@@ -11,10 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
+import com.rickphobia.ricknotes.core.ink.pageAt
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
@@ -37,10 +39,13 @@ internal fun InkLayer(
     val currentNavigation = rememberUpdatedState(navigation)
     val mode = rememberUpdatedState(penMode)
     val landings = remember { PenLandings() }
+    val dotOn = LocalHoverDot.current
     AndroidView(
-        modifier = Modifier.fillMaxSize().then(landings.modifier),
+        // The dot of a pen at the page's edge stays off what is beside it.
+        modifier = Modifier.fillMaxSize().clipToBounds().then(landings.modifier),
         factory = { context ->
-            TouchLayerView(context, landings).also { layer ->
+            val dot = HoverDot(context) { at -> pageAt(currentPlacements.value(), at)?.takeUnless { ink.readOnly } }
+            TouchLayerView(context, landings, dot).also { layer ->
                 val thresholds = TouchThresholds()
                 // The Document screen is made again on the way back from Settings, so the
                 // gestures it was made with are always the current ones.
@@ -71,6 +76,11 @@ internal fun InkLayer(
                 }
             }
         },
+        update = { layer ->
+            layer.dot.show(penMode(), dotOn)
+            // Read only so Compose runs this again when the pages scroll or zoom.
+            placements().let { layer.dot.place() }
+        },
     )
 }
 
@@ -99,6 +109,7 @@ private class DelegatingNavigation(
 private class TouchLayerView(
     context: Context,
     landings: PenLandings,
+    val dot: HoverDot,
 ) : FrameLayout(context) {
     val inProgress = InProgressStrokesView(context)
     var onTouch: (TouchLayerView, MotionEvent) -> Unit = { _, _ -> }
@@ -106,7 +117,9 @@ private class TouchLayerView(
     init {
         addView(inProgress, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         inProgress.initSafely()
+        addView(dot)
         landings.onPen = ::onTouchEvent
+        landings.onHover = dot::follow
     }
 
     // Every touch is ours, even if a child of the Ink view would take it.

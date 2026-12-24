@@ -21,15 +21,14 @@ import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 
 /**
- * Long-pressing the title opens the hidden pen test screen. [favouritePens] is the Favourite pens
- * editor, [fingerGestures] the finger gesture switches and [receiver] the instant Send address.
+ * Long-pressing the title opens the hidden pen test screen. [pen] is the editors for writing on a page ([PenSettings])
+ * and [receiver] the instant Send address.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     studyFolder: String,
-    favouritePens: @Composable () -> Unit,
-    fingerGestures: @Composable () -> Unit,
+    pen: @Composable () -> Unit,
     receiver: @Composable () -> Unit,
     actions: SettingsActions,
 ) {
@@ -53,8 +52,7 @@ fun SettingsScreen(
         Text(text = stringResource(R.string.study_folder), style = MaterialTheme.typography.titleMedium)
         Text(text = studyFolder, style = MaterialTheme.typography.bodyLarge)
         OutlinedButton(onClick = actions.changeFolder) { Text(stringResource(R.string.change_folder)) }
-        favouritePens()
-        fingerGestures()
+        pen()
         receiver()
         Text(text = stringResource(R.string.problems), style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = actions.shareLog) { Text(stringResource(R.string.share_log)) }

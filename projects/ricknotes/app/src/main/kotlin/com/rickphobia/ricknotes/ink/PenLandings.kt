@@ -5,13 +5,16 @@ import android.view.MotionEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.unit.IntSize
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchPhase
@@ -33,6 +36,9 @@ import com.rickphobia.ricknotes.core.touch.TouchPhase
 internal class PenLandings {
     /** The view's `onTouchEvent`: takes the events of a pen Compose doesn't send the view, in its coordinates. */
     var onPen: (MotionEvent) -> Boolean = { false }
+
+    /** Hears where a pen hovers over the view, and null once none does, even while Compose leaves the view out. */
+    var onHover: (ScreenPoint?) -> Unit = {}
 
     val modifier: Modifier = PenLandingsElement(this)
 
@@ -135,6 +141,7 @@ internal class PenLandings {
 
     /** The gesture was taken away. Compose tells the view only of one it was sending. */
     fun cancelled() {
+        onHover(null)
         val told = composeSends
         composeSends = false
         pen = null
@@ -166,6 +173,7 @@ private class PenLandingsNode(
         bounds: IntSize,
     ) = when (pass) {
         PointerEventPass.Initial -> {
+            hovered(pointerEvent)
             landings.before(pointerEvent.changes)
         }
 
@@ -180,4 +188,11 @@ private class PenLandingsNode(
     }
 
     override fun onCancelPointerInput() = landings.cancelled()
+
+    // A finger or a palm says nothing about where the pen is.
+    private fun hovered(event: PointerEvent) {
+        val pen = event.changes.firstOrNull { it.type == PointerType.Stylus || it.type == PointerType.Eraser } ?: return
+        val hovers = event.type != PointerEventType.Exit && !pen.pressed && !pen.previousPressed
+        landings.onHover(if (hovers) ScreenPoint(pen.position.x, pen.position.y) else null)
+    }
 }

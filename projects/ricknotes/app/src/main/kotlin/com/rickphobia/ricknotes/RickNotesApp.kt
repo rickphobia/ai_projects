@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,6 +29,7 @@ import com.rickphobia.ricknotes.home.HomeScreen
 import com.rickphobia.ricknotes.home.TreeEditHooks
 import com.rickphobia.ricknotes.imports.AddPdf
 import com.rickphobia.ricknotes.imports.IncomingShare
+import com.rickphobia.ricknotes.ink.LocalHoverDot
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.panes.PaneSources
@@ -38,15 +40,9 @@ import com.rickphobia.ricknotes.revisionlog.ReviewScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogSessions
 import com.rickphobia.ricknotes.settings.CourseFoldersSetting
-import com.rickphobia.ricknotes.settings.FavouritePensEditor
-import com.rickphobia.ricknotes.settings.FavouritePensSetting
-import com.rickphobia.ricknotes.settings.FingerGesturesEditor
-import com.rickphobia.ricknotes.settings.FingerGesturesSetting
 import com.rickphobia.ricknotes.settings.LayoutSetting
-import com.rickphobia.ricknotes.settings.ReceiverEditor
+import com.rickphobia.ricknotes.settings.PenSettings
 import com.rickphobia.ricknotes.settings.ReceiverSetting
-import com.rickphobia.ricknotes.settings.SettingsActions
-import com.rickphobia.ricknotes.settings.SettingsScreen
 import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
@@ -177,37 +173,6 @@ private fun RevisionLogRoute(
     )
 }
 
-/** What the Settings screen [route] can do, going to other screens with [go]. */
-private fun settingsActions(
-    route: Screen.Settings,
-    changeFolder: () -> Unit,
-    shareLog: () -> Unit,
-    go: (Screen) -> Unit,
-) = SettingsActions(
-    changeFolder = changeFolder,
-    openPenTest = { go(Screen.PenTest(route.studyFolder)) },
-    shareLog = shareLog,
-    back = { go(Screen.Home(route.studyFolder)) },
-)
-
-/** The Settings screen of [route], editing [favouritePens], [fingerGestures] and [receiver] in place. */
-@Composable
-private fun SettingsRoute(
-    route: Screen.Settings,
-    favouritePens: FavouritePensSetting<*>,
-    fingerGestures: FingerGesturesSetting<*>,
-    receiver: ReceiverSetting<*>,
-    actions: SettingsActions,
-) {
-    SettingsScreen(
-        studyFolder = route.studyFolder,
-        favouritePens = { FavouritePensEditor(favouritePens.pens, favouritePens::change) },
-        fingerGestures = { FingerGesturesEditor(fingerGestures.gestures, fingerGestures::change) },
-        receiver = { ReceiverEditor(receiver.address, receiver::change) },
-        actions = actions,
-    )
-}
-
 /**
  * What the screens ask Android to do, and the keyboard shortcuts and the picked PDF ([addPdf]) it
  * hands them, provided by `MainActivity`.
@@ -230,8 +195,7 @@ fun <S> RickNotesApp(
 ) where S : SettingsSource, S : SettingsStore {
     val courseFolders = remember { CourseFoldersSetting(storage.settings) }
     var screen by rememberScreen(hasAllFilesAccess) { firstScreen(hasAllFilesAccess, storage, courseFolders) }
-    val favouritePens = remember { FavouritePensSetting(storage.settings) }
-    val fingerGestures = remember { FingerGesturesSetting(storage.settings) }
+    val pen = remember { PenSettings(storage.settings) }
     val recentDocuments = storage.recentDocuments
 
     val pickFolder = rememberFolderPicker(system, storage.settings, courseFolders) { screen = it }
@@ -273,7 +237,7 @@ fun <S> RickNotesApp(
 
                 is Screen.Settings -> {
                     val actions = settingsActions(current, pickFolder, system.shareLog) { screen = it }
-                    SettingsRoute(current, favouritePens, fingerGestures, storage.receiver, actions)
+                    SettingsRoute(current, pen, storage.receiver, actions)
                 }
 
                 is Screen.PenTest -> {
@@ -281,13 +245,14 @@ fun <S> RickNotesApp(
                 }
 
                 is Screen.Document -> {
-                    val settings =
-                        documentSettings(current, storage, courseFolders, favouritePens.pens, fingerGestures.gestures)
+                    val settings = documentSettings(current, storage, courseFolders, pen)
                     WithStart(current, storage, courseFolders, { screen = it }) {
                         DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
                             val sources =
                                 PaneSources(settings, TreeSource(recentDocuments::paths, courseFolders, editsRun))
-                            DocumentRoute(current, storage, system.shortcuts, sources) { screen = it }
+                            CompositionLocalProvider(LocalHoverDot provides pen.hoverDot.on) {
+                                DocumentRoute(current, storage, system.shortcuts, sources) { screen = it }
+                            }
                         }
                     }
                 }

@@ -24,21 +24,22 @@ fun FingerGesturesEditor(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text = stringResource(R.string.finger_gestures), style = MaterialTheme.typography.titleMedium)
         Text(text = stringResource(R.string.finger_gestures_help), style = MaterialTheme.typography.bodyMedium)
-        GestureSwitch(stringResource(R.string.finger_erase), gestures.fingerErase) {
+        SettingSwitch(stringResource(R.string.finger_erase), gestures.fingerErase) {
             onChange(gestures.copy(fingerErase = it))
         }
         Text(text = stringResource(R.string.finger_erase_help), style = MaterialTheme.typography.bodySmall)
-        GestureSwitch(stringResource(R.string.two_finger_tap_undo), gestures.twoFingerTapUndo) {
+        SettingSwitch(stringResource(R.string.two_finger_tap_undo), gestures.twoFingerTapUndo) {
             onChange(gestures.copy(twoFingerTapUndo = it))
         }
-        GestureSwitch(stringResource(R.string.three_finger_tap_redo), gestures.threeFingerTapRedo) {
+        SettingSwitch(stringResource(R.string.three_finger_tap_redo), gestures.threeFingerTapRedo) {
             onChange(gestures.copy(threeFingerTapRedo = it))
         }
     }
 }
 
+/** One on/off line of the Settings screen. */
 @Composable
-private fun GestureSwitch(
+internal fun SettingSwitch(
     label: String,
     on: Boolean,
     onChange: (Boolean) -> Unit,

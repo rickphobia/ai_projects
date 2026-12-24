@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.Paper
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import kotlin.math.abs
@@ -35,6 +36,9 @@ internal class QuestionScroll(
             val heightPt = pad.question(number).heightPt
             return PagePlacement(QUESTION_PAGE, -leftPt * scale, -topPt * scale, scale, PAGE_WIDTH_PT, heightPt)
         }
+
+    /** The page if the pen would write on it at [at]: below its bottom too, where it grows, but not beside it. */
+    fun pageUnder(at: ScreenPoint): PagePlacement? = page?.takeIf { it.toPage(at).x in 0f..it.widthPt }
 
     fun resize(
         widthPx: Int,
