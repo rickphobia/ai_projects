@@ -86,7 +86,10 @@ private fun WishDialogs(
     WishDialog(wish, listing, window, courses, WishAnswers(go) { window.wish = it })
 }
 
-/** The next question about [wish], or none. */
+/**
+ * The next question about [wish], or none. What he tapped in the tree is there, and so is its Course
+ * folder, so only the other wishes wait for the [listing].
+ */
 @Composable
 private fun WishDialog(
     wish: StartWish,
@@ -94,9 +97,14 @@ private fun WishDialog(
     window: StartWindow,
     courses: CourseFolders,
     answers: WishAnswers,
-) = WhenListed(listing, stringResource(R.string.start), { answers.onAnswer(null) }) { listed ->
-    val folders = remember(listed, courses) { listed.tree.courseFolders(courses) }
-    val question = wish.question(window.list) { path -> folders.any { it.path == path } }
+) {
+    val tree = (listing as? Listing.Ready)?.tree
+    if (tree == null && wish.about == null) {
+        WhenListed(listing, stringResource(R.string.start), { answers.onAnswer(null) }) {}
+        return
+    }
+    val folders = remember(tree, courses) { tree?.courseFolders(courses).orEmpty() }
+    val question = wish.question(window.list) { path -> wish.about != null || folders.any { it.path == path } }
     if (question == null) {
         LaunchedEffect(wish) { answers.nothingToAsk() }
     } else {

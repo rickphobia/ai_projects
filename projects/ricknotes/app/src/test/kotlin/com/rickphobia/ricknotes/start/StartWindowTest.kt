@@ -227,4 +227,36 @@ class StartWindowTest {
         runAll()
         assertEquals(R.string.start_added, told.last())
     }
+
+    @Test
+    fun `a full queue is said before anything is asked, and what was just taken off makes room`() {
+        val wish = StartWish("a/x", words = "w", forQueue = true)
+        ids = (1..50).map { "$it" }
+        open()
+        window.choose(wish)
+        runAll()
+        assertEquals(StartNote(R.string.start_queue_full), window.note)
+        assertNull(window.wish)
+        window.takenOff.takeOff("1")
+        window.choose(wish)
+        ids = ids - "1"
+        runAll()
+        assertEquals(listOf("""{"v":1,"do":"remove","id":"1"}"""), posts)
+        assertEquals(wish, window.wish)
+    }
+
+    @Test
+    fun `from the home screen a full queue is asked for again, as it may have room by now`() {
+        val wish = StartWish("a/x", about = "a/x/a.pdf", forQueue = true)
+        ids = (1..50).map { "$it" }
+        open()
+        window.close()
+        window.choose(wish)
+        runAll()
+        assertEquals(listOf(R.string.start_queue_full), told)
+        ids = ids - "1"
+        window.choose(wish)
+        runAll()
+        assertEquals(wish, window.wish)
+    }
 }

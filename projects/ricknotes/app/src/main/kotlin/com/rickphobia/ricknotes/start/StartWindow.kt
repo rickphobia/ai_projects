@@ -100,18 +100,22 @@ internal class StartWindow(
 
     /**
      * The student picked [picked]. It shows as [wish] once it is known whether a Start is still on its
-     * way. Another tap before that is the same tap twice.
+     * way, or, for the queue, that there is room. Another tap before that is the same tap twice.
      */
     fun choose(picked: StartWish) {
         val address = parts.address()
         if (address == null || isChoosing || wish != null) return
         isChoosing = true
+        // What he just took off makes room for this, so Undo is over for it.
+        val leaving = if (picked.forQueue && isFull()) leave(takenOff.undoable) else emptySet()
         parts.threads.inTurn({
-            // From the home screen the window may never have been open.
-            if (picked.forQueue && choices.kept() == null) choices.ask(address)
-            if (picked.forQueue) null else parts.last()
-        }) { last ->
+            val stuck = stuck(address, leaving)
+            // From the home screen the window may never have been open, or long ago.
+            if (picked.forQueue && (choices.kept() == null || isFull())) choices.ask(address)
+            stuck to if (picked.forQueue) null else parts.last()
+        }) { (stuck, last) ->
             isChoosing = false
+            comeBack(stuck)
             if (picked.forQueue) {
                 chosenForQueue(picked)
             } else if (isOpen) {
@@ -133,7 +137,7 @@ internal class StartWindow(
 
             false -> {
                 if (!isOpen) steady.start(now)
-                wish = picked
+                if (now.list.isQueueFull) say(R.string.start_queue_full) else wish = picked
             }
         }
     }
@@ -153,16 +157,25 @@ internal class StartWindow(
     /** Undo is over for [ids]. One that couldn't be taken off comes back. */
     fun settle(ids: Set<String> = takenOff.undoable) {
         val address = parts.address() ?: return
-        for (id in takenOff.settle(ids)) {
-            steady.moved()
-            parts.threads.inTurn({ choices.remove(address, id) }) { answer ->
-                if (answer != QueueAnswer.DONE) {
-                    takenOff.comesBack(id)
-                    steady.moved()
-                    say(R.string.start_not_taken_off)
-                }
-            }
-        }
+        val leaving = leave(ids)
+        if (leaving.isNotEmpty()) parts.threads.inTurn({ stuck(address, leaving) }, ::comeBack)
+    }
+
+    private fun isFull() = choices.kept()?.list?.isQueueFull == true
+
+    private fun leave(ids: Set<String>) = takenOff.settle(ids).also { if (it.isNotEmpty()) steady.moved() }
+
+    /** Tells the receiver to take [ids] off. Returns those that couldn't be. Slow. */
+    private fun stuck(
+        address: ReceiverAddress,
+        ids: Set<String>,
+    ) = ids.filter { choices.remove(address, it) != QueueAnswer.DONE }
+
+    private fun comeBack(ids: List<String>) {
+        if (ids.isEmpty()) return
+        ids.forEach(takenOff::comesBack)
+        steady.moved()
+        say(R.string.start_not_taken_off)
     }
 
     private fun say(note: Int) = if (isOpen) done = StartNote(note) else parts.tell(note)
