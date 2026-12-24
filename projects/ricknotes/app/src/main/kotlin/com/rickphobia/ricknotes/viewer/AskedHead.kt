@@ -11,6 +11,7 @@ import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.scratch.Asked
+import com.rickphobia.ricknotes.core.touch.FingerGestures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -90,11 +91,16 @@ internal class AskedHead private constructor(
 
 /**
  * The Question a page shows, and the asked [head] at its top if there is one and it has been read. While
- * [zoomLocked] a pinch leaves its zoom alone. [onPaste] hears that ink was pasted on it.
+ * [zoomLocked] a pinch leaves its zoom alone. [onPaste] hears that ink was pasted on it. The student switched
+ * [gestures] on.
  */
 internal class ShownQuestion(
     val number: Int,
     val head: AskedHead? = null,
     val zoomLocked: () -> Boolean = { false },
     val onPaste: () -> Unit = {},
-)
+    private val gestures: FingerGestures = FingerGestures(),
+) {
+    /** The [gestures] a Question has. One finger always scrolls it or turns to another, also with Finger erase on. */
+    val tapGestures: FingerGestures get() = gestures.copy(fingerErase = false)
+}

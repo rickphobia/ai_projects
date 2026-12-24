@@ -6,6 +6,7 @@ import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.PointerKind
+import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchPhase
@@ -31,7 +32,11 @@ class QuestionFingersTest {
     private val pad by lazy { ScratchPad.open(temp.newFile("Week 1.pdf").toPath(), clock) }
     private val number by lazy { pad.newQuestion() }
     private val scrolls = QuestionScrolls()
-    private val touch = TouchInterpreter(FingerGestures(), TouchThresholds(), PX_PER_MM)
+    private var gestures = FingerGestures()
+    private val touch by lazy {
+        TouchInterpreter(ShownQuestion(1, gestures = gestures).tapGestures, TouchThresholds(), PX_PER_MM)
+    }
+    private val taps = mutableListOf<TouchAction>()
     private val turns = mutableListOf<Int>()
     private var locked = false
     private var nowMs = 0L
@@ -169,6 +174,69 @@ class QuestionFingersTest {
         assertEquals(2f, place.zoom, TOLERANCE)
     }
 
+    @Test
+    fun `with the switches off a tap does nothing`() {
+        tap(1, 2)
+        tap(1, 2, 3)
+        assertEquals(emptyList<TouchAction>(), taps)
+    }
+
+    @Test
+    fun `each tap has its own switch, and moves and turns nothing`() {
+        gestures = FingerGestures(twoFingerTapUndo = true)
+        tap(1, 2)
+        tap(1, 2, 3)
+        assertEquals(listOf<TouchAction>(TouchAction.Undo), taps)
+        assertEquals(QuestionPlace(), place)
+        assertEquals(emptyList<Int>(), turns)
+    }
+
+    @Test
+    fun `a three-finger tap redoes`() {
+        gestures = FingerGestures(threeFingerTapRedo = true)
+        tap(1, 2, 3)
+        tap(1, 2)
+        assertEquals(listOf<TouchAction>(TouchAction.Redo), taps)
+    }
+
+    @Test
+    fun `a pinch or two fingers that move are no tap`() {
+        gestures = BOTH
+        pinchTo(2f)
+        twoFingersUp()
+        assertEquals(emptyList<TouchAction>(), taps)
+    }
+
+    @Test
+    fun `a finger beside a palm, or two while the pen is near, are no tap`() {
+        gestures = BOTH
+        contactPx = 25 * PX_PER_MM
+        down(5, 1000f, 580f)
+        contactPx = 0f
+        down(1, 500f, 300f)
+        up(1, 500f, 300f)
+        up(5, 1000f, 580f)
+        nowMs += LONG_AFTER_MS
+        event(9, PointerKind.PEN, TouchPhase.HOVER, 300f, 300f)
+        tap(1, 2)
+        assertEquals(emptyList<TouchAction>(), taps)
+    }
+
+    @Test
+    fun `after a tap a swipe still turns, and with Finger erase on too`() {
+        gestures = BOTH.copy(fingerErase = true)
+        tap(1, 2)
+        swipe(from = 800f, to = 500f)
+        assertEquals(listOf<TouchAction>(TouchAction.Undo), taps)
+        assertEquals(listOf(1), turns)
+    }
+
+    private fun tap(vararg ids: Int) {
+        for (id in ids) down(id, 300f + 200f * id, 300f)
+        for (id in ids) up(id, 300f + 200f * id, 300f)
+        nowMs += LONG_AFTER_MS
+    }
+
     /** Spreads two fingers about the middle of the view until the page is at [zoom], then lifts them. */
     private fun pinchTo(zoom: Float) {
         val times = zoom / place.zoom
@@ -229,10 +297,13 @@ class QuestionFingersTest {
         nowMs += FRAME_MS
         val event = TouchEvent(id, kind, phase, x, y, 1f, contactPx, nowMs)
         if (event.penComes) fingers.penCame()
-        fingers.handle(touch.handle(event), event)
+        val action = touch.handle(event)
+        if (action == TouchAction.Undo || action == TouchAction.Redo) taps += action
+        fingers.handle(action, event)
     }
 
     private companion object {
+        val BOTH = FingerGestures(twoFingerTapUndo = true, threeFingerTapRedo = true)
         const val PX_PER_MM = 10f
         const val FRAME_MS = 8L
         const val LONG_AFTER_MS = 1_000L

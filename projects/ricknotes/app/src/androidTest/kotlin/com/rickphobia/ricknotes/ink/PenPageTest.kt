@@ -108,7 +108,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     ) {
         open = openPad()
         question = open.pad.newQuestion()
-        val shown = ShownQuestion(question)
+        val shown = ShownQuestion(question, gestures = gestures)
         scrolls = QuestionScrolls().apply { this[question] = opensAt }
         show { around { QuestionPage(open, shown, scrolls, { penMode }, switch = {}) } }
         val pixelsPerPoint = activity.window.decorView.width * widthShare * opensAt.zoom / Paper.WIDTH_PT

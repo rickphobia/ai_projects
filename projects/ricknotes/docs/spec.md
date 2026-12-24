@@ -254,7 +254,7 @@ The second test seam. It takes plain touch events (pointer ID, pen or finger, po
 - One finger: scrolls by default. With Finger erase on, it erases whole strokes instead, as one undo step per gesture.
 - Two fingers: always scroll and pinch-zoom (0.5x to 5x; only scroll while the Tab's zoom lock is on).
 - Finger touches are ignored while the pen hovers and for about 0.5 s after it lifts, and any touch with a contact larger than a fingertip is ignored. Touches Android marks as a palm or cancels are dropped.
-- A two-finger tap undoes and a three-finger tap redoes (a tap is a short touch without movement), each behind its own switch.
+- A two-finger tap undoes and a three-finger tap redoes (a tap is a short touch without movement), each behind its own switch. Both work on a page and on a Question.
 - Thresholds (lockout time, size limit, tap time and distance) are named settings in `core` so they can be tuned on the tablet without hunting through code.
 
 ### Pen test screen and Favourite pens

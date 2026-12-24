@@ -59,6 +59,12 @@ internal class QuestionFingers(
                 if (start != null) swipe(pointer.x - start.x, pointer.y - start.y)
             }
 
+            // A tap instead of a scroll that ended. The fingers may have moved a little.
+            TouchAction.Undo, TouchAction.Redo -> {
+                origin = null
+                settle()
+            }
+
             is TouchAction.Reject -> {
                 if (start != null) origin = null
             }

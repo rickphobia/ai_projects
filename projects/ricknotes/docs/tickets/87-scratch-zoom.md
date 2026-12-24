@@ -19,7 +19,7 @@ A Question opens at the panel's width. Its zoom is kept with its scroll place, a
 - After the pen has written, a finger that still rests on the Question moves nothing until it lifts. On a Document's page it scrolls on after half a second. A Question did this before the zoom too.
 - The Lasso's line is blue instead of the theme's colour, as before. It is as thick on the screen at every zoom, on both.
 - A question's picture is shown at no more than 1,600 pixels across, so it is soft when zoomed far in. Ink stays sharp.
-- Tap gestures (two fingers for Undo) do nothing on a Question, as before.
+- One finger never erases on a Question, also with Finger erase on. Tap gestures work there since ticket 106.
 
 **Blocked by:** 81, 83, 85, 86, 98, 100
 
