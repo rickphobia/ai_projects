@@ -12,8 +12,10 @@ internal typealias Later = (Long, () -> Unit) -> Scheduled
 
 private val onMainThread: Later = { delayMs, task ->
     val handler = Handler(Looper.getMainLooper())
-    handler.postDelayed(task, delayMs)
-    Scheduled { handler.removeCallbacks(task) }
+    // One object for both calls: a lambda passed twice is two Runnables, and the first would stay.
+    val runnable = Runnable(task)
+    handler.postDelayed(runnable, delayMs)
+    Scheduled { handler.removeCallbacks(runnable) }
 }
 
 // By Document, while the app runs, so both Panes show one Undo. Touched only on the main thread.

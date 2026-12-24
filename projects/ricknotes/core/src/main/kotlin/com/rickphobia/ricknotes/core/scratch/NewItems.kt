@@ -64,7 +64,9 @@ class NewItemsPoll(
     private val received: ReceivedItems,
     private val get: NewItemsGet,
     private val log: (String) -> Unit,
+    private val can: (Set<String>) -> Unit = {},
 ) {
+    // [can] gets the kinds of tap the receiver takes beyond the old ones: none from an older one.
     private var lastProblem: String? = null
 
     /** Asks once, and tells whether that worked; [hears] gets how. Slow: call it off the main thread. */
@@ -82,7 +84,7 @@ class NewItemsPoll(
             val answer = get.get(address, document, received.cursor())
             if (answer.status == OK) {
                 val new = decodeNewItems(answer.body) { log("receiver: passed over an item it can't read") }
-                hears.can(new.can)
+                can(new.can)
                 hears.coming(new.replies, new.sends)
                 received.store(new)
                 hears.answered(new.sends)

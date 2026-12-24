@@ -26,9 +26,6 @@ enum class TapState {
 
 /** Gets what the receiver says about the taps on one Document, with each of its answers. */
 interface HearsReceiver {
-    /** The receiver takes the [kinds] of tap too. None from an older one. */
-    fun can(kinds: Set<String>) = Unit
-
     /**
      * An answer is here and its items are about to be kept, with the newest of its [replies] by Question.
      * [sends] is null if the receiver doesn't tell how its Sends stand, as an older one.

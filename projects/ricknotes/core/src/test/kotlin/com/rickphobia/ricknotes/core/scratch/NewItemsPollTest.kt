@@ -36,6 +36,29 @@ class NewItemsPollTest {
         return NewItemsPoll("y1s1/circuit/Tutorial 3.pdf", received, get, log::add).ask(address)
     }
 
+    @Test
+    fun `it tells which taps the receiver takes, and that an older one takes none of the new`() {
+        val told = mutableListOf<Set<String>>()
+        val bodies =
+            listOf(""","can":["stop","rest","back"]""", "", ""","can":"stop"""", ""","can":[1,"rest",null]""")
+        for (can in bodies) {
+            val get =
+                NewItemsGet {
+                    _,
+                    _,
+                    _,
+                    ->
+                    ReceiverAnswer(200, """{"v":1,"next":7,"items":[]$can}""".encodeToByteArray())
+                }
+            assertTrue(can, NewItemsPoll("n.pdf", received, get, log::add, told::add).ask(address))
+        }
+        val silent = NewItemsGet { _, _, _ -> ReceiverAnswer(500, ByteArray(0)) }
+        NewItemsPoll("n.pdf", received, silent, log::add, told::add).ask(address)
+        assertEquals("a failed request says nothing about it", 4, told.size)
+        assertEquals(listOf(setOf("stop", "rest", "back"), emptySet(), emptySet()), told.take(3))
+        assertTrue("rest" in told[3])
+    }
+
     private fun asked(id: String) = """{"kind":"asked","id":"$id","text":"Find V.","png":"$coded"}"""
 
     private fun seen() = AskedQuestions(pdf, received.asked).look().map { it.id }

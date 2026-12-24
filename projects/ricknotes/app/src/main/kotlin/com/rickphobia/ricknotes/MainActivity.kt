@@ -29,6 +29,7 @@ import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
+import com.rickphobia.ricknotes.rest.AndroidBell
 import com.rickphobia.ricknotes.rest.AppSound
 import com.rickphobia.ricknotes.rest.Breaks
 import com.rickphobia.ricknotes.viewer.receivedFolder
@@ -67,7 +68,9 @@ class MainActivity : ComponentActivity() {
         }
         lifecycle.addObserver(LifecycleEventObserver { _, now -> if (now == Lifecycle.Event.ON_PAUSE) PenHold.leave() })
         lifecycle.addObserver(AppSound.OnScreen)
-        Breaks.of(this).opened()
+        val breaks = Breaks.of(this)
+        breaks.opened()
+        AndroidBell.backFrom(intent)?.let(breaks::back)
         enableEdgeToEdge()
         setContent {
             RickNotesApp(
@@ -117,6 +120,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         IncomingShare.from(intent)?.let { share.value = it }
+        AndroidBell.backFrom(intent)?.let(Breaks.of(this)::back)
     }
 
     override fun onResume() {

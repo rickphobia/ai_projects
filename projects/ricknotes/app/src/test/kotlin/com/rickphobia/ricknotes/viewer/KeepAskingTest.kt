@@ -24,7 +24,7 @@ class KeepAskingTest {
             asked.complete(address)
             ReceiverAnswer(200, """{"v":1,"next":0,"items":[]}""".encodeToByteArray())
         }
-        NewItemsPoll("Week 1.pdf", received, get) {}
+        NewItemsPoll("Week 1.pdf", received, get, {})
     }
 
     @Test

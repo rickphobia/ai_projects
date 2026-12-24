@@ -13,7 +13,10 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 
-/** The `sent` folder of the scratch pad [pad]: one small file for each Send, each Ask and each Next, Stop, Rest and Back, never replaced. */
+/**
+ * The `sent` folder of the scratch pad [pad]: one small file for each Send, each Ask and each Next,
+ * Stop, Rest and Back, never replaced.
+ */
 internal class SendMarkers(
     private val pad: Path,
 ) {

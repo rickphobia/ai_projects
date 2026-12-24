@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.rest
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -18,6 +19,7 @@ import com.rickphobia.ricknotes.logging.AppLog
  * An alarm clock's alarm, which Android never delays, and a notification that makes the tablet's alarm
  * sound. Without leave to notify, [sound] rings instead, and only while the app is on the screen.
  */
+@SuppressLint("MissingPermission") // Lint knows only SCHEDULE_EXACT_ALARM. The manifest's USE_EXACT_ALARM does as well.
 internal class AndroidBell(
     private val context: Context,
     private val sound: AppSound = AppSound(context),
@@ -98,8 +100,7 @@ internal class AndroidBell(
         }
 
         /** The timestamp of the break that [intent] says the student is back from, or null. */
-        fun backFrom(intent: Intent): Long? =
-            intent.takeIf { it.action == ACTION_BACK }?.getLongExtra(EXTRA_REST, 0)
+        fun backFrom(intent: Intent): Long? = intent.takeIf { it.action == ACTION_BACK }?.getLongExtra(EXTRA_REST, 0)
 
         // Made again each time, which changes nothing if it is there.
         private fun channel(context: Context): String {

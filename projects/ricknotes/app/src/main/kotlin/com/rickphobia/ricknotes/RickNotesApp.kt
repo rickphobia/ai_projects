@@ -34,6 +34,7 @@ import com.rickphobia.ricknotes.panes.PaneSources
 import com.rickphobia.ricknotes.panes.TreeSource
 import com.rickphobia.ricknotes.panes.pdfAt
 import com.rickphobia.ricknotes.panes.startPosition
+import com.rickphobia.ricknotes.rest.Breaks
 import com.rickphobia.ricknotes.revisionlog.ReviewScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogScreen
 import com.rickphobia.ricknotes.revisionlog.RevisionLogSessions
@@ -50,6 +51,7 @@ import com.rickphobia.ricknotes.settings.SettingsScreen
 import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
+import com.rickphobia.ricknotes.viewer.BreakSurface
 import com.rickphobia.ricknotes.viewer.ReadingPositions
 import com.rickphobia.ricknotes.viewer.forgetWaiting
 import com.rickphobia.ricknotes.viewer.showPage
@@ -94,6 +96,7 @@ class AppStorage<S>(
                 readingPositions.delete(oldPath)
             }
             receivedRenamed(File(oldPath), File(newPath))
+            Breaks.documentMoved(oldPath, moved, newPath)
             forgetWaiting(oldPath)
             forgetWaiting(newPath)
         }
@@ -239,10 +242,10 @@ fun <S> RickNotesApp(
     if (hasAllFilesAccess) TakeShare(share, { screen }, recentDocuments::paths, storage::open) { screen = it }
 
     RickNotesTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
+        BreakSurface {
             if (!hasAllFilesAccess) {
                 AllFilesAccessScreen(onOpenSetting = system.openAllFilesAccessSetting)
-                return@Surface
+                return@BreakSurface
             }
             AddPdfRoute(system.addPdf, screen, storage, courseFolders) { screen = it }
             when (val current = screen) {

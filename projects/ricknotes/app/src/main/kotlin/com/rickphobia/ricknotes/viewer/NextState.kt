@@ -8,6 +8,7 @@ import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.NextPause
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.hasUnsentWriting
+import com.rickphobia.ricknotes.rest.Breaks
 
 // By Document, while the app runs, so neither a turned screen nor the other Pane sends a second Next.
 // Touched only on the main thread.
@@ -39,6 +40,7 @@ internal class NextState(
     private val panel: ScratchPanelState,
     private val sender: QuestionSender,
     val taps: NextTaps,
+    private val breaks: Breaks<*>? = null,
 ) {
     private val shown: Int? get() = panel.selected.takeIf { panel.expanded }
 
@@ -48,6 +50,14 @@ internal class NextState(
     fun asksFirst(): Boolean {
         val pad = panel.held?.pad ?: return false
         return shown?.let { pad.hasUnsentWriting(it) } == true
+    }
+
+    /** Whether to ask first: there is time left of a break. */
+    val isResting: Boolean get() = breaks?.isRunning == true
+
+    /** The student is back, which the study chat hears before the Next. */
+    fun endBreak() {
+        breaks?.back()
     }
 
     fun goOn() = press(GoOn.DIRECTLY)
@@ -72,11 +82,12 @@ internal class NextState(
 
 /**
  * The ways to tell the study chat something: a Question with [sender], the student's own with [ask], and
- * [next]. [waiting] says how it went.
+ * [next], and with [study] that they stop or rest. [waiting] says how it went.
  */
 internal class Sending(
     val sender: QuestionSender,
     val ask: AskSender,
     val next: NextState,
     val waiting: WaitingState,
+    val study: StudyTaps,
 )

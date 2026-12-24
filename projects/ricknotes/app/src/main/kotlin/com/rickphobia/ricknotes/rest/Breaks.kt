@@ -5,10 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
+import com.rickphobia.ricknotes.core.scratch.BACK
+import com.rickphobia.ricknotes.core.scratch.REST
 import com.rickphobia.ricknotes.core.scratch.Rest
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.settings.ReceiverSetting
+import java.util.concurrent.CompletableFuture
 
 /** Rings at the end of a break, whether or not the app is open then. */
 internal interface Bell {
@@ -29,6 +33,7 @@ internal interface Bell {
 internal class Breaks<S>(
     private val settings: S,
     private val bell: Bell,
+    private val teller: BreakTeller,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = AppLog::i,
 ) where S : SettingsSource, S : SettingsStore {
@@ -36,18 +41,44 @@ internal class Breaks<S>(
     var rest by mutableStateOf(Rest.load(settings))
         private set
 
-    fun begin(new: Rest) {
+    /** Whether there is time left of a break. */
+    val isRunning: Boolean get() = rest?.isOver(nowMs()) == false
+
+    /** Begins a break of so many [minutes] on the Document at tree path [document], the PDF at [pdf]. */
+    fun begin(
+        document: String,
+        pdf: String,
+        minutes: Int,
+    ) {
+        val new = Rest(document, pdf, nowMs(), minutes, isTold = teller.can(REST))
         keep(new)
         bell.set(new)
-        log("a break of ${new.minutes} min")
+        log("a break of $minutes min")
+        if (new.isTold) teller.began(new)
     }
 
-    /** The student goes on. Returns the break that ended, or null if there was none. */
+    /** "I'm back". What this returns ends once the study chat was told, or at once if it isn't to be. */
+    fun back(): CompletableFuture<*> {
+        val ended = end()
+        // Told of the Rest, it takes a Back too, also when this app was started since and hasn't heard so.
+        return ended?.takeIf { it.isTold || teller.can(BACK) }?.let { teller.back(it, nowMs()) }
+            ?: CompletableFuture.completedFuture(Unit)
+    }
+
+    /** "I'm back" on the notification of the break begun at [timestamp]. */
+    fun back(timestamp: Long) {
+        if (rest?.timestamp == timestamp) back()
+    }
+
+    /**
+     * Ends the break here, as the student sends something else: the study chat takes any tap as the end.
+     * Returns the break, or null if there was none.
+     */
     fun end(): Rest? {
         val ended = rest ?: return null
         keep(null)
         bell.cancel()
-        log("the break ended, ${ended.leftMs(nowMs()) / SECOND_MS} s early")
+        log("the break ended with ${ended.leftMs(nowMs()) / SECOND_MS} s left")
         return ended
     }
 
@@ -55,7 +86,9 @@ internal class Breaks<S>(
     fun rang(timestamp: Long) {
         val on = rest?.takeIf { it.timestamp == timestamp } ?: return
         log("the break is over, ${nowMs() - on.endMs} ms after its end")
-        bell.ring(on)
+        val rung = on.copy(hasRung = true)
+        keep(rung)
+        bell.ring(rung)
     }
 
     /** It has rung for long enough. */
@@ -63,15 +96,27 @@ internal class Breaks<S>(
         rest?.takeIf { it.timestamp == timestamp }?.let(bell::show)
     }
 
-    /** Android forgets alarms when the tablet restarts, and shows nothing from before. */
+    /**
+     * The tablet restarted and was unlocked, or the app was updated: alarms and notifications are gone.
+     * An end that nothing rang for rings now, unless that is long ago.
+     */
     fun restarted() {
         val on = rest ?: return
-        if (nowMs() < on.endMs + Rest.RING_MS) bell.set(on) else bell.show(on)
+        if (on.ringsLate(nowMs())) bell.set(on) else bell.show(on)
     }
 
-    /** The app opened. Its alarm is gone if it was stopped in the tablet's settings. */
+    /** The app opened. The alarm is gone if the app was stopped in the tablet's settings. */
     fun opened() {
         rest?.takeUnless { it.isOver(nowMs()) }?.let(bell::set)
+    }
+
+    /** The Document at [oldPdf] is now the PDF at [pdf], at tree path [document]. */
+    fun moved(
+        oldPdf: String,
+        document: String,
+        pdf: String,
+    ) {
+        rest?.takeIf { it.pdf == oldPdf }?.let { keep(it.copy(document = document, pdf = pdf)) }
     }
 
     private fun keep(now: Rest?) {
@@ -86,7 +131,19 @@ internal class Breaks<S>(
         /** The app's own. */
         fun of(context: Context): Breaks<*> =
             app ?: context.applicationContext.let { own ->
-                Breaks(SharedPreferencesSettingsSource.open(own), AndroidBell(own)).also { app = it }
+                val settings = SharedPreferencesSettingsSource.open(own)
+                // Read at each break, as the setting's own screen may have changed it.
+                val teller = ChatTeller.of(own) { ReceiverSetting(settings).address }
+                Breaks(settings, AndroidBell(own), teller).also { app = it }
             }
+
+        /** As [moved], for the app's own break. */
+        fun documentMoved(
+            oldPdf: String,
+            document: String,
+            pdf: String,
+        ) {
+            app?.moved(oldPdf, document, pdf)
+        }
     }
 }

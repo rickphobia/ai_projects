@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,19 +23,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.Rest
+import com.rickphobia.ricknotes.rest.rememberBellCheck
 import com.rickphobia.ricknotes.toolbar.MenuOverPage
 import kotlinx.coroutines.delay
 
 private const val SECOND_MS = 1000L
 private const val MINUTE_S = 60
 
-/** What the buttons under the AI panel do. */
-internal class StudyActions(
-    val stop: () -> Unit,
-    val undoStop: () -> Unit,
-    val rest: (minutes: Int) -> Unit,
-    val back: () -> Unit,
-)
+/** The AI panel with Stop and Rest under it. */
+@Composable
+internal fun AiWithStudyRow(
+    ai: BesideAi,
+    panel: ScratchPanelState,
+    taps: StudyTaps,
+) = Column {
+    Box(Modifier.weight(1f)) { AiPanel(ai.state, panel) }
+    StudyRow(taps, ai.palms)
+}
 
 /**
  * Stop and Rest, under the AI panel: away from Next, and there while the student does questions. A palm
@@ -42,25 +47,29 @@ internal class StudyActions(
  */
 @Composable
 internal fun StudyRow(
-    isStopping: Boolean,
-    rest: Rest?,
+    taps: StudyTaps,
     pen: PenNearby,
-    actions: StudyActions,
 ) {
+    ShowsBreak()
+    val checkBell = rememberBellCheck()
     HorizontalDivider()
     Row(
         Modifier.fillMaxWidth().palmsOff(pen).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isStopping) {
+        if (taps.stopping.isStopping) {
             // The words are where Stop was, so its double tap doesn't take it back.
             Text(stringResource(R.string.stopping), Modifier.weight(1f).padding(12.dp), maxLines = 1)
-            TextButton(actions.undoStop) { Text(stringResource(R.string.stop_undo)) }
+            TextButton(taps.stopping::undo) { Text(stringResource(R.string.stop_undo)) }
             return@Row
         }
-        TextButton(actions.stop) { Text(stringResource(R.string.stop), maxLines = 1) }
+        TextButton(taps::stop, enabled = taps.isReady) { Text(stringResource(R.string.stop), maxLines = 1) }
+        val rest = taps.breaks.rest
         if (rest == null) {
-            RestButton(actions.rest)
+            RestButton { minutes ->
+                taps.rest(minutes)
+                checkBell()
+            }
         } else {
             Text(
                 restWords(rest),
@@ -68,7 +77,7 @@ internal fun StudyRow(
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
             )
-            FilledTonalButton(actions.back) { Text(stringResource(R.string.rest_back), maxLines = 1) }
+            FilledTonalButton({ taps.breaks.back() }) { Text(stringResource(R.string.rest_back), maxLines = 1) }
         }
     }
 }

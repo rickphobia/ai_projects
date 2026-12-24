@@ -72,7 +72,7 @@ internal fun WritingRow(
 }
 
 /**
- * Goes on at once, or asks first about unsent writing on the page [shown]. [passed] runs when it went
+ * Goes on at once, or asks first about a break and about unsent writing on the page [shown]. [passed] runs when it went
  * on without sending that page.
  */
 @Composable
@@ -82,6 +82,14 @@ internal fun NextButton(
     passed: () -> Unit = {},
 ) {
     var asking by remember(state, shown) { mutableStateOf(false) }
+    var endingBreak by remember(state, shown) { mutableStateOf(false) }
+    val goOn = {
+        if (state.asksFirst()) {
+            asking = true
+        } else if (state.goOn()) {
+            passed()
+        }
+    }
     val taps = state.taps
     val off by produceState(taps.isOff, taps, taps.count) {
         while (taps.isOff) {
@@ -92,15 +100,18 @@ internal fun NextButton(
     }
     Box {
         Button(
-            onClick = {
-                if (state.asksFirst()) {
-                    asking = true
-                } else if (state.goOn()) {
-                    passed()
-                }
-            },
+            onClick = { if (state.isResting) endingBreak = true else goOn() },
             enabled = state.isReady && !off,
         ) { Text(stringResource(R.string.next)) }
+        MenuOverPage(expanded = endingBreak, onDismissRequest = { endingBreak = false }) {
+            Text(stringResource(R.string.rest_end), Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+            DropdownMenuItem({ Text(stringResource(R.string.rest_end_yes)) }, {
+                endingBreak = false
+                state.endBreak()
+                goOn()
+            })
+            DropdownMenuItem({ Text(stringResource(R.string.rest_end_no)) }, { endingBreak = false })
+        }
         MenuOverPage(expanded = asking, onDismissRequest = { asking = false }) {
             confidenceLabels.forEach { (choice, label) ->
                 DropdownMenuItem({ Text(sendFirstLabel(choice, label)) }, {

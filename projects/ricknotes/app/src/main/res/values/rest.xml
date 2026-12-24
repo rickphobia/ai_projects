@@ -2,11 +2,25 @@
   <string name="stop">Stop</string>
   <string name="stopping">Stopping…</string>
   <string name="stop_undo">Undo</string>
+  <string name="stop_unknown">Your computer doesn’t know Stop yet. Nothing was sent.</string>
+  <string name="stop_no_answer">Your computer hasn’t answered yet. Nothing was sent. Try Stop again in a moment.</string>
+  <string name="stop_no_receiver">Stop needs your computer’s address. Type it in Settings, under Instant Send.</string>
+  <string name="signal_back">Back</string>
   <string name="rest">Rest</string>
-  <string name="rest_minutes">%1$d minutes</string>
+  <string name="rest_minutes">%1$d min</string>
   <string name="rest_left">Resting · %1$s</string>
   <string name="rest_back">I’m back</string>
   <string name="rest_over">Break over</string>
-  <string name="rest_over_minutes">Your %1$d minutes are up.</string>
+  <string name="rest_over_minutes">That was your %1$d-minute break.</string>
   <string name="rest_channel">End of a break</string>
+  <string name="rest_unknown">Your computer doesn’t know Rest yet. The break counts here, but your study chat isn’t told.</string>
+  <string name="rest_no_answer">Your computer hasn’t answered yet. The break counts here, but your study chat isn’t told.</string>
+  <string name="rest_only_open">Notifications are off, so the break rings only while RickNotes is open.</string>
+  <string name="rest_ask_title">Ring when RickNotes is closed?</string>
+  <string name="rest_ask">Your break has begun. To ring at its end with RickNotes closed or the screen off, it needs your tablet’s “Allow” for notifications.</string>
+  <string name="rest_ask_yes">Continue</string>
+  <string name="rest_ask_no">Not now</string>
+  <string name="rest_end">End the break?</string>
+  <string name="rest_end_yes">End it and go on</string>
+  <string name="rest_end_no">Keep resting</string>
 </resources>
