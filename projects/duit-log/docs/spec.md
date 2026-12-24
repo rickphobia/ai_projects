@@ -38,7 +38,7 @@ Each milestone ends in something installable and useful on its own.
 2. As a user, I want updates to install over the old version without losing my data, so that updating is safe.
 3. As a user, I want the README to tell me how to allow restricted settings for a sideloaded app on Android 13 and later, so that I can grant notification access, and how to get past Google Play Protect blocking the install, so that I can install the app and its updates at all.
 4. As the owner, I want every pull request to produce a separate Preview app with its own data, so that I can try an unmerged build without it touching my real Transactions.
-5. As a stranger reading the code, I want an MIT licence, so that I know I may use and change it.
+5. As a stranger reading the code, I want a licence note, so that I know whether I may use it.
 
 ### Privacy and permissions
 
@@ -147,7 +147,7 @@ Each milestone ends in something installable and useful on its own.
 - Two variants from one codebase: **duit-log** built from `main` and **duit-log Preview** built from pull requests, with different application IDs, so each has its own data, settings and notification access.
 - CI (`name: duit-log`, scoped to the project folder) runs ktlint, detekt, Android lint, the JVM tests and a signed release build. On `main`, when the version name is new, it publishes a GitHub Release `duit-log-v<version>` with the APK; green PRs publish a `duit-log-pr-<N>` prerelease with the Preview APK, deleted when the PR closes. The version code is the CI run number.
 - One release signing key, kept outside the repo with a backup and in CI as a secret, as in RickNotes. Updates must be signed with it or Android refuses them.
-- MIT licence for this project only.
+- All rights reserved, by the repo's root `LICENSE`.
 - Gradle wrapper, version catalog and JDK toolchain pin every tool; a setup script installs the pinned Android SDK so the home server and a cloud session can build without Android Studio.
 
 ### Module layout
