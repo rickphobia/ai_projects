@@ -9,16 +9,16 @@ The owner, asked on 24 Dec 2026 whether a Question should have them: "Yes, add i
 
 **Blocked by:** 87, 89
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** app-viewer (`Question*.kt`, `AskedHead.kt`, `ScratchPanel*.kt`)
 
 **Effort:** low
 
-- [ ] Each tap has its own switch, and with the switches off nothing changes (tested: `QuestionFingersTest`, device test `QuestionTapTest`)
-- [ ] A pinch, two fingers that move, a finger beside a palm, and two fingers while the pen is near are no tap (same tests)
-- [ ] A swipe still turns to the next Question after a tap, and with Finger erase on (tested)
-- [ ] On the emulator: switched on in Settings while a Question shows, the tap works on the way back
-- [ ] On the emulator: a tap on a Question leaves the page's ink alone, and a tap on the page leaves the Question's
+- [x] Each tap has its own switch, and with the switches off nothing changes (tested: `QuestionFingersTest`, device test `QuestionTapTest`)
+- [x] A pinch, two fingers that move, a finger beside a palm, and two fingers while the pen is near are no tap (same tests)
+- [x] A swipe still turns to the next Question after a tap, and with Finger erase on (tested)
+- [x] On the emulator: switched on in Settings while a Question shows, the tap works on the way back
+- [x] On the emulator: a tap on a Question leaves the page's ink alone, and a tap on the page leaves the Question's
 
 **Owner steps:** none: covered on the emulator.
