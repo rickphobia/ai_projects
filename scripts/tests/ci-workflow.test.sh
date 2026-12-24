@@ -48,7 +48,7 @@ has_full_checkout = any(
     for step in secrets_steps
 )
 has_secrets_checks = (
-    secrets.get("if") == "github.event.action != 'closed'"
+    secrets.get("if") == "github.event.action != 'closed' && github.event_name != 'workflow_dispatch'"
     and has_full_checkout
     and ".github/scripts/gitleaks-scan.sh" in secrets_runs
 )
@@ -133,7 +133,7 @@ jobs = yaml.safe_load(open(sys.argv[1]))["jobs"]
 steps = jobs["ricknotes"]["steps"] + jobs["ricknotes-sign"]["steps"]
 lines = [line.strip() for step in steps for line in step.get("run", "").splitlines()]
 calls = [line for line in lines if re.search(r"setup-android-sdk\.sh|\./gradlew", line)]
-bare = [line for line in calls if not line.startswith("scripts/retry-on-download-error.sh ")]
+bare = [line for line in calls if not re.match(r'(scripts|"\$RUNNER_TEMP)/retry-on-download-error\.sh"? ', line)]
 print("\n".join(bare) if len(calls) >= 5 else f"only {len(calls)} downloading steps found")
 PY
 )"
@@ -231,7 +231,7 @@ fi
 
 # A run started by hand is on the same commit as main's last push: in one group, it would cancel that push's release.
 group="$(python3 -I -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["concurrency"]["group"])' "$workflow")"
-if [[ $group == *"inputs.version && format('older-{0}', github.run_id) || github.sha"* ]]; then
+if [[ $group == *"github.event_name == 'workflow_dispatch' && format('older-{0}', github.run_id) || github.sha"* ]]; then
   pass "building an older RickNotes never cancels a push to main"
 else
   fail "building an older RickNotes never cancels a push to main" "group: $group"

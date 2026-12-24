@@ -38,8 +38,12 @@ same_code() { [[ $(git rev-parse "ricknotes-v$1^{commit}") == $(git rev-parse "r
 
 version=${VERSION:-}
 version=${version//[[:space:]]/}
+[[ -z $version || $version =~ ^(ricknotes-v)?[1-9][0-9]{0,8}$ ]] || refuse "\"$version\" is no version number. Type one such as 1423, or nothing for the newest."
 version=${version#ricknotes-v}
-[[ -z $version || $version =~ ^[1-9][0-9]{0,8}$ ]] || refuse "\"$version\" is no version number. Type one such as 1423, or nothing for the newest."
+
+# A second press now would build twice, or offer a version that this build then replaces.
+building=$(gh run list --workflow ci.yml --event workflow_dispatch --limit 20 --json status --jq 'map(select(.status != "completed")) | length')
+((building == 0)) || refuse "An older version is still being built from an earlier press. Try again in about 10 minutes."
 
 waiting=$(versions '.[] | select(.isPrerelease) | .tagName')
 offered=$(versions '.[] | select(.isPrerelease | not) | .tagName')

@@ -25,6 +25,9 @@ if [[ "$1 $2" == "release list" ]]; then
   [[ -z ${FAKE_LIST_FAILS:-} ]] || { echo "fake gh: HTTP 500" >&2; exit 1; }
   while (($# > 0)) && [[ $1 != --jq ]]; do shift; done
   jq -r "$2" "$RELEASES"
+elif [[ "$1 $2" == "run list" && "$*" == *"--workflow ci.yml --event workflow_dispatch"* ]]; then
+  while (($# > 0)) && [[ $1 != --jq ]]; do shift; done
+  jq -r "$2" <<<"[{\"status\": \"completed\"}${FAKE_BUILDING:+, {\"status\": \"$FAKE_BUILDING\"\}}]"
 else
   printf 'gh %s\n' "$*" >>"$LOG"
 fi
@@ -83,9 +86,12 @@ press "an older version is built again" 1002 false 0 "$(rebuild 1002)" "Version 
 press "one that can't read the Revision log is refused" 1001 false 1 "" "can't open notes"
 press "one that can't read the ink is refused, though 9 is above 1003 as text" 9 false 1 "" "can't open notes"
 press "the ticked box goes back anyway" 9 true 0 "$(rebuild 9)" "Version 9 is being built again"
+for status in queued in_progress; do
+  FAKE_BUILDING=$status press "a press while an older version is $status changes nothing" 1002 false 1 "" "still being built"
+done
 press "a version that doesn't exist is refused and the newest named" 1004 false 1 "" "The newest ones are 1006 1005 1003 1002 1001."
 # shellcheck disable=SC2016 # the words he typed, not a command
-for typed in newest -1 0 1.0 '$(touch x)' '1003;x' 99999999999999999999; do
+for typed in newest ricknotes-v -1 0 1.0 '$(touch x)' '1003;x' 99999999999999999999; do
   press "refused as no version number: $typed" "$typed" false 1 "" "is no version number"
 done
 
@@ -117,6 +123,20 @@ for file in inkfile/InkFileCodec.kt revisionlog/RevisionLogCodec.kt; do
     fail "$file still holds its format number" "ricknotes-tablet.sh reads FORMAT_VERSION there"
   fi
 done
+
+# The release job builds a version's own old commit, so it can call only what every version has, or main's copy.
+missing="$(python3 -I - "$root/.github/workflows/ci.yml" <<'PY'
+import re, sys, yaml
+steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["ricknotes-sign"]["steps"]
+runs = "\n".join(step.get("run", "") for step in steps)
+print(" ".join(sorted(set(re.findall(r"(?<![\w/])scripts/[\w-]+\.sh", runs)) - {"scripts/setup-android-sdk.sh"})))
+PY
+)"
+if [[ -z $missing ]]; then
+  pass "building an older version calls no script that it may not have"
+else
+  fail "building an older version calls no script that it may not have" "$missing"
+fi
 
 problems="$(python3 -I - "$root/.github/workflows/ricknotes-tablet.yml" <<'PY'
 import sys, yaml

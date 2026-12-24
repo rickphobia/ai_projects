@@ -74,7 +74,7 @@ Direct versions in `gradle/libs.versions.toml` and `settings.gradle.kts` are exa
 Because `main`'s build holds the release signing key, every Gradle configuration (settings, build scripts, root, `core`, and `app`) has dependency locking enabled
 (`settings-gradle.lockfile`, `buildscript-gradle.lockfile`, `gradle.lockfile`, and each module's `buildscript-gradle.lockfile` and `gradle.lockfile`), and `gradle/verification-metadata.xml` pins the SHA-256 checksum of every resolved artifact and metadata file.
 
-CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, `assembleDebugAndroidTest` (compiles the device tests without running them), and then either `assembleRelease` (on `main`) or `assemblePreview` (on pull requests).
+CI (the `ricknotes` job in `.github/workflows/ci.yml`) runs `lintAll`, `test`, `assembleDebug`, `assembleDebugAndroidTest` (compiles the device tests without running them), and on pull requests `assemblePreview`. On `main`, the `ricknotes-sign` job runs `assembleRelease`.
 The regeneration must run every one of those tasks, so all configurations are in the lock files and all artifacts have checksums.
 They can run in one command or, on a machine short of memory, in several commands one after another: a later run adds its entries and keeps the ones already written.
 
