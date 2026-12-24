@@ -25,15 +25,18 @@ class DocumentSessionChaptersTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val pdf by lazy { folder.newFile("notes.pdf").toPath() }
+    private val inkFile by lazy { pdf.resolveSibling("notes.pdf.ink.json") }
     private val original = InkFile.empty(1).copy(notebook = PageBackground.LINED)
     private val first = original.pages.single()
 
     private fun open() = DocumentSession.open(pdf, 1, FakeClock())
 
     private fun notebook(file: InkFile = original): DocumentSession {
-        Files.writeString(pdf.resolveSibling("notes.pdf.ink.json"), InkFileCodec.encode(file))
+        Files.writeString(inkFile, InkFileCodec.encode(file))
         return open()
     }
+
+    private fun savedFile() = InkFileCodec.decode(Files.readString(inkFile), "notes.pdf.ink.json")
 
     private fun stroke(
         id: String,
@@ -95,6 +98,18 @@ class DocumentSessionChaptersTest {
         assertTrue(session.redo())
         session.saveNow()
         assertEquals(Chapter("Circuits", second.id), open().chapters.last())
+    }
+
+    @Test
+    fun `opening a Notebook with no Chapters stored leaves its Ink file as it was, and ink adds none`() {
+        val session = notebook()
+        val before = Files.readString(inkFile)
+        assertEquals("Chapter 1", session.chapters.single().name)
+        session.saveNow()
+        assertEquals(before, Files.readString(inkFile))
+        session.addStroke(stroke("new", first.id))
+        session.saveNow()
+        assertEquals(emptyList<Chapter>(), savedFile().chapters)
     }
 
     @Test

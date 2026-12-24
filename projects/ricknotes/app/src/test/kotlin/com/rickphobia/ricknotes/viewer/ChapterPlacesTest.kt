@@ -39,19 +39,19 @@ class ChapterPlacesTest {
     private fun show(target: Int? = null) = places.show(three, pages.size, target)
 
     @Test
-    fun `the arrows show only with two or more Chapters and stop at each end`() {
+    fun `the arrows stop at the first and the last Chapter`() {
         val one = index(pages, "pdf-1")
         open(page = 3, chapters = one)
         val whole = places.show(one, pages.size)
-        assertFalse(whole.hasBar)
+        assertEquals(listOf(false, false), listOf(whole.hasPrevious, whole.hasNext))
         assertEquals(0..4, whole.pages)
 
         open(page = 0)
-        with(show()) { assertEquals(listOf(true, false, true), listOf(hasBar, hasPrevious, hasNext)) }
+        with(show()) { assertEquals(listOf(false, true), listOf(hasPrevious, hasNext)) }
         places.select(1)
-        with(show()) { assertEquals(listOf(true, true, true), listOf(hasBar, hasPrevious, hasNext)) }
+        with(show()) { assertEquals(listOf(true, true), listOf(hasPrevious, hasNext)) }
         places.select(2)
-        with(show()) { assertEquals(listOf(true, true, false), listOf(hasBar, hasPrevious, hasNext)) }
+        with(show()) { assertEquals(listOf(true, false), listOf(hasPrevious, hasNext)) }
     }
 
     @Test
