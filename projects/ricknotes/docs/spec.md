@@ -91,7 +91,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 21. As a student, I want pens in black, blue, red, green and grey, so that I can use colour the way I do on paper.
 22. As a student, I want a highlighter that sits under my writing and doesn't hide the text, so that I can mark key lines in a lecture.
 23. As a student, I want a stroke eraser that removes whole strokes I touch, so that I can fix mistakes quickly.
-24. As a student, I want a Lasso that selects my strokes so I can move, recolour, resize or delete them, so that I can make room for working I forgot.
+24. As a student, I want a Lasso that selects my strokes so I can move, recolour, resize, copy, cut or delete them, so that I can make room for working I forgot.
 25. As a student, I want undo and redo for each open Document, so that a mistake is one tap away from gone.
 26. As a student, I want undo history to last as long as the Tab is open, so that I can undo several steps back.
 27. As a student, I want strokes to stay attached to the right spot on the page at any zoom and scroll position, so that my notes line up with the slide.
@@ -229,7 +229,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 The main test seam. One session per open Document; the UI talks only to it.
 
 - Opened with a Document path, a clock and the settings it needs. On open it reads the Ink file (or starts empty), takes a Version if an Ink file exists, and reports warnings: page-count mismatch, damaged Ink file, Conflict copy (milestone 3).
-- Operations: add stroke, erase strokes, move, recolour, resize or delete a Lasso selection, insert or remove a blank page (milestone 3), undo, redo. Each operation is one undo step; undo history is in memory only and ends when the Tab closes.
+- Operations: add stroke, erase strokes, move, recolour, resize or delete a Lasso selection, insert or remove a blank page (milestone 3), paste copied or cut strokes, undo, redo. Each operation is one undo step, also a Cut pasted in another Document or Question; undo history is in memory only and ends when the Tab closes.
 - Saving: a save is scheduled 2 seconds after the last change, but at most 10 seconds after the oldest unsaved one, and forced when the app goes to the background.
   It writes a hidden temporary file in the same folder, flushes it to disk, then renames it over the Ink file in one atomic step. A failed save leaves the old file in place, keeps the changes in memory, retries, and shows "Not saved" until it succeeds.
 - Versions: a copy of the Ink file goes into a hidden `.versions` folder beside the Document when the session opens (before the first change) and at most every 15 minutes of writing after that. The newest 10 per Document are kept.
