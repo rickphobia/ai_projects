@@ -18,8 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.MainActivity
 import com.rickphobia.ricknotes.core.scratch.Awaited
-import com.rickphobia.ricknotes.core.scratch.AwaitedAnswers
-import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.SendWay
 import java.io.File
 import java.nio.file.Files
@@ -32,9 +30,8 @@ class WritingRowTest : InstrumentationTestCase() {
         val activity = launchActivity(context.packageName, MainActivity::class.java, null)
         try {
             for (width in listOf(WIDE, NARROW)) {
-                val pdf = File(folder, "Week $width.pdf").toPath()
-                val received = ReceivedItems(folder.toPath().resolve("private"), pdf)
-                val state = WaitingState(AwaitedAnswers(pdf, received, { NOW }))
+                val pdf = File(folder, "Week $width.pdf")
+                val state = waitingBeside(pdf) { NOW }
                 val pen = PenNearby()
                 instrumentation.runOnMainSync {
                     activity.setContent {
