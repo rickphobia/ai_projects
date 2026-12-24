@@ -8,7 +8,12 @@ A Document shows a `N / M` page indicator that opens `Go to page` to jump straig
 
 ## Drive
 
-- **Pinch-to-zoom and two-finger swipe:** needs the tablet: not checkable on the emulator (requires hardware multi-touch gestures).
+- **Pinch and two-finger swipe,** with [`touches.sh`](../SKILL.md#pen-and-touch):
+  1. Pinch out: `touches.sh 600 1130,800-880,800 1430,800-1680,800` takes 1x to about 2x. Swap start and end to pinch in.
+  2. Two-finger swipe: `touches.sh 600 1000,900-1000,500 1400,900-1400,500` scrolls and leaves the zoom alone.
+  3. Zoom starts once the fingers' distance has changed by 8 mm (about 100 px). It stops at 0.5x and 5x.
+  4. The zoom reached is in the app's `shared_prefs/reading_positions.xml` as `page;zoom` (page from 0), about 1 s after it settles.
+  5. Upright: `settings put system accelerometer_rotation 0`, then `user_rotation 1`. Starting the app with `monkey` turns auto-rotate back on, so set both again after it. `touches.sh` follows the screen as it is turned.
 - **Page jump and resume (emulator):**
   1. Open `sample.pdf` as in `open-a-pdf.md`, then insert a second page (as in `inserted-pages.md`) or push a 2+-page PDF so the indicator reads `1 / 2`.
   2. Tap `1 / 2` (`tap-text.sh "1 / 2"`), dump the UI to confirm `Go to page`, type `2` (`serial="$(bash .agents/skills/verify-ricknotes/helpers/emulator-serial.sh)" && adb -s "$serial" shell input text 2`), and tap `Go`.

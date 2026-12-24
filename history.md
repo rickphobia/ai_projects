@@ -329,3 +329,15 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-14: moved shared skills from `.claude/skills/` to `.agents/skills/`, with `.claude/skills` as a symlink to `../.agents/skills`.** Why: Codex and Antigravity read `.agents/skills/` and Claude Code follows the symlink, giving all three tools one folder (plan task AI-37).
   - Old `## .claude/skills/...` headings in this file were renamed to `## .agents/skills/...`; past entries stay as records.
+
+## .agents/skills/verify-ricknotes/
+
+### What the emulator can check
+
+- **2026-12-24: eleven feature pages say what the emulator checks.** Nine were "Needs the tablet: not checkable on the emulator", and so was pinch in `zoom-jump-resume.md`; `split-view-and-tabs.md` called Tab and divider drags "best verified on the tablet". `SKILL.md` said to stop at such a page and "do not invent emulator steps for a stylus, second app, or sync app".
+  - Why: builders had been driving most of it on the emulator since 20 Dec. A new builder who believed the pages would skip the check or ask the owner, against his rule of 22 Dec: "The emulator does the owner's test."
+  - `pen-writing-and-tools.md` gave as its reason that `adb shell input` sends finger events. `input stylus` sends a pen's.
+  - `helpers/touches.sh` is new: `adb shell input` can't put two touches down at once.
+  - `ink-saving-and-versions.md` said only "2 s after the last stroke". Tickets 84 and 85 added the longest wait of 10 s and keeping the stroke at pen-up.
+  - The list of cancelled gestures was asked for by the outside check of ticket 69.
+- **2026-12-24: three lines of `emulator-vm.md`.** They said a tablet is left out only when its machine won't start, that a further VM stops after 10 minutes without a holder, and that `emu-tunnel` is the first VM's session. The outside check of PR #438 found that a start check failing at boot counts too, that a waiting chat keeps the VM on, and that the name holds with one tablet only.

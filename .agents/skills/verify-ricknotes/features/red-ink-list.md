@@ -8,12 +8,18 @@ Red pen strokes (not highlighter) drawn close in time and space are grouped into
 
 ## Drive
 
-Needs the tablet: not checkable on the emulator. Writing live red pen strokes to verify grouping distance/timing, jumping to marks, `Not a mistake`, and `Add mistake` requires the real stylus on the tablet.
+1. Push a PDF into `/sdcard/RickNotesTest/y1s1/circuit` (a Course folder), pick `RickNotesTest` as the Study folder and open the PDF, as in `open-a-pdf.md`.
+2. Tap `Red pen` and draw two strokes close together. After 60 s the toolbar shows `Red ink · 1`.
+3. Tap it: the row shows the page number and a thumbnail of the mark, with any Picture under it. Tap `Not a mistake`: the row goes, and with the last one the list closes and the badge disappears.
+4. Draw another mark, wait 60 s and tap `Add mistake`. Its Entry has the whole page with the mark outlined on the back.
+5. Recolour a stroke to red with the Lasso: the badge doesn't count it.
+
+**Not tried on the emulator yet,** so try it when your change touches it: tapping a row to jump to its mark.
 
 ## Evidence
 
-On the tablet, draw red pen marks on two pages inside a Course folder, wait 60 s, verify `Red ink · N` appears, tap a row to jump, hide one with `Not a mistake`, and add the others with `Add mistake` confirming no duplicates remain.
+Screenshots of the badge, the list and the Entry.
 
 ## Cleanup
 
-No emulator resources are used. On the tablet, remove the test Entries and throwaway red ink from the test Study folder copy.
+Remove the test folder and shut down as in `open-a-pdf.md`.
