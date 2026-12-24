@@ -20,7 +20,7 @@
 - [x] The bar with one Chapter stored, none stored and a damaged list; none on a lecture PDF; on a read-only Notebook only with two or more (tested)
 - [x] Opening a Notebook leaves its Ink file byte for byte as it was (tested)
 - [x] Renaming the only Chapter lasts after closing, is one undo step, and also lasts when a second Chapter is added and undone (tested)
-- [ ] On the emulator: a Notebook whose only Chapter was renamed opens in the build before this one, with its ink whole
+- [x] On the emulator: a Notebook whose only Chapter was renamed opens in the build before this one, with its ink whole
 - [x] A palm on the bar while the pen writes adds nothing, and a finger does (device test)
 - [x] On the emulator, in `y1s1/circuit`: the Notebook Start makes, with the AI panel; add, write, switch, rename, undo; the scratch pad and back; close and reopen; Export order
 - [x] On the emulator: portrait, landscape and a split; a Notebook from an older build
