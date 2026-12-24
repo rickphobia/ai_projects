@@ -448,7 +448,7 @@ An entry has `id`, `title`, `courseName`, maybe `why` ("due Thu 31 Dec"), and `c
 | `title`, `course` | `add` only. The title is cut at 120 characters |
 | `about` or `words`, `courseId` | `add` only, as in a Start |
 
-- **After no answer** the same thing added again has the same `id`, so it is there once.
+- **After no answer** the same thing added again has the same `id`, so it is there once. Once a list has had that `id`, it is a new entry.
 - **Undo sends nothing.** The `remove` goes 6 seconds after the **×**, or when the window closes or the app goes to the background. Put back by an `add`, an entry would lose its place and its words, which the list doesn't give. If the `remove` fails the entry comes back.
 - **The box empties only after a 2xx.** Its half-typed words are kept when the app is closed.
 

@@ -55,6 +55,8 @@ data class QueueWish(
 /**
  * The list of what to start, kept in [settings] so that the window has it at once, and the student's
  * queue, which only the receiver has. [log] gets what happened, never a title, a path or the address.
+ *
+ * The UI thread reads [kept], so nothing may wait for the receiver while it holds this object's lock.
  */
 class StartsChoices<S>(
     private val settings: S,
@@ -62,7 +64,10 @@ class StartsChoices<S>(
     private val nowMs: () -> Long,
     private val log: (String) -> Unit,
 ) where S : SettingsSource, S : SettingsStore {
-    // The one that got no answer, so that adding it again can't make two of it.
+    // One add at a time, so that two can't mix up what is unanswered. Never held by the UI thread.
+    private val adding = Any()
+
+    // The one that got no answer, so that adding it again can't make two of it. Guarded by this object.
     private var unanswered: Pair<QueueWish, Long>? = null
 
     /** The text box's half-typed words, still there after the app was closed. */
@@ -91,8 +96,12 @@ class StartsChoices<S>(
             }
         log("list of Starts: HTTP ${answer.status}")
         val list = if (answer.status in SUCCESS) StartsList.decode(answer.body) else null
+        if (list != null) {
+            keep(KeptStarts(list, nowMs()))
+            arrived(list.queue)
+        }
         return when {
-            list != null -> StartsAnswer.NEW.also { keep(KeptStarts(list, nowMs())) }
+            list != null -> StartsAnswer.NEW
             answer.status in OLDER -> StartsAnswer.OLDER_RECEIVER.also { keep(KeptStarts(isOlder = true)) }
             answer.status in NOT_ALLOWED -> StartsAnswer.NOT_ALLOWED
             else -> StartsAnswer.NO_ANSWER
@@ -100,25 +109,32 @@ class StartsChoices<S>(
     }
 
     /** Adds [wish] to the end of the queue. */
-    @Synchronized
     fun add(
         address: ReceiverAddress,
         wish: QueueWish,
-    ): QueueAnswer {
-        if (kept()?.list?.isQueueFull == true) return QueueAnswer.FULL
-        val id = unanswered?.takeIf { it.first == wish }?.second ?: nowMs()
-        val message = QueueMessage(1, "add", id, wish.title, wish.course, wish.about, wish.words, wish.courseId)
-        val answer = change(address, message)
-        unanswered = if (answer == QueueAnswer.NO_ANSWER) wish to id else null
-        if (answer == QueueAnswer.DONE) {
-            wish.courseId?.let { learned(wish.course, it) }
-            changeList { list ->
-                val name = list.nameOf(wish.course) ?: wish.course.substringAfterLast('/')
-                val entry = StartEntry("$id", wish.title, name, course = wish.course)
-                list.copy(queue = list.queue.filterNot { it.id == entry.id } + entry)
-            }
+    ): QueueAnswer =
+        synchronized(adding) {
+            if (kept()?.list?.isQueueFull == true) return QueueAnswer.FULL
+            val id = synchronized(this) { unanswered?.takeIf { it.first == wish }?.second } ?: nowMs()
+            val message = QueueMessage(1, "add", id, wish.title, wish.course, wish.about, wish.words, wish.courseId)
+            val answer = change(address, message)
+            synchronized(this) { unanswered = if (answer == QueueAnswer.NO_ANSWER) wish to id else null }
+            // A list that came in the meantime may have it.
+            arrived(kept()?.list?.queue.orEmpty())
+            if (answer == QueueAnswer.DONE) added(wish, id)
+            answer
         }
-        return answer
+
+    private fun added(
+        wish: QueueWish,
+        id: Long,
+    ) {
+        wish.courseId?.let { learned(wish.course, it) }
+        changeList { list ->
+            val name = list.nameOf(wish.course) ?: wish.course.substringAfterLast('/')
+            val entry = StartEntry("$id", wish.title, name, course = wish.course)
+            list.copy(queue = list.queue.filterNot { it.id == entry.id } + entry)
+        }
     }
 
     /** Takes the entry [id] off the queue. */
@@ -151,6 +167,12 @@ class StartsChoices<S>(
             log("queue of Starts: ${e.javaClass.simpleName}")
             QueueAnswer.NO_ANSWER
         }
+
+    /** The receiver has these [entries], or had. So it can be taken off, and adding the same again is another. */
+    @Synchronized
+    private fun arrived(entries: List<StartEntry>) {
+        unanswered = unanswered?.takeIf { (_, id) -> entries.none { it.id == "$id" } }
+    }
 
     @Synchronized
     private fun changeList(change: (StartsList) -> StartsList) {

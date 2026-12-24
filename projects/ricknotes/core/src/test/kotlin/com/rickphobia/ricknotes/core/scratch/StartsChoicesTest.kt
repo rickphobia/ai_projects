@@ -9,6 +9,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class StartsChoicesTest {
     private class Settings :
@@ -128,6 +131,47 @@ class StartsChoicesTest {
         posted = { 200 }
         choices.add(address, wish)
         assertEquals(listOf(1000, 1000, 1007), bodies.map { it.substringAfter("\"id\":").substringBefore(',').toInt() })
+    }
+
+    @Test
+    fun `the kept list is there at once while an add waits for its answer`() {
+        choices.ask(address)
+        val isWaiting = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        posted = {
+            isWaiting.countDown()
+            answer.await(20, TimeUnit.SECONDS)
+            200
+        }
+        val threads = Executors.newFixedThreadPool(2)
+        try {
+            val added = threads.submit<QueueAnswer> { choices.add(address, QueueWish("Nodes", "a/x", words = "Nodes")) }
+            isWaiting.await(5, TimeUnit.SECONDS)
+            val kept = threads.submit<KeptStarts?> { choices.kept() }.get(5, TimeUnit.SECONDS)
+            assertEquals(1, kept?.list?.queue?.size)
+            answer.countDown()
+            assertEquals(QueueAnswer.DONE, added.get(5, TimeUnit.SECONDS))
+        } finally {
+            answer.countDown()
+            threads.shutdown()
+        }
+        assertEquals(listOf("Phasors", "Nodes"), queue())
+    }
+
+    @Test
+    fun `one that got there after all has a new id when it is added again`() {
+        val wish = QueueWish("Phasors", "a/x", words = "Phasors")
+        now = 7
+        posted = ::lost
+        choices.add(address, wish)
+        // The list has it, as 7.
+        choices.ask(address)
+        now = 8
+        posted = { 200 }
+        choices.remove(address, "7")
+        choices.add(address, wish)
+        val ids = bodies.map { it.substringAfter("\"id\":").substringBefore(',').trim('"', '}') }
+        assertEquals(listOf("7", "7", "8"), ids)
     }
 
     @Test
