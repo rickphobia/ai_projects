@@ -1,6 +1,8 @@
 package com.rickphobia.ricknotes.viewer
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,7 +33,12 @@ internal fun ChapterName(
     var editing by remember(chapter, ink.readOnly) { mutableStateOf(false) }
     Text(
         chapter.name,
-        modifier = modifier.combinedClickable(enabled = !ink.readOnly, onClick = {}, onLongClick = { editing = true }),
+        modifier =
+            modifier
+                .combinedClickable(enabled = !ink.readOnly, onClick = {}, onLongClick = { editing = true })
+                // As high as the bar, so a finger needn't hit the letters.
+                .fillMaxHeight()
+                .wrapContentHeight(),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )

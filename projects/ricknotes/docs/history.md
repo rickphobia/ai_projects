@@ -130,6 +130,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-22 (ticket 65): a page jump counts within the Chapter shown.** Was a number from the whole Notebook, which then
   opened the Chapter holding it. Why: the counter beside it says "1 / 2" for the Chapter, so typing 2 went somewhere else.
 
+### Stories 13 and 20: the Chapter bar always shows
+
+- **2026-12-24 (ticket 107): a Notebook with one Chapter has the bar too, and + Chapter sits in it.** Was "a Notebook
+  without Chapters to look and work exactly as today": no bar until a second Chapter, and + Chapter in the toolbar.
+  Why: the owner's study Notebooks have one Chapter, so he never saw the feature and thought it was gone.
+- **2026-12-24 (ticket 107): the only Chapter's new name is saved.** Before, a lone Chapter was always left out of the
+  Ink file, so its new name was lost on the next open. A lone "Chapter 1" is still left out.
+
 ### Why each idea was kept, changed or left waiting (grilling, 2026-12-19)
 
 Three ideas came from the video *Agent Harness for Learning Things* (LearnHarness, `nfTDljFG2g0`), absorbed in `~/ee` on 19 Dec 2026 (`~/.claude/absorb-log.md`). The owner added two more during the grilling.

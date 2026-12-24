@@ -121,7 +121,6 @@ internal fun DocumentScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         val onPage = (opening as? Opening.Ready)?.takeIf { scratch.showsPage }
         DocumentTopBar(navigation, tab.switches.sidebarOpen.takeIf { onPage != null }) {
-            onPage?.let { tab.chapters.AddButton(it.ink) }
             SendToButton(File(pdf.path), tab.otherPane, settings.studyFolder, opening.exportSource())
             if (opening is Opening.Ready) scratch.Buttons()
             PenToolbar(tool, kind, settings.favouritePens)

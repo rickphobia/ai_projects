@@ -1,12 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -17,10 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.session.ChapterIndex
@@ -31,6 +21,7 @@ import java.io.File
 /** One per Tab: shows the open Chapter of its Document, with ‹ › to the others. */
 internal class ChapterNavigation {
     private val places = ChapterPlaces()
+    private val pen = PenNearby(PenNearby.PUT_AWAY_MS)
     private var requestedPage by mutableStateOf<PageId?>(null)
 
     // The open Chapter's pages, and where they are scrolled to.
@@ -64,13 +55,9 @@ internal class ChapterNavigation {
         }
     }
 
-    @Composable
-    fun AddButton(ink: DocumentInk) {
-        if (ink.notebook == null || ink.readOnly) return
-        TextButton(onClick = {
-            ink.addChapter()
-            select(ink, ink.chapters.lastIndex)
-        }) { Text(stringResource(R.string.add_chapter)) }
+    private fun add(ink: DocumentInk) {
+        ink.addChapter()
+        select(ink, ink.chapters.lastIndex)
     }
 
     private fun select(
@@ -118,16 +105,10 @@ internal class ChapterNavigation {
         val shownPages = pages.slice(shown.pages)
         SideEffect { showing = shownPages to shown.position }
         BesidePageSidebar(document, shownPages, shown.position) {
-            Column {
-                if (shown.hasBar) {
-                    val style = MaterialTheme.typography.headlineMedium
-                    Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-                        TextButton({ switchTo(shown.index - 1) }, enabled = shown.hasPrevious) {
-                            Text("‹", style = style)
-                        }
-                        ChapterName(chapters[shown.index], ink, Modifier.weight(1f, fill = false))
-                        TextButton({ switchTo(shown.index + 1) }, enabled = shown.hasNext) { Text("›", style = style) }
-                    }
+            Column(pen.modifier) {
+                if (shown.hasBar(ink.notebook != null, ink.readOnly)) {
+                    val add = { add(ink) }.takeUnless { ink.readOnly }
+                    ChapterBar(shown, pen, switchTo, add) { ChapterName(chapters[shown.index], ink, it) }
                 }
                 key(shown.index, shown.position) { PageColumn(document, shownPages, start, shown.position) }
             }

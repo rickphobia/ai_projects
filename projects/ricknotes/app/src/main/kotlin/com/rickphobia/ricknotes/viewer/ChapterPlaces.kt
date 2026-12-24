@@ -101,8 +101,15 @@ internal class ShownChapter(
     val pages: IntRange,
     val position: ChapterPosition,
 ) {
-    /** ‹ › and the name show only once there is another Chapter to go to. */
-    val hasBar: Boolean get() = count > 1
+    /**
+     * Whether ‹ ›, the name and + Chapter show above the pages: always in a [notebook] that can be
+     * written on, and in a [readOnly] one only when there is another Chapter to go to.
+     */
+    fun hasBar(
+        notebook: Boolean,
+        readOnly: Boolean,
+    ): Boolean = notebook && (!readOnly || count > 1)
+
     val hasPrevious: Boolean get() = index > 0
     val hasNext: Boolean get() = index < count - 1
 }
