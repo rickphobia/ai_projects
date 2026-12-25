@@ -43,7 +43,7 @@ In CI the keystore comes from the `RICKNOTES_KEYSTORE_BASE64` secret on `main` a
 
 ## Pinned versions
 
-Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gradle in `gradle/wrapper/gradle-wrapper.properties` (with its checksum), the build JDK in `gradle/gradle-daemon-jvm.properties`, the SDK command-line tools and package revisions in `scripts/setup-android-sdk.sh`. Each was the newest stable release on 2026-10-04, checked at the source:
+Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gradle in `gradle/wrapper/gradle-wrapper.properties` (with its checksum), the build JDK in `gradle/gradle-daemon-jvm.properties`, the SDK command-line tools and package revisions in `scripts/setup-android-sdk.sh`. Those that ticket 99 raised (Gradle, the Android plugin, Kotlin, the Compose BOM, serialization and the ktlint plugin) were the newest stable releases on 2026-12-25, the others on 2026-10-04, checked at the source:
 
 | What | Version | Checked at |
 |------|---------|------------|
@@ -62,7 +62,7 @@ Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gra
 | ktlint / ktlint Gradle plugin | 1.8.0 / 15.0.1 | Maven Central `com.pinterest.ktlint`, Gradle Plugin Portal |
 | detekt | 1.23.8 (2.0 is still alpha) | Maven Central and Gradle Plugin Portal |
 | foojay toolchain resolver | 1.0.0 | Gradle Plugin Portal (version in `settings.gradle.kts`) |
-| SDK platform | API 37.1 (`android-37.1`, revision 1); Compose 1.13 needs at least this | `android sdk list --all` |
+| SDK platform (Compose 1.13 needs at least 37.1) | API 37.1 (`android-37.1`, revision 1) | `android sdk list --all` |
 | Build tools / platform tools | 37.0.0 / 37.0.1 | `android sdk list --all` |
 | SDK command-line tools | 23.0 | dl.google.com/android/repository/repository2-3.xml |
 
