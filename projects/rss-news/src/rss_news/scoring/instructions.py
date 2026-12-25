@@ -11,14 +11,20 @@ or a major AI release."""
 # Gemini reads the wording above as "any big story" and gives about ten times as many 5s as
 # Claude, each of which can become an Alert, so it gets a narrower one.
 _STRICT_MUST_SEE = """\
-5: news that is worth interrupting the reader for: a decision or event that has just happened \
-and changes the outlook for whole markets, for Malaysia's government, for a war that moves oil \
-or for AI as a whole. It is rare: most lists have none, few have more than one, and a whole day \
-has about five. Give a 5 only when the Item's own news is that decision or event. These are 4 at \
-most, however big the story behind them: analysis, opinion and explainers; live blogs; share \
-prices and market round-ups; reactions, threats and statements; a later step or a consequence of \
-a story already under way; news about a single company. When several Items report one such event, \
-the clearest gets the 5. When in doubt, give 4."""
+5: news worth interrupting the reader for, about five Items a day: most lists have none and few \
+have more than one. The Item's own news must be a decision or event that has just happened and \
+is one of these: a central bank's rate decision; a government's final decision on trade, chips \
+or another policy that moves markets, such as a deal agreed, a law passed, or a leader saying he \
+will sign or veto it; a government falling, or a ruler or ministers changing who governs, in \
+Malaysia or a major country; a war or attack that starts, ends or actually hits oil supply, \
+shipping or a capital; a crash or panic across whole markets; a new flagship model from a \
+leading AI lab. Give 4 at most, however big the story behind it, to analysis, opinion, \
+explainers and live blogs; share prices and market round-ups; reactions, threats, warnings and \
+denials; attacks that were stopped, and the casualties or aftermath of an earlier one; other \
+news about one company. Lists come every hour, so also give 4 to a later write-up of an event \
+that broke hours ago: it explains the background or what the event means, where a first report \
+says plainly who did what. When several Items report one event, only the clearest gets the 5. \
+When in doubt, give 4."""
 
 
 def _scoring_instructions(must_see: str) -> str:
