@@ -51,7 +51,7 @@ from rss_news.simple_summaries.summarising import (
 from rss_news.sources.catalog import StarterFolder
 from rss_news.sources.fetching import FeedRequest, FetchFailed, FetchResult
 from rss_news.spending.ledger import AiUsage
-from rss_news.wiring import Wiring, build_app
+from rss_news.wiring import LanguageModel, Wiring, build_app
 
 PREFIX = "/ai-projects/rss-news"
 OWNER_PASSWORD = "correct horse battery staple"
@@ -313,7 +313,7 @@ def make_wiring(
     clock: FakeClock,
     *,
     feed_fetcher: FakeFeedFetcher | None = None,
-    language_model: FakeLanguageModel | None = None,
+    language_model: LanguageModel | None = None,
     article_extractor: FakeArticleExtractor | None = None,
     push_sender: FakePushSender | None = None,
     alerts_off: bool = False,

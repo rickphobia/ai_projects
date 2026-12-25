@@ -191,9 +191,9 @@
     "projects/rss-news/pwa/tests/screens/shell.test.ts":
       646,
     "projects/rss-news/src/rss_news/adapters/language_model.py":
-      512,
+      375,
     "projects/rss-news/src/rss_news/config.py":
-      423,
+      367,
     "projects/rss-news/tests/scoring/test_item_scoring.py":
       321,
     "projects/rss-news/tests/support.py":

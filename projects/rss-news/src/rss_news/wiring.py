@@ -107,7 +107,7 @@ def build_app(
     ledger = SpendingLedger(
         SqliteSpending(database),
         clock,
-        prices=settings.model_prices,
+        prices=None if settings.ai_route == "agy" else settings.model_prices,
         web_search_price_usd=settings.web_search_price_usd,
     )
     limit = SpendingLimit(
@@ -121,6 +121,7 @@ def build_app(
         clock=clock,
         batch_size=settings.scoring_batch_size,
         prompt_token_limit=settings.scoring_prompt_token_limit,
+        interval=settings.scoring_interval,
     )
     inbox = Inbox(items)
     alert_push = AlertPush(

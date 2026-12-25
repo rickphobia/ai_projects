@@ -9,6 +9,8 @@ from typing import TextIO
 
 import uvicorn
 
+from rss_news.adapters.agy_helper import AgyHelper
+from rss_news.adapters.agy_language_model import AgyLanguageModel
 from rss_news.adapters.article_extractor import TrafilaturaArticleExtractor
 from rss_news.adapters.feed_fetcher import HttpFeedFetcher
 from rss_news.adapters.language_model import AnthropicLanguageModel
@@ -26,6 +28,27 @@ from rss_news.wiring import build_app
 logger = logging.getLogger(__name__)
 
 
+def _language_model(settings: Settings) -> AgyLanguageModel | AnthropicLanguageModel:
+    if settings.agy_socket is not None:
+        logger.info("AI jobs go to agy", extra={"socket": str(settings.agy_socket)})
+        return AgyLanguageModel(
+            AgyHelper(socket_path=settings.agy_socket, timeout=settings.agy_timeout)
+        )
+    return AnthropicLanguageModel(
+        api_key=settings.anthropic_api_key,
+        scoring_model=settings.scoring_model,
+        briefing_model=settings.briefing_model,
+        briefing_effort=settings.briefing_effort,
+        chat_model=settings.chat_model,
+        chat_effort=settings.chat_effort,
+        chat_compaction_tokens=settings.chat_compaction_tokens,
+        dictionary_model=settings.dictionary_model,
+        simple_summary_model=settings.simple_summary_model,
+        timeout=settings.anthropic_timeout,
+        max_attempts=settings.anthropic_max_attempts,
+    )
+
+
 def serve(settings: Settings) -> int:
     database = SqliteDatabase(settings.database_path)
     try:
@@ -40,19 +63,7 @@ def serve(settings: Settings) -> int:
     article_extractor = TrafilaturaArticleExtractor(
         user_agent=settings.user_agent, timeout=settings.fetch_timeout
     )
-    language_model = AnthropicLanguageModel(
-        api_key=settings.anthropic_api_key,
-        scoring_model=settings.scoring_model,
-        briefing_model=settings.briefing_model,
-        briefing_effort=settings.briefing_effort,
-        chat_model=settings.chat_model,
-        chat_effort=settings.chat_effort,
-        chat_compaction_tokens=settings.chat_compaction_tokens,
-        dictionary_model=settings.dictionary_model,
-        simple_summary_model=settings.simple_summary_model,
-        timeout=settings.anthropic_timeout,
-        max_attempts=settings.anthropic_max_attempts,
-    )
+    language_model = _language_model(settings)
     push_sender = None
     if settings.vapid_key:
         push_sender = WebPushSender(vapid_key=settings.vapid_key, subject=settings.vapid_subject)
