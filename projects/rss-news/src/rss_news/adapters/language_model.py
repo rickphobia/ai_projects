@@ -11,8 +11,18 @@ import anthropic
 from anthropic.types import Message
 from anthropic.types.beta import BetaMessage
 
+from rss_news.adapters.answer_formats import (
+    DEFINITION_SCHEMA,
+    POINTS_SCHEMA,
+    SCORES_SCHEMA,
+    definition_prompt,
+    parse_definition,
+    parse_points,
+    parse_scores,
+    scoring_prompt,
+    section_prompt,
+)
 from rss_news.adapters.anthropic_chat import (
-    ANSWER_SCHEMA,
     SEARCH_ITEMS_TOOL,
     WEB_SEARCH_TOOL,
     chat_input,
@@ -25,7 +35,8 @@ from rss_news.adapters.anthropic_errors import (
     is_retryable,
     retry_delay,
 )
-from rss_news.adapters.anthropic_simple_summary import (
+from rss_news.adapters.chat_format import ANSWER_SCHEMA, STARTED_WITH_ANOTHER_AI, parse_answer
+from rss_news.adapters.simple_summary_format import (
     SIMPLE_SUMMARY_MAX_TOKENS,
     SIMPLE_SUMMARY_SCHEMA,
     parse_simple_summary,
@@ -35,15 +46,12 @@ from rss_news.briefings.briefing import (
     BriefingFailed,
     SectionRequest,
     SectionResult,
-    WrittenPoint,
 )
 from rss_news.briefings.instructions import SECTION_INSTRUCTIONS
 from rss_news.chat.conversation import (
-    AnswerEntry,
     ChatFailed,
     ChatInput,
     ChatStep,
-    ModelAnswer,
     OwnerQuestion,
 )
 from rss_news.chat.instructions import (
@@ -52,10 +60,8 @@ from rss_news.chat.instructions import (
 from rss_news.config import Effort
 from rss_news.dictionary.instructions import DICTIONARY_INSTRUCTIONS
 from rss_news.dictionary.lookup import DefinitionRequest, DefinitionResult, DictionaryFailed
-from rss_news.scoring.instructions import MAX_IMPORTANCE, MIN_IMPORTANCE, SCORING_INSTRUCTIONS
+from rss_news.scoring.instructions import SCORING_INSTRUCTIONS
 from rss_news.scoring.item_scoring import (
-    EXCERPT_CHARACTERS,
-    ItemScore,
     ScoringFailed,
     ScoringResult,
     ScoringUnavailable,
@@ -84,59 +90,6 @@ _CHAT_RESUMES = 3
 _COMPACTION_BETA = "compact-2026-01-12"
 
 _Reply = TypeVar("_Reply")
-
-_SCORES_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "scores": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "id": {"type": "integer"},
-                    "importance": {
-                        "type": "integer",
-                        "enum": list(range(MIN_IMPORTANCE, MAX_IMPORTANCE + 1)),
-                    },
-                    "summary": {"type": "string"},
-                    "stocks": {"type": "array", "items": {"type": "string"}},
-                },
-                "required": ["id", "importance", "summary", "stocks"],
-                "additionalProperties": False,
-            },
-        }
-    },
-    "required": ["scores"],
-    "additionalProperties": False,
-}
-
-_POINTS_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "points": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "text": {"type": "string"},
-                    "item_ids": {"type": "array", "items": {"type": "integer"}},
-                },
-                "required": ["text", "item_ids"],
-                "additionalProperties": False,
-            },
-        }
-    },
-    "required": ["points"],
-    "additionalProperties": False,
-}
-
-
-_DEFINITION_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {"definition": {"type": "string"}},
-    "required": ["definition"],
-    "additionalProperties": False,
-}
 
 
 class _CallFailed(Exception):
@@ -193,17 +146,19 @@ class AnthropicLanguageModel:
                 model=self._scoring_model,
                 max_tokens=_SCORING_MAX_TOKENS,
                 system=SCORING_INSTRUCTIONS,
-                messages=[{"role": "user", "content": _scoring_prompt(items, stocks)}],
+                messages=[{"role": "user", "content": scoring_prompt(items, stocks)}],
                 output_config={
                     "effort": "low",
-                    "format": {"type": "json_schema", "schema": _SCORES_SCHEMA},
+                    "format": {"type": "json_schema", "schema": SCORES_SCHEMA},
                 },
             )
         except _CallFailed as error:
             failure = ScoringFailed if error.about_the_request else ScoringUnavailable
             raise failure(str(error)) from error
         usage = _usage(message, self._scoring_model, timedelta(seconds=time.monotonic() - started))
-        return ScoringResult(scores=_parse_scores(message, usage), usage=usage)
+        if (stopped := _stop_detail(message)) is not None:
+            raise ScoringFailed(f"no scores in the answer: {stopped}", usage)
+        return ScoringResult(scores=parse_scores(_answer_text(message), usage), usage=usage)
 
     def write_briefing_section(self, section: SectionRequest) -> SectionResult:
         started = time.monotonic()
@@ -213,16 +168,18 @@ class AnthropicLanguageModel:
                 model=self._briefing_model,
                 max_tokens=_SECTION_MAX_TOKENS,
                 system=SECTION_INSTRUCTIONS,
-                messages=[{"role": "user", "content": _section_prompt(section)}],
+                messages=[{"role": "user", "content": section_prompt(section)}],
                 output_config={
                     "effort": self._briefing_effort,
-                    "format": {"type": "json_schema", "schema": _POINTS_SCHEMA},
+                    "format": {"type": "json_schema", "schema": POINTS_SCHEMA},
                 },
             )
         except _CallFailed as error:
             raise BriefingFailed(str(error)) from error
         usage = _usage(message, self._briefing_model, timedelta(seconds=time.monotonic() - started))
-        return SectionResult(points=_parse_points(message, usage), usage=usage)
+        if (stopped := _stop_detail(message)) is not None:
+            raise BriefingFailed(f"no section in the answer: {stopped}", usage)
+        return SectionResult(points=parse_points(_answer_text(message), usage), usage=usage)
 
     def define_word(self, request: DefinitionRequest) -> DefinitionResult:
         started = time.monotonic()
@@ -232,10 +189,10 @@ class AnthropicLanguageModel:
                 model=self._dictionary_model,
                 max_tokens=_DEFINITION_MAX_TOKENS,
                 system=DICTIONARY_INSTRUCTIONS,
-                messages=[{"role": "user", "content": _definition_prompt(request)}],
+                messages=[{"role": "user", "content": definition_prompt(request)}],
                 output_config={
                     "effort": "low",
-                    "format": {"type": "json_schema", "schema": _DEFINITION_SCHEMA},
+                    "format": {"type": "json_schema", "schema": DEFINITION_SCHEMA},
                 },
             )
         except _CallFailed as error:
@@ -243,7 +200,9 @@ class AnthropicLanguageModel:
         usage = _usage(
             message, self._dictionary_model, timedelta(seconds=time.monotonic() - started)
         )
-        return DefinitionResult(_parse_definition(message, usage), usage)
+        if (stopped := _stop_detail(message)) is not None:
+            raise DictionaryFailed(f"no definition in the answer: {stopped}", usage)
+        return DefinitionResult(parse_definition(_answer_text(message), usage), usage)
 
     def summarise_simply(self, request: SimpleSummaryRequest) -> SimpleSummaryResult:
         started = time.monotonic()
@@ -273,6 +232,8 @@ class AnthropicLanguageModel:
         thinking, web searches and compaction included, goes back into it after each call, as
         tool use and compaction need."""
         messages: list[dict[str, Any]] = json.loads(context) if context else []
+        if not isinstance(messages, list):
+            raise ChatFailed(STARTED_WITH_ANOTHER_AI)
         messages.append({"role": "user", "content": chat_input(given)})
         last = not isinstance(given, OwnerQuestion) and given.last
         started = time.monotonic()
@@ -288,7 +249,9 @@ class AnthropicLanguageModel:
         updated = json.dumps(messages, ensure_ascii=False)
         if message.stop_reason == "tool_use":
             return ChatStep(updated, usage, search_calls(message, usage), None)
-        return ChatStep(updated, usage, [], _parse_answer(message, usage))
+        if (stopped := _stop_detail(message)) is not None:
+            raise ChatFailed(f"no answer: {stopped}", usage)
+        return ChatStep(updated, usage, [], parse_answer(_answer_text(message), usage))
 
     def _chat_usage(
         self, message: BetaMessage, started: float, *, before: AiUsage | None
@@ -383,71 +346,6 @@ class AnthropicLanguageModel:
         raise AssertionError("unreachable: the last attempt returns or raises")
 
 
-def _scoring_prompt(items: Sequence[UnscoredItem], stocks: Sequence[str]) -> str:
-    listed = [
-        {
-            "id": item.id,
-            "source": item.source_name,
-            "title": item.title,
-            "excerpt": item.excerpt[:EXCERPT_CHARACTERS],
-        }
-        for item in items
-    ]
-    return (
-        f"The reader's stocks: {json.dumps(list(stocks))}\n"
-        f"Score these Items:\n{json.dumps(listed, ensure_ascii=False)}"
-    )
-
-
-def _section_prompt(section: SectionRequest) -> str:
-    listed = [
-        {
-            "id": item.id,
-            "source": item.source_name,
-            "title": item.title,
-            "importance": item.importance,
-            "summary": item.summary,
-            **({"full_text": item.full_text} if item.full_text is not None else {}),
-        }
-        for item in section.items
-    ]
-    return f"Write the {section.folder_name} section from these Items:\n" + json.dumps(
-        listed, ensure_ascii=False
-    )
-
-
-def _definition_prompt(request: DefinitionRequest) -> str:
-    return json.dumps({"term": request.term, "context": request.context}, ensure_ascii=False)
-
-
-def _parse_definition(message: Message, usage: AiUsage) -> str:
-    if (stopped := _stop_detail(message)) is not None:
-        raise DictionaryFailed(f"no definition in the answer: {stopped}", usage)
-    try:
-        definition = " ".join(str(json.loads(_answer_text(message))["definition"]).split())
-    except (ValueError, KeyError, TypeError) as error:
-        raise DictionaryFailed(f"answer is not the definition JSON: {error}", usage) from error
-    if not definition:
-        raise DictionaryFailed("the definition is empty", usage)
-    return definition
-
-
-def _parse_answer(message: Message | BetaMessage, usage: AiUsage) -> ModelAnswer:
-    if (stopped := _stop_detail(message)) is not None:
-        raise ChatFailed(f"no answer: {stopped}", usage)
-    try:
-        answer = json.loads(_answer_text(message))
-        return ModelAnswer(
-            intro=" ".join(str(answer["intro"]).split()),
-            entries=[
-                AnswerEntry(int(entry["item_id"]), " ".join(str(entry["summary"]).split()))
-                for entry in answer["items"]
-            ],
-        )
-    except (ValueError, KeyError, TypeError) as error:
-        raise ChatFailed(f"answer is not the Chat answer JSON: {error}", usage) from error
-
-
 def _usage(message: Message, model: str, duration: timedelta) -> AiUsage:
     """`model` is the name asked for, not `message.model`: the prices are keyed by it, and the
     API may answer with a dated snapshot name."""
@@ -475,38 +373,3 @@ def _stop_detail(message: Message | BetaMessage) -> str | None:
 
 def _answer_text(message: Message | BetaMessage) -> str:
     return "".join(block.text for block in message.content if block.type == "text")
-
-
-def _parse_scores(message: Message, usage: AiUsage) -> list[ItemScore]:
-    if (stopped := _stop_detail(message)) is not None:
-        raise ScoringFailed(f"no scores in the answer: {stopped}", usage)
-    text = _answer_text(message)
-    try:
-        answer = json.loads(text)
-        return [
-            ItemScore(
-                item_id=int(score["id"]),
-                importance=int(score["importance"]),
-                summary=" ".join(str(score["summary"]).split()),
-                stocks=tuple(str(stock) for stock in score["stocks"]),
-            )
-            for score in answer["scores"]
-        ]
-    except (ValueError, KeyError, TypeError) as error:
-        raise ScoringFailed(f"answer is not the scores JSON: {error}", usage) from error
-
-
-def _parse_points(message: Message, usage: AiUsage) -> list[WrittenPoint]:
-    if (stopped := _stop_detail(message)) is not None:
-        raise BriefingFailed(f"no section in the answer: {stopped}", usage)
-    try:
-        answer = json.loads(_answer_text(message))
-        return [
-            WrittenPoint(
-                text=" ".join(str(point["text"]).split()),
-                item_ids=[int(item_id) for item_id in point["item_ids"]],
-            )
-            for point in answer["points"]
-        ]
-    except (ValueError, KeyError, TypeError) as error:
-        raise BriefingFailed(f"answer is not the section JSON: {error}", usage) from error

@@ -110,6 +110,7 @@ class ItemScoring:
         clock: Clock,
         batch_size: int,
         prompt_token_limit: int,
+        interval: timedelta = timedelta(0),
     ) -> None:
         self._store = store
         self._model = model
@@ -118,16 +119,24 @@ class ItemScoring:
         self._clock = clock
         self._batch_size = batch_size
         self._prompt_token_limit = prompt_token_limit
+        self._interval = interval
+        self._next_round: datetime | None = None
 
     def score_new(self) -> None:
         """Score unscored Items, a batch per call. A failed batch is retried on a later tick;
-        the other batches carry on, unless the model is unavailable."""
+        the other batches carry on, unless the model is unavailable. With an interval, a round
+        starts at most that often; one too big for its tick goes on in the next tick."""
         started = self._clock.now()
-        items = self._store.unscored(due_at=started, limit=self._batch_size * MAX_CALLS_PER_TICK)
+        if self._next_round is not None and started < self._next_round:
+            return
+        limit = self._batch_size * MAX_CALLS_PER_TICK
+        items = self._store.unscored(due_at=started, limit=limit)
         if not items:
             return
         tickers = self._owner_tickers.tickers()
-        for batch in self._batches(items)[:MAX_CALLS_PER_TICK]:
+        batches = self._batches(items)
+        whole_round = len(items) < limit and len(batches) <= MAX_CALLS_PER_TICK
+        for batch in batches[:MAX_CALLS_PER_TICK]:
             if self._clock.now() - started >= MAX_SCORING_TIME_PER_TICK:
                 logger.info("scoring time for this tick used up; the rest wait")
                 return
@@ -135,10 +144,13 @@ class ItemScoring:
                 self._score(batch, tickers)
             except ScoringUnavailable as error:
                 logger.error(
-                    "scoring paused until the next tick: the model is unavailable",
+                    "scoring paused until the next round: the model is unavailable",
                     extra={"detail": str(error)},
                 )
+                self._next_round = started + self._interval
                 return
+        if whole_round:
+            self._next_round = started + self._interval
 
     def _batches(self, items: Sequence[UnscoredItem]) -> list[list[UnscoredItem]]:
         """Items that failed before go in smaller batches, halving with each failure, so one

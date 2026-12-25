@@ -72,9 +72,10 @@ class SpendingLedger:
         store: LedgerStore,
         clock: Clock,
         *,
-        prices: Mapping[str, ModelPrice],
+        prices: Mapping[str, ModelPrice] | None,
         web_search_price_usd: Decimal,
     ) -> None:
+        """`prices` is None when AI calls cost nothing each, as on a flat-price plan."""
         self._store = store
         self._clock = clock
         self._prices = prices
@@ -104,6 +105,8 @@ class SpendingLedger:
 
     def cost(self, usage: AiUsage) -> Decimal:
         """What a call with this usage costs at the configured prices; also used for estimates."""
+        if self._prices is None:
+            return Decimal(0)
         price = self._prices.get(usage.model)
         if price is None:
             # Config checks every configured model has a price, but the provider may answer

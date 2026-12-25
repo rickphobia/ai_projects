@@ -1,27 +1,35 @@
 """Every setting rss-news reads, loaded from the environment and validated once at startup."""
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import time, timedelta
-from decimal import Decimal, InvalidOperation
+from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from rss_news.alerts.rules import QuietHours
-from rss_news.alerts.vapid_keys import InvalidVapidKey, VapidKey, parse_vapid_private_key
+from rss_news.alerts.vapid_keys import VapidKey
 from rss_news.auth.passwords import InvalidPasswordHash, PasswordHash, parse_password_hash
+from rss_news.setting_formats import (
+    ConfigError as ConfigError,
+)
+from rss_news.setting_formats import (
+    model_prices,
+    non_blank,
+    priced_model,
+    quiet_hours,
+    usd,
+    vapid_key,
+    vapid_subject,
+)
 from rss_news.spending.ledger import ModelPrice
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 EFFORTS = ("low", "medium", "high")
 type Effort = Literal["low", "medium", "high"]
+type AiRoute = Literal["anthropic", "agy"]
 _MIN_SESSION_SECRET_LENGTH = 32
-
-
-class ConfigError(Exception):
-    """A setting is missing or has a value rss-news can't use."""
 
 
 @dataclass(frozen=True)
@@ -62,6 +70,13 @@ class Settings:
     user_agent: str
     # Items that arrived longer ago than this are deleted.
     item_max_age: timedelta
+    # Who does the AI jobs: the Anthropic API, or Gemini through the agy helper on the host.
+    ai_route: AiRoute
+    # The helper's Unix socket; None on the anthropic route.
+    agy_socket: Path | None
+    # One agy run with its retry; an agy run is slower than an API call.
+    agy_timeout: timedelta
+    # Blank on the agy route, which needs no key.
     anthropic_api_key: str = field(repr=False)
     anthropic_timeout: timedelta
     # Tries per AI call, the first included; network errors, 429 and 5xx are tried again.
@@ -71,6 +86,8 @@ class Settings:
     scoring_batch_size: int
     # Haiku costs 5x more for prompts over 100K tokens, so scoring calls stay under this.
     scoring_prompt_token_limit: int
+    # Time between scoring rounds; zero scores on every tick.
+    scoring_interval: timedelta
     briefing_model: str
     # How hard the Briefing model thinks; low keeps a Briefing at a few tens of cents.
     briefing_effort: Effort
@@ -106,14 +123,16 @@ class Settings:
 
 def load_settings(environ: Mapping[str, str]) -> Settings:
     """Build Settings from `environ`, raising ConfigError that names the first bad variable."""
-    model_prices = _model_prices(environ, "RSS_NEWS_MODEL_PRICES", default=DEFAULT_MODEL_PRICES)
+    prices = model_prices(environ, "RSS_NEWS_MODEL_PRICES", default=DEFAULT_MODEL_PRICES)
+    route = _ai_route(environ, "RSS_NEWS_AI_ROUTE")
+    on_agy = route == "agy"
     return Settings(
         log_level=_log_level(environ, "RSS_NEWS_LOG_LEVEL", default="INFO"),
-        host=_non_blank(environ, "RSS_NEWS_HOST", default="127.0.0.1"),
+        host=non_blank(environ, "RSS_NEWS_HOST", default="127.0.0.1"),
         port=_port(environ, "RSS_NEWS_PORT", default=8000),
         root_path=_root_path(environ, "RSS_NEWS_ROOT_PATH", default="/ai-projects/rss-news"),
         database_path=Path(
-            _non_blank(environ, "RSS_NEWS_DATABASE_PATH", default="data/rss-news.sqlite3")
+            non_blank(environ, "RSS_NEWS_DATABASE_PATH", default="data/rss-news.sqlite3")
         ),
         pwa_dir=_pwa_dir(environ, "RSS_NEWS_PWA_DIR", default="pwa/dist"),
         timezone=_timezone(environ, "RSS_NEWS_TIMEZONE", default="Asia/Kuala_Lumpur"),
@@ -142,7 +161,7 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         fetch_timeout=timedelta(
             seconds=_positive_int(environ, "RSS_NEWS_FETCH_TIMEOUT_SECONDS", default=20)
         ),
-        user_agent=_non_blank(
+        user_agent=non_blank(
             environ,
             "RSS_NEWS_USER_AGENT",
             default="rss-news/0.1 (+https://rickphobia.com/ai-projects/rss-news/)",
@@ -150,20 +169,30 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         item_max_age=timedelta(
             days=_positive_int(environ, "RSS_NEWS_ITEM_MAX_AGE_DAYS", default=90)
         ),
-        anthropic_api_key=_required(environ, "RSS_NEWS_ANTHROPIC_API_KEY"),
+        ai_route=route,
+        agy_socket=Path(_required(environ, "RSS_NEWS_AGY_SOCKET")) if on_agy else None,
+        agy_timeout=timedelta(
+            seconds=_positive_int(environ, "RSS_NEWS_AGY_TIMEOUT_SECONDS", default=300)
+        ),
+        anthropic_api_key="" if on_agy else _required(environ, "RSS_NEWS_ANTHROPIC_API_KEY"),
         anthropic_timeout=timedelta(
             seconds=_positive_int(environ, "RSS_NEWS_ANTHROPIC_TIMEOUT_SECONDS", default=120)
         ),
         anthropic_max_attempts=_positive_int(environ, "RSS_NEWS_ANTHROPIC_MAX_ATTEMPTS", default=4),
-        scoring_model=_priced_model(
-            environ, "RSS_NEWS_SCORING_MODEL", default="claude-haiku-5-5", prices=model_prices
+        scoring_model=priced_model(
+            environ, "RSS_NEWS_SCORING_MODEL", default="claude-haiku-5-5", prices=prices
         ),
         scoring_batch_size=_positive_int(environ, "RSS_NEWS_SCORING_BATCH_SIZE", default=100),
         scoring_prompt_token_limit=_positive_int(
             environ, "RSS_NEWS_SCORING_PROMPT_TOKEN_LIMIT", default=90_000
         ),
-        briefing_model=_priced_model(
-            environ, "RSS_NEWS_BRIEFING_MODEL", default="claude-opus-5-5", prices=model_prices
+        scoring_interval=timedelta(
+            minutes=_whole_number(
+                environ, "RSS_NEWS_SCORING_INTERVAL_MINUTES", default=60 if on_agy else 0, least=0
+            )
+        ),
+        briefing_model=priced_model(
+            environ, "RSS_NEWS_BRIEFING_MODEL", default="claude-opus-5-5", prices=prices
         ),
         briefing_effort=_effort(environ, "RSS_NEWS_BRIEFING_EFFORT", default="low"),
         briefing_token_budget=_positive_int(
@@ -172,34 +201,32 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
         briefing_importance_cutoff=_importance(
             environ, "RSS_NEWS_BRIEFING_IMPORTANCE_CUTOFF", default=3
         ),
-        chat_model=_priced_model(
-            environ, "RSS_NEWS_CHAT_MODEL", default="claude-opus-5-5", prices=model_prices
+        chat_model=priced_model(
+            environ, "RSS_NEWS_CHAT_MODEL", default="claude-opus-5-5", prices=prices
         ),
         chat_effort=_effort(environ, "RSS_NEWS_CHAT_EFFORT", default="low"),
         chat_compaction_tokens=_positive_int(
             environ, "RSS_NEWS_CHAT_COMPACTION_TOKENS", default=70_000
         ),
-        dictionary_model=_priced_model(
-            environ, "RSS_NEWS_DICTIONARY_MODEL", default="claude-haiku-5-5", prices=model_prices
+        dictionary_model=priced_model(
+            environ, "RSS_NEWS_DICTIONARY_MODEL", default="claude-haiku-5-5", prices=prices
         ),
-        simple_summary_model=_priced_model(
+        simple_summary_model=priced_model(
             environ,
             "RSS_NEWS_SIMPLE_SUMMARY_MODEL",
             default="claude-haiku-5-5",
-            prices=model_prices,
+            prices=prices,
         ),
-        model_prices=model_prices,
-        web_search_price_usd=_usd(environ, "RSS_NEWS_WEB_SEARCH_PRICE_USD", default="0.01"),
-        monthly_limit_usd=_usd(environ, "RSS_NEWS_MONTHLY_LIMIT_USD", default="100"),
-        vapid_key=_vapid_key(environ, "RSS_NEWS_VAPID_PRIVATE_KEY"),
-        vapid_subject=_vapid_subject(
+        model_prices=prices,
+        web_search_price_usd=usd(environ, "RSS_NEWS_WEB_SEARCH_PRICE_USD", default="0.01"),
+        monthly_limit_usd=usd(environ, "RSS_NEWS_MONTHLY_LIMIT_USD", default="100"),
+        vapid_key=vapid_key(environ, "RSS_NEWS_VAPID_PRIVATE_KEY"),
+        vapid_subject=vapid_subject(
             environ,
             "RSS_NEWS_VAPID_SUBJECT",
             default="https://rickphobia.com",
         ),
-        alert_quiet_hours=_quiet_hours(
-            environ, "RSS_NEWS_ALERT_QUIET_HOURS", default="23:00-07:00"
-        ),
+        alert_quiet_hours=quiet_hours(environ, "RSS_NEWS_ALERT_QUIET_HOURS", default="23:00-07:00"),
         alert_daily_cap=_positive_int(environ, "RSS_NEWS_ALERT_DAILY_CAP", default=10),
         newsletter_mailbox=_newsletter_mailbox(environ),
     )
@@ -217,7 +244,7 @@ def _newsletter_mailbox(environ: Mapping[str, str]) -> NewsletterMailbox | None:
             "set both for newsletters, or neither"
         )
     return NewsletterMailbox(
-        imap_host=_non_blank(environ, "RSS_NEWS_NEWSLETTER_IMAP_HOST", default="imap.gmail.com"),
+        imap_host=non_blank(environ, "RSS_NEWS_NEWSLETTER_IMAP_HOST", default="imap.gmail.com"),
         address=address,
         app_password=app_password,
     )
@@ -248,21 +275,25 @@ def _effort(environ: Mapping[str, str], name: str, *, default: Effort) -> Effort
     return cast(Effort, value)
 
 
-def _non_blank(environ: Mapping[str, str], name: str, *, default: str) -> str:
-    value = environ.get(name, default).strip()
-    if not value:
-        raise ConfigError(f"{name} must not be blank")
-    return value
+def _ai_route(environ: Mapping[str, str], name: str) -> AiRoute:
+    value = environ.get(name, "anthropic").strip().lower()
+    if value not in ("anthropic", "agy"):
+        raise ConfigError(f"{name} must be anthropic or agy, got {value!r}")
+    return cast(AiRoute, value)
 
 
 def _positive_int(environ: Mapping[str, str], name: str, *, default: int) -> int:
+    return _whole_number(environ, name, default=default, least=1)
+
+
+def _whole_number(environ: Mapping[str, str], name: str, *, default: int, least: int) -> int:
     raw = environ.get(name, str(default)).strip()
     try:
         number = int(raw)
     except ValueError:
         raise ConfigError(f"{name} must be a whole number, got {raw!r}") from None
-    if number < 1:
-        raise ConfigError(f"{name} must be at least 1, got {number}")
+    if number < least:
+        raise ConfigError(f"{name} must be at least {least}, got {number}")
     return number
 
 
@@ -317,7 +348,7 @@ def _root_path(environ: Mapping[str, str], name: str, *, default: str) -> str:
 
 
 def _pwa_dir(environ: Mapping[str, str], name: str, *, default: str) -> Path:
-    path = Path(_non_blank(environ, name, default=default))
+    path = Path(non_blank(environ, name, default=default))
     if not (path / "index.html").is_file():
         raise ConfigError(
             f"{name} must be a folder with the built PWA's index.html, but {path}/index.html "
@@ -327,97 +358,10 @@ def _pwa_dir(environ: Mapping[str, str], name: str, *, default: str) -> Path:
 
 
 def _timezone(environ: Mapping[str, str], name: str, *, default: str) -> ZoneInfo:
-    value = _non_blank(environ, name, default=default)
+    value = non_blank(environ, name, default=default)
     try:
         return ZoneInfo(value)
     except (ZoneInfoNotFoundError, ValueError):
         raise ConfigError(
             f"{name} must be an IANA time zone name like Asia/Kuala_Lumpur, got {value!r}"
         ) from None
-
-
-_QUIET_HOURS = re.compile(r"(\d{2}):(\d{2})-(\d{2}):(\d{2})")
-
-
-def _quiet_hours(environ: Mapping[str, str], name: str, *, default: str) -> QuietHours:
-    value = _non_blank(environ, name, default=default)
-    match = _QUIET_HOURS.fullmatch(value)
-    try:
-        if match is None:
-            raise ValueError(value)
-        start_hour, start_minute, end_hour, end_minute = (int(part) for part in match.groups())
-        return QuietHours(time(start_hour, start_minute), time(end_hour, end_minute))
-    except ValueError:
-        raise ConfigError(
-            f"{name} must be two 24-hour times like 23:00-07:00, got {value!r}"
-        ) from None
-
-
-def _model_prices(environ: Mapping[str, str], name: str, *, default: str) -> dict[str, ModelPrice]:
-    raw = _non_blank(environ, name, default=default)
-    prices: dict[str, ModelPrice] = {}
-    for entry in raw.split(","):
-        model, _, price = entry.strip().partition("=")
-        input_price, _, output_price = price.partition("/")
-        try:
-            parsed = ModelPrice(Decimal(input_price), Decimal(output_price))
-        except InvalidOperation:
-            parsed = None
-        if not model or parsed is None or not parsed.is_valid():
-            raise ConfigError(
-                f"{name} must look like 'model=input/output,...' in USD per million tokens, "
-                f"got {entry.strip()!r}"
-            )
-        prices[model] = parsed
-    return prices
-
-
-def _priced_model(
-    environ: Mapping[str, str], name: str, *, default: str, prices: Mapping[str, ModelPrice]
-) -> str:
-    model = _non_blank(environ, name, default=default)
-    if model not in prices:
-        raise ConfigError(
-            f"{name} is {model!r}, which has no price in RSS_NEWS_MODEL_PRICES; add one"
-        )
-    return model
-
-
-def _usd(environ: Mapping[str, str], name: str, *, default: str) -> Decimal:
-    raw = environ.get(name, default).strip()
-    try:
-        amount = Decimal(raw)
-    except InvalidOperation:
-        raise ConfigError(f"{name} must be an amount in USD like 0.01, got {raw!r}") from None
-    if not amount.is_finite() or amount < 0:
-        raise ConfigError(f"{name} must be zero or more, got {raw!r}")
-    return amount
-
-
-def _vapid_key(environ: Mapping[str, str], name: str) -> VapidKey | None:
-    value = environ.get(name, "").strip()
-    if not value:
-        return None
-    try:
-        return parse_vapid_private_key(value)
-    except InvalidVapidKey as error:
-        # The message describes the format only; the key itself stays out of logs.
-        raise ConfigError(f"{name} is not a key from `rss-news vapid-key`: {error}") from None
-
-
-# The forms pywebpush accepts as the VAPID `sub` claim; it refuses to sign anything else, so a
-# wrong subject would fail every send rather than here at startup.
-_VAPID_MAILTO = re.compile(r"mailto:[^@\s]+@[\w-]+(\.[\w-]+)+", re.IGNORECASE)
-_VAPID_HTTPS = re.compile(r"https://[\w-]+(\.[\w-]+)+", re.IGNORECASE)
-
-
-def _vapid_subject(environ: Mapping[str, str], name: str, *, default: str) -> str:
-    value = _non_blank(environ, name, default=default)
-    if _VAPID_MAILTO.fullmatch(value) or _VAPID_HTTPS.fullmatch(value):
-        return value
-    if value.lower().startswith("https://"):
-        raise ConfigError(f"{name} must be just the site, with no path or port, got {value!r}")
-    raise ConfigError(
-        f"{name} must be a mailto: address or an https:// site like https://example.com, "
-        f"got {value!r}"
-    )

@@ -193,7 +193,11 @@ These are the only places that touch the network or the system. Each has one rea
 
 - **Clock:** the current time in the owner's time zone (`Asia/Kuala_Lumpur` by default).
 - **FeedFetcher:** a conditional GET of a URL. It returns not-modified, a body with caching headers, rate-limited with a retry delay, or a failure that includes the step and detail.
-- **LanguageModel:** one operation per job: score Items, write a Briefing section, run a Chat turn with tools, and define a word. Each returns the result plus usage (model, input and output tokens, web searches, duration). The real adapter uses the Anthropic SDK with timeouts and retries with backoff. Scoring sends batches of Items in ordinary Messages API calls, not the Batch API (decision 0003).
+- **LanguageModel:** one operation per job: score Items, write a Briefing section, run a Chat turn with tools, and
+  define a word. Each returns the result plus usage (model, input and output tokens, web searches, duration). There are
+  two real adapters: the Anthropic SDK with timeouts and retries with backoff, and agy (Gemini) through a helper on the
+  server; a setting picks one. Scoring sends batches of Items in ordinary Messages API calls, not the Batch API
+  (decision 0003).
 - **Mailbox:** reads new messages from the newsletter Gmail inbox over IMAP and marks them handled.
 - **PushSender:** sends a Web Push message to a stored subscription and reports gone subscriptions.
 - **ArticleExtractor:** turns a fetched HTML page into clean text for Reader view and for giving Briefings the full text of selected Items. It uses trafilatura.
@@ -239,7 +243,7 @@ These are the only places that touch the network or the system. Each has one rea
 
 One config module validates every setting at startup and fails with a clear message when something is missing. Secrets come only from environment variables:
 
-- the Anthropic API key
+- the Anthropic API key (not needed on the agy route)
 - the Gmail address and app password
 - the VAPID private key for Web Push (the public key is worked out from it). It is optional: without it Alerts are off and say so, and the rest of the app runs (decision 0005)
 - the session secret
@@ -247,6 +251,9 @@ One config module validates every setting at startup and fails with a clear mess
 
 Other settings:
 
+- who does the AI jobs: the Anthropic API, or Gemini through the agy helper on the server, which has a socket path and a
+  time limit
+- minutes between scoring rounds
 - models per job (scoring, Briefing, Chat, Simple summary, Dictionary) and the price per million tokens for each model
 - price per web search
 - monthly limit
@@ -268,6 +275,8 @@ Defaults:
 | Chat | `claude-opus-5-5` |
 | Simple summary | `claude-haiku-5-5` |
 | Dictionary | `claude-haiku-5-5` |
+
+On the agy route every job runs on the helper's Gemini model, at no cost per call, and scoring runs once an hour.
 
 The monthly limit defaults to 100 USD.
 

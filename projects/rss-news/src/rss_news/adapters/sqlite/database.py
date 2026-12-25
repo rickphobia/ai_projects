@@ -260,7 +260,8 @@ class SqliteDatabase:
         """True when the file opens and answers a query; for /healthz."""
         try:
             with self.connection() as connection:
-                connection.execute("SELECT 1").fetchone()
+                # Reads the file: some SQLite versions answer "SELECT 1" without opening it.
+                connection.execute("SELECT count(*) FROM sqlite_master").fetchone()
         except sqlite3.Error:
             logger.warning("database unreachable", exc_info=True, extra={"path": str(self.path)})
             return False

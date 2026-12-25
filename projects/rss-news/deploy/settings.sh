@@ -34,6 +34,8 @@ HEALTH_TIMEOUT_SECONDS=60
 # Where DATA_DIR is mounted in the container: the folder the image keeps its SQLite file in
 # (RSS_NEWS_DATABASE_PATH in the Dockerfile).
 DATA_MOUNT=/app/data
+# Where the agy helper's socket folder is mounted in the container, when there is one.
+AGY_MOUNT=/run/agy-serve
 
 log() { printf '%s %s: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$SCRIPT_NAME" "$*" >&2; }
 
@@ -57,6 +59,20 @@ check_host_setup() {
   fi
 }
 
+# Fill agy_options with what `docker run` needs for the agy helper: its socket folder on the server,
+# RSS_NEWS_AGY_SOCKET_DIR (from the environment or the env file), and the socket's path in the
+# container. The folder, not the socket: each start of the helper makes a new socket.
+set_agy_options() {
+  agy_options=()
+  local dir="${RSS_NEWS_AGY_SOCKET_DIR:-$(sed -n 's/^RSS_NEWS_AGY_SOCKET_DIR=//p' "$ENV_FILE" | tail -n 1)}"
+  [ -n "$dir" ] || return 0
+  if [ ! -d "$dir" ]; then
+    log "RSS_NEWS_AGY_SOCKET_DIR is not a folder: $dir; is the agy helper installed?"
+    return 1
+  fi
+  agy_options=(--volume "$dir:$AGY_MOUNT" --env RSS_NEWS_AGY_SOCKET="$AGY_MOUNT/agy.sock")
+}
+
 # Running rss-news containers other than the one named in $1.
 other_containers() {
   docker ps --all --filter "name=^rss-news-[0-9a-f]+-[0-9]+$" --format '{{.Names}}' | grep -vx "$1" || true
@@ -69,6 +85,8 @@ swap_to() {
   local name
   name="rss-news-$tag-$(date +%s)"
 
+  local agy_options
+  set_agy_options
   # Started on the default bridge (internet access, no alias), so nginx keeps reaching the old
   # container until the new one is healthy. The host user owns the data folder, so run as it.
   # The env file starts as a copy of .env.example, whose local-run paths would override the
@@ -78,7 +96,7 @@ swap_to() {
     --user "$(id -u):$(id -g)" --env HOME=/tmp \
     --env-file "$ENV_FILE" --env RSS_NEWS_HOST=0.0.0.0 \
     --env RSS_NEWS_DATABASE_PATH="$DATA_MOUNT/rss-news.sqlite3" --env RSS_NEWS_PWA_DIR=/app/pwa \
-    --volume "$DATA_DIR:$DATA_MOUNT" \
+    --volume "$DATA_DIR:$DATA_MOUNT" "${agy_options[@]}" \
     "$IMAGE_REPO:$tag" >/dev/null
 
   log "waiting up to ${HEALTH_TIMEOUT_SECONDS}s for /healthz in $name"
