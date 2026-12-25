@@ -255,7 +255,8 @@ Settings come from environment variables, checked at startup (`src/rss_news/conf
 - **The agy route** (`adapters/agy_language_model.py`, on when `RSS_NEWS_AI_ROUTE=agy`): the same jobs, done by
   Gemini. The container can't run agy, so it asks a helper on the server over a Unix socket
   (`adapters/agy_helper.py`): one JSON request and one JSON reply per connection, one run at a time. The helper isn't
-  part of this repo. Instructions, answer schemas and parsing are shared with the Anthropic route.
+  part of this repo. Instructions, answer schemas and parsing are shared with the Anthropic route, except what an
+  Importance 5 is (`scoring/instructions.py`): Gemini gave about ten times as many as Claude, so its wording is stricter.
   - A used-up quota, a timeout or a missing helper never counts against an Item: scoring waits for the next round, and
     the owner reads "the AI has no quota left right now" or "the AI can't answer right now".
   - Scoring runs once an hour. A round too big for one tick goes on in the next one.

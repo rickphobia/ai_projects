@@ -12,7 +12,7 @@ from rss_news.adapters.agy_language_model import AgyLanguageModel
 from rss_news.briefings.briefing import BriefingFailed, SectionRequest, WrittenPoint
 from rss_news.chat.conversation import ChatFailed
 from rss_news.dictionary.lookup import DefinitionRequest, DictionaryFailed
-from rss_news.scoring.instructions import SCORING_INSTRUCTIONS
+from rss_news.scoring.instructions import AGY_SCORING_INSTRUCTIONS, SCORING_INSTRUCTIONS
 from rss_news.scoring.item_scoring import (
     ItemScore,
     ScoringFailed,
@@ -52,7 +52,7 @@ def language_model(socket_path: Path) -> AgyLanguageModel:
     return AgyLanguageModel(AgyHelper(socket_path=socket_path, timeout=timedelta(seconds=5)))
 
 
-def test_scoring_sends_the_shared_instructions_and_gives_scores_and_usage(
+def test_scoring_sends_the_agy_instructions_and_gives_scores_and_usage(
     helper: FakeAgyHelper, model: AgyLanguageModel
 ) -> None:
     helper.replies = [answered(SCORES)]
@@ -67,10 +67,18 @@ def test_scoring_sends_the_shared_instructions_and_gives_scores_and_usage(
     )
     (sent,) = helper.requests
     assert sent["operation"] == "score_items"
-    assert sent["system"] == SCORING_INSTRUCTIONS
+    assert sent["system"] == AGY_SCORING_INSTRUCTIONS
     assert '"NVDA"' in sent["prompt"] and "Fed cuts rates" in sent["prompt"]
     assert sent["schema"]["required"] == ["scores"]
     assert (sent["timeout_seconds"], sent["web"]) == (5, False)
+
+
+def test_the_agy_instructions_differ_from_claudes_only_in_what_a_5_is() -> None:
+    claude, agy = SCORING_INSTRUCTIONS.splitlines(), AGY_SCORING_INSTRUCTIONS.splitlines()
+
+    assert len(claude) == len(agy)
+    changed = [pair for pair in zip(claude, agy, strict=True) if pair[0] != pair[1]]
+    assert [(ours[:3], gemini[:3]) for ours, gemini in changed] == [("5: ", "5: ")]
 
 
 def test_the_other_jobs_give_their_answers(helper: FakeAgyHelper, model: AgyLanguageModel) -> None:

@@ -31,7 +31,7 @@ from rss_news.briefings.instructions import SECTION_INSTRUCTIONS
 from rss_news.chat.conversation import ChatFailed, ChatInput, ChatStep
 from rss_news.dictionary.instructions import DICTIONARY_INSTRUCTIONS
 from rss_news.dictionary.lookup import DefinitionRequest, DefinitionResult, DictionaryFailed
-from rss_news.scoring.instructions import SCORING_INSTRUCTIONS
+from rss_news.scoring.instructions import AGY_SCORING_INSTRUCTIONS
 from rss_news.scoring.item_scoring import (
     ScoringFailed,
     ScoringResult,
@@ -54,7 +54,7 @@ class AgyLanguageModel:
         try:
             answer = self._helper.ask(
                 "score_items",
-                system=SCORING_INSTRUCTIONS,
+                system=AGY_SCORING_INSTRUCTIONS,
                 prompt=scoring_prompt(items, stocks),
                 schema=SCORES_SCHEMA,
             )
