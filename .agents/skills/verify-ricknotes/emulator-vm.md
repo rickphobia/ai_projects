@@ -41,17 +41,18 @@ Use one dedicated Linux x86-64 Compute Engine VM with nested virtualization enab
      --zone="$EMULATOR_VM_ZONE" --project="$EMULATOR_VM_PROJECT"
    ```
 
-## A second tablet
-
-Builders that wait too long for the one tablet can get another, on a VM of its own. It may be on another Google account.
-
-1. Set up a VM as above. Use the same size and the same emulator image, so results compare. Limit how long it may run at once, in case the home server is down and can't stop it:
+6. Limit how long the VM may run at once, in case the home server is down and can't stop it. The VM must be off for this:
 
    ```bash
    gcloud compute instances set-scheduling '<instance>' --zone='<zone>' --project='<project>' \
      --max-run-duration=12h --instance-termination-action=STOP
    ```
 
+## A second tablet
+
+Builders that wait too long for the one tablet can get another, on a VM of its own. It may be on another Google account.
+
+1. Set up a VM as above. Use the same size and the same emulator image, so results compare.
 2. Wait until no chat holds the first tablet and every open RickNotes branch has this page's version of the helpers. Older helpers refuse the second tablet and look for the first one at its old address.
 3. Put its settings in `~/.config/ai-projects/emulator-vm-2.env` (up to `-9` for more). The last two lines are optional and work in any of these files:
 
@@ -83,13 +84,13 @@ adb -s "$ANDROID_SERIAL" shell input tap 100 200
 
 **A tablet that can't be used doesn't hold up the line.** While its start check fails, the lock doesn't hand it out. When the check fails at boot, or its machine won't start, the chat loses that turn, and the lock leaves the tablet out for 15 minutes. `emulator-lock.sh who` says why.
 
-**It stops by itself.** The timer stops a further tablet's VM once nobody has held it, or waited for it, for 10 minutes, even while RickNotes sessions work. It looks every five minutes, so the VM is off 10 to 20 minutes after the last turn. `emulator-lock.sh waits` shows per day how long chats waited and held, to judge whether another tablet is worth its cost.
+**It stops by itself.** The timer stops each tablet's VM once nobody has held it, or waited for it, for 10 minutes, even while RickNotes sessions work. It looks every five minutes, so the VM is off 10 to 20 minutes after the last turn. `emulator-lock.sh waits` shows per day how long chats waited and held, to judge whether another tablet is worth its cost.
 
 ## Operation
 
 Follow [Launch](SKILL.md#launch). With one tablet, reserve the tmux session `emu-tunnel` and local ports 5554 and 5555 for its VM. The helper retries dropped SSH forwards. Check `tmux capture-pane -pt emu-tunnel` locally for connection failures and `/tmp/emu.log` on the VM for boot failures. Keep identifying output private.
 
-Run `shutdown.sh` to disconnect. The timer keeps the first VM on only for registered builders, ticket sessions and the chat that holds it. For manual work follow the [launcher contract](../../../docs/workflow.md#emulator-vm-launcher-contract) when the timer is enabled. Without the timer, always stop the VM after disconnecting, including after a failed boot.
+Run `shutdown.sh` to disconnect. The timer keeps a VM on only for the chat that holds its tablet or waits for one. For manual work follow the [launcher contract](../../../docs/workflow.md#emulator-vm-launcher-contract) when the timer is enabled. Without the timer, always stop the VM after disconnecting, including after a failed boot.
 
 ```bash
 source ~/.config/ai-projects/emulator-vm.env
