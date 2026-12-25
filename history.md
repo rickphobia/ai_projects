@@ -6,6 +6,13 @@ Covers: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `.agents/skills/`
 
 ## AGENTS.md and CLAUDE.md
 
+### How to work
+
+- **2026-12-25: every local session that changes files needs its own worktree.** Was "A second local session at the same time
+  needs its own worktree".
+  - Why: the home server's root checkout updates itself only while it is on `main` with no edits, and a session working alone
+    in it would stop that. The owner said yes to the exact words the same day.
+
 ### Safety
 
 - **2026-12-22: no merge needs the owner's yes.** Was "**Never merge in a session.** Only the timer merges eligible ticket PRs with fresh `app-tested` and green CI. The owner merges the rest. See `docs/workflow.md`."
