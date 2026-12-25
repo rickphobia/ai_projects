@@ -1,7 +1,7 @@
 # Every tool and library version the build uses. Where each was checked is in the README
 # ("Pinned versions"). scripts/setup-android-sdk.sh reads compileSdk and buildTools from here.
 [versions]
-compileSdk = "37.0"
+compileSdk = "37.1"
 targetSdk = "37"
 minSdk = "36"
 buildTools = "37.0.0"
