@@ -82,6 +82,18 @@ rm "$CLAUDE_STUB_LOG"
 all="$("$script")"
 check "without a project, every project's sessions are checked" "beta-01                      stopped (PR #21 merged" "$all"
 
+# The daily update of claude takes the command away for some seconds.
+mv "$work/bin/claude" "$work/claude.away"
+bare="$work/bin:$(dirname "$(command -v jq)"):/usr/bin:/bin"
+(sleep 1.5; mv "$work/claude.away" "$work/bin/claude") &
+back="$(PATH=$bare STOP_MERGED_CLAUDE_WAIT=20 "$script" alpha --dry-run 2>&1 || true)"
+wait
+check "a claude that is back within the wait is used" "Dry run: nothing stopped." "$back"
+mv "$work/bin/claude" "$work/claude.away"
+gone="$(PATH=$bare STOP_MERGED_CLAUDE_WAIT=1 "$script" alpha --dry-run 2>&1; echo "exit $?")" || true
+mv "$work/claude.away" "$work/bin/claude"
+check "a claude that stays away is an error" "stop-merged: claude is not installed" "$gone"
+
 help_out="$("$script" --help)"
 check "--help prints Usage:" "Usage: scripts/stop-merged.sh" "$help_out"
 check "--help includes --dry-run" "--dry-run" "$help_out"
