@@ -45,6 +45,12 @@ STEP_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+# The same fields as any step, so an answer written as the instructions say always fits.
+LAST_STEP_SCHEMA: dict[str, Any] = {
+    **STEP_SCHEMA,
+    "properties": {**STEP_SCHEMA["properties"], "action": {"type": "string", "enum": ["answer"]}},
+}
+
 
 class AgyConversation:
     """One Chat's conversation as plain entries: who said it, and the text."""
@@ -103,7 +109,7 @@ class AgyConversation:
 def step_schema(given: ChatInput) -> dict[str, Any]:
     """After the last allowed search the model can only answer."""
     last = not isinstance(given, OwnerQuestion) and given.last
-    return ANSWER_SCHEMA if last else STEP_SCHEMA
+    return LAST_STEP_SCHEMA if last else STEP_SCHEMA
 
 
 def read_step(answer_text: str, usage: AiUsage) -> tuple[list[dict[str, Any]], ModelAnswer | None]:

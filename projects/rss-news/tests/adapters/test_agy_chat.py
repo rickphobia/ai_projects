@@ -76,8 +76,11 @@ def test_after_the_last_search_the_model_can_only_answer(
 
     step = model.continue_chat(first.context, results("search-1", last=True))
 
-    assert "action" in helper.requests[0]["schema"]["properties"]
-    assert "action" not in helper.requests[1]["schema"]["properties"]
+    first_schema, last_schema = (request["schema"] for request in helper.requests)
+    assert first_schema["properties"]["action"]["enum"] == ["search", "answer"]
+    assert last_schema["properties"]["action"]["enum"] == ["answer"]
+    # The instructions ask for every field on every step, so the last step must take them too.
+    assert last_schema["required"] == first_schema["required"]
     assert "No more searches: answer now." in helper.requests[1]["prompt"]
     assert step.answer is not None
 
