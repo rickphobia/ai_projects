@@ -51,6 +51,22 @@ tablet_busy() {
   return 1
 }
 
+# A start holds the VM's lock for minutes, so a busy lock means a VM in use, not trouble. Fails only
+# once every pass for EMULATOR_VM_BUSY_LIMIT seconds (3600) found it busy: no start takes that long.
+# shellcheck disable=SC2154 # set in emulator-vm.sh
+lock_busy() { # FILE that keeps when it was first found busy
+  local since
+  if ! since=$(stat -c %Y "$1" 2>/dev/null); then
+    touch "$1" || return 1
+    since=$(date +%s)
+  fi
+  if (($(date +%s) - since >= ${EMULATOR_VM_BUSY_LIMIT:-3600})); then
+    echo "stop-idle-vm: $tablet_vm_lock has been held since $(date -d "@$since" '+%F %H:%M'); leaving VM running" >&2
+    return 1
+  fi
+  echo "Keeping VM running: $tablet_name is being started or stopped ($tablet_vm_lock is held)."
+}
+
 # Called in a test, where `set -e` is off: every step checks its own.
 # shellcheck disable=SC2154 # set in emulator-vm.sh
 stop_if_idle() { # TABLET STATE_DIR
@@ -58,10 +74,11 @@ stop_if_idle() { # TABLET STATE_DIR
   load_emulator_vm || return 1
   (
     busy_rc=0
-    flock -w "${EMULATOR_VM_LOCK_WAIT:-30}" -x 8 || {
-      echo "stop-idle-vm: timed out waiting for $tablet_vm_lock; leaving VM running" >&2
-      exit 1
-    }
+    if ! flock -w "${EMULATOR_VM_LOCK_WAIT:-30}" -x 8; then
+      lock_busy "$2/$tablet_vm_lock.busy" || exit 1
+      exit 0
+    fi
+    rm -f "$2/$tablet_vm_lock.busy"
     tablet_busy || busy_rc=$?
     case $busy_rc in
       0) exit 0 ;;

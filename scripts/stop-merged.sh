@@ -21,6 +21,15 @@ usage() {
   exit "${1:-0}"
 }
 
+# The home server's daily update takes the claude command away for some seconds.
+wait_for_claude() {
+  local end=$((SECONDS + ${STOP_MERGED_CLAUDE_WAIT:-60}))
+  until command -v claude >/dev/null; do
+    ((SECONDS < end)) || die "claude is not installed"
+    sleep 1
+  done
+}
+
 main() {
   local project="" dry_run=0
   while (($# > 0)); do
@@ -32,7 +41,7 @@ main() {
     esac
     shift
   done
-  command -v claude >/dev/null || die "claude is not installed"
+  wait_for_claude
   command -v gh >/dev/null || die "gh is not installed"
 
   local sessions merged open

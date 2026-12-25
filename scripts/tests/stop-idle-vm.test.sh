@@ -166,11 +166,19 @@ assert_eq "boot-emulator waits for emulator-vm.lock" "0" "$(grep -c 'instances s
 touch "$work/release"; wait "$holder" "$booter"
 assert_has "boot-emulator starts VM once lock is released" "gcloud compute instances start $args" "$(cat "$LOG")"
 
-# 9. A bounded flock wait fails closed without touching the VM.
+# 9. A lock held past the wait is a VM being started: the pass is fine and stops nothing. Held for
+# an hour of passes, it is trouble. Getting the lock once clears that clock.
 reset_case; idle_since '1 day ago'; hold_lock
 st=0; out="$(EMULATOR_VM_LOCK_WAIT=1 timeout 5 bash "$script" 2>&1)" || st=$?
-assert_eq "stop lock timeout: exit 1" "1" "$st"
+assert_eq "stop lock timeout: exit 0" "0" "$st"
 assert_has "stop lock timeout: mentions lock" "emulator-vm.lock" "$out"
+touch -d '59 minutes ago' "$lock.busy"
+st=0; EMULATOR_VM_LOCK_WAIT=1 timeout 5 bash "$script" >/dev/null 2>&1 || st=$?
+assert_eq "lock busy for 59 minutes: exit 0" "0" "$st"
+touch -d '61 minutes ago' "$lock.busy"
+st=0; out="$(EMULATOR_VM_LOCK_WAIT=1 timeout 5 bash "$script" 2>&1)" || st=$?
+assert_eq "lock busy for an hour: exit 1" "1" "$st"
+assert_has "lock busy for an hour: says since when" "emulator-vm.lock has been held since" "$out"
 assert_eq "stop lock timeout: no stop" "0" "$(grep -c 'instances stop' "$LOG" || true)"
 rm -f "$HOME/tunnel" "$HOME/connected"; : >"$LOG"
 bash "$helpers/emulator-lock.sh" acquire >/dev/null
@@ -179,6 +187,9 @@ assert_eq "boot lock timeout: exit 1" "1" "$st"
 assert_has "boot lock timeout: mentions lock" "emulator-vm.lock" "$out"
 assert_eq "boot lock timeout: no start" "0" "$(grep -c 'instances start' "$LOG" || true)"
 touch "$work/release"; wait "$holder"
+run_stop
+assert_eq "lock free again: exit 0" "0" "$st"
+assert_eq "lock free again: the busy clock is cleared" "0" "$([[ -e $lock.busy ]] && echo 1 || echo 0)"
 assert_eq "claude was never asked" "" "$(cat "$CLAUDE_LOG" 2>/dev/null)"
 
 if ((failures > 0)); then

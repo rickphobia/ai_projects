@@ -183,7 +183,7 @@ When `~/.config/ai-projects/emulator-vm.env` exists, the test tablet runs on a C
 - `stop-idle-vm.sh` stops a VM and closes its tunnel once nobody has held that tablet, or waited while it could be handed out, for `EMULATOR_VM_IDLE_GRACE` seconds (default 600). Passes run every five minutes, so it is off 10 to 20 minutes after its last turn.
 - A builder that finds its VM off runs `.agents/skills/verify-ricknotes/helpers/boot-emulator.sh` again.
 - Every VM also has a 12-hour limit at Google (`maxRunDuration`), for when the home server is down or a lock is forgotten.
-- `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock` (`emulator-vm-2.lock` for the second), and the stop reads the tablet's lock inside it. So a stop cannot land on a VM a builder just woke.
+- `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock` (`emulator-vm-2.lock` for the second), and the stop reads the tablet's lock inside it. So a stop cannot land on a VM a builder just woke. A lock still held after 30 seconds is a VM being started or stopped: the pass leaves it on and is no failure, until the lock has been held for an hour.
 - Trouble with one VM doesn't keep the pass from the others.
 
 Builders and the timer must share the same OS user, default tmux socket and `$AFTER_MERGE_STATE` (default `~/.local/state/ai-projects-after-merge`).
