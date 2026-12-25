@@ -16,7 +16,7 @@ How it works: `docs/how-it-works.md`, "Copy, cut and paste ink".
 - **A pasted Cut becomes a Copy,** so the same ink can be pasted again.
 - **A Cut whose Document was closed is pasted as a copy.** A message says the ink is still there too.
 - **Undo gives up a waiting Cut** only if the Cut was the last thing done on that side.
-- **Pictures in the loop aren't taken.** A message says so. **Copy as picture** still takes them.
+- **Pictures the loop goes round come along** (ticket 117).
 - **Pasted ink keeps the time it was written,** and pasted red ink isn't offered in the Red ink list.
 - **Only ink too big for the page gets smaller.**
 

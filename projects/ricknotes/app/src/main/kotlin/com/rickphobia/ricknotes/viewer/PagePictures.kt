@@ -21,7 +21,9 @@ import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.ink.FAINT_ALPHA
 import com.rickphobia.ricknotes.ink.PageInk
+import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.ink.rect
 import com.rickphobia.ricknotes.logging.AppLog
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,8 @@ internal const val MAX_IMAGE_PX = 2048
 // Decoded images kept while the app runs, so scrolling back to a page doesn't flash its Pictures.
 private const val CACHE_BYTES = 64 * 1024 * 1024
 private const val BYTES_PER_PIXEL = 4
+
+private const val OPAQUE = 255f
 
 private val loadedImages =
     object : LruCache<String, ImageBitmap>(CACHE_BYTES) {
@@ -61,8 +65,9 @@ internal fun PageOverlay(
 
 /**
  * Draws [pictures] of [ink] on a page [pageWidthPt] points wide, over the page and under its ink,
- * with one the Lasso is dragging or resizing where the pen has it. Their images are in the `.assets`
- * folder; one that can't be read is left out and logged, and stays in the Ink file.
+ * with one the Lasso is dragging or resizing where the pen has it, and one cut and not pasted yet faint.
+ * Their images are in the `.assets` folder; one that can't be read is left out and logged, and stays in the
+ * Ink file.
  */
 @Composable
 private fun PagePictures(
@@ -97,6 +102,7 @@ private fun PagePictures(
                             ((at.right - at.left) * scale).roundToInt(),
                             ((at.bottom - at.top) * scale).roundToInt(),
                         ),
+                    alpha = if (picture.id in copiedInk.leavingPictures) FAINT_ALPHA / OPAQUE else 1f,
                 )
             }
         }

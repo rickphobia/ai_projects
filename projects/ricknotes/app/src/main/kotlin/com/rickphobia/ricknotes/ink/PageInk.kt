@@ -33,7 +33,7 @@ private const val DASH_PX = 12f
 private const val SELECTION_FILL_ALPHA = 0.08f
 
 // Of 255: still readable, and plainly not like the ink that stays.
-private const val FAINT_ALPHA = 80
+internal const val FAINT_ALPHA = 80
 
 // The square drawn on a selection's corner, to show it can be dragged to resize.
 private val RESIZE_HANDLE = 12.dp

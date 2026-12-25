@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.core.session
 
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
@@ -194,5 +195,52 @@ class CutOnDiskTest {
         settle()
         assertEquals(listOf("own-1"), sent.map { it.id.value })
         assertEquals(sent, from.onDisk())
+    }
+
+    @Test
+    fun `a kill at any step of a Cut with a Picture leaves the Picture in a file whose image is there`() {
+        val pdfs = listOf("One.pdf", "Two.pdf").map { temp.newFile(it).toPath() }
+        val (from, to) = pdfs.map { DocumentSession.open(it, 1, clock) }
+        val image = temp.newFile("image").toPath().also { Files.write(it, byteArrayOf(1, 2, 3)) }
+        val picture = from.placePicture(image, "png", page, PictureFrame(20f, 20f, 50f, 50f))
+        from.addStroke(stroke("cut"))
+        settle()
+        val sides = listOf(from, to).map { it.side({ true }, {}) }
+        val clip = checkNotNull(InkClip.cut(sides[0], setOf(StrokeId("cut")), setOf(picture.id)) { sides[0] })
+        var looked = 0
+        look = {
+            looked++
+            val saved = pdfs.map { pdf -> pdf to InkFileStore(pdf).load().second }
+            val there = saved.flatMap { (pdf, file) -> file?.pictures.orEmpty().map { pdf to it } }
+            assertTrue("gone at step $looked", there.isNotEmpty())
+            for ((pdf, it) in there) {
+                assertTrue("no image at step $looked", Files.exists(PictureAssets(pdf).folder.resolve(it.imageFile)))
+            }
+        }
+        val images = clip.bringImages(sides[1])
+        val steps =
+            listOf(
+                { clip.pasteOn(sides[1], PasteSpot(page, PagePoint(300f, 300f), 595f, 842f), images) != null },
+                from::undo,
+                to::redo,
+                to::undo,
+                from::redo,
+            )
+        for (step in steps) {
+            assertTrue(step())
+            look()
+            settle()
+            val onDisk =
+                pdfs.map {
+                    InkFileStore(it)
+                        .load()
+                        .second
+                        ?.pictures
+                        .orEmpty()
+                }
+            assertEquals(listOf(from.pictures, to.pictures), onDisk)
+            assertEquals(listOf(SaveStatus.SAVED, SaveStatus.SAVED), listOf(from.status, to.status))
+        }
+        assertTrue(looked > steps.size)
     }
 }

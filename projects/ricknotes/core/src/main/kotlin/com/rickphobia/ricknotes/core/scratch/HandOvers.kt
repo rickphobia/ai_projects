@@ -15,7 +15,7 @@ internal class HandOvers(
     val saveSoon: () -> Unit,
 ) {
     // By Question, what its file still holds of a Cut, and the Question as it shows now.
-    private val heldBack = mutableMapOf<Int, HeldBack>()
+    private val heldBack = mutableMapOf<Int, HeldBack<StrokeId, Stroke>>()
     private val holding = mutableMapOf<Int, Question>()
     private val waiting = mutableListOf<Pair<Int, () -> Unit>>()
 
@@ -39,7 +39,7 @@ internal class HandOvers(
     fun holdBack(
         id: Int,
         leaving: List<Stroke>,
-    ) = synchronized(unsaved) { heldBack.getOrPut(id) { HeldBack() }.add(leaving) }
+    ) = synchronized(unsaved) { heldBack.getOrPut(id) { HeldBack { it.id } }.add(leaving) }
 
     fun letGo(
         id: Int,

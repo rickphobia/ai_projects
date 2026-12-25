@@ -3,11 +3,15 @@ package com.rickphobia.ricknotes.ink
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.InkClip
 import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.PasteSpot
 import com.rickphobia.ricknotes.core.session.PastedInk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.nio.file.Path
 
 /** The ink last copied or cut with the Lasso, to paste from any Tab in either Pane. Call on the main thread. */
 internal class CopiedInk(
@@ -20,6 +24,9 @@ internal class CopiedInk(
 
     /** The cut strokes that a paste will take away. They are drawn faint until then. */
     val leaving: Set<StrokeId> get() = clip?.leaving.orEmpty()
+
+    /** The Pictures cut with them, drawn faint too. */
+    val leavingPictures: Set<PictureId> get() = clip?.leavingPictures.orEmpty()
 
     /** Takes the place of what was copied or cut before; ink cut before stays where it is. */
     fun take(taken: InkClip) {
@@ -44,11 +51,21 @@ internal class CopiedInk(
             if (given) clip = clip?.asCopy()
         }
 
-    /** Null, changing nothing, if there is none or [side] can't be changed. What was cut is a copy from then on. */
+    /** As [InkClip.bringImages]. */
+    suspend fun bringImages(side: InkSide): Map<Path, String> {
+        val clip = clip?.takeIf { it.holdsPicture } ?: return emptyMap()
+        return withContext(Dispatchers.IO) { clip.bringImages(side) }
+    }
+
+    /**
+     * Null, changing nothing, if there is none, [side] can't be changed or it needs other [images]. What was
+     * cut is a copy from then on.
+     */
     fun pasteOn(
         side: InkSide,
         spot: PasteSpot,
-    ): PastedInk? = clip?.pasteOn(side, spot)?.also { clip = clip?.asCopy() }
+        images: Map<Path, String>,
+    ): PastedInk? = clip?.pasteOn(side, spot, images)?.also { clip = clip?.asCopy() }
 }
 
 /** The one of the app. Android's clipboard can't hold ink. */

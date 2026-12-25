@@ -2,11 +2,17 @@
 
 package com.rickphobia.ricknotes.viewer
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.test.AndroidTestCase
+import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
+import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.Picture
+import com.rickphobia.ricknotes.core.ink.PictureFrame
+import com.rickphobia.ricknotes.core.ink.PictureSpot
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
@@ -142,13 +148,90 @@ class InkPasteTest : AndroidTestCase() {
         assertEquals("no ink pasted", listOf(original), ink.on(page).map { it.stroke })
     }
 
-    private fun pageCopier(): InkCopier {
-        val file = pdf
-        return InkCopier(ink.side, { InkSessions.side(file) }) { told += it }
+    fun testInkAndThePictureInItsLoopGoToAnotherDocumentAndOneUndoBringsBothBack() {
+        val original = write("a")
+        val picture = placePicture()
+        val other = DocumentInk.open(File(folder, "Week 2.pdf").apply { writeText("not read") }, 1)
+        onMain {
+            loopRoundBoth()
+            assertEquals(setOf(picture.id), ink.lasso.selection?.pictures)
+            val selected = checkNotNull(ink.lasso.selection)
+            pageCopier().cut(selected.ids, selected.pictures)
+            assertEquals("faint", setOf(picture.id), copiedInk.leavingPictures)
+            pagePaste(Clip(holdsPicture = false, copiedMs = 0), other, "Week 2.pdf").at(ScreenPoint(300f, 450f))
+            ink.catchUp()
+        }
+
+        assertEquals(R.string.ink_cut_with_picture, told.single())
+        val pasted = other.picturesOn(page).single()
+        assertEquals(1, other.on(page).size)
+        assertTrue("its image", File(other.assetsFolder, pasted.imageFile).length() > 0)
+        assertNull("not selected: a drag would pull them apart", other.lasso.selection)
+        assertTrue(ink.on(page).isEmpty() && ink.picturesOn(page).isEmpty())
+
+        onMain {
+            assertTrue(other.undo())
+            ink.catchUp()
+        }
+        assertEquals(listOf(original), ink.on(page).map { it.stroke })
+        assertEquals(listOf(picture), ink.picturesOn(page))
+        assertTrue(other.on(page).isEmpty() && other.picturesOn(page).isEmpty())
+        other.close()
     }
 
-    private fun pagePaste(clip: PictureClip) =
-        PagePaste(ink, pageCopier(), PicturePlacer(context, ink), clip, { listOf(placement) }) { pastes++ }
+    fun testAPictureWhoseImageIsGoneIsNotPastedAndNothingChanges() {
+        val original = write("a")
+        val picture = placePicture()
+        val other = DocumentInk.open(File(folder, "Week 2.pdf").apply { writeText("not read") }, 1)
+        assertTrue(File(ink.assetsFolder, picture.imageFile).delete())
+        onMain {
+            pageCopier().cut(setOf(original.id), setOf(picture.id))
+            pagePaste(Clip(holdsPicture = false, copiedMs = 0), other, "Week 2.pdf").at(ScreenPoint(300f, 450f))
+        }
+        assertEquals(R.string.pasted_picture_not_copied, told.last())
+        assertFalse(other.canUndo)
+        assertEquals(1, ink.on(page).size)
+        assertEquals("still waiting", setOf(picture.id), copiedInk.leavingPictures)
+        other.close()
+    }
+
+    // The stroke is at (108, 118) to (152, 124).
+    private fun placePicture(): Picture {
+        val image = File(folder, "image.png")
+        image.outputStream().use {
+            Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        lateinit var placed: Picture
+        onMain { placed = ink.place(image, "png", PictureSpot(page, PictureFrame(110f, 140f, 40f, 40f))) }
+        return placed
+    }
+
+    private fun loopRoundBoth() {
+        val corners =
+            listOf(
+                100f to 110f,
+                160f to 110f,
+                160f to 190f,
+                100f to 190f,
+            ).map { PagePoint(it.first, it.second) }
+        ink.lasso.down(placement, corners.first())
+        corners.drop(1).forEach { ink.lasso.moveTo(placement, it) }
+        ink.lasso.up()
+    }
+
+    private fun pageCopier(
+        on: DocumentInk = ink,
+        name: String = "Week 1.pdf",
+    ): InkCopier {
+        val file = File(folder, name)
+        return InkCopier(on.side, { InkSessions.side(file) }) { told += it }
+    }
+
+    private fun pagePaste(
+        clip: PictureClip,
+        on: DocumentInk = ink,
+        name: String = "Week 1.pdf",
+    ) = PagePaste(on, pageCopier(on, name), PicturePlacer(context, on), clip, { listOf(placement) }) { pastes++ }
 
     private fun stroke(id: String): Stroke {
         val points = List(9) { StrokePoint(110f + it * 5, 120f + it % 3, 0.1f + it * 0.1f, it * 10L) }

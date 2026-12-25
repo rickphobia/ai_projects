@@ -14,6 +14,7 @@ import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.StrokeEdit
 import com.rickphobia.ricknotes.core.session.StrokeResize
 import com.rickphobia.ricknotes.core.session.boundsOf
+import com.rickphobia.ricknotes.core.session.picturesInLoop
 import com.rickphobia.ricknotes.core.session.strokesInLoop
 import com.rickphobia.ricknotes.logging.AppLog
 
@@ -152,7 +153,7 @@ internal class LassoTool(
         val points = drawn.points.toList()
         val loopBounds = boundsOfLoop(points)
         if (!loopBounds.isBigEnough()) {
-            // A tap, not a loop: the top Picture under it, if any. A loop never selects Pictures.
+            // A tap, not a loop: the top Picture under it, if any. A loop never selects only Pictures.
             selection =
                 ink.picturesOn(drawn.pageId).lastOrNull { points.first() in it.rect() }?.let {
                     AppLog.d("Lasso selected Picture ${it.id.value} on page ${drawn.pageId.value}")
@@ -162,8 +163,12 @@ internal class LassoTool(
         }
         val inside = strokesInLoop(ink.on(drawn.pageId).map { it.stroke }, drawn.pageId, points)
         val bounds = boundsOf(inside) ?: loopBounds.takeIf { it.isBigEnough() }
-        selection = bounds?.let { LassoSelection(drawn.pageId, inside.map { it.id }.toSet(), it, loopBounds) }
-        AppLog.d("Lasso selected ${inside.size} strokes on page ${drawn.pageId.value}")
+        val pictures = picturesInLoop(ink.picturesOn(drawn.pageId), drawn.pageId, points).map { it.id }.toSet()
+        selection =
+            bounds?.let {
+                LassoSelection(drawn.pageId, inside.map { it.id }.toSet(), it, loopBounds, pictures = pictures)
+            }
+        AppLog.d("Lasso selected ${inside.size} strokes round ${pictures.size} Pictures on page ${drawn.pageId.value}")
     }
 
     private fun dropStrokes(dragged: LassoSelection) {
