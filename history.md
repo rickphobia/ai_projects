@@ -110,6 +110,8 @@ These entries describe the file before the split above; the sections they name n
   pull by itself)".
   - Why: the root had stayed on a merged docs branch since 23 Nov, 738 commits behind, so sessions started there read old
     rules and had no `guard.sh`.
+  - Every local session that changes files uses a worktree now, in `README.md` too. Was "each parallel session needs its own
+    worktree" and "Two local sessions at once … must not share a checkout", which left a single session in the root.
 
 - **2026-12-24: the after-merge timer starts no tickets.** The owner was asked "New RickNotes work is started by your task board now. Shall the board be the only starter, so RickNotes' own timer stops starting work?" and picked "Yes, only the board".
   - Each pass ended by running "`next-tickets.sh <project> --yes` where starts are enabled". A CI job turned on "both ticket starts and auto-merge by default", and `after-merge.sh on <project>` and `off <project>` switched starts.

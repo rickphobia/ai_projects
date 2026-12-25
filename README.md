@@ -50,7 +50,7 @@ A session started inside a project folder would also load that project's own `CL
 
 Codex (`.codex/hooks.json`) and Antigravity (`.agents/hooks.json`) run the same `guard.sh` checks through `.claude/hooks/guard-adapter.sh`. One-time trust step: Codex loads `.codex/` only for a trusted project and runs a project hook only after `/hooks` trusts it (again after every change to the hook); Antigravity loads hooks only in a trusted workspace.
 
-**Two local sessions at once** (on the home server) must not share a checkout, or they switch branches under each other. Start the second one from the repo root in its own worktree:
+**A local session that changes files** (on the home server) works in its own worktree, never in the root checkout: that one stays on `main`, and sessions sharing it would switch branches under each other. Start it from the repo root:
 
 ```bash
 cd ~/path/to/ai_projects   # your checkout
