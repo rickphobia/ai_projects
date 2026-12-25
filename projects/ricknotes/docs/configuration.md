@@ -43,26 +43,27 @@ In CI the keystore comes from the `RICKNOTES_KEYSTORE_BASE64` secret on `main` a
 
 ## Pinned versions
 
-Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gradle in `gradle/wrapper/gradle-wrapper.properties` (with its checksum), the build JDK in `gradle/gradle-daemon-jvm.properties`, the SDK command-line tools and package revisions in `scripts/setup-android-sdk.sh`. Each was the newest stable release on 2026-10-04, checked at the source:
+Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gradle in `gradle/wrapper/gradle-wrapper.properties` (with its checksum), the build JDK in `gradle/gradle-daemon-jvm.properties`, the SDK command-line tools and package revisions in `scripts/setup-android-sdk.sh`.
+Those that ticket 99 raised (Gradle, the Android plugin, Kotlin, the Compose BOM, serialization and the ktlint plugin) were the newest stable releases on 2026-12-25, the others on 2026-10-04, checked at the source:
 
 | What | Version | Checked at |
 |------|---------|------------|
-| Gradle | 9.8.0 | services.gradle.org/versions/current |
+| Gradle | 9.9.4 | services.gradle.org/versions/current |
 | JDK (build toolchain, Temurin via foojay) | 21 | Gradle `updateDaemonJvm` |
-| Android Gradle Plugin | 9.4.1 | Google Maven `com.android.tools.build:gradle` |
-| Kotlin | 2.4.20 | Maven Central `org.jetbrains.kotlin:kotlin-gradle-plugin` |
-| Compose BOM | 2026.09.00 | Google Maven `androidx.compose:compose-bom` |
+| Android Gradle Plugin | 9.5.3 | Google Maven `com.android.tools.build:gradle` |
+| Kotlin | 2.5.0 | Maven Central `org.jetbrains.kotlin:kotlin-gradle-plugin` |
+| Compose BOM | 2026.12.00 | Google Maven `androidx.compose:compose-bom` |
 | Activity Compose | 1.13.0 | Google Maven `androidx.activity` |
 | Core KTX | 1.19.1 | Google Maven `androidx.core` |
 | Lifecycle | 2.11.0 | Google Maven `androidx.lifecycle` |
 | Jetpack Ink (before changing it: decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)) | 1.0.0 | Google Maven `androidx.ink` |
 | PdfBox-Android (without Bouncy Castle, decision [0008](decisions/0008-export-with-pdfbox-android.md)) | 2.0.27.0 (latest; checked 2026-11-23) | Maven Central `com.tom-roush:pdfbox-android` |
-| kotlinx.serialization JSON | 1.11.0 | Maven Central `org.jetbrains.kotlinx:kotlinx-serialization-json` |
+| kotlinx.serialization JSON | 1.13.0 | Maven Central `org.jetbrains.kotlinx:kotlinx-serialization-json` |
 | JUnit | 4.13.2 | Maven Central `junit:junit` |
-| ktlint / ktlint Gradle plugin | 1.8.0 / 14.2.0 | Maven Central `com.pinterest.ktlint`, Gradle Plugin Portal |
+| ktlint / ktlint Gradle plugin | 1.8.0 / 15.0.1 | Maven Central `com.pinterest.ktlint`, Gradle Plugin Portal |
 | detekt | 1.23.8 (2.0 is still alpha) | Maven Central and Gradle Plugin Portal |
 | foojay toolchain resolver | 1.0.0 | Gradle Plugin Portal (version in `settings.gradle.kts`) |
-| SDK platform | API 37 (`android-37.0`, revision 2) | `android sdk list --all` |
+| SDK platform (Compose 1.13 needs at least 37.1) | API 37.1 (`android-37.1`, revision 1) | `android sdk list --all` |
 | Build tools / platform tools | 37.0.0 / 37.0.1 | `android sdk list --all` |
 | SDK command-line tools | 23.0 | dl.google.com/android/repository/repository2-3.xml |
 

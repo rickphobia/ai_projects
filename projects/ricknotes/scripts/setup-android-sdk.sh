@@ -14,7 +14,7 @@ readonly cmdline_tools_version="23.0"
 readonly cmdline_tools_zip="commandlinetools-linux-16111833_latest.zip"
 readonly cmdline_tools_sha1="e025545c62a8e64c7559119566a569fb1dec5f60"
 # Package revisions, from `android sdk list --all`.
-readonly platform_revision="2.0.0"
+readonly platform_revision="1.0.0"
 readonly platform_tools_version="37.0.1"
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

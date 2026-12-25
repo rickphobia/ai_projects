@@ -1,24 +1,24 @@
 # Every tool and library version the build uses. Where each was checked is in the README
 # ("Pinned versions"). scripts/setup-android-sdk.sh reads compileSdk and buildTools from here.
 [versions]
-compileSdk = "37.0"
+compileSdk = "37.1"
 targetSdk = "37"
 minSdk = "36"
 buildTools = "37.0.0"
 jdk = "21"
 
-agp = "9.4.1"
-kotlin = "2.4.20"
-composeBom = "2026.09.00"
+agp = "9.5.3"
+kotlin = "2.5.0"
+composeBom = "2026.12.00"
 activityCompose = "1.13.0"
 coreKtx = "1.19.1"
 lifecycle = "2.11.0"
 ink = "1.0.0"
 pdfboxAndroid = "2.0.27.0"
 junit = "4.13.2"
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.13.0"
 ktlint = "1.8.0"
-ktlintGradle = "14.2.0"
+ktlintGradle = "15.0.1"
 detekt = "1.23.8"
 
 [libraries]
