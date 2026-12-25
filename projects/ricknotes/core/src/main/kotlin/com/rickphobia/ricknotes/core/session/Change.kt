@@ -206,6 +206,34 @@ internal sealed interface Change {
     }
 }
 
+/** Whether it did nothing but change or take away what [ids] name. */
+internal fun Change.changesOnly(ids: InkIds): Boolean =
+    when (this) {
+        is Change.Edited -> {
+            before.all { it.id in ids.strokes }
+        }
+
+        is Change.Erased -> {
+            piece.ids.let {
+                ids.strokes.containsAll(
+                    it.strokes,
+                ) && ids.pictures.containsAll(it.pictures)
+            }
+        }
+
+        is Change.Reframed -> {
+            before.id in ids.pictures
+        }
+
+        is Change.Deleted -> {
+            deleted.value.id in ids.pictures
+        }
+
+        else -> {
+            false
+        }
+    }
+
 // Puts each item back at its old place. In ascending order, each index is right once the ones
 // before it are back.
 private fun <T> MutableList<T>.putBack(items: List<IndexedValue<T>>) =

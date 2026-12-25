@@ -240,33 +240,6 @@ internal class InkHistory(
 
 private fun Collection<Change>.halfOf(cut: PastedCut) = filterIsInstance<Change.Half>().lastOrNull { it.cut === cut }
 
-private fun Change.changesOnly(ids: InkIds): Boolean =
-    when (this) {
-        is Change.Edited -> {
-            before.all { it.id in ids.strokes }
-        }
-
-        is Change.Erased -> {
-            piece.ids.let {
-                ids.strokes.containsAll(
-                    it.strokes,
-                ) && ids.pictures.containsAll(it.pictures)
-            }
-        }
-
-        is Change.Reframed -> {
-            before.id in ids.pictures
-        }
-
-        is Change.Deleted -> {
-            deleted.value.id in ids.pictures
-        }
-
-        else -> {
-            false
-        }
-    }
-
 /** An Inserted page's ID starts with "inserted-", so it never clashes with a PDF page's `pdf-<number>`. */
 internal fun newInkPage(background: PageBackground) = InkPage(PageId("inserted-${UUID.randomUUID()}"), background)
 
