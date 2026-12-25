@@ -106,6 +106,13 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-25: the home server keeps its root checkout on `main`.** Was "the repo root is behind `origin/main` (it doesn't
+  pull by itself)".
+  - Why: the root had stayed on a merged docs branch since 23 Nov, 738 commits behind, so sessions started there read old
+    rules and had no `guard.sh`.
+  - Every local session that changes files uses a worktree now, in `README.md` too. Was "each parallel session needs its own
+    worktree" and "Two local sessions at once … must not share a checkout", which left a single session in the root.
+
 - **2026-12-24: the after-merge timer starts no tickets.** The owner was asked "New RickNotes work is started by your task board now. Shall the board be the only starter, so RickNotes' own timer stops starting work?" and picked "Yes, only the board".
   - Each pass ended by running "`next-tickets.sh <project> --yes` where starts are enabled". A CI job turned on "both ticket starts and auto-merge by default", and `after-merge.sh on <project>` and `off <project>` switched starts.
   - "Keep RickNotes off until the owner enables it after AI-59, AI-58 and RickNotes tickets 55–60" went too: AI-58, a builder launcher for the timer's starts, is not needed.
@@ -292,6 +299,14 @@ These entries describe the file before the split above; the sections they name n
 - **2026-12-13: a required Verification section and a 40-line limit.** Was no such section and no length limit; the body only had Evidence and the `Review:` line. Why: PR bodies did not say which commands were run in the session, so "it works" could not be checked from the PR.
 
 ## docs/new-project.md
+
+### Code standards
+
+- **2026-12-25: explicit `TBC` for unverified copy.** Added word for word as the owner took it in on 2026-12-19.
+  - Why: an agent had put a made-up status block with a fake host name on the owner's site, and the web design skills ban
+    filler text without saying what to do about a missing fact.
+  - The line sat only in an uncommitted `CLAUDE.md` in the home server's root checkout, so no other checkout had it. It is
+    here, not in `AGENTS.md`, because that file is at its 6,000-byte limit.
 
 ### Steps, step 3
 
