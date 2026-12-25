@@ -18,7 +18,7 @@ The row, every field and the ring: `docs/how-it-works.md`, "Stop and Rest".
 - If Android stops the app during Undo, nothing was sent, and nothing says so.
 - With notifications refused the ring ends when the app is left.
 - A countdown with the AI panel off isn't on the screen; only its end is.
-- With one Document in both Panes, closing either Tab during Undo sends the Stop at once, though the other Pane still shows Undo.
+- With one Document in both Panes, closing either Tab during Undo sends the Stop at once, and Undo goes in both.
 
 **Blocked by:** 88, 103, 105
 

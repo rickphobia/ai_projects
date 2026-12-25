@@ -24,8 +24,8 @@ internal class PostOrder {
     }
 
     /**
-     * Posts after the Sends before it, as [afterSends], and a later one of either kind waits for it too. A later
-     * [send] doesn't: the receiver takes any tap as the end of a break, so a Done may arrive before the Back.
+     * Posts after the Sends before it, as [afterSends], and a later [inTurn] or [afterSends] waits for it too.
+     * A later [send] doesn't: the receiver takes any tap as the end of a break, so a Done may arrive first.
      */
     @Synchronized
     fun inTurn(
