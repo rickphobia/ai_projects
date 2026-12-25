@@ -93,6 +93,11 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-11-01: statuses updated.** Was `in progress` for every project except pawn-swarm. Now `working` for my-piggy, court-booker, rss-news, ascii-sky, against-all-tod and gloss (all their tickets done); ricknotes, duit-log (tickets 06–20 ready) and happy-cotton (tickets 38–41 ready) stay `in progress`. Owner's answer (doc-audit).
 
+- **2026-12-25: rss-news is `working` again.** Was `abandoned`, with its CI in `.github/workflows/rss-news.yml`,
+  started by hand. Why: the owner uses it every day, and a pull request could merge without its tests having run (task
+  card C493). Its checks are now the `rss-news` job in `ci.yml`, which `ci-gate` waits for. That job also turns the
+  timer's auto-merge on for its ticket PRs, as for every project with a CI job.
+
 ### Layout and Server settings
 
 - **2026-12-13: drops the PR previews.** Was "`scripts/` # next-tickets.sh: start ticket sessions; try-pr.sh / previews.sh: play PRs before merging" and "The preview and after-merge timers (`scripts/previews.sh`, `scripts/after-merge.sh`) need nothing". Why: a build runs the PR's code as the server's user, and the repo is public; with every web project parked ("pause all other than ricknotes", 12 Dec), no project needs a server preview, so the build path was removed rather than moved to CI artifacts (plan task AI-08, short version).

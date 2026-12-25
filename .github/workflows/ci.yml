@@ -50,6 +50,7 @@ jobs:
     outputs:
       repo: ${{ steps.filter.outputs.repo }}
       ricknotes: ${{ steps.filter.outputs.ricknotes }}
+      rss-news: ${{ steps.filter.outputs.rss-news }}
     steps:
       # On a push to main, paths-filter diffs against the commit before the push, so it needs git.
       - if: github.event_name == 'push'
@@ -76,6 +77,9 @@ jobs:
               - "projects/**"
             ricknotes:
               - "projects/ricknotes/**"
+              - ".github/workflows/ci.yml"
+            rss-news:
+              - "projects/rss-news/**"
               - ".github/workflows/ci.yml"
 
   # The repo-level tooling: the scripts, the Claude Code settings files and the root rule files.
@@ -142,6 +146,41 @@ jobs:
           sha256sum -c <<<"$GITLEAKS_SHA256  $tarball"
           tar -xzf "$tarball" -C "$RUNNER_TEMP" gitleaks
           bash .github/scripts/gitleaks-scan.sh "$RUNNER_TEMP/gitleaks"
+
+  rss-news:
+    needs: changes
+    if: needs.changes.outputs.rss-news == 'true' && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: projects/rss-news
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.13"
+          enable-cache: true
+          cache-dependency-glob: projects/rss-news/uv.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: projects/rss-news/pwa/.nvmrc
+          cache: npm
+          cache-dependency-path: projects/rss-news/pwa/package-lock.json
+      # Backend: lint, format, types, tests.
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run pytest
+      # PWA: eslint, prettier, tsc and Vitest; the list lives in pwa/package.json.
+      - run: npm ci
+        working-directory: projects/rss-news/pwa
+      - run: npm run check
+        working-directory: projects/rss-news/pwa
+      # The shellcheck sessions run, as in `repo`.
+      - run: pipx run --spec shellcheck-py==0.9.0.6 shellcheck scripts/*.sh deploy/*.sh
+      - run: scripts/docker-smoke-test.sh
 
   ricknotes:
     needs: changes
@@ -382,7 +421,7 @@ jobs:
   # The one check `main` requires. `if: always()` makes it report even when a job it needs failed
   # or was cancelled, and it fails unless each one passed or was skipped (its `if:` was false).
   ci-gate:
-    needs: [changes, repo, secrets, ricknotes, ricknotes-sign, ricknotes-release, ricknotes-preview, ricknotes-remove-preview]
+    needs: [changes, repo, secrets, rss-news, ricknotes, ricknotes-sign, ricknotes-release, ricknotes-preview, ricknotes-remove-preview]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
