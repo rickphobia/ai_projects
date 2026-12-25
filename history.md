@@ -353,6 +353,14 @@ These entries describe the file before the split above; the sections they name n
 
 ## .agents/skills/verify-ricknotes/
 
+### emulator-vm.md: when the VMs stop
+
+- **2026-12-25: the page tells one switch-off rule for every tablet.** Was "The timer stops a further tablet's VM once nobody has held it" and "The timer keeps the first VM on only for registered builders, ticket sessions and the chat that holds it."
+  - Why: since PR #475 the lock alone decides, because the old rule asked the `claude` command, which ends about 17 January 2027.
+  - A chat that relied on its session name could lose the machine in the middle of a check.
+  - The 12-hour limit was only in the steps for a second tablet. A first machine needs it too.
+  - The owner said yes to the words the same day: "Yes, change them".
+
 ### What the emulator can check
 
 - **2026-12-24: eleven feature pages say what the emulator checks.** Nine were "Needs the tablet: not checkable on the emulator", and so was pinch in `zoom-jump-resume.md`; `split-view-and-tabs.md` called Tab and divider drags "best verified on the tablet". `SKILL.md` said to stop at such a page and "do not invent emulator steps for a stylus, second app, or sync app".
