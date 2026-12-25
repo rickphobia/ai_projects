@@ -201,17 +201,14 @@ def test_reader_view_and_read_state_need_a_session(wiring: Wiring) -> None:
 
 
 REDDIT_FEED = "https://www.reddit.com/r/LocalLLaMA/.rss"
-VIDEOCARDZ = (
-    "https://videocardz.com/newz/heres-why-rtx-5090-costs-5000-ai-firms-are-buying-gaming-"
-    "gpus-by-the-pallet"
-)
+GNOMES = "https://gnomes.example/news/village-gnome-show-results"
 
 
 @pytest.fixture
 def reddit(tmp_path: Path, extractor: FakeArticleExtractor) -> TestClient:
-    """Signed in, with the saved r/LocalLLaMA feed fetched: a link post and two text posts."""
+    """Signed in, with the made-up subreddit feed fetched: a link post and two text posts."""
     fetcher = FakeFeedFetcher()
-    saved = Path(__file__).parents[1] / "sources" / "feeds" / "reddit-localllama.atom.xml"
+    saved = Path(__file__).parents[1] / "sources" / "feeds" / "subreddit.atom.xml"
     fetcher.answers[REDDIT_FEED] = Fetched(saved.read_bytes(), "application/atom+xml", None, None)
     wiring = make_wiring(
         load_settings(app_env(tmp_path)),
@@ -236,31 +233,31 @@ def reader_of(client: TestClient, title_start: str) -> dict[str, object]:
 def test_a_reddit_text_post_reads_from_the_feed_without_fetching_reddit(
     reddit: TestClient, extractor: FakeArticleExtractor
 ) -> None:
-    view = reader_of(reddit, "Every Model That Can Be Run")
+    view = reader_of(reddit, "Which kettles are worth it")
 
     assert view["problem"] is None
-    assert "Velvet Eclipse 2x12B" in str(view["text"])
+    assert "Copper Heron 2x12" in str(view["text"])
     assert extractor.requested == []
 
 
 def test_a_reddit_link_post_reads_the_article_it_links_to(
     reddit: TestClient, extractor: FakeArticleExtractor
 ) -> None:
-    extractor.pages[VIDEOCARDZ] = ReaderView(title="RTX 5090", text="Pallets of GPUs.")
+    extractor.pages[GNOMES] = ReaderView(title="Garden gnomes", text="Pallets of gnomes.")
 
-    view = reader_of(reddit, "Here\u2019s why RTX 5090")
+    view = reader_of(reddit, "My gnome won second prize")
 
-    assert view == {"title": "RTX 5090", "text": "Pallets of GPUs.", "problem": None}
-    assert extractor.requested == [VIDEOCARDZ]
+    assert view == {"title": "Garden gnomes", "text": "Pallets of gnomes.", "problem": None}
+    assert extractor.requested == [GNOMES]
 
 
 def test_a_reddit_link_post_whose_article_cant_be_read_says_why(
     reddit: TestClient, extractor: FakeArticleExtractor
 ) -> None:
-    view = reader_of(reddit, "Here\u2019s why RTX 5090")
+    view = reader_of(reddit, "My gnome won second prize")
 
     assert view["problem"] == "no article text was found on the page"
-    assert extractor.requested[0] == VIDEOCARDZ
+    assert extractor.requested[0] == GNOMES
 
 
 def test_a_reddit_post_whose_linked_article_cant_be_read_shows_the_post(

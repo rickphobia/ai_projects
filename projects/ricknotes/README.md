@@ -125,7 +125,14 @@ scripts/tests/retry-on-download-error.test.sh   # CI's retries of the build on a
 
 To check a user-facing feature end to end on the local Android emulator, use the [`verify-ricknotes`](../../.agents/skills/verify-ricknotes/SKILL.md) skill.
 
-CI (the `ricknotes` jobs in `.github/workflows/ci.yml`) runs shellcheck, the script tests and `./gradlew lintAll test assembleDebug assembleDebugAndroidTest` on every pull request and `main` push that changes this folder. The last task only compiles the device tests; CI runs none of them.
+CI (the `ricknotes` jobs in `.github/workflows/ci.yml`) runs shellcheck, the script tests and `./gradlew lintAll test
+assembleDebug assembleDebugAndroidTest` on every pull request and `main` push that changes this folder. The last task only
+compiles the device tests.
+
+**The device tests run every night** at about 02:17 Malaysian time, on an emulated Pixel Tablet with a pretend pen
+([`ricknotes-device-tests`](https://github.com/rickphobia/ai_projects/actions/workflows/ricknotes-device-tests.yml)).
+Each run's page lists every test with its result. A red night blocks no merge. To run them on a branch, start that
+workflow by hand on it, or run one class on a connected emulator with `adb shell am instrument`.
 
 Lint reports are in `<module>/build/reports/`; CI uploads them when a run fails. When the checks pass, it also publishes (decision [0004](docs/decisions/0004-apks-from-github-releases.md)):
 

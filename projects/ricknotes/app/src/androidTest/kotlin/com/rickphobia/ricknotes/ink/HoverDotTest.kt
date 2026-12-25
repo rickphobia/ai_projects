@@ -24,7 +24,7 @@ import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.viewer.QuestionPlace
 import com.rickphobia.ricknotes.viewer.questionPicture
 
-/** The dot under a hovering pen. CI doesn't run device tests, so run this on the emulator. */
+/** The dot under a hovering pen. CI runs this only at night, so run this on the emulator. */
 internal class HoverDotTest : PenPageTest() {
     private var on by mutableStateOf(true)
 

@@ -14,7 +14,7 @@ import java.util.concurrent.CountDownLatch
 
 /**
  * A stroke is kept the moment the pen lifts, however late Jetpack Ink hands it back: a page that goes away before
- * then would lose it. CI doesn't run device tests, so run this on the emulator.
+ * then would lose it. CI runs this only at night, so run this on the emulator.
  */
 internal class PenUpTest : PenPageTest() {
     private val inkGoesOn = CountDownLatch(1)

@@ -57,16 +57,16 @@ class TurnedScreenTest : PaneScreenTestCase() {
             tap(SCRATCH_PAD)
             writeAt(RIGHT_X)
             assertEquals("the page is untouched", 0, session(FIRST).strokes.size)
-            assertTrue("written", button(UNDO).isEnabled)
+            assertTrue("written", toolbarButton(UNDO).isEnabled)
 
             turn(UiAutomation.ROTATION_FREEZE_90)
-            assertTrue("Undo after turning", button(UNDO).isEnabled)
+            assertTrue("Undo after turning", toolbarButton(UNDO).isEnabled)
             tap(UNDO)
-            assertFalse("nothing left to undo", button(UNDO).isEnabled)
+            assertFalse("nothing left to undo", toolbarButton(UNDO).isEnabled)
 
             turn(UiAutomation.ROTATION_FREEZE_0)
             tap(REDO)
-            assertTrue("the stroke is back", button(UNDO).isEnabled)
+            assertTrue("the stroke is back", toolbarButton(UNDO).isEnabled)
         }
 
     fun testBothPanesOfASplitKeepTheirs() =
@@ -129,11 +129,12 @@ class TurnedScreenTest : PaneScreenTestCase() {
         name: String,
         pane: Int = 0,
     ) {
-        assertTrue("tapped $name", button(name, pane).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        assertTrue("tapped $name", toolbarButton(name, pane).performAction(AccessibilityNodeInfo.ACTION_CLICK))
         SystemClock.sleep(SETTLE_MS)
     }
 
-    private fun button(
+    // Not named button: a call without a Pane would go to the one of PaneScreenTestCase, which doesn't swipe.
+    private fun toolbarButton(
         name: String,
         pane: Int = 0,
     ): AccessibilityNodeInfo {
