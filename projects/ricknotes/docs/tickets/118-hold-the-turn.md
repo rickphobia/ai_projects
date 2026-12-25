@@ -14,17 +14,17 @@ meanwhile. The app holds the screen as it is while the pen is near, and lets it 
 
 **Blocked by:** 96
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** app (`MainActivity.kt`), app-ink (`TurnHold.kt`)
 
 **Effort:** medium
 
-- [ ] Ten tips while writing lose no stroke and no part of one, and the screen turns once the pen has left (device test `TurnHoldOnDeviceTest`, which fails on the code before)
-- [ ] A hovering pen holds, a finger doesn't, and a palm neither ends nor keeps the hold (same device test)
-- [ ] Leaving the app lets go (tested: `TurnHoldTest`)
-- [ ] On the emulator, with auto-rotate on and its motion sensor tipped: the same by hand
-- [ ] `TurnedScreenTest` still passes
+- [x] Ten tips while writing lose no stroke and no part of one, and the screen turns once the pen has left (device test `TurnHoldOnDeviceTest`, which fails on the code before)
+- [x] A hovering pen holds, a finger doesn't, and a palm neither ends nor keeps the hold (same device test)
+- [x] Leaving the app lets go (tested: `TurnHoldTest`)
+- [x] On the emulator, with auto-rotate on and its motion sensor tipped: the same by hand
+- [x] `TurnedScreenTest` still passes
 
 **Not covered:** a turn that has begun before the pen comes near can still lose strokes.
 
