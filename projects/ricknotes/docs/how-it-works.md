@@ -243,6 +243,10 @@ So whatever lays out by the screen's shape must keep its content in place, as `p
 A turn also runs the saves still waiting (`SaveThread.runWaitingNow`), so leaving the app right after it loses no more than before.
 A new display size doesn't either (ticket 98). A new language still restarts it.
 
+**The screen holds still while the pen is near** (ticket 118): strokes made while Android turns the screen are lost, so `ink/TurnHold` asks for `SCREEN_ORIENTATION_LOCKED` from the pen's first hover or touch until 2 s after it has left, or the app is paused.
+`LOCKED` is the request Android 16 obeys on a tablet; it ignores one for landscape or portrait.
+A turn that began before the pen came near can still lose strokes. Beside another app in Android's split screen, Android doesn't promise to obey it.
+
 **Panes and Tabs** (tickets 29–33): the open Documents are `core`'s Layout (`layout/Layout`), plain data with operations so the rules are tested without Android. It holds up to two Panes (`MAX_PANES = 2`), each with an ordered list of Tabs and the selected one, plus the Focused Pane and divider share (at least a quarter of the screen per Pane). Each Tab is a Document's path relative to the Study folder with its page and zoom (and a `missing` flag if its PDF was moved or renamed outside the app).
 
 Opening a Document adds a Tab after the others in the Focused Pane, or selects its Tab where it was if it is already open there. Closing the selected Tab selects the one that took its place (or the one before it when it was last); closing a Pane's last Tab closes the Pane, and closing the last Tab goes home.

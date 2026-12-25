@@ -27,6 +27,7 @@ import com.rickphobia.ricknotes.imports.IncomingShare
 import com.rickphobia.ricknotes.ink.PenHold
 import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
+import com.rickphobia.ricknotes.ink.TurnHold
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.rest.AndroidBell
@@ -49,6 +50,8 @@ class MainActivity : ComponentActivity() {
 
     private val addPdf: AddPdfModel by viewModels()
 
+    private val turnHold = TurnHold.of(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppLog.start(File(filesDir, AppLog.FOLDER))
@@ -66,7 +69,7 @@ class MainActivity : ComponentActivity() {
             // Android's leave to read a picked PDF ended with the closed app, so its folder isn't asked for.
             addPdf.adding.forget()
         }
-        lifecycle.addObserver(LifecycleEventObserver { _, now -> if (now == Lifecycle.Event.ON_PAUSE) PenHold.leave() })
+        lifecycle.addObserver(LifecycleEventObserver { _, now -> if (now == Lifecycle.Event.ON_PAUSE) penLeaves() })
         lifecycle.addObserver(AppSound.OnScreen)
         val breaks = Breaks.of(this)
         breaks.opened()
@@ -99,12 +102,21 @@ class MainActivity : ComponentActivity() {
         SaveThread.runWaitingNow()
     }
 
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        PenHold.dispatch(event) { touch -> SteadyTouch.dispatch(touch) { super.dispatchTouchEvent(it) } }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        turnHold.see(event)
+        return PenHold.dispatch(event) { touch -> SteadyTouch.dispatch(touch) { super.dispatchTouchEvent(it) } }
+    }
 
     // The pen hovering and the mouse wheel, so they keep their order among the touches.
-    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        PenHold.dispatch(event) { super.dispatchGenericMotionEvent(it) }
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        turnHold.see(event)
+        return PenHold.dispatch(event) { super.dispatchGenericMotionEvent(it) }
+    }
+
+    private fun penLeaves() {
+        PenHold.leave()
+        turnHold.leave()
+    }
 
     override fun onKeyShortcut(
         keyCode: Int,
