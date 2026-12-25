@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Pastes what was copied last onto a page of [ink], ink from the Lasso or the picture in [clip], selected
- * so the pen can move and resize it straight away ([onPaste] picks the tool for that). [placements] gives
- * where each page is now. The clipboard itself is only read once Paste is tapped.
+ * so the pen can move and resize it straight away ([onPaste] picks the tool for that), unless it is ink with
+ * Pictures. [placements] gives where each page is now. The clipboard itself is only read once Paste is tapped.
  */
 internal class PagePaste(
     private val ink: DocumentInk,
@@ -75,15 +75,16 @@ internal class PagePaste(
         }
     }
 
-    private fun pasteInk(
+    private suspend fun pasteInk(
         page: PagePlacement,
         point: ScreenPoint,
     ) {
         val spot = PasteSpot(page.pageId, page.toPage(point), page.widthPt, page.heightPt)
-        val strokes = copier.paste(spot) ?: return
+        val pasted = copier.pasteWithPictures(spot) ?: return
         ink.catchUp()
         onPaste()
-        ink.lasso.clear(selecting = strokes.selection())
+        // Dragging the selected strokes would pull them off their Pictures.
+        ink.lasso.clear(selecting = pasted.strokes.selection().takeIf { pasted.pictures.isEmpty() })
     }
 
     /** Put it over the pages, filling the screen. */

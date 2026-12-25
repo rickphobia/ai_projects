@@ -2,13 +2,20 @@ package com.rickphobia.ricknotes.core.session
 
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.Picture
+import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 class LassoTest {
     private val page = PageId.ofPdfPage(0)
@@ -118,5 +125,38 @@ class LassoTest {
         val moved = stroke("a", 10f to 20f).movedBy(PageOffset(5f, -5f))
 
         assertEquals(stroke("a", 15f to 15f), moved)
+    }
+
+    private fun picture(
+        left: Float,
+        top: Float,
+        size: Float = 50f,
+        pageId: PageId = page,
+    ) = Picture(PictureId("p"), pageId, "p.png", left, top, size, size)
+
+    private fun takes(
+        picture: Picture,
+        loop: List<PagePoint> = square,
+    ) = picturesInLoop(listOf(picture), page, loop).isNotEmpty()
+
+    @Test
+    fun `a loop goes round a Picture that is inside it, or as good as`() {
+        assertTrue(takes(picture(10f, 10f)))
+        assertTrue("a little over the edge", takes(picture(60f, 10f)))
+        assertFalse("half over the edge", takes(picture(75f, 10f)))
+        assertFalse("next to it", takes(picture(110f, 10f)))
+        assertFalse("another page", takes(picture(10f, 10f, pageId = PageId.ofPdfPage(1))))
+        assertFalse("a tap", takes(picture(10f, 10f), square.take(2)))
+    }
+
+    @Test
+    fun `a round loop just inside a Picture's corners goes round it, but one round some ink on it doesn't`() {
+        fun round(radius: Float) =
+            List(
+                60,
+            ) { PagePoint(50f + radius * cos(it * PI / 30).toFloat(), 50f + radius * sin(it * PI / 30).toFloat()) }
+
+        assertTrue(takes(picture(0f, 0f, 100f), round(50f)))
+        assertFalse(takes(picture(0f, 0f, 100f), round(40f)))
     }
 }

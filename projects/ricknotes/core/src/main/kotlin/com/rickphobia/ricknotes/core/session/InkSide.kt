@@ -1,8 +1,5 @@
 package com.rickphobia.ricknotes.core.session
 
-import com.rickphobia.ricknotes.core.ink.Stroke
-import com.rickphobia.ricknotes.core.ink.StrokeId
-
 /**
  * Ink with one undo history and one file, that ink can be cut from and pasted on: a Document's pages, or
  * one Question. [isShown] is false once no Tab has it open, and [changed] tells the app to draw it again.
@@ -17,7 +14,10 @@ class InkSide internal constructor(
     val takesInk: Boolean get() = isShown() && ink.canChange
 
     /** Those of [ids] that are here, as they are now. */
-    fun strokes(ids: Set<StrokeId>): List<Stroke> = ink.read { all -> all.strokes.filter { it.id in ids } }
+    internal fun piece(ids: InkIds): InkPiece = ink.read { it.piece(ids) }
+
+    /** Whether Pictures can be put on it: a Question holds only strokes. */
+    val holdsPictures: Boolean get() = ink.assets != null
 
     internal val lastStep: Change? get() = ink.read { it.lastStep }
 }
@@ -32,6 +32,9 @@ fun DocumentSession.side(
 internal interface SideInk {
     val canChange: Boolean
 
+    /** Where its Pictures' images are, or null if it can't hold Pictures. */
+    val assets: PictureAssets?
+
     fun <T> read(look: (InkHistory) -> T): T
 
     /** Makes a change and, if [change] says it changed anything, schedules a save. */
@@ -42,12 +45,12 @@ internal interface SideInk {
      * in this side's file until [letGo], so a crash in between leaves them in both files, never in none.
      */
     fun giveUp(
-        ids: Set<StrokeId>,
+        ids: InkIds,
         change: (InkHistory) -> Boolean,
     ): Boolean
 
     /** The other side has [ids] on disk. Runs on the thread that saved them. */
-    fun letGo(ids: Set<StrokeId>)
+    fun letGo(ids: InkIds)
 
     /** Runs [action] once every change made so far is on disk. */
     fun whenSaved(action: () -> Unit)
@@ -77,35 +80,6 @@ internal val SideInk.hasRedo: Boolean
             else -> true
         }
 
-/** The strokes a side gave up that its file still holds. Not thread-safe: its owner guards it. */
-internal class HeldBack {
-    // How often it was given up: the save that ends the first time may come after a quick Undo and Redo gave it
-    // up again, and must not end that one too.
-    private class Held(
-        val stroke: Stroke,
-        val times: Int,
-    )
-
-    private val strokes = LinkedHashMap<StrokeId, Held>()
-    val isEmpty: Boolean get() = strokes.isEmpty()
-
-    fun add(leaving: List<Stroke>) = leaving.forEach { strokes[it.id] = Held(it, (strokes[it.id]?.times ?: 0) + 1) }
-
-    fun letGo(ids: Set<StrokeId>) {
-        for (id in ids) {
-            val held = strokes[id] ?: continue
-            if (held.times == 1) strokes -= id else strokes[id] = Held(held.stroke, held.times - 1)
-        }
-    }
-
-    /** What the file gets while [now] is what shows. */
-    fun with(now: List<Stroke>): List<Stroke> {
-        if (isEmpty) return now
-        val here = now.mapTo(mutableSetOf()) { it.id }
-        return now + strokes.values.map { it.stroke }.filter { it.id !in here }
-    }
-}
-
 /**
  * A Cut that was pasted on another side: one step for the student, kept as half a step in each side's
  * history. Both halves are taken back and made again together, or not at all. Whichever side gets the
@@ -119,8 +93,8 @@ internal class PastedCut(
 
     /** Takes [leaving] off the one side and puts [placed] on the other; false, changing neither, if it can't. */
     fun make(
-        leaving: Set<StrokeId>,
-        placed: List<Stroke>,
+        leaving: InkIds,
+        placed: InkPiece,
     ): Boolean {
         if (!to.ink.edit { it.paste(placed, half = this) }) return false
         from.ink.giveUp(leaving) { it.cutAway(leaving, this) }
@@ -130,7 +104,7 @@ internal class PastedCut(
 
     fun undo(): Boolean {
         if (!both { it.canTakeBack(this) }) return false
-        val pasted = to.ink.read { it.strokesOf(this) }
+        val pasted = to.ink.read { it.idsOf(this) }
         from.ink.edit { it.takeBack(this) }
         to.ink.giveUp(pasted) { it.takeBack(this) }
         handOver(pasted, to, from)
@@ -139,7 +113,7 @@ internal class PastedCut(
 
     fun redo(): Boolean {
         if (!canRedo) return false
-        val leaving = from.ink.read { it.strokesOf(this) }
+        val leaving = from.ink.read { it.idsOf(this) }
         to.ink.edit { it.makeAgain(this) }
         from.ink.giveUp(leaving) { it.makeAgain(this) }
         handOver(leaving, from, to)
@@ -150,7 +124,7 @@ internal class PastedCut(
         listOf(from, to).all { side -> side.takesInk && side.ink.read { can(it) } }
 
     private fun handOver(
-        ids: Set<StrokeId>,
+        ids: InkIds,
         old: InkSide,
         new: InkSide,
     ) {
@@ -165,7 +139,8 @@ internal class PastedCut(
 /** A Document's ink as a side: the newest of its histories, guarded by [saving]'s lock like all of the session. */
 internal class SessionInk(
     private val saving: AutoSave<*>,
-    private val heldBack: HeldBack,
+    private val heldBack: HeldInk,
+    override val assets: PictureAssets,
     private val history: () -> InkHistory,
     private val isWritable: () -> Boolean,
 ) : SideInk {
@@ -177,15 +152,15 @@ internal class SessionInk(
         synchronized(saving.lock) { change(history()).also { changed -> if (changed) saving.changed() } }
 
     override fun giveUp(
-        ids: Set<StrokeId>,
+        ids: InkIds,
         change: (InkHistory) -> Boolean,
     ): Boolean =
         synchronized(saving.lock) {
-            heldBack.add(history().strokes.filter { it.id in ids })
+            heldBack.add(history().piece(ids))
             edit(change)
         }
 
-    override fun letGo(ids: Set<StrokeId>) =
+    override fun letGo(ids: InkIds) =
         synchronized(saving.lock) {
             heldBack.letGo(ids)
             saving.changed()

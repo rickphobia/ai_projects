@@ -10,6 +10,7 @@ import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.FileReading
 import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
+import com.rickphobia.ricknotes.core.session.InkIds
 import com.rickphobia.ricknotes.core.session.InkSide
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SavingSession
@@ -39,6 +40,7 @@ class ScratchPad private constructor(
     ) : SideInk {
         val history = InkHistory(InkContent(InkFile.empty(1).pages, question.strokes, emptyList()))
         override val canChange get() = true
+        override val assets = null
 
         /** Only new strokes grow the page. Growing isn't an undo step. */
         override fun edit(change: (InkHistory) -> Boolean): Boolean {
@@ -55,14 +57,14 @@ class ScratchPad private constructor(
         override fun <T> read(look: (InkHistory) -> T): T = look(history)
 
         override fun giveUp(
-            ids: Set<StrokeId>,
+            ids: InkIds,
             change: (InkHistory) -> Boolean,
         ): Boolean {
-            saves.handOvers.holdBack(question.id, question.strokes.filter { it.id in ids })
+            saves.handOvers.holdBack(question.id, question.strokes.filter { it.id in ids.strokes })
             return edit(change)
         }
 
-        override fun letGo(ids: Set<StrokeId>) = saves.handOvers.letGo(question.id, ids)
+        override fun letGo(ids: InkIds) = saves.handOvers.letGo(question.id, ids.strokes)
 
         override fun whenSaved(action: () -> Unit) = saves.handOvers.whenSaved(question.id, action)
 

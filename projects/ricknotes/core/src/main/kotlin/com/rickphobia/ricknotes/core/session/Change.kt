@@ -121,31 +121,34 @@ internal sealed interface Change {
         }
     }
 
-    /** [erased] holds each stroke with its place in the list, so undo puts it back where it was. */
+    /** Each stroke, and each Picture cut with them, with its place in its list, so undo puts it back where it was. */
     data class Erased(
         val erased: List<IndexedValue<Stroke>>,
+        val pictures: List<IndexedValue<Picture>> = emptyList(),
     ) : Change {
-        override fun apply(content: InkContent) {
-            val ids = erased.map { it.value.id }.toSet()
-            content.strokes.removeAll { it.id in ids }
-        }
+        val piece get() = InkPiece(erased.map { it.value }, pictures.map { it.value })
 
-        override fun undo(content: InkContent) = content.strokes.putBack(erased)
+        override fun apply(content: InkContent) = content.remove(piece.ids)
+
+        override fun undo(content: InkContent) {
+            content.strokes.putBack(erased)
+            content.pictures.putBack(pictures)
+        }
     }
 
-    /** New strokes, copies of others. [hidden] are the red ones: they weren't written here as a mistake. */
+    /** New ink, a copy of other ink. [hidden] are its red strokes: they weren't written here as a mistake. */
     data class Pasted(
-        val strokes: List<Stroke>,
+        val piece: InkPiece,
         val hidden: Set<StrokeId>,
     ) : Change {
         override fun apply(content: InkContent) {
-            content.strokes.addAll(strokes)
+            content.strokes.addAll(piece.strokes)
+            content.pictures.addAll(piece.pictures)
             content.hiddenStrokes += hidden
         }
 
         override fun undo(content: InkContent) {
-            val ids = strokes.ids()
-            content.strokes.removeAll { it.id in ids }
+            content.remove(piece.ids)
             content.hiddenStrokes -= hidden
         }
     }
@@ -166,11 +169,11 @@ internal sealed interface Change {
         }
     }
 
-    /** This side's [change] of a [cut] pasted on another side: it takes [strokes] away, or puts them here. */
+    /** This side's [change] of a [cut] pasted on another side: it takes [piece] away, or puts it here. */
     class Half(
         val change: Change,
         val cut: PastedCut,
-        val strokes: List<Stroke>,
+        val piece: InkPiece,
     ) : Change by change
 
     /**
@@ -202,6 +205,34 @@ internal sealed interface Change {
         }
     }
 }
+
+/** Whether it did nothing but change or take away what [ids] name. */
+internal fun Change.changesOnly(ids: InkIds): Boolean =
+    when (this) {
+        is Change.Edited -> {
+            before.all { it.id in ids.strokes }
+        }
+
+        is Change.Erased -> {
+            piece.ids.let {
+                ids.strokes.containsAll(
+                    it.strokes,
+                ) && ids.pictures.containsAll(it.pictures)
+            }
+        }
+
+        is Change.Reframed -> {
+            before.id in ids.pictures
+        }
+
+        is Change.Deleted -> {
+            deleted.value.id in ids.pictures
+        }
+
+        else -> {
+            false
+        }
+    }
 
 // Puts each item back at its old place. In ascending order, each index is right once the ones
 // before it are back.

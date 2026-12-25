@@ -12,7 +12,6 @@ import androidx.compose.ui.res.stringResource
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
-import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.revisionlog.EntryKind
 import com.rickphobia.ricknotes.core.scratch.WritingSide
@@ -20,8 +19,6 @@ import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.InkCopier
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.ink.LassoAction
-import com.rickphobia.ricknotes.ink.LassoSelection
-import com.rickphobia.ricknotes.ink.rect
 import com.rickphobia.ricknotes.ink.tell
 import com.rickphobia.ricknotes.revisionlog.RevisionLogAdder
 import kotlinx.coroutines.CoroutineScope
@@ -47,20 +44,15 @@ internal class CopyPaste(
 
     fun copyInk() {
         val selection = ink.lasso.selection ?: return
-        copier.copy(selection.ids, holdsPicture(selection))
+        copier.copy(selection.ids, selection.pictures)
     }
 
     /** The selection is let go of, so that the cut ink shows faint and Undo gives it up. */
     fun cutInk() {
         val selection = ink.lasso.selection ?: return
         ink.lasso.clear()
-        copier.cut(selection.ids, holdsPicture(selection))
+        copier.cut(selection.ids, selection.pictures)
     }
-
-    private fun holdsPicture(selection: LassoSelection) =
-        ink.picturesOn(selection.pageId).map { it.rect() }.any {
-            PagePoint(it.left, it.top) in selection.snipArea && PagePoint(it.right, it.bottom) in selection.snipArea
-        }
 
     fun copyAsPicture() {
         scope.launch { copy.toClipboard() }

@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.session
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 
 /**
  * An image that couldn't be put in [target], the Document's `.assets` folder or Ink file, so no Picture was placed.
@@ -47,6 +48,16 @@ internal class PictureAssets(
             throw PictureNotPlaced(folder.fileName.toString(), e)
         }
     }
+
+    /**
+     * Copies [images], files of other `.assets` folders, in under new names, and gives each one's.
+     *
+     * @throws PictureNotPlaced as for [copyIn].
+     */
+    fun bringIn(images: Set<Path>): Map<Path, String> =
+        images.associateWith { image ->
+            "${UUID.randomUUID()}.${image.fileName.toString().substringAfterLast('.')}".also { copyIn(image, it) }
+        }
 
     companion object {
         const val ASSETS_SUFFIX = ".assets"
