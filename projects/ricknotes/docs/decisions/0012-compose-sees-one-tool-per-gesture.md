@@ -22,7 +22,7 @@ event arrives once, and a cancel at a view is a real one.
 **Trade-offs:** in such a gesture Compose's own controls see the pen as a finger, or a finger as the pen; none of ours
 tells them apart. The copy leaves out the points Android batched, which only the ink views use. It relies on Compose
 passing a View the same event object it was given, and on when it sends a View a gesture: `PalmFirstPenTest` and
-`PalmElsewherePenTest` fail if an update changes that, but CI doesn't run device tests, so **run both on the emulator with
+`PalmElsewherePenTest` fail if an update changes that, but CI runs them only at night, so **run both on the emulator with
 every Compose update.**
 
 **A palm that landed first on something else** (the other Pane, the toolbar, the tree): Compose sends an Android View

@@ -6,7 +6,7 @@ import android.view.MotionEvent
 
 /**
  * A Lasso loop drawn fast: Android hands over several of the pen's points in one move, and every one of
- * them is part of the loop. CI doesn't run device tests, so run this on the emulator.
+ * them is part of the loop. CI runs this only at night, so run this on the emulator.
  */
 internal class LassoCornersTest : PenPageTest() {
     fun testLoopKeepsTheCornersInsideOneMove() = selectsWithBatchedCorners(pixelsPerPoint = 1f)

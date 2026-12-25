@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Modifier
 import com.rickphobia.ricknotes.viewer.QuestionPlace
 
-/** The pen and fingers on a zoomed Question. CI doesn't run device tests, so run this on the emulator. */
+/** The pen and fingers on a zoomed Question. CI runs this only at night, so run this on the emulator. */
 internal class QuestionZoomTest : PenPageTest() {
     fun testInkStaysUnderThePenAtHalfSize() = inkStaysUnderThePen(HALF_SIZE)
 
