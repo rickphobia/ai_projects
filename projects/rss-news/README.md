@@ -308,7 +308,7 @@ src/rss_news/
   adapters/mailbox.py  the Mailbox over IMAP (imaplib): unread newsletter messages, marking them read
   adapters/sqlite/   the database file, its migrations, login failures, Sources, Items, spending,
                      Briefings, Chats, Notes, stocks, push subscriptions, Simple summaries
-tests/               mirrors src/rss_news/; tests/sources/feeds/ holds saved real feeds,
+tests/               mirrors src/rss_news/; tests/sources/feeds/ holds made-up feeds,
                      tests/adapters/anthropic/ saved scoring, Briefing-section, Chat and
                      definition answers
 pwa/
