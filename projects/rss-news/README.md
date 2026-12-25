@@ -303,6 +303,7 @@ src/rss_news/
   adapters/article_extractor.py  the ArticleExtractor: fetches a page (httpx), cleans it (trafilatura)
   adapters/language_model.py  the LanguageModel over the Anthropic Messages API
   adapters/anthropic_chat.py  Chat turns in Messages API terms: the tool, the answer schema
+  adapters/anthropic_errors.py  which API errors to retry, and which are this request's fault
   adapters/anthropic_simple_summary.py  the Simple summary prompt, answer schema and parsing
   adapters/push_sender.py  the PushSender over Web Push (pywebpush)
   adapters/mailbox.py  the Mailbox over IMAP (imaplib): unread newsletter messages, marking them read

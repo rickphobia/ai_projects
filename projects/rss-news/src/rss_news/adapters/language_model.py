@@ -2,7 +2,6 @@
 
 import json
 import logging
-import random
 import time
 from collections.abc import Callable, Sequence
 from datetime import timedelta
@@ -19,6 +18,12 @@ from rss_news.adapters.anthropic_chat import (
     chat_input,
     chat_usage,
     search_calls,
+)
+from rss_news.adapters.anthropic_errors import (
+    detail,
+    is_about_the_request,
+    is_retryable,
+    retry_delay,
 )
 from rss_news.adapters.anthropic_simple_summary import (
     SIMPLE_SUMMARY_MAX_TOKENS,
@@ -74,7 +79,6 @@ _SECTION_MAX_TOKENS = 16_000
 _CHAT_MAX_TOKENS = 16_000
 # A definition is a sentence or two; the rest is room for the model's thinking.
 _DEFINITION_MAX_TOKENS = 4_000
-_MAX_RETRY_DELAY_SECONDS = 60.0
 # Times a Chat call is resumed after the API paused a long web search loop.
 _CHAT_RESUMES = 3
 _COMPACTION_BETA = "compact-2026-01-12"
@@ -350,21 +354,21 @@ class AnthropicLanguageModel:
             try:
                 return call()
             except (anthropic.APIConnectionError, anthropic.APIStatusError) as error:
-                if not _is_retryable(error) or attempt == self._max_attempts:
+                if not is_retryable(error) or attempt == self._max_attempts:
                     logger.error(
                         "ai call failed",
                         extra={
                             "operation": operation,
                             "model": model,
                             "attempts": attempt,
-                            "detail": _detail(error),
+                            "detail": detail(error),
                         },
                     )
                     raise _CallFailed(
-                        f"{operation} failed: {_detail(error)}",
-                        about_the_request=_is_about_the_request(error),
+                        f"{operation} failed: {detail(error)}",
+                        about_the_request=is_about_the_request(error),
                     ) from error
-                delay = _retry_delay(error, attempt)
+                delay = retry_delay(error, attempt)
                 logger.warning(
                     "ai call retried",
                     extra={
@@ -372,7 +376,7 @@ class AnthropicLanguageModel:
                         "model": model,
                         "attempt": attempt,
                         "delay_seconds": round(delay, 1),
-                        "detail": _detail(error),
+                        "detail": detail(error),
                     },
                 )
                 self._sleep(delay)
@@ -506,32 +510,3 @@ def _parse_points(message: Message, usage: AiUsage) -> list[WrittenPoint]:
         ]
     except (ValueError, KeyError, TypeError) as error:
         raise BriefingFailed(f"answer is not the section JSON: {error}", usage) from error
-
-
-def _is_retryable(error: anthropic.APIConnectionError | anthropic.APIStatusError) -> bool:
-    if isinstance(error, anthropic.APIConnectionError):
-        return True  # includes timeouts
-    return error.status_code in (408, 409, 429) or error.status_code >= 500
-
-
-def _is_about_the_request(
-    error: anthropic.APIConnectionError | anthropic.APIStatusError,
-) -> bool:
-    """True for errors this request's content caused (400, 413, 422); auth, a missing model,
-    rate limits, outages and network errors would fail any request."""
-    return isinstance(error, anthropic.APIStatusError) and error.status_code in (400, 413, 422)
-
-
-def _retry_delay(error: Exception, attempt: int) -> float:
-    delay = 2.0 ** (attempt - 1) + random.uniform(0, 1)
-    if isinstance(error, anthropic.APIStatusError):
-        retry_after = error.response.headers.get("retry-after", "")
-        if retry_after.replace(".", "", 1).isdigit():
-            delay = max(delay, float(retry_after))
-    return min(delay, _MAX_RETRY_DELAY_SECONDS)
-
-
-def _detail(error: Exception) -> str:
-    if isinstance(error, anthropic.APIStatusError):
-        return f"HTTP {error.status_code} ({error.request_id}): {error.message}"
-    return f"{type(error).__name__}: {error}"

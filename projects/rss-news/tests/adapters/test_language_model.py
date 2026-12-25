@@ -213,6 +213,26 @@ def test_a_bad_request_is_not_retried_and_counts_against_the_items() -> None:
     assert calls == 1
 
 
+def test_an_empty_credit_balance_is_not_retried_and_means_the_model_is_unavailable() -> None:
+    calls = 0
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        message = (
+            "Your credit balance is too low to access the Anthropic API. Please go to Plans & "
+            "Billing to upgrade or purchase credits."
+        )
+        error = {"type": "invalid_request_error", "message": message}
+        return httpx2.Response(400, json={"type": "error", "error": error})
+
+    language_model, _ = model(answer)
+
+    with pytest.raises(ScoringUnavailable, match="credit balance is too low"):
+        language_model.score_items(ITEMS, STOCKS)
+    assert calls == 1
+
+
 def test_a_bad_api_key_is_not_retried_and_means_the_model_is_unavailable() -> None:
     def answer(request: httpx2.Request) -> httpx2.Response:
         error = {"type": "authentication_error", "message": "invalid x-api-key"}
