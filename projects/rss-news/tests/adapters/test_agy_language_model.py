@@ -74,7 +74,7 @@ def test_scoring_sends_the_agy_instructions_and_gives_scores_and_usage(
 
 
 def test_the_agy_instructions_differ_from_claudes_only_in_what_a_5_is() -> None:
-    claude, agy = SCORING_INSTRUCTIONS.splitlines(), AGY_SCORING_INSTRUCTIONS.splitlines()
+    claude, agy = SCORING_INSTRUCTIONS.split("\n"), AGY_SCORING_INSTRUCTIONS.split("\n")
 
     assert len(claude) == len(agy)
     changed = [pair for pair in zip(claude, agy, strict=True) if pair[0] != pair[1]]

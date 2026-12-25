@@ -17,8 +17,9 @@ bank's rate decision; a final decision by the US, China or Malaysia on trade, ch
 policy that moves markets, such as a deal agreed, a law passed, or a leader saying he will sign \
 or veto it; Malaysia's prime minister, cabinet or ruling coalition changing, or its King stepping \
 in; the leader of a major country falling; an attack or mine that actually hits oil supply, \
-shipping or a capital, or a major war starting or ending; a crash across whole markets; a new \
-flagship model from a leading AI lab. Give 4 at most, however big the story behind it, to \
+shipping or a capital, or a major war starting or ending; a crash across whole markets; a \
+disaster that kills hundreds or cripples a country or major industry; a new flagship model from \
+a leading AI lab. Give 4 at most, however big the story behind it, to \
 analysis, opinion, explainers and live blogs; share prices and market round-ups; reactions, \
 threats, warnings and denials; a party's or politician's next move in a row already under way; \
 short ceasefires; attacks that were stopped, and the casualties or aftermath of an earlier one; \
