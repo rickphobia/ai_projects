@@ -151,7 +151,7 @@ abstract class PaneScreenTestCase : InstrumentationTestCase() {
     }
 }
 
-private class MemorySettings :
+internal class MemorySettings :
     SettingsSource,
     SettingsStore {
     private val values = mutableMapOf<String, String>()
