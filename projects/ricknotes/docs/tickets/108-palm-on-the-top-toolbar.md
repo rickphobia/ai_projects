@@ -4,7 +4,7 @@
 
 **Blocked by:** none (104 and 107 are on main)
 
-**Status:** in review
+**Status:** done
 
 **Touches:** `panes/PaneScreen.kt`, `PaneTabs.kt`, `TabBar.kt`; `viewer/DocumentScreen.kt`, `DocumentTopBar.kt`
 
