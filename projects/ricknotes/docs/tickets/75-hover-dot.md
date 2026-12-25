@@ -29,7 +29,7 @@ shaped by tilt are out: they would change the Ink file.
 
 **Blocked by:** 87, 104
 
-**Status:** in review
+**Status:** done
 
 **Touches:** app-ink (`HoverDot.kt`, `InkLayer.kt`, `PenLandings.kt`), app-viewer (`QuestionPage.kt`), app-settings,
 app-diagnostics, core-settings
