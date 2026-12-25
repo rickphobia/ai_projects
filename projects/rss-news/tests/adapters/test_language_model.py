@@ -122,6 +122,11 @@ def test_the_request_asks_the_scoring_model_for_english_scores_as_json() -> None
     assert body["output_config"]["effort"] == "low"
     assert body["output_config"]["format"]["type"] == "json_schema"
     assert "English even when the Item is in Malay" in body["system"]
+    # The agy route has its own, stricter 5; this one is what Claude's scores were judged on.
+    assert (
+        "\n5: major news the reader should see today, such as a market-moving event, a big policy "
+        "change or a major AI release.\n4: "
+    ) in body["system"]
     prompt = body["messages"][0]["content"]
     stocks_line, items_heading, items_json = prompt.split("\n", 2)
     assert stocks_line == 'The reader\'s stocks: ["NVDA", "1155.KL"]'
