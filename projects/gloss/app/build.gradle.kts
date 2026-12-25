@@ -6,7 +6,8 @@ plugins {
 }
 
 // The catalog holds the platform as "<major>.<minor>" because that is the SDK package's name.
-val (compileSdkMajor, compileSdkMinor) =
+// Not named compileSdkMinor: inside android { } that is the plugin's own property, still empty, so the minor was lost.
+val (platformMajor, platformMinor) =
     libs.versions.compileSdk
         .get()
         .split(".")
@@ -37,7 +38,7 @@ val missingSigningVariables = releaseSigning.filterValues { it == null }.keys.to
 android {
     namespace = "com.rickphobia.gloss"
     compileSdk {
-        version = release(compileSdkMajor) { minorApiLevel = compileSdkMinor }
+        version = release(platformMajor) { minorApiLevel = platformMinor }
     }
     buildToolsVersion = libs.versions.buildTools.get()
 

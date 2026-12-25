@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** in review
+**Status:** done
 
 **Touches:** app-ink (`PenLandings.kt` only), app-viewer (`PenNearby.kt`, `MouseWheel.kt`, `PageList.kt`, `QuestionPage.kt`)
 
