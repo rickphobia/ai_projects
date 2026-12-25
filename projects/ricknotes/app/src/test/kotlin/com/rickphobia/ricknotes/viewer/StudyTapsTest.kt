@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
 import com.rickphobia.ricknotes.core.scratch.Rest
@@ -62,6 +63,12 @@ internal class StudyTapsTest : AskedStateSetup() {
         QuestionSender("Week 1.pdf", InstantRoute(address, posts, threads::add, order) { byteArrayOf(1) }, line) {
             breaks.end()
         }
+
+    private fun asker(): AskSender {
+        val asks = Asks(pdf.toPath(), File(temp.root, "private").toPath())
+        val shelf = AskShelf(asks, threads::add, { byteArrayOf(1) }) { png, _ -> png }
+        return AskSender("Week 1.pdf", null, shelf, line) { breaks.end() }
+    }
 
     private fun Opened.taps(hasReceiver: Boolean = true) =
         StudyTaps(StudyPlace("Week 1.pdf", pdf.path, hasReceiver), panel, sender(), stopping, breaks, told::add)
@@ -167,6 +174,7 @@ internal class StudyTapsTest : AskedStateSetup() {
             listOf<Pair<String, Opened.() -> Unit>>(
                 "Done" to { sender().send(pad, 1, ScratchSend.SURE) },
                 "Stuck" to { sender().send(pad, 1, ScratchSend.STUCK) },
+                "Ask" to { asker().question(pad, 1) },
                 "Next" to { sender().next(pad, null, GoOn.DIRECTLY) {} },
                 "Stop" to { sender().stop(pad, null) },
             )

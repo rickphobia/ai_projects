@@ -18,6 +18,7 @@ The row, every field and the ring: `docs/how-it-works.md`, "Stop and Rest".
 - If Android stops the app during Undo, nothing was sent, and nothing says so.
 - With notifications refused the ring ends when the app is left.
 - A countdown with the AI panel off isn't on the screen; only its end is.
+- With one Document in both Panes, closing either Tab during Undo sends the Stop at once, though the other Pane still shows Undo.
 
 **Blocked by:** 88, 103, 105
 
@@ -33,6 +34,7 @@ The row, every field and the ring: `docs/how-it-works.md`, "Stop and Rest".
 - [x] A receiver that knows the taps, an older one, none, and one that hasn't answered yet (tested)
 - [x] The end of a break over a kill and a restart; Back early, on time and an hour late (tested)
 - [x] Each other tap ends the break and its bell; a Stop only when it goes out (tested)
+- [x] Leaving the app sends the Stop at once; Start and Next ask in a running break (device test `StopAndRestOnDeviceTest`)
 - [x] On the emulator with a stand-in receiver: each tap in a break and after it, with Android's own list of alarms and messages
 - [x] On the emulator: the ring with the app killed, the screen off and the tablet put in deep Doze; silence after a minute; after a restart; with notifications refused; none after an early **I'm back**
 - [x] On the emulator: landscape, portrait and split; a finger and a pen on the lower half of **I'm back** and **Undo**, ten taps each
