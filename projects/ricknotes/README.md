@@ -193,9 +193,6 @@ Android installs an update only if it is signed with the same key as the install
 The release secrets belong in the GitHub environment `ricknotes-release`, which only `main` may use: a branch that
 edits the workflow file to name them gets nothing. Pull requests from forks get no secrets at all.
 
-**Known limit until they move there:** the four secrets still stand under the repository's own secrets, where such a
-branch can read them. Moving them needs the key's password, which only the owner has.
-
 ### The release key
 
 Losing it means uninstalling RickNotes (losing its settings) to install a build signed with a new one.
