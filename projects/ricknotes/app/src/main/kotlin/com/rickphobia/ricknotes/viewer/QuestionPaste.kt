@@ -36,9 +36,9 @@ internal class QuestionPaste(
         val page = scroll.pageUnder(point) ?: return
         // It has no height to keep to: a Question grows down for what is pasted, as it does for writing.
         val spot = PasteSpot(QUESTION_PAGE, page.toPage(point), page.widthPt, heightPt = null)
-        val strokes = lasso.copier.paste(spot) ?: return
+        val pasted = lasso.copier.paste(spot) ?: return
         onPaste()
-        lasso.select(strokes)
+        lasso.select(pasted.strokes)
     }
 
     /** Put it over the Question, filling its view. */

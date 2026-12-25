@@ -41,6 +41,9 @@ internal class LassoLoop(
  * round no strokes still selects its rectangle, so a printed question can be added to a Revision
  * log; [bounds] is then the loop's rectangle. A Picture being resized has its new size in [resized],
  * and strokes theirs in [resize].
+ *
+ * The [pictures] the loop went round as well go along with a Copy or Cut of the strokes. Moving, resizing
+ * and deleting are for the strokes only.
  */
 internal data class LassoSelection(
     val pageId: PageId,
@@ -51,6 +54,7 @@ internal data class LassoSelection(
     val picture: PictureId? = null,
     val resized: PageRect? = null,
     val resize: StrokeEdit.Resize? = null,
+    val pictures: Set<PictureId> = emptySet(),
 ) {
     /** Where the selection is shown while the pen has it: dragged or resized, not yet saved. */
     val shown: PageRect get() = (resized ?: resize?.applyTo(bounds) ?: bounds).movedBy(drag)
@@ -97,9 +101,6 @@ internal data class LassoSelection(
         return point.x - corner.x in -across..RESIZE_HANDLE_PT && point.y - corner.y in -down..RESIZE_HANDLE_PT
     }
 }
-
-private fun PageRect.union(other: PageRect) =
-    PageRect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
 
 internal fun Picture.rect() = PageRect(left, top, left + widthPt, top + heightPt)
 

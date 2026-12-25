@@ -73,7 +73,7 @@ class InkCopierTest {
         copier(first).cut(setOf(StrokeId("a")))
         assertEquals(setOf(StrokeId("a")), copied.leaving)
 
-        assertEquals(1, copier(second).paste(spot)?.size)
+        assertEquals(1, copier(second).paste(spot)?.strokes?.size)
         assertTrue(copied.leaving.isEmpty())
         assertTrue(pad.question(1).strokes.isEmpty())
 
@@ -113,10 +113,10 @@ class InkCopierTest {
         assertNull(copier(second).paste(spot))
         copier(first).copy(setOf(StrokeId("gone")))
         assertFalse(copied.isThere)
-        copier(first).cut(setOf(StrokeId("a")), missesPicture = true)
+        copier(first).cut(setOf(StrokeId("a")))
         open = false
         assertNull(copier(second).paste(spot))
-        assertEquals(listOf(R.string.ink_not_pasted, R.string.ink_cut_only, R.string.ink_not_pasted), told)
+        assertEquals(listOf(R.string.ink_not_pasted, R.string.ink_cut, R.string.ink_not_pasted), told)
         assertEquals("still waiting to be pasted", setOf(StrokeId("a")), copied.leaving)
     }
 

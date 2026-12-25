@@ -44,7 +44,7 @@ class DocumentSession private constructor(
     // Guarded by [lock], like [pendingConflicts]. Replaced only by Keep the other.
     private var content = opened.ink
     private var history = opened.ink.history(pageCount)
-    private val heldBack = HeldBack()
+    private val heldBack = HeldInk()
 
     // The Conflict copies found on open, each dropped once resolved. An unreadable Ink file isn't
     // offered them: it is never written.
@@ -59,7 +59,7 @@ class DocumentSession private constructor(
             snapshot = { history.saved(content, pageCount, heldBack) },
         ) { InkFileCodec.encode(it).toByteArray(Charsets.UTF_8) }.apply { owes = { !heldBack.isEmpty } }
     private val lock = saving.lock
-    internal val ink = SessionInk(saving, heldBack, { history }) { !readOnly }
+    internal val ink = SessionInk(saving, heldBack, assets, { history }) { !readOnly }
 
     /** Pending Conflict copy to resolve with [keepMine] or [keepTheOther] before writing, if any. */
     val conflictCopy: String? get() = synchronized(lock) { pendingConflicts.firstOrNull()?.fileName?.toString() }

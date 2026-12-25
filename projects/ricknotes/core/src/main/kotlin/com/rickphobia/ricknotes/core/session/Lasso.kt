@@ -2,10 +2,17 @@ package com.rickphobia.ricknotes.core.session
 
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.Stroke
 
 // Fewer corners than this can't enclose anything.
 private const val MIN_LOOP_POINTS = 3
+
+// How much of a Picture is inside a loop that goes round it. The widest oval in a rectangle covers 0.78 of it.
+private const val PICTURE_SHARE = 0.75f
+
+// A Picture's share inside a loop is measured at the middles of this many squares each way.
+private const val SAMPLES = 20
 
 /** How far a Lasso selection is moved, in PDF points: right and down are positive. */
 data class PageOffset(
@@ -26,6 +33,10 @@ data class PageRect(
 
     fun movedBy(offset: PageOffset): PageRect =
         PageRect(left + offset.dx, top + offset.dy, right + offset.dx, bottom + offset.dy)
+
+    /** The smallest rectangle holding both. */
+    fun union(other: PageRect): PageRect =
+        PageRect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
 
     fun grownBy(marginPt: Float): PageRect =
         PageRect(
@@ -64,6 +75,28 @@ fun strokesInLoop(
     return strokes.filter { stroke ->
         stroke.pageId == pageId && stroke.points.count { inside(PagePoint(it.x, it.y), loop) } * 2 > stroke.points.size
     }
+}
+
+/**
+ * The [pictures] on [pageId] that the Lasso's [loop] goes round. It needn't go round the corners: a loop
+ * drawn by hand is rounder than a Picture. One round part of a Picture, such as some ink on it, leaves it out.
+ */
+fun picturesInLoop(
+    pictures: List<Picture>,
+    pageId: PageId,
+    loop: List<PagePoint>,
+): List<Picture> {
+    if (loop.size < MIN_LOOP_POINTS) return emptyList()
+    return pictures.filter { it.pageId == pageId && it.shareInside(loop) >= PICTURE_SHARE }
+}
+
+private fun Picture.shareInside(loop: List<PagePoint>): Float {
+    val middles = List(SAMPLES) { (2 * it + 1) / (2f * SAMPLES) }
+    val inLoop =
+        middles.sumOf { down ->
+            middles.count { across -> inside(PagePoint(left + across * widthPt, top + down * heightPt), loop) }
+        }
+    return inLoop.toFloat() / (SAMPLES * SAMPLES)
 }
 
 /** The smallest rectangle holding all of [strokes] at their full width, or null if there are none. */
