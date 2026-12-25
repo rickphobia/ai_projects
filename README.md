@@ -46,7 +46,7 @@ Start Claude Code at the repo root, locally or in the cloud (claude.ai/code, whi
 
 The rules are shared; the code is not. Like a company handbook that every team follows, while each team keeps its own codebase.
 
-A session started inside a project folder would also load that project's own `CLAUDE.md` and `.mcp.json`; no project has either yet (checked 1 Nov 2026). It reads `.claude/settings.json` (the guardrails: no reading `.env`, ask before force-pushes and `rm -rf`, and the hook `.claude/hooks/guard.sh`) only from the folder it starts in, so each project links both `.claude/settings.json` and `.claude/hooks` to the root ones (see "Guardrails" in `docs/workflow.md`).
+A session started inside a project folder would also load that project's own `CLAUDE.md` and `.mcp.json`; no project has either yet (checked 1 Nov 2026). It reads `.claude/settings.json` (the guardrails: no reading `.env`, ask before force-pushes and hard resets, and the hook `.claude/hooks/guard.sh`) only from the folder it starts in, so each project links both `.claude/settings.json` and `.claude/hooks` to the root ones (see "Guardrails" in `docs/workflow.md`).
 
 Codex (`.codex/hooks.json`) and Antigravity (`.agents/hooks.json`) run the same `guard.sh` checks through `.claude/hooks/guard-adapter.sh`. One-time trust step: Codex loads `.codex/` only for a trusted project and runs a project hook only after `/hooks` trusts it (again after every change to the hook); Antigravity loads hooks only in a trusted workspace.
 
