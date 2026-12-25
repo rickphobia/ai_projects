@@ -73,7 +73,13 @@ jobs:
           ln -s "$ANDROID_HOME" "$HOME/Android/Sdk"
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
           image='system-images;android-36;google_apis_tablet;x86_64'
-          { yes || true; } | "$bin/sdkmanager" emulator platform-tools "$image" >/dev/null
+          # Not retry-on-download-error.sh: it doesn't know this installer's words. It only downloads, so retry anything.
+          tries=0
+          until { yes 2>/dev/null || true; } | "$bin/sdkmanager" emulator platform-tools "$image" >/dev/null; do
+            ((++tries < 3)) || exit 1
+            echo "::warning::The tablet's download failed, trying again in $tries min"
+            sleep $((tries * 60))
+          done
           echo no | "$bin/avdmanager" create avd -n ricknotes-tablet -k "$image" -d pixel_tablet
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx ricknotes-tablet
           echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
@@ -99,8 +105,9 @@ jobs:
           retention-days: 14
 
   report:
-    needs: tests
-    if: always()
+    needs: [build, tests]
+    # After a failed build there is nothing to report: that job's own error says what broke.
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
