@@ -211,11 +211,11 @@ Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gra
 | ktlint / ktlint Gradle plugin | 1.8.0 / 14.2.0 | Maven Central `com.pinterest.ktlint`, Gradle Plugin Portal |
 | detekt | 1.23.8 (2.0 is still alpha) | Maven Central and Gradle Plugin Portal |
 | foojay toolchain resolver | 1.0.0 | Gradle Plugin Portal (version in `settings.gradle.kts`) |
-| SDK platform | API 37.0 (`android-37.0`, revision 2); see below | stable channel in dl.google.com/android/repository/repository2-3.xml |
+| SDK platform | API 37.0 (`android-37.0`, revision 2); newer ones below | stable channel in dl.google.com/android/repository/repository2-3.xml |
 | Build tools / platform tools | 37.0.0 / 37.0.1 | repository2-3.xml |
 | SDK command-line tools | 23.0 | repository2-3.xml |
 
-The newest stable platform is API 37.2, but AGP 9.4.1 compiles against `android-37.0` whatever minor version the `compileSdk { release(37) { minorApiLevel = … } }` block asks for: with only `android-37.2` installed, it downloaded `android-37.0` itself (checked 2026-10-24). So the pin is 37.0, the platform the build really uses, and the setup script installs that. Raise it when an AGP release honours the minor version.
+The build compiles against the platform `compileSdk` names in `gradle/libs.versions.toml`, minor version included, and the setup script installs that same one. The newest stable platform is API 37.2 (checked 2026-10-24); to move to it, raise `compileSdk` there and `platform_revision` in `scripts/setup-android-sdk.sh`.
 
 The app requires API 29 (Android 10) and targets API 37. Android lint's "newer version available" checks are off on purpose: a version bump is a reviewed change to these files, not a build that turns red overnight.
 
