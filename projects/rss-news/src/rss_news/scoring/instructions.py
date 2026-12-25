@@ -11,20 +11,22 @@ or a major AI release."""
 # Gemini reads the wording above as "any big story" and gives about ten times as many 5s as
 # Claude, each of which can become an Alert, so it gets a narrower one.
 _STRICT_MUST_SEE = """\
-5: news worth interrupting the reader for, about five Items a day: most lists have none and few \
-have more than one. The Item's own news must be a decision or event that has just happened and \
-is one of these: a central bank's rate decision; a government's final decision on trade, chips \
-or another policy that moves markets, such as a deal agreed, a law passed, or a leader saying he \
-will sign or veto it; a government falling, or a ruler or ministers changing who governs, in \
-Malaysia or a major country; a war or attack that starts, ends or actually hits oil supply, \
-shipping or a capital; a crash or panic across whole markets; a new flagship model from a \
-leading AI lab. Give 4 at most, however big the story behind it, to analysis, opinion, \
-explainers and live blogs; share prices and market round-ups; reactions, threats, warnings and \
-denials; attacks that were stopped, and the casualties or aftermath of an earlier one; other \
-news about one company. Lists come every hour, so also give 4 to a later write-up of an event \
-that broke hours ago: it explains the background or what the event means, where a first report \
-says plainly who did what. When several Items report one event, only the clearest gets the 5. \
-When in doubt, give 4."""
+5: news worth interrupting the reader for, about four Items a day, so most lists have none. The \
+Item's own news must be a decision or event that has just happened and is one of these: a central \
+bank's rate decision; a final decision by the US, China or Malaysia on trade, chips or another \
+policy that moves markets, such as a deal agreed, a law passed, or a leader saying he will sign \
+or veto it; Malaysia's prime minister, cabinet or ruling coalition changing, or its King stepping \
+in; the leader of a major country falling; an attack or mine that actually hits oil supply, \
+shipping or a capital, or a major war starting or ending; a crash across whole markets; a new \
+flagship model from a leading AI lab. Give 4 at most, however big the story behind it, to \
+analysis, opinion, explainers and live blogs; share prices and market round-ups; reactions, \
+threats, warnings and denials; a party's or politician's next move in a row already under way; \
+short ceasefires; attacks that were stopped, and the casualties or aftermath of an earlier one; \
+other news about one company. Lists come every hour and the first report of an event was \
+probably in an earlier list, so also give 4 to any Item that reads like a later report: it \
+explains the background or what the event means, adds how markets or others took it, or tells \
+the event together with other news. A first report says plainly who did what and little else. \
+When several Items report one event, only the clearest gets the 5. When in doubt, give 4."""
 
 
 def _scoring_instructions(must_see: str) -> str:
