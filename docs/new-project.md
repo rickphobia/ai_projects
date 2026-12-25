@@ -57,6 +57,7 @@ The full form of the short list in `AGENTS.md` › Projects and code. They apply
 - **Comments** explain *why*, not *what*. Delete dead and commented-out code; git keeps the history.
 - **Reproducible setup:** a new machine gets from clone to running with the commands in the README. Pin versions. Provide a `Dockerfile` or devcontainer when the project has system dependencies.
 - **Observable by default:** structured logs, clear error messages, a health check for anything that runs as a service.
+- **Explicit `TBC` for unverified copy.** On web pages and public copy, write explicit `TBC` placeholders for any unverified stat, user count, testimonial, or claim rather than inventing fake social proof or hardcoded widgets.
 
 ### Configuration and secrets
 

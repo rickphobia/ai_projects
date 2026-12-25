@@ -59,7 +59,12 @@ Each one runs as `claude --bg` with Opus 5.6 in auto permission mode, at the tic
 
 **Answering them.** Run `claude agents` (agent view). A session that needs you is under **Needs input** with the question or permission prompt on its row: press `Space` to reply in place, or `Enter` to open the full session. While agent view is open, Claude Code sends a terminal notification when a session needs input, finishes or fails; in any other session the footer shows `← N agents` waiting. Sessions stop and wait for the guardrail prompts (force-push, `git reset --hard` …) and for questions `/implement` asks.
 
-**Stopping them after merge.** A finished session stays idle until it exits, holding 200–400 MB of RAM. `scripts/stop-merged.sh [<name>] [--dry-run]` stops every background ticket session whose PR is merged (it leaves a session that is still working, or whose ticket has another open PR). Its conversation is kept: `claude attach <id>` reopens it. When you tell a local session a PR is merged, it runs this for you, before anything else. If `scripts/stop-merged.sh` is missing, the repo root is behind `origin/main` (it doesn't pull by itself): fast-forward it with `git fetch origin main && git merge --ff-only origin/main`, then run the script. A stale root also means new sessions read an old `AGENTS.md`. Anything you miss is caught by `claude-reaper` after 2 h idle.
+**Stopping them after merge.** A finished session stays idle until it exits, holding 200–400 MB of RAM. `scripts/stop-merged.sh [<name>] [--dry-run]` stops every background ticket session whose PR is merged (it leaves a session that is still working, or whose ticket has another open PR). Its conversation is kept: `claude attach <id>` reopens it. When you tell a local session a PR is merged, it runs this for you, before anything else. If `scripts/stop-merged.sh` is missing, the repo root is behind `origin/main`: see the next paragraph. Anything you miss is caught by `claude-reaper` after 2 h idle.
+
+**The home server's root checkout stays on `main`.** A job outside this repo fast-forwards it to `origin/main` every
+15 minutes, but only while it is on `main` with no uncommitted changes. So never switch its branch or leave edits in it:
+work in a worktree. Behind anyway? `git fetch origin main && git merge --ff-only origin/main`. Sessions started in a stale
+root read an old `AGENTS.md` and miss new guards.
 
 **Doing it without being told.** On the home server a timer merges tested ticket PRs, stops their sessions and sends alerts. It never starts a ticket: RickNotes tickets are started by the owner's task board, which is outside this repo, and `scripts/next-tickets.sh` starts any project's by hand.
 
