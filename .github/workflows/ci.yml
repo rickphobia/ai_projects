@@ -178,8 +178,8 @@ jobs:
         working-directory: projects/rss-news/pwa
       - run: npm run check
         working-directory: projects/rss-news/pwa
-      # The shellcheck sessions run, as in `repo`.
-      - run: pipx run --spec shellcheck-py==0.9.0.6 shellcheck scripts/*.sh deploy/*.sh
+      # The shellcheck sessions run, as in `repo`; pipx refuses the older uv this job installs.
+      - run: uvx --from shellcheck-py==0.9.0.6 shellcheck scripts/*.sh deploy/*.sh
       - run: scripts/docker-smoke-test.sh
 
   ricknotes:
