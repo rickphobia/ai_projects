@@ -43,7 +43,8 @@ In CI the keystore comes from the `RICKNOTES_KEYSTORE_BASE64` secret on `main` a
 
 ## Pinned versions
 
-Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gradle in `gradle/wrapper/gradle-wrapper.properties` (with its checksum), the build JDK in `gradle/gradle-daemon-jvm.properties`, the SDK command-line tools and package revisions in `scripts/setup-android-sdk.sh`. Those that ticket 99 raised (Gradle, the Android plugin, Kotlin, the Compose BOM, serialization and the ktlint plugin) were the newest stable releases on 2026-12-25, the others on 2026-10-04, checked at the source:
+Every version is pinned: tools and libraries in `gradle/libs.versions.toml`, Gradle in `gradle/wrapper/gradle-wrapper.properties` (with its checksum), the build JDK in `gradle/gradle-daemon-jvm.properties`, the SDK command-line tools and package revisions in `scripts/setup-android-sdk.sh`.
+Those that ticket 99 raised (Gradle, the Android plugin, Kotlin, the Compose BOM, serialization and the ktlint plugin) were the newest stable releases on 2026-12-25, the others on 2026-10-04, checked at the source:
 
 | What | Version | Checked at |
 |------|---------|------------|
