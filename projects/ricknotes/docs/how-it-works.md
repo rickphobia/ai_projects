@@ -629,11 +629,22 @@ An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the 
 
 ### A moving drawing
 
-A Lesson with `html` shows that page live (`viewer/DrawingItem`), with the Lesson's text above it. Its picture, a still of the same drawing, shows while the page loads, while the pen is busy (the first page of a run holds up the main thread), and for good if the page is too big, isn't all there, crashes or hangs. A page that broke isn't tried again until the Document is opened anew. A drawing whose text and picture haven't come yet isn't listed.
+A Lesson with `html` shows that page live (`viewer/DrawingItem`), with the Lesson's text above it. Its picture, a
+still of the same drawing, shows while the page loads, while the pen is busy (the first page of a run holds up the
+main thread), and for good if the page is too big, isn't all there, crashes or hangs. A page that broke isn't tried
+again until the Document is opened anew. A drawing whose text and picture haven't come yet isn't listed.
 
-**Shut in** (`viewer/DrawingView`): the page was written by an AI, so its scripts run and reach nothing. It comes from memory, at an address that can't exist, with a policy that allows only what is in the page. There is no file access, no storage, no link out and no way into the app. Android's web view is sent through a proxy where nothing listens, since a page's policy doesn't stop every connection (decision [0015](decisions/0015-drawings-are-cut-off-with-a-dead-proxy.md)).
+**Shut in** (`viewer/DrawingView`): the page was written by an AI, so its scripts run and reach nothing. It comes from
+memory, at an address that can't exist, with a policy that allows only what is in the page. There is no file access,
+no storage, no link out and no way into the app. Android's web view is sent through a proxy where nothing listens,
+since a page's policy doesn't stop every connection (decision
+[0015](decisions/0015-drawings-are-cut-off-with-a-dead-proxy.md)).
 
-**Whose finger it is** (`viewer/DrawingFingers`, `viewer/DrawingTouch`): where the page's CSS has `touch-action: none`, the drag is the drawing's. Where it lets the page pan up and down, a drag up or down scrolls the panel and one sideways stays with the page. Compose gives a view all the fingers and the pen or none of them (decision [0012](decisions/0012-compose-sees-one-tool-per-gesture.md)), so the app hands the page its one finger itself. The pen writes beside it meanwhile.
+**Whose finger it is** (`viewer/DrawingFingers`, `viewer/DrawingTouch`): where the page's CSS has `touch-action:
+none`, the drag is the drawing's. Where it lets the page pan up and down, a drag up or down scrolls the panel and one
+sideways stays with the page. Compose gives a view all the fingers and the pen or none of them (decision
+[0012](decisions/0012-compose-sees-one-tool-per-gesture.md)), so the app hands the page its one finger itself. The pen
+writes beside it meanwhile.
 
 ## The waiting line
 
