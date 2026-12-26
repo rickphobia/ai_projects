@@ -25,16 +25,11 @@ internal class ScribbleEraseTest : PenPageTest() {
             assertNoInk(kept)
         }
 
-    fun testItErasesOnAQuestionAndOneUndoBringsTheStrokeBack() {
-        for (place in listOf(QuestionPlace(), QuestionPlace(zoom = 2f))) {
-            opensAt = place
-            onQuestion { kept ->
-                writeAndScribble(kept)
-                assertNoInk(kept)
-                instrumentation.runOnMainSync { open.pad.undo(question) }
-                assertWholeStrokes(1, kept(1))
-            }
-        }
+    fun testItErasesOnAQuestionAndOneUndoBringsTheStrokeBack() = erasesOnAQuestion()
+
+    fun testItDoesOnAZoomedQuestion() {
+        opensAt = QuestionPlace(zoom = 2f)
+        erasesOnAQuestion()
     }
 
     fun testWritingGoesOnAfterIt() =
@@ -60,6 +55,14 @@ internal class ScribbleEraseTest : PenPageTest() {
         on = false
         onQuestionAt(widthShare = 1f, withSetting) { staysInk(it) }
     }
+
+    private fun erasesOnAQuestion() =
+        onQuestion { kept ->
+            writeAndScribble(kept)
+            assertNoInk(kept)
+            instrumentation.runOnMainSync { open.pad.undo(question) }
+            assertWholeStrokes(1, kept(1))
+        }
 
     private fun staysInk(kept: KeptStrokes) {
         writeAndScribble(kept)
