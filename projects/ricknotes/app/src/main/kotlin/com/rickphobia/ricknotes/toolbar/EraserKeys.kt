@@ -66,7 +66,7 @@ internal class EraserKeys {
     }
 }
 
-/** What is picked in one Document's toolbar, [kind], and what the pen's side button goes back to. */
+/** What is picked in one Document's toolbar, [kind], and what the side button goes back to: the last other pick. */
 internal class PickedKind(
     private val kind: MutableState<PenKind>,
 ) {
@@ -74,11 +74,15 @@ internal class PickedKind(
 
     val erases get() = kind.value == PenKind.ERASER
 
+    /** Call for every pick, whoever made it. */
+    fun note() {
+        if (!erases) before = kind.value
+    }
+
     fun erase(on: Boolean) {
         if (on == erases) return
-        if (on) before = kind.value
+        note()
         kind.value = if (on) PenKind.ERASER else before
-        if (!on) before = PenKind.INK
     }
 }
 
@@ -91,6 +95,7 @@ internal fun KeysErase(kind: MutableState<PenKind>) {
     val hears = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(hears) { if (!hears) eraserKeys.release() }
     val picked = remember(kind) { PickedKind(kind) }
+    LaunchedEffect(picked, kind.value) { picked.note() }
     DisposableEffect(picked) {
         eraserKeys.shown(picked)
         onDispose { eraserKeys.gone(picked) }

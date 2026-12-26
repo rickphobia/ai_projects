@@ -12,7 +12,7 @@ class EraserRingSwitchTest {
     private val store = SettingsStore { key, value -> stored[key] = value }
 
     @Test
-    fun `the dot is on until it is turned off`() {
+    fun `the ring is on until it is turned off`() {
         assertTrue(EraserRingSwitch.load(source))
 
         EraserRingSwitch.save(store, on = false)
@@ -20,6 +20,12 @@ class EraserRingSwitchTest {
 
         EraserRingSwitch.save(store, on = true)
         assertTrue(EraserRingSwitch.load(source))
+    }
+
+    @Test
+    fun `who turned the dot off before it was a ring has no ring`() {
+        stored["hover_dot"] = "false"
+        assertFalse(EraserRingSwitch.load(source))
     }
 
     @Test

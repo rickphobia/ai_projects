@@ -765,6 +765,10 @@ Results, 2026-12-26 (TB375FC, ZUXOS 1.5.10.060, the pen paired as "Lenovo Tab Pe
 | Held | 603 | one `ACTION_UP`, and nothing when it is let go |
 | Held, then pressed | 604 | `ACTION_UP` only |
 
-The button talks over Bluetooth, so no touch or hover event ever carries it. Compose gives no view a key's `ACTION_UP` without its `ACTION_DOWN`; the test of 4 October saw nothing and the pen test screen showed 601 alone until ticket 120. `MainActivity.onKeyUp` still gets them all, and passes them to the pen test screen while it is open. By default ZUXOS also creates a note on a hold and shows its pen menu on a press (Settings → stylus); turn both off. The pen has no eraser end.
+The button talks over Bluetooth, so no touch or hover event ever carries it. Compose gives no view a key's `ACTION_UP` without its `ACTION_DOWN`; the test of 4 October saw nothing and the pen test screen showed 601 alone until ticket 120. `MainActivity.onKeyUp` still gets them all, and passes them to the pen test screen while it is open.
 
-`toolbar/EraserKeys` makes the pen erase from two keys while a Document shows. One press of the side button picks the Eraser and the next what was picked before, in both Panes at once. The volume-up key does it for as long as it is held, as the side button can't tell when it is let go; it also counts as let go when the window loses its focus, since the app may not hear it then. A stroke already begun stays a stroke.
+By default ZUXOS also creates a note on a hold and shows its pen menu on a press (Settings → stylus); turn both off. The pen has no eraser end.
+
+`toolbar/EraserKeys` makes the pen erase from two keys while a Document shows. One press of the side button picks the Eraser and the next what was picked before, in both Panes at once.
+
+The volume-up key does it for as long as it is held, as the side button can't tell when it is let go; it also counts as let go when the window loses its focus, since the app may not hear it then. A stroke already begun stays a stroke, and an erase an erase.

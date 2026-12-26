@@ -82,6 +82,19 @@ class EraserKeysTest {
     }
 
     @Test
+    fun `the button goes back to the last pick, also one made by hand in between`() {
+        keys.shown(leftPicked)
+        left.value = PenKind.LASSO
+        keys.keyUp(PEN_BUTTON_PRESSED)
+        for (picked in listOf(PenKind.INK, PenKind.ERASER)) {
+            left.value = picked
+            leftPicked.note()
+        }
+        keys.keyUp(PEN_BUTTON_PRESSED)
+        assertEquals(PenKind.INK, left.value)
+    }
+
+    @Test
     fun `two Panes switch together, also when only one had the Eraser`() {
         keys.shown(leftPicked)
         keys.shown(rightPicked)

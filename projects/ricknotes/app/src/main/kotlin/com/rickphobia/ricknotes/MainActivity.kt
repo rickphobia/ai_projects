@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 if (now == Lifecycle.Event.ON_PAUSE) {
                     PenHold.leave()
                     turnHold.leave()
+                    eraserKeys.release()
                 }
             },
         )
