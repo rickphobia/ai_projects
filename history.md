@@ -108,6 +108,12 @@ These entries describe the file before the split above; the sections they name n
 
 ### The loop
 
+- **2026-12-26: three ugly pages when the owner isn't sure of the direction.** Added to step 4; one page stays the default.
+  - Why: a choice at the start may show a better idea before anything real is built. It costs about three times the AI use for
+    that step, so "Always three" was offered and not picked. The idea is from a video the owner saved.
+  - The owner approved the exact words ("When he isn't sure of the direction: three very different ugly pages, and he picks one
+    to correct"). The table speaks to the owner, so "he" became "you".
+
 - **2026-12-24: a project with a screen gets an ugly page to click through, between the questions and the spec.** New step 4; the old steps 4 to 10 are now 5 to 11. `AGENTS.md` names it in the short loop; to stay under 6,000 bytes, its line on merged PRs lost ", before anything else" and "If it is missing", which say nothing that "first" and "Missing?" don't.
   - Why: the owner wants to see what is going on before it is built. "I want interactive HTML to be the first thing, the first ugly. … It has the main feature, it basically has everything. Colours just ugly and simplified. If it's games, no UI, just the main part."
   - RickNotes tried it first: clicking through its page took the PDF off the learning screen before anything was built. The owner then picked "Before the plan" and approved the exact words of the new step.
