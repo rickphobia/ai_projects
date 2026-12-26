@@ -210,7 +210,8 @@ private class QuestionView(
         event: MotionEvent,
         pointer: Int,
     ) {
-        writtenOn?.let { return stroke.sample(event, pointer, it) }
+        // What goes past the line onto another part of the page doesn't show, so it isn't kept.
+        writtenOn?.let { return stroke.sample(event, pointer, it) { at -> bands.keptIn(band, at) == at } }
         if (active == null) return
         for (at in event.pathOf(pointer)) {
             if (active == PenMode.Erase) {
@@ -231,7 +232,10 @@ private class QuestionView(
         if (under !== band && !bands.joined) last = null
         band = under
         val point = under.page?.toPage(at) ?: return
-        erased += strokesTouched(drawing.strokes, QUESTION_PAGE, last ?: point, point).map { it.id }
+        erased +=
+            strokesTouched(drawing.strokes, QUESTION_PAGE, last ?: point, point)
+                .filter { bands.shows(under, it) }
+                .map { it.id }
         last = point
     }
 

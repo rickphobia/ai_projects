@@ -2,6 +2,10 @@ package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.ink.StrokePoint
+import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.scratch.AskedLink
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.session.Clock
@@ -109,6 +113,35 @@ class QuestionBandsTest {
         assertEquals(2f, asked.pixelsPerPoint, TOLERANCE)
         assertEquals(0f, asked.left, TOLERANCE)
         assertEquals(0f, asked.top, TOLERANCE)
+    }
+
+    @Test
+    fun `a pinch that would make a long question too small leaves it where it is`() {
+        val bands = answering(headPt = 500f)
+        bands.asked.by(400f)
+        for (zoomChange in listOf(0.8f, 0.5f)) {
+            bands.asked.pinch(TouchAction.Pinch(10f, 120f, zoomChange, 0f, 0f), zoomLocked = false)
+            assertEquals("at $zoomChange", 200f, bands.ptAt(0f), TOLERANCE)
+        }
+    }
+
+    @Test
+    fun `ink just past the line doesn't show, unless the page goes on there`() {
+        val bands = answering(headPt = 500f)
+        val below = line(501f)
+        assertTrue(bands.shows(bands.working, below))
+        bands.asked.by(100_000f)
+        assertTrue("one page", bands.shows(bands.asked, below))
+        bands.working.by(300f)
+        assertFalse("hidden above the working", bands.shows(bands.working, below))
+        assertFalse(bands.shows(bands.asked, below))
+        assertTrue("half of it shows", bands.shows(bands.asked, line(500.5f)))
+        assertTrue(bands.shows(bands.asked, line(450f)))
+    }
+
+    private fun line(yPt: Float): Stroke {
+        val points = listOf(StrokePoint(100f, yPt, 1f, 0), StrokePoint(200f, yPt, 1f, 10))
+        return Stroke(StrokeId("a"), QUESTION_PAGE, Tool.PEN, 0, 1.5f, 1L, points)
     }
 
     @Test

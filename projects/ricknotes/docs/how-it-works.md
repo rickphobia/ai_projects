@@ -583,7 +583,7 @@ The view of such a page has two bands (`viewer/QuestionBands`), each with a `Que
 - **Nothing on disk changes.** Ink keeps its place on the page, also ink written over the question, and Done draws the whole page as before.
 - **Fingers and the wheel** move the band they are on. The question's place isn't saved: it opens from its top. A question that is longer than its band has a bar at its right.
 - **Zoom:** each band has its own. The question never gets narrower than the panel, and its band keeps its height.
-- **While the working is at its top** and the question at its end, both bands are one page (`joined`), and a stroke may cross the line. Otherwise what is past the line is another part of the page: the wet line is cut off there, the Lasso stops, and the Eraser takes what shows under it.
+- **While the working is at its top** and the question at its end, both bands are one page (`joined`), and a stroke may cross the line. Otherwise what is past the line is another part of the page: a stroke is cut off there and kept only as far as it showed, the Lasso stops, and the Eraser takes only what shows under it.
 - **An older app's place** higher up than the working shows the working from its top.
 
 ### When it opens

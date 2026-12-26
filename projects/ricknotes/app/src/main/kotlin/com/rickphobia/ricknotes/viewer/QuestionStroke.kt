@@ -30,11 +30,12 @@ internal class QuestionStroke(
 ) {
     private val points = mutableListOf<StrokePoint>()
 
-    /** Adds every point of [pointer] in [event], where it is on [page]. */
+    /** Adds every point of [pointer] in [event] that [shows], where it is on [page]. */
     fun sample(
         event: MotionEvent,
         pointer: Int,
         page: PagePlacement,
+        shows: (ScreenPoint) -> Boolean,
     ) {
         val index = event.findPointerIndex(pointer)
 
@@ -44,7 +45,9 @@ internal class QuestionStroke(
             pressure: Float,
             timeMs: Long,
         ) {
-            val at = page.toPage(ScreenPoint(x, y))
+            val on = ScreenPoint(x, y)
+            if (!shows(on)) return
+            val at = page.toPage(on)
             sample(StrokePoint(at.x, at.y, pressure.coerceIn(0f, 1f), timeMs - event.downTime))
         }
 

@@ -76,6 +76,32 @@ internal class AskedBandTest : PenPageTest() {
             assertEquals("the hidden ink stays", 1, kept(1).size)
         }
 
+    fun testAStrokePastTheLineKeepsOnlyWhatShowed() =
+        answering(LINES_LONG, scrolledPt = 20f) { kept ->
+            val edge = activity.window.decorView.height * SHARE
+            line(edge + 200, edge - 200)
+            val stroke = kept(1).single()
+            val topPt = stroke.top / scale
+            assertTrue("it ends at the line: $topPt", topPt >= checkNotNull(asked).headPt + 20f - 1)
+            assertTrue("and gets there: $stroke", stroke.height > 0)
+        }
+
+    fun testTheEraserAtTheLineLeavesHiddenInkJustPastIt() =
+        answering(LINES_LONG, scrolledPt = 0f) { kept ->
+            val edge = activity.window.decorView.height * SHARE
+            line(edge + 2 * scale, edge + 2 * scale)
+            assertEquals(1, kept(1).size)
+            val headPt = checkNotNull(asked).headPt
+            instrumentation.runOnMainSync {
+                scrolls[question] = QuestionPlace(topPt = headPt + 100)
+                // Its end shows, so the hidden line is right below it on the page.
+                scrolls.asked[question] = QuestionPlace(topPt = headPt)
+            }
+            penMode = PenMode.Erase
+            window.sendFast(listOf(pen(550f, edge - 2), pen(AT_X, edge - 2), pen(850f, edge - 2)))
+            assertEquals("the hidden ink stays", 1, kept(1).size)
+        }
+
     private fun answering(
         lines: Int,
         scrolledPt: Float,

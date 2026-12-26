@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
+import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.ink.LassoSelection
 import kotlin.math.abs
@@ -57,8 +58,20 @@ internal class QuestionBands(
 
     /** The page as the band with the middle of [selection] shows it, or the working with none. */
     fun pageWith(selection: LassoSelection?): PagePlacement? {
-        val isOnAsked = selection != null && selection.box.run { (top + bottom) / 2 } < working.fromPt
+        val isOnAsked = hasAsked && selection != null && selection.box.run { (top + bottom) / 2 } < working.fromPt
         return if (isOnAsked) asked.page else working.page
+    }
+
+    /** Whether any of [stroke] shows in [band], or in the other one where the page goes on. */
+    fun shows(
+        band: QuestionScroll,
+        stroke: Stroke,
+    ): Boolean {
+        val page = band.page?.takeUnless { joined } ?: return true
+        val reach = stroke.widthPt / 2
+        val top = page.toPage(ScreenPoint(0f, band.topPx)).y
+        val bottom = page.toPage(ScreenPoint(0f, band.bottomPx)).y
+        return stroke.points.minOf { it.y } - reach < bottom && stroke.points.maxOf { it.y } + reach > top
     }
 
     /** [at], or the nearest point of [band]: past its edge the other band shows another part of the page. */

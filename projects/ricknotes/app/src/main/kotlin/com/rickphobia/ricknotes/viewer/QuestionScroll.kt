@@ -102,7 +102,8 @@ internal class QuestionScroll(
                     focusX = action.focusX,
                     focusY = action.focusY - topPx,
                     offsetInFirstPage = from.hiddenPx,
-                    zoomChange = action.zoomChange,
+                    // An asked question gets no narrower than the view, so its place mustn't move as if it did.
+                    zoomChange = action.zoomChange.coerceAtLeast(if (isAsked) FULL_WIDTH.zoom / place.zoom else 0f),
                     moveX = action.moveX,
                     moveY = action.moveY,
                     viewportWidth = widthPx.toFloat(),
