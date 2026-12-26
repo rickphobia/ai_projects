@@ -26,7 +26,7 @@ internal class ScribbleEraseTest : PenPageTest() {
         }
 
     fun testItErasesOnAQuestionAndOneUndoBringsTheStrokeBack() {
-        for (place in listOf(QuestionPlace(), QuestionPlace(zoom = 0.5f))) {
+        for (place in listOf(QuestionPlace(), QuestionPlace(zoom = 2f))) {
             opensAt = place
             onQuestion { kept ->
                 writeAndScribble(kept)
