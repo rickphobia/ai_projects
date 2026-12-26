@@ -4,6 +4,7 @@ import android.util.AndroidRuntimeException
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.rickphobia.ricknotes.MainActivity
 import com.rickphobia.ricknotes.core.scratch.Lesson
 import com.rickphobia.ricknotes.core.scratch.ReplyFile
 import com.rickphobia.ricknotes.logging.AppLog
@@ -42,16 +44,16 @@ private const val MAX_LOADS = 3
 
 /**
  * The [drawing] of [lesson], live, under the Lesson's words. [still], which has the words in it, is
- * there until the page is, and stays if the page can't be shown. The page waits while [pen] is busy,
- * to load and again to be drawn: the first of each holds up the main thread, and ink with it.
+ * there until the page is, and stays if the page can't be shown. The page waits while the pen is at
+ * work in either Pane, to load and again to be drawn: the first of each holds up the main thread, and ink with it.
  */
 @Composable
 internal fun Drawing(
     lesson: Lesson,
     drawing: ReplyFile,
-    pen: PenNearby,
     still: @Composable () -> Unit,
 ) {
+    val activity = LocalActivity.current as MainActivity
     // Not by the file: when the sync brings the same page, the one under the finger stays.
     val page = "${lesson.id}-${drawing.bytes}"
     var broken by rememberSaveable(page) { mutableStateOf(false) }
@@ -64,13 +66,13 @@ internal fun Drawing(
         var loaded by remember { mutableStateOf<DrawingView?>(null) }
         val html by produceState<ByteArray?>(null) {
             val page = read(drawing)
-            pen.awaitAway()
+            activity.awaitPenAway()
             value = page
             broken = page == null
         }
         LaunchedEffect(loaded) {
             val page = loaded ?: return@LaunchedEffect
-            pen.awaitAway()
+            activity.awaitPenAway()
             page.reveal()
         }
         val events =
@@ -141,8 +143,8 @@ private fun LivePage(
     )
 }
 
-private suspend fun PenNearby.awaitAway() {
-    while (keepsWhatShows()) delay(PEN_LOOK_MS)
+private suspend fun MainActivity.awaitPenAway() {
+    while (penIsNear) delay(PEN_LOOK_MS)
 }
 
 private suspend fun read(drawing: ReplyFile): ByteArray? =

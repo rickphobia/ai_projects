@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
 
     private val turnHold = TurnHold.of(this)
 
+    /** Whether the pen is at work, in either Pane, or was a moment ago. */
+    internal val penIsNear: Boolean get() = turnHold.isHeld
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppLog.start(File(filesDir, AppLog.FOLDER))

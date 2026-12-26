@@ -5,6 +5,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import com.rickphobia.ricknotes.core.layout.Layout
 import com.rickphobia.ricknotes.ink.InkSessions
 import com.rickphobia.ricknotes.ink.Touch
 import com.rickphobia.ricknotes.ink.WindowTouches
@@ -99,6 +100,7 @@ class DrawingOnDeviceTest : PaneScreenTestCase() {
                     "\"none\"",
                     js("(() => { try { localStorage.a = 1; return 'some' } catch (e) { return 'none' } })()"),
                 )
+                assertEquals("no file was read", "\"\"", js("document.title"))
                 assertEquals("still the drawing", "\"https://drawing.invalid/\"", js("location.href"))
             }
         } finally {
@@ -119,8 +121,13 @@ class DrawingOnDeviceTest : PaneScreenTestCase() {
             assertEquals("\"complete\"", js("document.readyState"))
         }
 
-    fun testThePageIsNotDrawnWhileThePenWrites() =
-        withDrawing(MACHINE, loaded = false) {
+    fun testThePageIsNotDrawnWhileThePenWritesBesideIt() = notDrawnUnderThePen { open(FIRST, TOP) }
+
+    fun testThePageIsNotDrawnWhileThePenWritesInTheOtherPane() =
+        notDrawnUnderThePen { open(FIRST, TOP).split().open(SECOND, TOP).focus(0) }
+
+    private fun notDrawnUnderThePen(opened: Layout.() -> Layout) =
+        withDrawing(MACHINE, loaded = false, opened = opened) {
             val touches = WindowTouches(instrumentation, activity)
             val window = activity.window.decorView
             val pen =
@@ -166,6 +173,7 @@ class DrawingOnDeviceTest : PaneScreenTestCase() {
         page: String,
         words: String = WORDS,
         loaded: Boolean = true,
+        opened: Layout.() -> Layout = { open(FIRST, TOP) },
         test: () -> Unit,
     ) {
         val lessons = File(folder, "$FIRST.scratch/lessons").apply { mkdirs() }
@@ -173,7 +181,7 @@ class DrawingOnDeviceTest : PaneScreenTestCase() {
         File(lessons, "1000.html").writeText(page)
         // Something under it, so the panel has somewhere to scroll to.
         File(lessons, "2000.md").writeText("line\n".repeat(LINES))
-        onPanes {
+        onPanes(opened) {
             val toggle = button("AI")
             assertTrue(toggle.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             waitFor<Any>("the page") {
