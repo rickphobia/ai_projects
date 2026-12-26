@@ -43,6 +43,10 @@ There is no restore screen in the app. To bring back the ink a Document had earl
 - **Obtainium finds no update or the wrong app:** check the app's **Filter release titles by regular expression** is `^ricknotes-v[0-9]+$` and **Include prereleases** is off.
   A merge alone offers nothing: see [Put a version on the tablet](../README.md#put-a-version-on-the-tablet).
 - **"App not installed" on an update:** the APK is signed with a different key from the installed app (a debug build, a new key, or a Preview from before 24 Dec 2026); uninstall first.
+- **`Plugin [id: ...] was not found in any of the following sources`, though its version didn't change:** a download
+  server refused or was down; Gradle hides which. In CI, look for "Maven Central answers": 429 is too many requests,
+  5xx a fault there, 000 no answer. The retries ask Google's copy of Maven Central, so a failure after them points
+  to the Gradle Plugin Portal or Google's own server: run the job again later.
 - **`Cannot find a Java installation ... matching {languageVersion=21}`:** Gradle couldn't download the JDK (offline?). Install a JDK 21 and rerun.
 - **`core must stay free of Android`:** something in `core` imports `android`/`androidx` or depends on an Android library. Move that code into an adapter in `app`.
 - **ktlint failures:** `./gradlew ktlintFormat` fixes most of them.

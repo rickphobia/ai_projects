@@ -1,6 +1,8 @@
 pluginManagement {
     repositories {
         google()
+        // Set only on a retry, after a server refused (scripts/retry-on-download-error.sh).
+        providers.environmentVariable("MAVEN_CENTRAL_COPY").orNull?.let { maven(it) { name = "MavenCentralCopy" } }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -22,6 +24,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        providers.environmentVariable("MAVEN_CENTRAL_COPY").orNull?.let { maven(it) { name = "MavenCentralCopy" } }
         mavenCentral()
     }
 }

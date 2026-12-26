@@ -110,6 +110,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps
   what was written up to there." Why: Compose no longer cancels there (decision 0012), so nothing has to be guessed.
 
+## docs/configuration.md and docs/debugging.md
+
+- **2026-12-27: a retried CI build may ask Google's copy of Maven Central (`MAVEN_CENTRAL_COPY`).** Was: retries only
+  waited, 60 s then 180 s. Why: the night build of 27 Dec, and a pull request's on 24 Dec, failed all three tries on a
+  plugin that had not changed. The saved Gradle cache lacked 80 small files (the detekt plugin's among them), so
+  each build asks Maven Central for them, and Gradle prints "was not found" when it is refused. The script now also
+  logs what the servers answer.
+
 ## docs/decisions/0014-hold-inks-thread-while-it-closes.md
 
 ### What Ink keeps of a closed page

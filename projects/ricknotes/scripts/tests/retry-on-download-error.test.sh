@@ -25,9 +25,18 @@ cat >"$work/bin/sleep" <<'FAKE'
 #!/usr/bin/env bash
 echo "wait $1" >>"$EVENTS"
 FAKE
-chmod +x "$work/fake" "$work/bin/sleep"
+# A curl that answers the script's look at the servers as a busy one does.
+printf '#!/usr/bin/env bash\necho 429\n' >"$work/bin/curl"
+# Shows which server each run may ask instead of Maven Central.
+cat >"$work/show-copy" <<'FAKE'
+#!/usr/bin/env bash
+echo "copy=${MAVEN_CENTRAL_COPY:-none}"
+cat "$1"
+exit 1
+FAKE
+chmod +x "$work/fake" "$work/show-copy" "$work/bin/sleep" "$work/bin/curl"
 export EVENTS="$work/events" PATH="$work/bin:$PATH"
-unset RETRY_WAITS
+unset RETRY_WAITS MAVEN_CENTRAL_COPY
 
 check() { # check <description> <expected exit> <expected events> <command> [args...]
   local description=$1 want_status=$2 want_events=$3 status=0 events
@@ -66,5 +75,23 @@ check "download error, then a test failure: stops there" 7 "run,wait 60,run" \
 RETRY_WAITS="0" check "RETRY_WAITS sets the waits and the number of retries" 7 "run,wait 0,run" \
   "$work/fake" 7 "$download" "$download" "$download"
 RETRY_WAITS="soon" check "a bad RETRY_WAITS stops before the command runs" 2 "" "$work/fake" 1
+
+# expect <description> <expected text>: compares it with $got.
+expect() {
+  if [[ $got == "$2" ]]; then
+    printf 'ok   %s\n' "$1"
+  else
+    printf 'FAIL %s: got %s (want %s)\n' "$1" "$got" "$2"
+    failures=$((failures + 1))
+  fi
+}
+output="$("$script" "$work/show-copy" "$download" 2>&1 || true)"
+got=$(grep -o '^copy=.*' <<<"$output" | paste -sd' ')
+copy="copy=https://maven-central.storage-download.googleapis.com/maven2/"
+expect "only the retries may ask the copy of Maven Central" "copy=none $copy $copy"
+got=$(grep -c 'Maven Central answers 429, Gradle Plugin Portal answers 429' <<<"$output" || true)
+expect "each download error says what the servers answer, the last one too" 3
+got=$("$script" "$work/show-copy" "$test_failure" 2>&1 | grep -c 'answers' || true)
+expect "a test failure asks no server" 0
 
 exit $((failures > 0))
