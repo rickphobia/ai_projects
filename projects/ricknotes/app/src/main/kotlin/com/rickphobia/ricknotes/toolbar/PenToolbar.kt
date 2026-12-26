@@ -20,8 +20,6 @@ import com.rickphobia.ricknotes.core.ink.FavouritePens
 import com.rickphobia.ricknotes.core.ink.InkTool
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.afterTappingPen
-import com.rickphobia.ricknotes.ink.VolumeKeyErases
-import com.rickphobia.ricknotes.ink.heldEraser
 import com.rickphobia.ricknotes.logging.AppLog
 
 private val SWATCH = 32.dp
@@ -32,7 +30,7 @@ enum class PenKind { INK, ERASER, LASSO }
 /**
  * The Document's pens, highlighter, eraser and Lasso, picking [tool] and [kind]. The tool in use
  * sits on a filled circle; tapping the pen in use moves on through [favouritePens]. While it shows,
- * the volume-up key makes the pen erase, and the eraser then has the circle.
+ * the [EraserKeys] work, and the eraser has the circle as long as the volume-up key is held.
  */
 @Composable
 fun PenToolbar(
@@ -40,8 +38,8 @@ fun PenToolbar(
     kind: MutableState<PenKind>,
     favouritePens: FavouritePens,
 ) {
-    VolumeKeyErases()
-    val inUse = if (heldEraser.isHeld) PenKind.ERASER else kind.value
+    KeysErase(kind)
+    val inUse = if (eraserKeys.isHeld) PenKind.ERASER else kind.value
     val current = tool.value.takeIf { inUse == PenKind.INK }
     Row(verticalAlignment = Alignment.CenterVertically) {
         PenColour.entries.forEach { colour ->

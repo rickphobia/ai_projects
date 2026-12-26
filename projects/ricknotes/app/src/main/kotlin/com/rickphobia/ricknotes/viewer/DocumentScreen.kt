@@ -26,13 +26,13 @@ import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
-import com.rickphobia.ricknotes.ink.heldEraser
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.sendto.ExportSource
 import com.rickphobia.ricknotes.sendto.SendToButton
 import com.rickphobia.ricknotes.toolbar.PenKind
 import com.rickphobia.ricknotes.toolbar.PenToolbar
 import com.rickphobia.ricknotes.toolbar.ZoomLockButton
+import com.rickphobia.ricknotes.toolbar.eraserKeys
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
@@ -181,7 +181,7 @@ private fun OpeningFailed(error: DocumentOpenException) {
 
 /** What the pen does with this picked: it erases whatever is picked while the volume-up key is held. */
 private fun PenKind.mode(tool: InkTool): PenMode =
-    when (if (heldEraser.isHeld) PenKind.ERASER else this) {
+    when (if (eraserKeys.isHeld) PenKind.ERASER else this) {
         PenKind.INK -> PenMode.Draw(tool)
         PenKind.ERASER -> PenMode.Erase
         PenKind.LASSO -> PenMode.Lasso

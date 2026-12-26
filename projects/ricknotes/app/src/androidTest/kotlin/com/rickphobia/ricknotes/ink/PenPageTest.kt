@@ -184,7 +184,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         return now()
     }
 
-    private fun waitUntil(done: () -> Boolean) {
+    fun waitUntil(done: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + WAIT_MS
         while (!done() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(FRAME_MS)
     }

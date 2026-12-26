@@ -27,6 +27,12 @@ class PenEventView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         requestFocus()
+        showing = this
+    }
+
+    override fun onDetachedFromWindow() {
+        if (showing === this) showing = null
+        super.onDetachedFromWindow()
     }
 
     @SuppressLint("ClickableViewAccessibility") // a diagnostics surface with nothing to click
@@ -94,4 +100,15 @@ class PenEventView(
             MotionEvent.TOOL_TYPE_MOUSE -> "MOUSE"
             else -> "UNKNOWN($toolType)"
         }
+
+    companion object {
+        private var showing: PenEventView? = null
+
+        /** Shows a key that no view was given, if the pen test screen is open. True if it did. */
+        fun unheard(event: KeyEvent): Boolean {
+            // The screen was given Back, and let it through.
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) return false
+            return showing?.reportKey(event) ?: false
+        }
+    }
 }

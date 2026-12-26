@@ -756,17 +756,15 @@ docs/                  spec, specs, tickets, decisions, history
 
 Which buttons of the Lenovo Xiaoxin Stylus 2023 reach the app on ZUXOS, as seen on the pen test screen (Settings, long-press the "Settings" title). Draw, hover or press buttons in the grey area; each row shows the event, tool type, buttons held, pressure, hover state, tilt in degrees from upright and key code. Rows are also logged at debug level (`adb logcat RickNotes:D '*:S'`). Ticket 15 was to build the Pen button settings from this table; see the results below.
 
-Results, 2026-10-04 (ZUXOS 1.15.10.060, Android 16):
+Results, 2026-12-26 (TB375FC, ZUXOS 1.5.10.060, the pen paired as "Lenovo Tab Pen Plus"), from a recording over USB:
 
-| Button | Action tried | What the app received |
+| Side button | Key code (Lenovo's own) | What comes |
 |---|---|---|
-| Side button (the pen has one) | press while touching | nothing: no button state on touch events, no key event |
-| Side button | press while hovering | nothing: no button state on hover events, no key event |
-| Side button | press with the pen away from the screen | nothing |
-| Eraser end | — | the pen has none |
+| One press | 600 | `ACTION_UP` only |
+| Two quick presses | 601 | `ACTION_DOWN` and `ACTION_UP` together |
+| Held | 603 | one `ACTION_UP`, and nothing when it is let go |
+| Held, then pressed | 604 | `ACTION_UP` only |
 
-ZUXOS keeps most of the side button for itself: by default, hold creates a note and press shows or hides the system pen menu (Settings → stylus). With both of those turned off, the test of 4 October still saw nothing.
+The button talks over Bluetooth, so no touch or hover event ever carries it. Compose gives no view a key's `ACTION_UP` without its `ACTION_DOWN`; the test of 4 October saw nothing and the pen test screen showed 601 alone until ticket 120. `MainActivity.onKeyUp` still gets them all, and passes them to the pen test screen while it is open. By default ZUXOS also creates a note on a hold and shows its pen menu on a press (Settings → stylus); turn both off. The pen has no eraser end.
 
-On 26 December 2026 the same tablet did send something: key code 601 (Lenovo's own, not one of Android's), with the pen away from the screen. Its `ACTION_DOWN` and `ACTION_UP` came 0 to 1 ms apart each time, so an app can't tell how long the button is held. It came only for some presses, and a single press sent nothing. So holding this button can't be a Pen button.
-
-The volume-up key stands in for it (`ink/HeldEraser`): `MainActivity` hands it the key while a Document shows, and the pen erases until the key is let go. A stroke already begun stays a stroke. The key also counts as let go when the window loses its focus, since the app may not hear it then.
+`toolbar/EraserKeys` makes the pen erase from two keys while a Document shows. One press of the side button picks the Eraser and the next what was picked before, in both Panes at once. The volume-up key does it for as long as it is held, as the side button can't tell when it is let go; it also counts as let go when the window loses its focus, since the app may not hear it then. A stroke already begun stays a stroke.

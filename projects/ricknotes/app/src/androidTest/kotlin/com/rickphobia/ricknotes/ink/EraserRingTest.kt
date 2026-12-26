@@ -178,7 +178,10 @@ internal class EraserRingTest : PenPageTest() {
                     .setMessage("A dialog")
                     .show()
             }
-            SystemClock.sleep(SETTLE_MS)
+            // A busy emulator takes its time to give the dialog the focus.
+            waitUntil { !activity.hasWindowFocus() }
+            assertFalse("the dialog has the focus", activity.hasWindowFocus())
+            instrumentation.waitForIdleSync()
             assertNoRing()
         }
 

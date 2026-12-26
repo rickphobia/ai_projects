@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesReadingPositions
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
+import com.rickphobia.ricknotes.diagnostics.PenEventView
 import com.rickphobia.ricknotes.files.TreeDocumentPaths
 import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
@@ -28,12 +29,12 @@ import com.rickphobia.ricknotes.ink.PenHold
 import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.TurnHold
-import com.rickphobia.ricknotes.ink.heldEraser
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.rest.AndroidBell
 import com.rickphobia.ricknotes.rest.AppSound
 import com.rickphobia.ricknotes.rest.Breaks
+import com.rickphobia.ricknotes.toolbar.eraserKeys
 import com.rickphobia.ricknotes.viewer.receivedFolder
 import java.io.File
 import java.io.IOException
@@ -132,12 +133,13 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = heldEraser.keyDown(keyCode) || shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
+    ): Boolean = eraserKeys.keyDown(keyCode) || shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
 
+    // Compose keeps a key let go that never went down, as the pen's side button sends, from every view.
     override fun onKeyUp(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = heldEraser.keyUp(keyCode) || super.onKeyUp(keyCode, event)
+    ): Boolean = PenEventView.unheard(event) || eraserKeys.keyUp(keyCode) || super.onKeyUp(keyCode, event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
