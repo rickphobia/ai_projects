@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.ink.Paper
+import com.rickphobia.ricknotes.core.scratch.AskedLink
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.Scheduled
@@ -29,7 +30,10 @@ abstract class FingersOnQuestion {
             ) = Scheduled {}
         }
     private val pad by lazy { ScratchPad.open(temp.newFile("Week 1.pdf").toPath(), clock) }
-    private val number by lazy { pad.newQuestion() }
+
+    /** What the Question answers, if anything. Set it before the first touch. */
+    protected var asked: AskedLink? = null
+    private val number by lazy { asked?.let(pad::ask) ?: pad.newQuestion() }
     private val scrolls = QuestionScrolls()
     protected var gestures = FingerGestures()
     private val touch by lazy {
@@ -41,13 +45,14 @@ abstract class FingersOnQuestion {
     protected var nowMs = 0L
     protected var contactPx = 0f
     private val fingers by lazy {
-        val scroll = QuestionScroll(pad, number, scrolls).apply { resize(WIDTH_PX, HEIGHT_PX) }
-        QuestionFingers(scroll, PX_PER_MM, { locked }, turns::add)
+        val bands = QuestionBands(pad, number, scrolls).apply { resize(WIDTH_PX, HEIGHT_PX) }
+        QuestionFingers(bands, PX_PER_MM, { locked }, turns::add)
     }
     internal val place get() = scrolls[number]
+    internal val askedPlace get() = scrolls.asked[number]
 
     @Before
-    fun startAtThePanelsWidth() = assertEquals(QuestionPlace(), place)
+    fun startAtThePanelsWidth() = assertEquals(QuestionPlace(), scrolls[1])
 
     /** Spreads two fingers about the middle of the view until the page is at [zoom], then lifts them. */
     protected fun pinchTo(zoom: Float) {

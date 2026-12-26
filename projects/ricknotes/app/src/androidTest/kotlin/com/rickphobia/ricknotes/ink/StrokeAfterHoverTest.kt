@@ -29,7 +29,7 @@ internal class StrokeAfterHoverTest : SplitPenTest() {
 
     // The worst case, where the turn is taken: the real pages leave it.
     fun testAStrokeOnADocumentAfterAMouseWheelTurn() =
-        onDocumentAt(FULL_SIZE, { page -> Box(Modifier.fillMaxSize().mouseWheel {}) { page() } }) { kept ->
+        onDocumentAt(FULL_SIZE, { page -> Box(Modifier.fillMaxSize().mouseWheel { _, _ -> }) { page() } }) { kept ->
             strokesAfter({ window.turnWheel(700f, WRITTEN_Y) }, kept)
         }
 

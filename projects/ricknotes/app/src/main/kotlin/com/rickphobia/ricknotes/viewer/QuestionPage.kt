@@ -3,8 +3,6 @@ package com.rickphobia.ricknotes.viewer
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Matrix
 import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
@@ -16,15 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.graphics.withClip
-import androidx.core.graphics.withMatrix
-import androidx.core.graphics.withTranslation
 import androidx.ink.authoring.InProgressStrokesView
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
-import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.session.strokesTouched
 import com.rickphobia.ricknotes.core.touch.TouchAction
@@ -44,10 +37,7 @@ import com.rickphobia.ricknotes.ink.initSafely
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.pathOf
 import com.rickphobia.ricknotes.ink.timeOf
-import com.rickphobia.ricknotes.ink.toMesh
-import com.rickphobia.ricknotes.ink.withFaint
 import com.rickphobia.ricknotes.logging.AppLog
-import androidx.ink.strokes.Stroke as InkStroke
 
 private const val MM_PER_INCH = 25.4f
 
@@ -61,15 +51,17 @@ internal fun QuestionPage(
 ) {
     val number = shown.number
     val lasso = rememberQuestionLasso(current, number)
-    val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
-    val paste = rememberQuestionPaste(scroll, lasso, shown.onPaste)
+    val bands = remember(current, number) { QuestionBands(current.pad, number, scrolls) }
+    val paste = rememberQuestionPaste(bands, lasso, shown.onPaste)
     val landings = remember { PenLandings() }
     val ringOn = LocalEraserRing.current
     val besideThePage = MaterialTheme.colorScheme.surfaceVariant.toArgb()
-    Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(taken = false) { scroll.by(down = it) }) {
+    val wheel =
+        Modifier.mouseWheel(taken = false) { down, at -> bands.bandAt(ScreenPoint(at.x, at.y)).by(down) }
+    Box(Modifier.fillMaxSize().clipToBounds().then(wheel)) {
         AndroidView(
             modifier = Modifier.fillMaxSize().then(landings.modifier),
-            factory = { scrolls.place.follow(QuestionView(it, current, shown, scroll, lasso, landings), number) },
+            factory = { scrolls.place.follow(QuestionView(it, current, shown, bands, lasso, landings), number) },
             update = { view ->
                 view.mode = penMode
                 view.ring.show(penMode(), ringOn)
@@ -86,14 +78,14 @@ internal fun QuestionPage(
     }
 }
 
-// Keep the view viewport-sized even for very tall Questions. [QuestionScroll] says where the page is in it, for
+// Keep the view viewport-sized even for very tall Questions. [QuestionBands] says where the page is in it, for
 // drawing and touches alike.
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class QuestionView(
     context: Context,
     private val current: OpenPad,
     var shown: ShownQuestion,
-    private val scroll: QuestionScroll,
+    private val bands: QuestionBands,
     private val lasso: QuestionLasso,
     private val landings: PenLandings,
 ) : FrameLayout(context) {
@@ -106,15 +98,15 @@ private class QuestionView(
     private val touch = TouchInterpreter(shown.tapGestures, TouchThresholds(), pixelsPerMm)
     private val held = HeldFingerWatch(this, touch, TouchThresholds()) { onHeld(it) }
     private val wet = InProgressStrokesView(context)
-    private val renderer = CanvasStrokeRenderer.create()
-    val ring = EraserRing(context, scroll::pageUnder)
-    private val pageToView = Matrix()
-    private val meshes = mutableMapOf<StrokeId, InkStroke?>()
-    private var strokes = emptyList<Stroke>()
-    private val fingers = QuestionFingers(scroll, pixelsPerMm, { shown.zoomLocked() }) { switch(it) }
+    val ring = EraserRing(context, bands::pageUnder)
+    private val drawing = QuestionDrawing(pad, number, lasso, resources.displayMetrics.density)
+    private val fingers = QuestionFingers(bands, pixelsPerMm, { shown.zoomLocked() }) { switch(it) }
 
     // Null while the pen that is down came down beside the page: it does nothing.
     private var active: PenMode? = null
+
+    // The one the pen came down on, or for the Eraser the one it is over.
+    private var band = bands.working
 
     // Where the page was when the stroke being written began. The wet line stays with that, so its points do too.
     private var writtenOn: PagePlacement? = null
@@ -125,11 +117,11 @@ private class QuestionView(
 
     init {
         addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
-            scroll.resize(right - left, bottom - top)
-            lasso.page = scroll.page
+            bands.resize(right - left, bottom - top)
+            lasso.page = bands.pageWith(lasso.selection)
         }
-        scroll.moved = {
-            lasso.page = scroll.page
+        bands.moved = {
+            lasso.page = bands.pageWith(lasso.selection)
             ring.place()
             invalidate()
         }
@@ -143,47 +135,12 @@ private class QuestionView(
 
     fun refresh() {
         lasso.refresh(mode() == PenMode.Lasso)
-        lasso.page = scroll.page
-        // Moving (including undo and redo) replaces a stroke but keeps its ID.
-        val previous = strokes.associateBy { it.id }
-        strokes = pad.question(number).drawingOrder()
-        meshes.keys.retainAll(strokes.mapTo(mutableSetOf()) { it.id })
-        for (stroke in strokes) {
-            if (previous[stroke.id] !== stroke) meshes[stroke.id] = stroke.toMesh()
-        }
+        lasso.page = bands.pageWith(lasso.selection)
+        drawing.refresh()
         invalidate()
     }
 
-    override fun onDraw(canvas: Canvas) {
-        val page = scroll.page ?: return
-        val right = page.left + page.widthPt * page.pixelsPerPoint
-        pageToView.setScale(page.pixelsPerPoint, page.pixelsPerPoint)
-        pageToView.postTranslate(page.left, page.top)
-        // The paper goes on below the page's bottom, where writing makes it grow.
-        canvas.withClip(page.left, 0f, right, height.toFloat()) {
-            drawColor(Color.WHITE)
-            withMatrix(pageToView) { drawPage(this, zoom = page.pixelsPerPoint * page.widthPt / width) }
-        }
-    }
-
-    private fun drawPage(
-        canvas: Canvas,
-        zoom: Float,
-    ) {
-        pad.question(number).asked?.let { shown.head?.draw(canvas, it.headPt) }
-        val selected = lasso.selection
-        canvas.withFaint(strokes, copiedInk.leaving, { it.id }) { stroke ->
-            val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: return@withFaint
-            if (selected != null && stroke.id in selected.ids) {
-                canvas.withTranslation(selected.drag.dx, selected.drag.dy) {
-                    renderer.draw(canvas, mesh, pageToView)
-                }
-            } else {
-                renderer.draw(canvas, mesh, pageToView)
-            }
-        }
-        lasso.draw(canvas, zoom)
-    }
+    override fun onDraw(canvas: Canvas) = drawing.draw(canvas, bands, shown.head, erased, width.toFloat())
 
     override fun onInterceptTouchEvent(event: MotionEvent) = true
 
@@ -230,7 +187,9 @@ private class QuestionView(
         down: TouchEvent,
     ) {
         pen = down.pointerId
-        val page = scroll.pageUnder(ScreenPoint(down.x, down.y))
+        val at = ScreenPoint(down.x, down.y)
+        band = bands.bandAt(at)
+        val page = band.pageUnder(at)
         if (page == null) {
             AppLog.d("pen down beside Question $number; no stroke")
             active = null
@@ -241,8 +200,8 @@ private class QuestionView(
         active = mode()
         val tool = (active as? PenMode.Draw)?.tool ?: return
         writtenOn = page
-        // A finished stroke is cut off at the page's edges, so the wet one is too.
-        wet.maskPath = page.beside(width.toFloat(), height.toFloat())
+        // A finished stroke is cut off at the page's and the band's edges, so the wet one is too.
+        wet.maskPath = page.outside(width.toFloat(), height.toFloat(), band, bands.joined)
         val brush = inkBrush(tool.tool, tool.colourArgb, tool.widthPt)
         wet.startStroke(event, down.pointerId, brush, page.viewToPage())
     }
@@ -251,18 +210,33 @@ private class QuestionView(
         event: MotionEvent,
         pointer: Int,
     ) {
-        val page = (writtenOn ?: scroll.page)?.takeIf { active != null } ?: return
-        if (writtenOn != null) return stroke.sample(event, pointer, page)
-        for (point in event.pathOf(pointer).map(page::toPage)) {
+        // What goes past the line onto another part of the page doesn't show, so it isn't kept.
+        writtenOn?.let { return stroke.sample(event, pointer, it) { at -> bands.keptIn(band, at) == at } }
+        if (active == null) return
+        for (at in event.pathOf(pointer)) {
             if (active == PenMode.Erase) {
-                erased += strokesTouched(strokes, QUESTION_PAGE, last ?: point, point).map { it.id }
+                erase(at)
             } else {
-                if (last == null) lasso.down(point)
-                lasso.sample(point)
+                band.page?.toPage(bands.keptIn(band, at))?.let {
+                    lasso.follow(it, isFirst = last == null)
+                    last = it
+                }
             }
-            last = point
         }
         invalidate()
+    }
+
+    // Takes what shows under it, so over the other band it goes on with what that one shows.
+    private fun erase(at: ScreenPoint) {
+        val under = bands.bandAt(at)
+        if (under !== band && !bands.joined) last = null
+        band = under
+        val point = under.page?.toPage(at) ?: return
+        erased +=
+            strokesTouched(drawing.strokes, QUESTION_PAGE, last ?: point, point)
+                .filter { bands.shows(under, it) }
+                .map { it.id }
+        last = point
     }
 
     // Commit at pen-up so folding immediately can't lose a stroke waiting for Jetpack Ink's handoff.
@@ -292,4 +266,12 @@ private class QuestionView(
         writtenOn = null
         invalidate()
     }
+}
+
+private fun QuestionLasso.follow(
+    point: PagePoint,
+    isFirst: Boolean,
+) {
+    if (isFirst) down(point)
+    sample(point)
 }

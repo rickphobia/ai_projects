@@ -11,17 +11,17 @@ import com.rickphobia.ricknotes.ink.copiedInk
 /** The [QuestionPaste] of the Question in [lasso]. */
 @Composable
 internal fun rememberQuestionPaste(
-    scroll: QuestionScroll,
+    bands: QuestionBands,
     lasso: QuestionLasso,
     onPaste: () -> Unit,
 ): QuestionPaste {
     val latest by rememberUpdatedState(onPaste)
-    return remember(scroll, lasso) { QuestionPaste(scroll, lasso) { latest() } }
+    return remember(bands, lasso) { QuestionPaste(bands, lasso) { latest() } }
 }
 
-/** Pastes ink on the Question [scroll] shows, selected in [lasso]; [onPaste] picks that tool. */
+/** Pastes ink on the Question [bands] show, selected in [lasso]; [onPaste] picks that tool. */
 internal class QuestionPaste(
-    private val scroll: QuestionScroll,
+    private val bands: QuestionBands,
     private val lasso: QuestionLasso,
     private val onPaste: () -> Unit,
 ) {
@@ -29,11 +29,11 @@ internal class QuestionPaste(
 
     /** A finger was held at [point]: offers Paste there if ink was copied. A Question can't hold a picture. */
     fun heldAt(point: ScreenPoint) {
-        if (copiedInk.isThere && scroll.pageUnder(point) != null) held.offerAt(point)
+        if (copiedInk.isThere && bands.pageUnder(point) != null) held.offerAt(point)
     }
 
     fun at(point: ScreenPoint) {
-        val page = scroll.pageUnder(point) ?: return
+        val page = bands.pageUnder(point) ?: return
         // It has no height to keep to: a Question grows down for what is pasted, as it does for writing.
         val spot = PasteSpot(QUESTION_PAGE, page.toPage(point), page.widthPt, heightPt = null)
         val pasted = lasso.copier.paste(spot) ?: return

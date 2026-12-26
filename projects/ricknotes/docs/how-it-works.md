@@ -22,7 +22,7 @@ It is shown by `viewer/PageJump`'s indicator, and saved with the zoom half a sec
 A page jump counts as the indicator does: in a Notebook with Chapters, within the Chapter shown. A saved page past the end opens a Notebook at its first page and any other PDF at its last.
 
 A Question in the scratch pad zooms the same way, with the same limits and padlock. `viewer/QuestionPlace` keeps the page point at the panel's top left and the zoom, never pixels, so another panel width keeps the place. It is saved with how the panel was left (`viewer/ScratchView`).
-`viewer/QuestionScroll` turns that into one `PagePlacement`, which drawing, the pen, the Eraser and the Lasso all use. A stroke keeps the one it began with. A Send's picture is drawn from the saved Question alone, so the zoom can't change it.
+`viewer/QuestionScroll` turns that into one `PagePlacement`, which drawing, the pen, the Eraser and the Lasso all use (on a page that answers an asked question there are [two](#the-question-stays-at-the-top)). A stroke keeps the one it began with. A Send's picture is drawn from the saved Question alone, so the zoom can't change it.
 `viewer/QuestionFingers` has the finger rules: only a page no wider than the panel turns with a swipe, and a pinch that ends within 5% of the panel's width settles on it.
 A two- or three-finger tap goes to `viewer/QuestionTaps`, which undoes or redoes that Question as the toolbar does; Finger erase stays off there.
 
@@ -570,6 +570,23 @@ Names, links, broken and huge pictures are treated as in `replies/`, and RickNot
 **The page:** the question fills the page's width at the top (`viewer/AskedHead`), with a whole blank page below it. It is no ink, so the pen, eraser, Lasso and Undo never change it.
 Until the first stroke only the app's memory ties the page to the question. The link is then saved just before the Question. It is a file of its own because an older app refuses a Question file with a field it doesn't know.
 Once there is ink, `headPt` stays. A picture that comes after its text is made to fit in that space, so it can't slide under the ink.
+
+### The question stays at the top
+
+The view of such a page has two bands (`viewer/QuestionBands`), each with a `QuestionScroll` of its own. They show two parts of the one page:
+
+| Band | Shows | Height |
+|---|---|---|
+| the question | the page from its top to `headPt` | what the question needs at the panel's width, at most 40% of the view (`ASKED_SHARE`) |
+| the working | the page from `headPt` down | the rest |
+
+- **Nothing on disk changes.** Ink keeps its place on the page, also ink written over the question, and Done draws the whole page as before.
+- **Fingers and the wheel** move the band they are on. The question's place isn't saved: it opens from its top. A question that is longer than its band has a bar at its right.
+- **Zoom:** each band has its own. The question never gets narrower than the panel, and its band keeps its height.
+- **While the working is at its top** and the question at its end, both bands are one page (`joined`), and a stroke may cross the line. Otherwise what is past the line is another part of the page: a stroke is cut off there and kept only as far as it showed, the Lasso stops, and the Eraser takes only what shows under it.
+- **An older app's place** higher up than the working shows the working from its top.
+
+### When it opens
 
 **When it opens:** by itself if the page showing is blank, or unchanged since it was sent or passed with **Skip it**, and the pen has been away for 2 seconds. A pen that is only near delays it. Otherwise the **New question** badge shows, and each tap goes to the next one (`viewer/AskedState`). On a narrow panel the badge is short (**New · 2**), so the Question numbers stay in view.
 A question asked over a day ago waits behind the badge. One passed with **Next** while nothing was written under it leaves the badge for good. That is noted in `skipped.json` in the app's private folder for the Document, and losing that file only brings the badge back.
