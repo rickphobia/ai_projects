@@ -42,7 +42,7 @@ internal class ScribbleEraseTest : PenPageTest() {
     fun testBesideTheStrokeItIsInk() =
         onDocument { kept ->
             write()
-            scribble(WRITTEN_Y + 400f)
+            scribble(WRITTEN_Y + 210f)
             assertEquals("the stroke and the zigzag", 2, kept(2).size)
         }
 
@@ -91,6 +91,6 @@ internal class ScribbleEraseTest : PenPageTest() {
         const val SWINGS = 14
 
         /** So long that the line [write] leaves isn't taken for an axis. */
-        const val SWING_PX = 320f
+        const val SWING_PX = 240f
     }
 }

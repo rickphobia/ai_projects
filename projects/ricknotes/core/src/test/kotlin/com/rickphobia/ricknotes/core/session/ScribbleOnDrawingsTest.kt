@@ -36,6 +36,13 @@ class ScribbleOnDrawingsTest {
     }
 
     @Test
+    fun `a wave stays on an axis that bends a little`() {
+        val axis = turns(1).map { (cos, sin) -> 130f - 45f * cos to 104f + 6f * sin }
+
+        assertStays("wave", zigzag(100f, 160f, swings = 10), stroke("axis", axis))
+    }
+
+    @Test
     fun `a coil stays on its wire`() {
         val coil = turns(16).mapIndexed { step, (cos, sin) -> 100f + step * 0.3f + 3f * cos to 105f + 10f * sin }
 

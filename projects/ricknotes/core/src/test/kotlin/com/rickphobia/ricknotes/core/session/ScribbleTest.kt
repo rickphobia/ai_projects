@@ -230,6 +230,29 @@ class ScribbleTest {
     }
 
     @Test
+    fun `joined words go too`() {
+        for ((name, swings, apart) in listOf(Triple("run", 6, 5f), Triple("min", 8, 5f), Triple("minimum", 16, 4.5f))) {
+            val joined = zigzag(100f, 100f + swings * apart, top = 100f, bottom = 110f, swings = swings)
+            val right = 102f + swings * apart
+            val over = zigzag(left = 98f, right = right, swings = 2 * swings)
+            val sideways = stroke("sideways", (0..8).map { (if (it % 2 == 0) 97f else right) to 97f + 2f * it })
+            for (smallest in listOf(SMALLEST_SWING_PT, SMALLEST_ON_A_WIDE_PAGE_PT)) {
+                val word = listOf(joined.copy(id = StrokeId(name)))
+                assertEquals("$name, $smallest", setOf(name), over.takes(word, smallest))
+                assertEquals("$name sideways, $smallest", setOf(name), sideways.takes(word, smallest))
+            }
+        }
+    }
+
+    @Test
+    fun `an equals sign goes`() {
+        val top = stroke("top", listOf(100f to 103f, 120f to 103f))
+        val sign = listOf(top, stroke("low", listOf(100f to 108f, 120f to 108f)))
+
+        assertEquals(setOf("top", "low"), zigzag(98f, 122f, 98f, 113f, swings = 8).takes(sign))
+    }
+
+    @Test
     fun `resting the pen before it starts changes nothing`() {
         val scribble = zigzag()
         val later = scribble.points.drop(1).map { it.copy(elapsedMs = it.elapsedMs + 9_000) }

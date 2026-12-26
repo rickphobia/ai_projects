@@ -16,10 +16,13 @@ import kotlin.math.sin
 private const val FEWEST_SWINGS = 6
 
 // Shading and hatching drawn with care are slower.
-private const val SLOWEST_SWING_MS = 250L
+private const val SLOWEST_SWING_MS = 200L
 
 // How far the swings go along one line: 1 if exactly, about 0.6 for narrow loops, 0 for circles.
 private const val LEAST_ALIGNED = 0.55f
+
+// Ink that is already there is shading only if its swings are this close. Joined writing, as "min", is about 0.6.
+private const val SHADING_ALIGNED = 0.8f
 
 // How much of a stroke's length the scribble must cover to take it, and how many of its swings must meet that ink.
 private const val LEAST_COVERED = 0.5f
@@ -29,10 +32,10 @@ private const val LEAST_ON_INK = 0.5f
 private const val EDGE_SHARE = 0.125f
 
 // A straight line this many swings long is an axis, a wire or a baseline that something is drawn on, not a word.
-private const val LINE_SWINGS = 1.5f
+private const val LINE_SWINGS = 2f
 
 // How far a line drawn by hand may stray from straight, as a part of its length.
-private const val MOST_BENT = 0.05f
+private const val MOST_BENT = 0.08f
 
 // The scribble's path is read in steps of this part of its smallest swing, so the pen's jitter is no swing.
 private const val STEPS_PER_SWING = 6
@@ -44,7 +47,8 @@ private const val HALF = 0.5f
  * at least [FEWEST_SWINGS] times, each swing [smallestSwingPt] or longer. The highlighter never scribbles out.
  *
  * What is drawn on ink stays ink: nothing is taken if all that is covered is long straight lines, as an axis under a
- * wave, or back and forth itself, as shading that is gone over again. [strokes] is asked for only after a scribble.
+ * wave, the outline of what is shaded, or close back and forth itself, as shading that is gone over again. [strokes] is
+ * asked for only after a scribble.
  */
 fun Stroke.scribbledOut(
     strokes: () -> List<Stroke>,
@@ -60,7 +64,7 @@ fun Stroke.scribbledOut(
         covered.filter {
             area.shareOf(it, edge) >= LEAST_COVERED &&
                 !it.isLine(swingPt * LINE_SWINGS) &&
-                it.swings(smallestSwingPt).isEmpty()
+                it.swings(smallestSwingPt, SHADING_ALIGNED).isEmpty()
         }
     val onInk = swings.count { swing -> written.any { swing.meets(it, reach = (widthPt + it.widthPt) / 2) } }
     val isScribbledOut = onInk >= swings.size * LEAST_ON_INK
@@ -86,7 +90,10 @@ private fun List<Swing>.areQuick(): Boolean =
     last().path.last().elapsedMs - first().path[1].elapsedMs <= size * SLOWEST_SWING_MS
 
 /** The swings of a stroke that is all back and forth along one line; none for any other stroke. */
-private fun Stroke.swings(smallestPt: Float): List<Swing> {
+private fun Stroke.swings(
+    smallestPt: Float,
+    leastAligned: Float = LEAST_ALIGNED,
+): List<Swing> {
     val path = points.apart(smallestPt / STEPS_PER_SWING)
     // Each step's direction is doubled, so that there and back count as the same line.
     var along = 0f
@@ -99,7 +106,7 @@ private fun Stroke.swings(smallestPt: Float): List<Swing> {
         across += step * sin(doubled)
         length += step
     }
-    if (length < FEWEST_SWINGS * smallestPt || hypot(along, across) < LEAST_ALIGNED * length) return emptyList()
+    if (length < FEWEST_SWINGS * smallestPt || hypot(along, across) < leastAligned * length) return emptyList()
     val line = atan2(across, along) / 2
     val places = path.map { it.x * cos(line) + it.y * sin(line) }
     val swings =
