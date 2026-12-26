@@ -207,7 +207,7 @@ private class PageListView(
 private fun TouchLayer(
     document: OpenDocument,
     list: PageListView,
-    onHeld: (ScreenPoint) -> Unit,
+    onHeld: (ScreenPoint) -> Boolean,
     turn: (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()

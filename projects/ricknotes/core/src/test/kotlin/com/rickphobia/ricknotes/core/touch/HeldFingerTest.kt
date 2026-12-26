@@ -93,11 +93,24 @@ class HeldFingerTest {
     }
 
     @Test
-    fun `a finger erasing isn't held`() {
+    fun `with Finger erase on a still finger is held, and scrolls once its erase is called off`() {
+        interpreter = TouchInterpreter(FingerGestures(fingerErase = true), TouchThresholds(), PX_PER_MM)
+        assertEquals(TouchAction.StartErase(1, 100f, 500f), touch(DOWN, 1_000))
+
+        assertEquals(ScreenPoint(100f, 500f), interpreter.heldFinger.at(1_500))
+        assertEquals(TouchAction.CancelErase(1), interpreter.callOffErase())
+        assertEquals(TouchAction.Scroll(100f, 0f, 1_600), touch(MOVE, 1_600, x = 200f))
+        assertEquals(TouchAction.ScrollEnd, touch(UP, 1_700, x = 200f))
+    }
+
+    @Test
+    fun `with Finger erase on a finger that rubs isn't held, and one held for nothing goes on erasing`() {
         interpreter = TouchInterpreter(FingerGestures(fingerErase = true), TouchThresholds(), PX_PER_MM)
         touch(DOWN, 1_000)
+        interpreter.heldFinger.at(1_500)
+        assertEquals(TouchAction.ExtendErase(1, 200f, 500f), touch(MOVE, 1_600, x = 200f))
 
-        assertNull(interpreter.heldFinger.at(1_600))
+        assertNull(interpreter.heldFinger.at(2_000))
     }
 
     private companion object {

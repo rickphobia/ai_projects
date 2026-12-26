@@ -29,7 +29,7 @@ import com.rickphobia.ricknotes.home.HomeScreen
 import com.rickphobia.ricknotes.home.TreeEditHooks
 import com.rickphobia.ricknotes.imports.AddPdf
 import com.rickphobia.ricknotes.imports.IncomingShare
-import com.rickphobia.ricknotes.ink.LocalHoverDot
+import com.rickphobia.ricknotes.ink.LocalEraserRing
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.panes.PaneSources
@@ -253,7 +253,7 @@ fun <S> RickNotesApp(
                         DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
                             val sources =
                                 PaneSources(settings, TreeSource(recentDocuments::paths, courseFolders, editsRun))
-                            CompositionLocalProvider(LocalHoverDot provides pen.hoverDot.on) {
+                            CompositionLocalProvider(LocalEraserRing provides pen.eraserRing.on) {
                                 DocumentRoute(current, storage, system.shortcuts, sources) { screen = it }
                             }
                         }

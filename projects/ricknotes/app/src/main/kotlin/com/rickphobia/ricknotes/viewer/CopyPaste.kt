@@ -37,8 +37,8 @@ internal class CopyPaste(
     private val paste: PagePaste,
     val newPage: MutableState<PageId?>,
 ) {
-    /** A finger is held at a spot on the pages: Paste may be offered there. */
-    val heldAt: (ScreenPoint) -> Unit = paste::heldAt
+    /** A finger is held at a spot on the pages: Paste may be offered there, and true says it was. */
+    val heldAt: (ScreenPoint) -> Boolean = paste::heldAt
 
     val pasteOffered: Boolean get() = paste.offered
 

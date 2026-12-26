@@ -111,8 +111,8 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 ### Pen test and quick colour switch (milestone 2)
 
 37. As the owner, I want a pen test screen that shows every event my Lenovo Xiaoxin Stylus 2023 sends, so that we learn which buttons reach the app.
-38. ~~Pen button actions~~ Dropped: the pen test showed the stylus's side button never reaches apps on ZUXOS, and the pen has no eraser end.
-39. ~~Pen button defaults~~ Dropped with 38.
+38. As a student, I want one press of my pen's side button to pick the Eraser and the next press to bring back what I had, so that I can rub out without the toolbar. The tablet doesn't tell apps when the button is let go, so holding it can't erase; holding the tablet's volume-up key does. The pen has no eraser end.
+39. ~~Pen button defaults~~ Dropped: the button does one thing and has no setting.
 40. As a student, I want tapping the current pen in the toolbar to cycle through my **Favourite pens** list (default black → blue → red → green → grey), so that switching to red for marking is one tap.
 41. As a student, I want to edit my Favourite pens list in Settings, so that the cycle only goes through the colours I use.
 
@@ -259,7 +259,7 @@ The second test seam. It takes plain touch events (pointer ID, pen or finger, po
 
 ### Pen test screen and Favourite pens
 
-- A hidden pen test screen (reached from Settings) lists every touch, hover, button and key event the stylus produces. Its findings for the Lenovo Xiaoxin Stylus 2023 are in the README: ZUXOS keeps the side button for itself (even with its system actions turned off) and the pen has no eraser end, so there are no pen button actions in v1. If a future pen's buttons do reach apps, the pen test screen will show it.
+- A hidden pen test screen (reached from Settings) lists every touch, hover, button and key event the stylus produces. Its findings for the Lenovo Xiaoxin Stylus 2023 are in [Pen buttons](how-it-works.md#pen-buttons): the side button reaches the app as Lenovo's own key codes, and the pen has no eraser end.
 - Tapping the current pen in the toolbar cycles through the Favourite pens list, editable in Settings (default black → blue → red → green → grey).
 
 ### PDF view

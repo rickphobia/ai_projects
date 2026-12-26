@@ -25,8 +25,8 @@ internal interface TouchNavigation {
 
     fun scrollEnd()
 
-    /** One finger is being held still at [at]; it may still scroll. */
-    fun held(at: ScreenPoint) = Unit
+    /** One finger is held still at [at]; it may still scroll. True if that offers something: it erases no more. */
+    fun held(at: ScreenPoint): Boolean = false
 
     /** The pen touches or hovers here. */
     fun penSeen() = Unit
@@ -70,6 +70,9 @@ internal class DocumentTouch(
             else -> fingers.carryOut(view, event, action)
         }
     }
+
+    /** Puts back what a finger erased so far, for one that turned out to be held. */
+    fun callOff(erase: TouchAction.CancelErase) = eraser.cancel(erase.pointerId)
 
     private fun start(
         view: View,

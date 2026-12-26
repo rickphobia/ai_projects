@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesReadingPositions
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
+import com.rickphobia.ricknotes.diagnostics.PenEventView
 import com.rickphobia.ricknotes.files.TreeDocumentPaths
 import com.rickphobia.ricknotes.imports.AddPdfModel
 import com.rickphobia.ricknotes.imports.IncomingShare
@@ -33,6 +34,7 @@ import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.rest.AndroidBell
 import com.rickphobia.ricknotes.rest.AppSound
 import com.rickphobia.ricknotes.rest.Breaks
+import com.rickphobia.ricknotes.toolbar.eraserKeys
 import com.rickphobia.ricknotes.viewer.receivedFolder
 import java.io.File
 import java.io.IOException
@@ -72,7 +74,15 @@ class MainActivity : ComponentActivity() {
             // Android's leave to read a picked PDF ended with the closed app, so its folder isn't asked for.
             addPdf.adding.forget()
         }
-        lifecycle.addObserver(LifecycleEventObserver { _, now -> if (now == Lifecycle.Event.ON_PAUSE) penLeaves() })
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, now ->
+                if (now == Lifecycle.Event.ON_PAUSE) {
+                    PenHold.leave()
+                    turnHold.leave()
+                    eraserKeys.release()
+                }
+            },
+        )
         lifecycle.addObserver(AppSound.OnScreen)
         val breaks = Breaks.of(this)
         breaks.opened()
@@ -116,11 +126,6 @@ class MainActivity : ComponentActivity() {
         return PenHold.dispatch(event) { super.dispatchGenericMotionEvent(it) }
     }
 
-    private fun penLeaves() {
-        PenHold.leave()
-        turnHold.leave()
-    }
-
     override fun onKeyShortcut(
         keyCode: Int,
         event: KeyEvent,
@@ -129,7 +134,13 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
+    ): Boolean = eraserKeys.keyDown(keyCode) || shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
+
+    // Compose keeps a key let go that never went down, as the pen's side button sends, from every view.
+    override fun onKeyUp(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = PenEventView.unheard(event) || eraserKeys.keyUp(keyCode) || super.onKeyUp(keyCode, event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

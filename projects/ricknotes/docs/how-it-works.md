@@ -40,9 +40,9 @@ Every touch on the pages goes to the ink layer over them (`ink/InkLayer`), an An
 
 `core`'s `HandRejection` keeps a resting hand out: a finger that lands while the pen hovers or touches, or within `penLockoutMs` after, is ignored until it lifts, and so is one whose contact is ever wider than `maxFingertipMm`. A finger already down when the pen comes near does nothing until the pen has gone, and an erase it was making is called off. A palm the screen itself detects arrives as a pointer Android cancels, which is dropped too, while the pen writes on. When Android cancels the whole gesture, every touch ends and nothing is saved for it, whatever pointer the event names: Compose's own cancel names only a pointer 0 of unknown tool type.
 
-While the pen hovers, `ink/HoverDot` shows where it will land. It is a small view of its own over the ink view, moved and
+While the Eraser hovers, `ink/EraserRing` shows how far it reaches. It is a small view of its own over the ink view, moved and
 hidden without a new drawing or layout of the page. It finds the page the way a stroke does when it starts, and it is no
-part of the ink, so no save, Send, export or copy has it. `LocalHoverDot` carries its setting to both kinds of page.
+part of the ink, so no save, Send, export or copy has it. `LocalEraserRing` carries its setting to both kinds of page.
 
 A palm may also land before the pen and lift while it writes. Compose would take the pen for a new device then and drop the rest of the stroke, so `MainActivity` passes every touch through `ink/SteadyTouch`, which shows Compose the tool the gesture began with; the ink views read the real event back (decision [0012](decisions/0012-compose-sees-one-tool-per-gesture.md)).
 
@@ -202,8 +202,8 @@ A paste goes the way of a drop (`viewer/PicturePlacer`: the same checks, size an
 
 Copy to new page places the area at the size it was, or smaller to fit (`core`'s `topOfPage`). The page and its Picture are one `PageInserted` step, so one Undo takes both. The view scrolls to the page and pans to its middle, where the Picture is, or at 3x it would be off the screen.
 
-A held finger sends no event, so `ink/InkLayer` asks `core`'s `touch/HeldFinger` half a second after one lands. It says no for a palm, a finger that moved or erases, two fingers, and while the pen is near.
-The menu it opens lets touches beside it through to the page, so the pen never loses a stroke to it. With Finger erase on, only the page menu has Paste.
+A held finger sends no event, so `ink/InkLayer` asks `core`'s `touch/HeldFinger` half a second after one lands. It says no for a palm, a finger that moved, two fingers, and while the pen is near.
+The menu it opens lets touches beside it through to the page, so the pen never loses a stroke to it. With Finger erase on, a held finger that is offered Paste stops erasing and what it erased comes back; with nothing to paste it erases on.
 
 **Copy, cut and paste ink** (ticket 89): a side is a Document's pages or one Question (`core`'s `session/InkSide`). `session/InkClip` holds the strokes taken with the Lasso and where a Cut came from, and `ink/CopiedInk` keeps the last one for the whole app. It is in memory only, as Android's clipboard can't hold ink.
 Paste puts down what was copied last, ink or picture. Its `PasteSpot` places the ink round the finger and keeps it on the page, smaller only if it is too big for it. The strokes get new IDs and keep their time, so pasted ink isn't new to **Ask**. Red ones go in `hiddenStrokes`.
@@ -756,13 +756,19 @@ docs/                  spec, specs, tickets, decisions, history
 
 Which buttons of the Lenovo Xiaoxin Stylus 2023 reach the app on ZUXOS, as seen on the pen test screen (Settings, long-press the "Settings" title). Draw, hover or press buttons in the grey area; each row shows the event, tool type, buttons held, pressure, hover state, tilt in degrees from upright and key code. Rows are also logged at debug level (`adb logcat RickNotes:D '*:S'`). Ticket 15 was to build the Pen button settings from this table; see the results below.
 
-Results, 2026-10-04 (ZUXOS 1.15.10.060, Android 16):
+Results, 2026-12-26 (TB375FC, ZUXOS 1.5.10.060, the pen paired as "Lenovo Tab Pen Plus"), from a recording over USB:
 
-| Button | Action tried | What the app received |
+| Side button | Key code (Lenovo's own) | What comes |
 |---|---|---|
-| Side button (the pen has one) | press while touching | nothing: no button state on touch events, no key event |
-| Side button | press while hovering | nothing: no button state on hover events, no key event |
-| Side button | press with the pen away from the screen | nothing |
-| Eraser end | — | the pen has none |
+| One press | 600 | `ACTION_UP` only |
+| Two quick presses | 601 | `ACTION_DOWN` and `ACTION_UP` together |
+| Held | 603 | one `ACTION_UP`, and nothing when it is let go |
+| Held, then pressed | 604 | `ACTION_UP` only |
 
-ZUXOS keeps the side button for itself: by default, hold creates a note and press shows or hides the system pen menu (Settings → stylus). With both of those turned off, the button still sends nothing to apps. So no Pen button is available on this pen.
+The button talks over Bluetooth, so no touch or hover event ever carries it. Compose gives no view a key's `ACTION_UP` without its `ACTION_DOWN`; the test of 4 October saw nothing and the pen test screen showed 601 alone until ticket 120. `MainActivity.onKeyUp` still gets them all, and passes them to the pen test screen while it is open.
+
+By default ZUXOS also creates a note on a hold and shows its pen menu on a press (Settings → stylus); turn both off. The pen has no eraser end.
+
+`toolbar/EraserKeys` makes the pen erase from two keys while a Document shows. One press of the side button picks the Eraser and the next what was picked before, in both Panes at once.
+
+The volume-up key does it for as long as it is held, as the side button can't tell when it is let go; it also counts as let go when the window loses its focus, since the app may not hear it then. A stroke already begun stays a stroke, and an erase an erase.

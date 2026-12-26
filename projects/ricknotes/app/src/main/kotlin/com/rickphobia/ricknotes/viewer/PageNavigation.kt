@@ -22,7 +22,7 @@ internal class PageNavigation(
     private val scope: CoroutineScope,
     private val flingBehavior: FlingBehavior,
     private val zoomLocked: State<Boolean>,
-    private val onHeld: (ScreenPoint) -> Unit,
+    private val onHeld: (ScreenPoint) -> Boolean,
 ) : TouchNavigation {
     private val view = position.view
     private val listState = position.list

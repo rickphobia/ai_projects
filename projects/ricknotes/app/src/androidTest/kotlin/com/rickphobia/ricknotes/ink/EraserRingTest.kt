@@ -24,21 +24,26 @@ import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.viewer.QuestionPlace
 import com.rickphobia.ricknotes.viewer.questionPicture
 
-/** The dot under a hovering pen. CI runs this only at night, so run this on the emulator. */
-internal class HoverDotTest : PenPageTest() {
+/** The ring round a hovering Eraser. CI runs this only at night, so run this on the emulator. */
+internal class EraserRingTest : PenPageTest() {
     private var on by mutableStateOf(true)
 
-    private val withSetting: Around = { page -> CompositionLocalProvider(LocalHoverDot provides on) { page() } }
+    private val withSetting: Around = { page -> CompositionLocalProvider(LocalEraserRing provides on) { page() } }
+
+    override fun setUp() {
+        super.setUp()
+        penMode = PenMode.Erase
+    }
 
     fun testItFollowsThePenOverADocumentUntilItLeaves() =
         onDocument {
-            assertNoDot()
+            assertNoRing()
             hover(500f, 700f, MotionEvent.ACTION_HOVER_ENTER)
-            assertDotAt(500f, 700f)
+            assertRingAt(500f, 700f)
             hover(900f, 400f)
-            assertDotAt(900f, 400f)
+            assertRingAt(900f, 400f)
             hover(900f, 400f, MotionEvent.ACTION_HOVER_EXIT)
-            assertNoDot()
+            assertNoRing()
         }
 
     fun testItFollowsThePenOverAQuestionAtEveryZoom() {
@@ -46,9 +51,9 @@ internal class HoverDotTest : PenPageTest() {
             opensAt = place
             onQuestion {
                 hover(900f, 700f)
-                assertDotAt(900f, 700f)
+                assertRingAt(900f, 700f)
                 window.send(MotionEvent.ACTION_HOVER_EXIT, pen(900f, 700f))
-                assertNoDot()
+                assertNoRing()
             }
         }
     }
@@ -56,33 +61,32 @@ internal class HoverDotTest : PenPageTest() {
     fun testItGoesWhenThePenLands() {
         val lands = {
             hover(900f, 700f)
-            assertDotAt(900f, 700f)
+            assertRingAt(900f, 700f)
             window.send(MotionEvent.ACTION_DOWN, pen(900f, 700f))
-            assertNoDot()
+            assertNoRing()
             window.send(MotionEvent.ACTION_MOVE, pen(950f, 700f))
-            assertNoDot()
+            assertNoRing()
             window.send(MotionEvent.ACTION_UP, pen(1000f, 700f))
-            assertNoDot()
+            assertNoRing()
         }
         onDocument { lands() }
         onQuestion { lands() }
     }
 
-    fun testItGoesWhenTheToolChanges() {
+    fun testOnlyTheEraserHasOne() {
         val changes = {
-            hover(900f, 700f)
-            assertDotAt(900f, 700f)
-            val pen = penMode
+            for (other in listOf(PenMode.Draw(InkTool.Highlighter), PenMode.Lasso)) {
+                penMode = PenMode.Erase
+                SystemClock.sleep(SETTLE_MS)
+                hover(900f, 700f)
+                assertRingAt(900f, 700f)
+                penMode = other
+                SystemClock.sleep(SETTLE_MS)
+                assertNoRing()
+                hover(910f, 700f)
+                assertNoRing()
+            }
             penMode = PenMode.Erase
-            SystemClock.sleep(SETTLE_MS)
-            assertNoDot()
-            hover(910f, 700f)
-            assertDotAt(910f, 700f)
-            penMode = PenMode.Lasso
-            SystemClock.sleep(SETTLE_MS)
-            hover(920f, 700f)
-            assertNoDot()
-            penMode = pen
             SystemClock.sleep(SETTLE_MS)
         }
         onDocument { changes() }
@@ -94,12 +98,12 @@ internal class HoverDotTest : PenPageTest() {
             on = true
             SystemClock.sleep(SETTLE_MS)
             hover(900f, 700f)
-            assertDotAt(900f, 700f)
+            assertRingAt(900f, 700f)
             on = false
             SystemClock.sleep(SETTLE_MS)
-            assertNoDot()
+            assertNoRing()
             hover(910f, 700f)
-            assertNoDot()
+            assertNoRing()
         }
         onDocumentAt(FULL_SIZE, withSetting) { turnsOff() }
         on = true
@@ -109,33 +113,32 @@ internal class HoverDotTest : PenPageTest() {
     fun testItGoesBesideThePage() {
         onDocumentAt(pageAt(left = 0f, top = 300f, pixelsPerPoint = 1f), { it() }) {
             hover(900f, 700f)
-            assertDotAt(900f, 700f)
+            assertRingAt(900f, 700f)
             hover(900f, 200f)
-            assertNoDot()
+            assertNoRing()
         }
         opensAt = HALF_SIZE
         onQuestion {
             hover(900f, 700f)
-            assertDotAt(900f, 700f)
+            assertRingAt(900f, 700f)
             hover(200f, 700f)
-            assertNoDot()
+            assertNoRing()
         }
     }
 
     fun testUnderAStillPenItFollowsTheZoom() {
-        penMode = PenMode.Erase
         var page by mutableStateOf(FULL_SIZE)
         ink = DocumentInk.open(documentFile(), pageCount = 1)
         show { InkLayer(ink, { listOf(page) }, scrolled, { penMode }, FingerGestures()) }
         hover(900f, 700f)
-        val before = dot().width
+        val before = ring().width
         page = pageAt(0f, 0f, pixelsPerPoint = 3f)
         SystemClock.sleep(SETTLE_MS)
-        assertDotAt(900f, 700f)
-        assertTrue("it grew from $before to ${dot().width}", dot().width > before * 2)
+        assertRingAt(900f, 700f)
+        assertTrue("it grew from $before to ${ring().width}", ring().width > before * 2)
         page = pageAt(0f, 1000f, pixelsPerPoint = 3f)
         SystemClock.sleep(SETTLE_MS)
-        assertNoDot()
+        assertNoRing()
         instrumentation.runOnMainSync(ink::close)
     }
 
@@ -149,16 +152,16 @@ internal class HoverDotTest : PenPageTest() {
         onDocumentAt(FULL_SIZE, beside) {
             val half = activity.window.decorView.width / 2f
             hover(half - 100f, 700f, MotionEvent.ACTION_HOVER_ENTER)
-            assertEquals(listOf(true, false), dots().map { it.isShowing })
+            assertEquals(listOf(true, false), rings().map { it.isShowing })
             // After a jump Compose sends one of the two pages nothing more until a touch ends.
             repeat(2) {
                 for (x in listOf(half + 100f, half + 150f)) {
                     hover(x, 700f)
-                    assertEquals(listOf(false, true), dots().map { it.isShowing })
+                    assertEquals(listOf(false, true), rings().map { it.isShowing })
                 }
                 for (x in listOf(half - 100f, half - 150f)) {
                     hover(x, 700f)
-                    assertEquals(listOf(true, false), dots().map { it.isShowing })
+                    assertEquals(listOf(true, false), rings().map { it.isShowing })
                 }
             }
         }
@@ -167,7 +170,7 @@ internal class HoverDotTest : PenPageTest() {
     fun testItGoesWhenTheWindowLosesItsFocus() =
         onDocument {
             hover(900f, 700f)
-            assertDotAt(900f, 700f)
+            assertRingAt(900f, 700f)
             instrumentation.runOnMainSync {
                 android.app
                     .AlertDialog
@@ -175,8 +178,11 @@ internal class HoverDotTest : PenPageTest() {
                     .setMessage("A dialog")
                     .show()
             }
-            SystemClock.sleep(SETTLE_MS)
-            assertNoDot()
+            // A busy emulator takes its time to give the dialog the focus.
+            waitUntil { !activity.hasWindowFocus() }
+            assertFalse("the dialog has the focus", activity.hasWindowFocus())
+            instrumentation.waitForIdleSync()
+            assertNoRing()
         }
 
     fun testAReadOnlyDocumentHasNone() {
@@ -186,17 +192,21 @@ internal class HoverDotTest : PenPageTest() {
         assertTrue(ink.readOnly)
         show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, { penMode }, FingerGestures()) }
         hover(900f, 700f)
-        assertNoDot()
+        assertNoRing()
         instrumentation.runOnMainSync(ink::close)
     }
 
     fun testASendIsTheSameWithItShowing() =
         onQuestion { kept ->
+            penMode = PenMode.Draw(InkTool.Highlighter)
+            SystemClock.sleep(SETTLE_MS)
             write()
             kept(1)
+            penMode = PenMode.Erase
+            SystemClock.sleep(SETTLE_MS)
             val before = checkNotNull(questionPicture(open.pad.question(question), head = null))
             hover(900f, 700f)
-            assertDotAt(900f, 700f)
+            assertRingAt(900f, 700f)
             val after = checkNotNull(questionPicture(open.pad.question(question), head = null))
             assertTrue(before.contentEquals(after))
             assertEquals("a hover leaves no ink", 1, kept(1).size)
@@ -206,21 +216,21 @@ internal class HoverDotTest : PenPageTest() {
         lateinit var page: CountingPage
         show { AndroidView({ CountingPage(it).also { made -> page = made } }, Modifier.fillMaxSize()) }
         onMain {
-            page.dot.show(PenMode.Draw(InkTool.Highlighter), on = true)
-            page.dot.follow(hovering(100f))
+            page.ring.show(PenMode.Erase, on = true)
+            page.ring.follow(hovering(100f))
         }
         SystemClock.sleep(SETTLE_MS)
         val drawn = page.drawn
         assertTrue("the page was drawn", drawn > 0)
         repeat(HOVERS) { step ->
-            onMain { page.dot.follow(hovering(100f + step * 10)) }
+            onMain { page.ring.follow(hovering(100f + step * 10)) }
             SystemClock.sleep(FRAME_MS)
         }
-        assertTrue(page.dot.isShowing)
+        assertTrue(page.ring.isShowing)
         // Leaving and coming back too.
-        onMain { page.dot.hide() }
+        onMain { page.ring.hide() }
         SystemClock.sleep(SETTLE_MS)
-        onMain { page.dot.follow(hovering(100f)) }
+        onMain { page.ring.follow(hovering(100f)) }
         SystemClock.sleep(SETTLE_MS)
         assertEquals("times the page was drawn", drawn, page.drawn)
     }
@@ -229,12 +239,12 @@ internal class HoverDotTest : PenPageTest() {
     private class CountingPage(
         context: Context,
     ) : FrameLayout(context) {
-        val dot = HoverDot(context) { FULL_SIZE }
+        val ring = EraserRing(context) { FULL_SIZE }
         var drawn = 0
 
         init {
             setWillNotDraw(false)
-            addView(dot)
+            addView(ring)
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -252,32 +262,32 @@ internal class HoverDotTest : PenPageTest() {
         action: Int = MotionEvent.ACTION_HOVER_MOVE,
     ) = window.send(action, pen(x, y))
 
-    private fun dots(): List<HoverDot> {
-        fun View.found(): List<HoverDot> =
+    private fun rings(): List<EraserRing> {
+        fun View.found(): List<EraserRing> =
             when (this) {
-                is HoverDot -> listOf(this)
+                is EraserRing -> listOf(this)
                 is ViewGroup -> List(childCount, ::getChildAt).flatMap { it.found() }
                 else -> emptyList()
             }
-        var found = emptyList<HoverDot>()
+        var found = emptyList<EraserRing>()
         onMain { found = activity.window.decorView.found() }
         return found
     }
 
-    private fun dot() = dots().single()
+    private fun ring() = rings().single()
 
-    private fun assertNoDot() = assertFalse("no dot", dot().isShowing)
+    private fun assertNoRing() = assertFalse("no ring", ring().isShowing)
 
-    /** The dot shows with its middle at ([x], [y]) of the window. */
-    private fun assertDotAt(
+    /** The ring shows with its middle at ([x], [y]) of the window. */
+    private fun assertRingAt(
         x: Float,
         y: Float,
     ) {
-        val dot = dot()
-        assertTrue("a dot shows", dot.isShowing)
-        val corner = IntArray(2).also(dot::getLocationInWindow)
-        assertEquals("across", x, corner[0] + dot.width / 2f, 1f)
-        assertEquals("down", y, corner[1] + dot.height / 2f, 1f)
+        val ring = ring()
+        assertTrue("a ring shows", ring.isShowing)
+        val corner = IntArray(2).also(ring::getLocationInWindow)
+        assertEquals("across", x, corner[0] + ring.width / 2f, 1f)
+        assertEquals("down", y, corner[1] + ring.height / 2f, 1f)
     }
 
     private companion object {

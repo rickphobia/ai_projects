@@ -29,7 +29,8 @@ enum class PenKind { INK, ERASER, LASSO }
 
 /**
  * The Document's pens, highlighter, eraser and Lasso, picking [tool] and [kind]. The tool in use
- * sits on a filled circle; tapping the pen in use moves on through [favouritePens].
+ * sits on a filled circle; tapping the pen in use moves on through [favouritePens]. While it shows,
+ * the [EraserKeys] work, and the eraser has the circle as long as the volume-up key is held.
  */
 @Composable
 fun PenToolbar(
@@ -37,7 +38,9 @@ fun PenToolbar(
     kind: MutableState<PenKind>,
     favouritePens: FavouritePens,
 ) {
-    val current = tool.value.takeIf { kind.value == PenKind.INK }
+    KeysErase(kind)
+    val inUse = if (eraserKeys.isHeld) PenKind.ERASER else kind.value
+    val current = tool.value.takeIf { inUse == PenKind.INK }
     Row(verticalAlignment = Alignment.CenterVertically) {
         PenColour.entries.forEach { colour ->
             ToolIcon(
@@ -66,7 +69,7 @@ fun PenToolbar(
         ToolIcon(
             icon = R.drawable.ic_ink_eraser,
             label = stringResource(R.string.eraser),
-            selected = kind.value == PenKind.ERASER,
+            selected = inUse == PenKind.ERASER,
             onClick = {
                 kind.value = PenKind.ERASER
                 AppLog.d("tool: eraser")
@@ -75,7 +78,7 @@ fun PenToolbar(
         ToolIcon(
             icon = R.drawable.ic_lasso_select,
             label = stringResource(R.string.lasso),
-            selected = kind.value == PenKind.LASSO,
+            selected = inUse == PenKind.LASSO,
             onClick = {
                 kind.value = PenKind.LASSO
                 AppLog.d("tool: lasso")

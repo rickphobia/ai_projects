@@ -1,7 +1,8 @@
 package com.rickphobia.ricknotes.core.settings
 
-/** Whether a dot shows where a hovering pen will land. */
-object HoverDotSwitch {
+/** Whether a ring shows how far the hovering Eraser reaches. */
+object EraserRingSwitch {
+    // Named for the dot every pen had until ticket 120, so a switch turned off before stays off.
     const val KEY = "hover_dot"
 
     /**

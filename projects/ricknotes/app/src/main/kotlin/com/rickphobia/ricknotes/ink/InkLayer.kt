@@ -39,18 +39,17 @@ internal fun InkLayer(
     val currentNavigation = rememberUpdatedState(navigation)
     val mode = rememberUpdatedState(penMode)
     val landings = remember { PenLandings() }
-    val dotOn = LocalHoverDot.current
+    val ringOn = LocalEraserRing.current
     AndroidView(
-        // The dot of a pen at the page's edge stays off what is beside it.
+        // The ring of an Eraser at the page's edge stays off what is beside it.
         modifier = Modifier.fillMaxSize().clipToBounds().then(landings.modifier),
         factory = { context ->
-            val dot = HoverDot(context) { at -> pageAt(currentPlacements.value(), at)?.takeUnless { ink.readOnly } }
-            TouchLayerView(context, landings, dot).also { layer ->
+            val ring = EraserRing(context) { at -> pageAt(currentPlacements.value(), at)?.takeUnless { ink.readOnly } }
+            TouchLayerView(context, landings, ring).also { layer ->
                 val thresholds = TouchThresholds()
                 // The Document screen is made again on the way back from Settings, so the
                 // gestures it was made with are always the current ones.
                 val interpreter = TouchInterpreter(gestures, thresholds, pixelsPerMm(context))
-                val held = HeldFingerWatch(layer, interpreter, thresholds) { currentNavigation.value.held(it) }
                 val touch =
                     DocumentTouch(
                         inProgress = layer.inProgress,
@@ -60,6 +59,10 @@ internal fun InkLayer(
                         clockMs = System::currentTimeMillis,
                         penMode = { mode.value() },
                     )
+                val held =
+                    HeldFingerWatch(layer, interpreter, thresholds) { at ->
+                        if (currentNavigation.value.held(at)) interpreter.callOffErase()?.let(touch::callOff)
+                    }
                 layer.onTouch = { view, event ->
                     for (pointer in landings.touchesIn(event)) {
                         if (pointer.kind == PointerKind.PEN) currentNavigation.value.penSeen()
@@ -71,9 +74,9 @@ internal fun InkLayer(
             }
         },
         update = { layer ->
-            layer.dot.show(penMode(), dotOn)
+            layer.ring.show(penMode(), ringOn)
             // Read only so Compose runs this again when the pages scroll or zoom.
-            placements().let { layer.dot.place() }
+            placements().let { layer.ring.place() }
         },
     )
 }
@@ -105,7 +108,7 @@ private class DelegatingNavigation(
 private class TouchLayerView(
     context: Context,
     landings: PenLandings,
-    val dot: HoverDot,
+    val ring: EraserRing,
 ) : FrameLayout(context) {
     val inProgress = InProgressStrokesView(context)
     var onTouch: (TouchLayerView, MotionEvent) -> Unit = { _, _ -> }
@@ -113,9 +116,9 @@ private class TouchLayerView(
     init {
         addView(inProgress, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         inProgress.initSafely()
-        addView(dot)
+        addView(ring)
         landings.onPen = ::onTouchEvent
-        landings.onHover = dot::follow
+        landings.onHover = ring::follow
     }
 
     // Every touch is ours, even if a child of the Ink view would take it.
