@@ -105,14 +105,23 @@ internal fun InProgressStrokesView.dropFinished() =
         },
     )
 
-/** What of a view [width] x [height] is left and right of this page, or null when it fills the width. */
-internal fun PagePlacement.beside(
+/**
+ * What of a view [width] x [height] shows no ink written on this page in [band]: left and right of the page, and
+ * the other band unless the page goes on there ([joined]). Null when there is no such place.
+ */
+internal fun PagePlacement.outside(
     width: Float,
     height: Float,
+    band: QuestionScroll,
+    joined: Boolean,
 ): Path? {
     val right = left + widthPt * pixelsPerPoint
-    if (left <= 0f && right >= width) return null
+    if (joined && left <= 0f && right >= width) return null
     return Path().apply {
+        if (!joined) {
+            addRect(0f, 0f, width, band.topPx, Path.Direction.CW)
+            addRect(0f, band.bottomPx, width, height, Path.Direction.CW)
+        }
         addRect(0f, 0f, left, height, Path.Direction.CW)
         addRect(right, 0f, width, height, Path.Direction.CW)
     }

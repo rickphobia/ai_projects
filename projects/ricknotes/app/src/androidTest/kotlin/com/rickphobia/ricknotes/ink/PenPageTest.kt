@@ -18,10 +18,12 @@ import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.scratch.AskedLink
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.TouchAction
+import com.rickphobia.ricknotes.viewer.AskedHead
 import com.rickphobia.ricknotes.viewer.OpenPad
 import com.rickphobia.ricknotes.viewer.QuestionPage
 import com.rickphobia.ricknotes.viewer.QuestionPlace
@@ -52,6 +54,10 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     var question = 0
     lateinit var scrolls: QuestionScrolls
     var opensAt = QuestionPlace()
+
+    /** The asked question it answers, if any, and what shows of it. */
+    var asked: AskedLink? = null
+    var askedHead: AskedHead? = null
     val scrolled = Scrolled()
     private lateinit var folder: File
 
@@ -107,8 +113,8 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
         check: (KeptStrokes) -> Unit,
     ) {
         open = openPad()
-        question = open.pad.newQuestion()
-        val shown = ShownQuestion(question, gestures = gestures)
+        question = asked?.let(open.pad::ask) ?: open.pad.newQuestion()
+        val shown = ShownQuestion(question, askedHead, gestures = gestures)
         scrolls = QuestionScrolls().apply { this[question] = opensAt }
         show { around { QuestionPage(open, shown, scrolls, { penMode }, switch = {}) } }
         val pixelsPerPoint = activity.window.decorView.width * widthShare * opensAt.zoom / Paper.WIDTH_PT

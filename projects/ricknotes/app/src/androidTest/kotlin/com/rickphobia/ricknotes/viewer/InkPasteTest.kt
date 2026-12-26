@@ -63,9 +63,9 @@ class InkPasteTest : AndroidTestCase() {
         onMain {
             copiedInk.drop()
             val number = pad.pad.newQuestion()
-            val scroll = QuestionScroll(pad.pad, number, QuestionScrolls()).apply { resize(595, 842) }
+            val bands = QuestionBands(pad.pad, number, QuestionScrolls()).apply { resize(595, 842) }
             lasso = QuestionLasso(pad, number, InkCopier(pad.side(number), pad.finder(number)) { told += it })
-            question = QuestionPaste(scroll, lasso) { pastes++ }
+            question = QuestionPaste(bands, lasso) { pastes++ }
         }
     }
 
