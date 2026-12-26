@@ -33,6 +33,7 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.AiItem
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
 import com.rickphobia.ricknotes.core.scratch.Ask
+import com.rickphobia.ricknotes.core.scratch.Lesson
 import com.rickphobia.ricknotes.core.scratch.Reply
 import com.rickphobia.ricknotes.core.scratch.WritingSide
 import kotlinx.coroutines.launch
@@ -59,12 +60,18 @@ internal fun AiPanel(
             when (val content = item.content) {
                 is Reply -> ReplyWithQuestion(content, state, panel)
                 is Ask -> ArrivedItem(content.title(), content, R.string.you_asked_no_picture)
-                else -> ArrivedItem(stringResource(R.string.lesson), content, R.string.lesson_unreadable)
+                is Lesson -> LessonItem(content)
             }
         }
     }
     NewButton(state, seen, Modifier.align(Alignment.BottomCenter))
 }
+
+@Composable
+private fun LessonItem(lesson: Lesson) =
+    ArrivedItem(stringResource(R.string.lesson), lesson, R.string.lesson_unreadable) { still ->
+        lesson.drawing?.let { Drawing(lesson, it, still) } ?: still()
+    }
 
 @Composable
 private fun Ask.title(): String {

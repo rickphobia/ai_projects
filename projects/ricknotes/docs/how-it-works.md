@@ -582,10 +582,10 @@ A question asked over a day ago waits behind the badge. One passed with **Next**
 | `v` | 1 |
 | `next` | a whole number, sent back as `since` next time |
 | `sends` | optional: what became of the student's taps, see [the waiting line](#the-waiting-line) |
-| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), and `questionId` for a Reply |
+| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), `questionId` for a Reply, and `html` for a Lesson with a [moving drawing](#a-moving-drawing) |
 
 Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
-The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, or a text at least as long.
+The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, a drawing that ends in `</html>`, or a text at least as long.
 Anything but a 200 with such an answer doubles the wait, up to a minute, and the synced files come as usual. The log never has the address or an item's contents.
 
 | Doing this | Asked questions and links |
@@ -605,6 +605,7 @@ With the AI panel on, the study chat's Lessons and Replies, and what the student
 | File in `<name>.pdf.scratch/` | Written by | Holds |
 |---|---|---|
 | `lessons/<id>.png`, `lessons/<id>.md` | the study chat only | the Lesson as a picture, as text, or both. `id` is when it was made, in ms |
+| `lessons/<id>.html` | the study chat only | its moving drawing, if it has one: one web page, at most 2 MB, that ends in `</html>` |
 
 Names, links, broken and huge pictures, renames and exports are treated as in `replies/`, and both ways to the tablet are those of asked questions.
 
@@ -625,6 +626,29 @@ Only if nothing was written, on either side, since the last Done, Stuck, Ask or 
 With one Document in both Panes only one of them turns to a new question, as they share the scratch pad.
 
 An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the receiver.
+
+### A moving drawing
+
+A Lesson with `html` shows that page live (`viewer/DrawingItem`), with the Lesson's text above it. Its picture, a
+still of the same drawing, covers it until it has loaded and drawn itself (seconds for a big one), and stays for good if
+the page is too big, isn't all there, crashes or hangs. A finger on the still scrolls the panel. A page that broke isn't
+tried again until the AI panel or the Document is opened anew. A drawing whose text and picture haven't come yet isn't listed.
+
+**The pen comes first:** loading a page, and drawing it for the first time, each hold up the main thread, and ink with
+it (1.6 seconds for the first real drawing on the emulator, which has no graphics chip). So the page loads unseen, and
+each of the two waits until the pen has been away from both Panes for 2 seconds (`MainActivity.penIsNear`).
+
+**Shut in** (`viewer/DrawingView`): the page was written by an AI, so its scripts run and reach nothing. It comes from
+memory, at an address that can't exist, with a policy that allows only what is in the page. There is no file access,
+no storage, no link out and no way into the app. Android's web view is sent through a proxy where nothing listens,
+since a page's policy doesn't stop every connection (decision
+[0015](decisions/0015-drawings-are-cut-off-with-a-dead-proxy.md)).
+
+**Whose finger it is** (`viewer/DrawingFingers`, `viewer/DrawingTouch`): where the page's CSS has `touch-action:
+none`, the drag is the drawing's. Where it lets the page pan up and down, a drag up or down scrolls the panel and one
+sideways stays with the page. Compose gives a view all the fingers and the pen or none of them (decision
+[0012](decisions/0012-compose-sees-one-tool-per-gesture.md)), so the app hands the page its one finger itself. The pen
+writes beside it meanwhile.
 
 ## The waiting line
 

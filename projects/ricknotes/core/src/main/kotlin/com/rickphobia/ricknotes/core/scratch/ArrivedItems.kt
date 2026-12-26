@@ -25,6 +25,7 @@ internal class ArrivedItem(
     val size: PngSize?,
     val words: String?,
     val arrivedMs: Long,
+    val drawing: ReplyFile? = null,
 )
 
 /**
@@ -42,22 +43,32 @@ internal class ArrivedItems<K : Any>(
     // What the last look read, so a file is only opened again once it changed.
     private var sizes = emptyMap<ReplyFile, PngSize?>()
     private var texts = emptyMap<ReplyFile, String?>()
+    private var drawings = emptyMap<ReplyFile, Boolean?>()
 
     /** Reads what is new but the pictures themselves. Call it off the main thread. */
     @Synchronized
     @Throws(IOException::class)
     fun look(): Map<K, ArrivedItem> {
         val found = oneOfEach()
-        val (pictures, words) = found.map { it.second }.partition { it.path.toString().endsWith(PICTURE) }
+        val files = found.map { it.second }
+        val pictures = files.filter { it.endsWith(PICTURE) }
+        val words = files.filter { it.endsWith(WORDS) }
         sizes = pictures.associateWith { if (it in sizes) sizes[it] else read(it, ReplyFile::pngSize) }
         texts = words.associateWith { if (it in texts) texts[it] else read(it, ReplyFile::words) }
-        return found.groupBy({ it.first }, { it.second }).mapValues { (_, files) ->
+        drawings =
+            files
+                .filter { it.endsWith(DRAWING) }
+                .associateWith { if (it in drawings) drawings[it] else read(it, ReplyFile::isDrawing) }
+        // A drawing alone waits for what goes with it. Shown before, it would count as read without its words.
+        val items = found.groupBy({ it.first }, { it.second }).filterValues { all -> all.any { !it.endsWith(DRAWING) } }
+        return items.mapValues { (_, files) ->
             val picture = files.firstOrNull { it in sizes }
             ArrivedItem(
                 picture,
                 sizes[picture],
                 files.firstNotNullOfOrNull(texts::get),
                 files.minOf { it.modifiedMs },
+                files.firstOrNull { drawings[it] == true },
             )
         }
     }
@@ -106,6 +117,8 @@ internal class ArrivedItems<K : Any>(
 internal const val PICTURE = ".png"
 internal const val WORDS = ".md"
 
+private fun ReplyFile.endsWith(ending: String) = path.toString().endsWith(ending)
+
 /** The file at [path] as it is now, or null if there is none or it isn't a plain file. */
 internal fun arrivedFile(path: Path): ReplyFile? =
     try {
@@ -119,10 +132,22 @@ internal fun arrivedFile(path: Path): ReplyFile? =
 
 /**
  * Whether the sync has finished this file, which is [expectedBytes] long as the receiver sent it. A
- * picture tells by its last bytes, whatever its length. A text has nothing to tell by but its length.
+ * picture or a drawing tells by its last bytes, whatever its length. A text has nothing to tell by but
+ * its length.
  */
 internal fun ReplyFile.isWhole(expectedBytes: Long): Boolean =
-    if (path.toString().endsWith(PICTURE)) endsAsPng() else bytes >= expectedBytes
+    when {
+        endsWith(PICTURE) -> endsAsPng()
+        endsWith(DRAWING) -> endsAsDrawing()
+        else -> bytes >= expectedBytes
+    }
+
+private fun ReplyFile.endsAsDrawing(): Boolean =
+    try {
+        isDrawing()
+    } catch (_: IOException) {
+        false // As for a picture.
+    }
 
 // Every PNG ends with an empty IEND chunk: its length, its name and its checksum.
 private fun ReplyFile.endsAsPng(): Boolean =

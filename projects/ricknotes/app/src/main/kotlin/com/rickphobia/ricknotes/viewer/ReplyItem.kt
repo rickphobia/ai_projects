@@ -45,7 +45,7 @@ internal fun ReplyItem(reply: Reply) =
 
 /**
  * [item] under its [name]: its picture, or else its words, or else that it is [unreadable]. The
- * picture is decoded only while in view.
+ * picture is decoded only while in view. [live] takes that as a stand-in for what it shows itself.
  */
 @Composable
 internal fun ArrivedItem(
@@ -53,12 +53,19 @@ internal fun ArrivedItem(
     item: Arrived,
     @StringRes unreadable: Int,
     modifier: Modifier = Modifier,
+    live: @Composable (still: @Composable () -> Unit) -> Unit = { still -> still() },
 ) {
     Column(modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Text(name, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
         val file = item.picture
         val sample = item.size?.sampling()
-        if (file != null && sample != null) Picture(item, file, sample, name, unreadable) else Words(item, unreadable)
+        live {
+            if (file != null && sample != null) {
+                Picture(item, file, sample, name, unreadable)
+            } else {
+                Words(item, unreadable)
+            }
+        }
     }
 }
 
@@ -70,12 +77,12 @@ private fun Words(
     // Broken, still being written by the sync, or too big.
     val tooBig = item.size != null && item.size?.sampling() == null
     val problem = if (tooBig) R.string.reply_too_big else unreadable
-    Text(
-        item.words ?: stringResource(problem),
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    ArrivedWords(item.words ?: stringResource(problem))
 }
+
+@Composable
+internal fun ArrivedWords(words: String) =
+    Text(words, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
 
 @Composable
 private fun Picture(

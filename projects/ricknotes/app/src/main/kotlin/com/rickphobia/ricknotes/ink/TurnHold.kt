@@ -17,7 +17,10 @@ internal class TurnHold(
     private val hold: (Boolean) -> Unit,
 ) {
     private var isNear = false
-    private var isHeld = false
+
+    /** Whether the pen writes or hovers anywhere in the window, or did so less than [LEFT_FOR_MS] ago. */
+    var isHeld = false
+        private set
 
     // Counts the times the pen came or left, so a wait that began before the last of them does nothing.
     private var changes = 0
