@@ -20,8 +20,15 @@ internal data class RevisionLog(
 
 /** Turns a Revision log into the text of `revision_log.json`, and back. */
 internal object RevisionLogCodec {
-    /** Raised whenever the layout below changes in a way an older app couldn't read. */
+    /**
+     * The format this app writes. Raised whenever the layout below changes in a way an older app couldn't
+     * read, a new name in one of its lists included, and only once the version on the tablet reads it
+     * ([READS_UP_TO]; the README's "A new file format" has the steps).
+     */
     const val FORMAT_VERSION = 1
+
+    /** The newest format this app opens. Raised one release before [FORMAT_VERSION], so going back opens the log. */
+    const val READS_UP_TO = 1
 
     private val json =
         Json {
@@ -50,7 +57,7 @@ internal object RevisionLogCodec {
     ): RevisionLog =
         try {
             val log = json.decodeFromString(RevisionLogJson.serializer(), text)
-            require(log.formatVersion <= FORMAT_VERSION) {
+            require(log.formatVersion <= READS_UP_TO) {
                 "format version ${log.formatVersion} is newer than this app reads"
             }
             val entries =

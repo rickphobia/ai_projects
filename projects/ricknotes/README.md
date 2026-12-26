@@ -170,6 +170,21 @@ under a new, higher one, which takes about 10 minutes. The settings stay, and so
 If that version can't open notes a newer one may have saved, nothing happens and the run's page says so. Tick
 **Go back even if…** to do it anyway: those notes stay closed until the next update.
 
+#### A new file format
+
+A version learns to read a new format before a later one writes it, so going back opens every page. It covers the Ink
+file (`InkFileCodec.kt`) and the Revision log (`RevisionLogCodec.kt`). A change an older app can't read is a new
+format, and so is a new name in the file, such as a new tool or page background.
+
+1. **Read it:** one release raises only `READS_UP_TO`. It still writes the old format. It must also keep what it reads:
+   saving a file that came in the new format writes that format back, or the file opens read-only.
+2. **Put that release on the tablet.** A prerelease doesn't count: the tablet never had it.
+3. **Write it:** a later release raises `FORMAT_VERSION`, the format the app writes.
+
+CI fails a change that skips a step (`.github/scripts/ricknotes-format-check.sh` at the repo root): it compares the
+format the app writes with what the version last offered to the tablet opens. An optional field that an older app can
+ignore needs none of this.
+
 ### RickNotes Preview, from a pull request
 
 Open the "▶ Try this version" link in the PR on the tablet; it downloads the APK. Open it and allow the browser to install apps. It installs as "RickNotes Preview" beside RickNotes; point it at a copy of the Study folder. A newer Preview installs over an older one; a build with a lower number (an older PR's rerun) won't, so uninstall the Preview first.

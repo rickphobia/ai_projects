@@ -38,10 +38,11 @@ export RELEASES="$work/releases.json" LOG="$work/log"
 repo="$work/repo"
 core=projects/ricknotes/core/src/main/kotlin/com/rickphobia/ricknotes/core
 git init -q -b main "$repo"
-version() { # version NUMBER INK_FORMAT [REVISION_FORMAT]: a commit with these format numbers, tagged
+version() { # version NUMBER INK_FORMAT [REVISION_FORMAT] [INK_READS]: a commit with these format numbers, tagged
   mkdir -p "$repo/$core/inkfile" "$repo/$core/revisionlog"
   echo "    const val FORMAT_VERSION = $2" >"$repo/$core/inkfile/InkFileCodec.kt"
   if [[ -n ${3:-} ]]; then echo "    const val FORMAT_VERSION = $3" >"$repo/$core/revisionlog/RevisionLogCodec.kt"; fi
+  if [[ -n ${4:-} ]]; then echo "    const val READS_UP_TO = $4" >>"$repo/$core/inkfile/InkFileCodec.kt"; fi
   git -C "$repo" add .
   git -C "$repo" -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m "$1"
   git -C "$repo" tag "ricknotes-v$1"
@@ -102,6 +103,13 @@ releases ricknotes-v1006 ricknotes-v1005:pre
 press "the newest is on the tablet and an older one never was" "" false 1 "" "already has version 1006"
 releases ricknotes-v1005:pre
 press "the first version ever offered" "" false 0 "$(offer 1005)" "Version 1005 is ready"
+version 1020 3 1 4 # reads format 4, still writes 3
+version 1021 4 1 4
+releases ricknotes-v1021 ricknotes-v1020 ricknotes-v1006
+press "a version that reads the newer format is built again" 1020 false 0 "$(rebuild 1020)" "Version 1020 is being built again"
+press "one from before it could read the newer format is refused" 1006 false 1 "" "can't open notes"
+releases ricknotes-v1020 ricknotes-v1006
+press "reading a format doesn't count as having written it" 1006 false 0 "$(rebuild 1006)" "Version 1006 is being built again"
 releases gloss-v1
 press "no version at all" "" false 1 "" "There is no RickNotes version yet"
 
@@ -117,10 +125,12 @@ fi
 
 # The two files must exist under these names, or every version would count as able to read everything.
 for file in inkfile/InkFileCodec.kt revisionlog/RevisionLogCodec.kt; do
-  if grep -qE 'const val FORMAT_VERSION = [0-9]+' "$root/$core/$file" && grep -qF "$file" "$script"; then
+  if grep -qE 'const val FORMAT_VERSION = [0-9]+' "$root/$core/$file" &&
+    grep -qE 'const val READS_UP_TO = [0-9]+' "$root/$core/$file" &&
+    grep -qF "$file" "$root/.github/scripts/ricknotes-formats.sh"; then
     pass "$file still holds its format number"
   else
-    fail "$file still holds its format number" "ricknotes-tablet.sh reads FORMAT_VERSION there"
+    fail "$file still holds its format number" "ricknotes-formats.sh reads FORMAT_VERSION and READS_UP_TO there"
   fi
 done
 
