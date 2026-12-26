@@ -20,7 +20,10 @@ import java.io.ByteArrayInputStream
 
 /** What becomes of a drawing's page. Each comes on the main thread. */
 internal interface DrawingEvents {
-    /** The page is on the screen. */
+    /** The [page] has loaded. [DrawingView.reveal] is next. */
+    fun loaded(page: DrawingView)
+
+    /** All it had once loaded is on the screen. */
     fun shown()
 
     /** It can't be shown, for the reason [why]. */
@@ -39,10 +42,11 @@ internal interface DrawingEvents {
 internal class DrawingView(
     context: Context,
     html: ByteArray,
-    events: DrawingEvents,
+    private val events: DrawingEvents,
 ) : WebView(context) {
     init {
         shutIn()
+        visibility = INVISIBLE
         // The page is as tall as what is on it, and the panel scrolls. A key press is the Document's.
         isVerticalScrollBarEnabled = false
         overScrollMode = OVER_SCROLL_NEVER
@@ -50,7 +54,7 @@ internal class DrawingView(
         // A finger that rests on the machine selects no text.
         setOnLongClickListener { true }
         isHapticFeedbackEnabled = false
-        webViewClient = ShutInPage(html, events)
+        webViewClient = ShutInPage(html, events) { events.loaded(this) }
         setWebViewRenderProcessClient(
             object : WebViewRenderProcessClient() {
                 override fun onRenderProcessUnresponsive(
@@ -83,6 +87,24 @@ internal class DrawingView(
             safeBrowsingEnabled = false
             setSupportZoom(false)
         }
+
+    /** Draws the loaded page. The first time holds up the main thread, for seconds on a slow tablet. */
+    fun reveal() {
+        visibility = VISIBLE
+        postVisualStateCallback(
+            0,
+            object : VisualStateCallback() {
+                override fun onComplete(requestId: Long) = drawAgain(FIRST_FRAMES)
+            },
+        )
+    }
+
+    // Android puts the page's ground on the screen, and what is on it a slow frame or two later.
+    private fun drawAgain(times: Int) {
+        if (times == 0) return events.shown()
+        invalidate()
+        postOnAnimation { drawAgain(times - 1) }
+    }
 
     /**
      * Compose sends a view a whole gesture, the pen that writes beside it included, or nothing of it (decision
@@ -146,6 +168,7 @@ private fun WebView.closeNetwork(
 private class ShutInPage(
     private val html: ByteArray,
     private val events: DrawingEvents,
+    private val loaded: () -> Unit,
 ) : WebViewClient() {
     // Not on the main thread.
     override fun shouldInterceptRequest(
@@ -171,10 +194,11 @@ private class ShutInPage(
         request: WebResourceRequest,
     ) = true
 
-    override fun onPageCommitVisible(
+    // Its first frame is only its ground: what is on it comes from its scripts, seconds later for a big one.
+    override fun onPageFinished(
         view: WebView,
         url: String,
-    ) = events.shown()
+    ) = loaded()
 
     override fun onReceivedError(
         view: WebView,
@@ -199,6 +223,8 @@ private const val PAGE_URL = "https://drawing.invalid/"
 
 // An app may not listen on a port this low.
 private const val DEAD_PROXY = "http://127.0.0.1:1"
+
+private const val FIRST_FRAMES = 5
 
 // Runs before the page's own scripts, and in every frame a script makes.
 private const val NO_CALLS =

@@ -107,6 +107,34 @@ class DrawingOnDeviceTest : PaneScreenTestCase() {
         }
     }
 
+    fun testUntilThePageIsDrawnTheStillStaysAndScrolls() =
+        withDrawing(SLOW, words = "line\n".repeat(LINES / 4), loaded = false) {
+            val before = top()
+            SystemClock.sleep(SLOW_MS / 3)
+            assertEquals("the still is there", before, top())
+            drag(fromY = 200f, byY = -DRAG_PX)
+            val scrolled = top()
+            assertTrue("the panel went from $before to $scrolled", scrolled < before - DRAG_PX / 2)
+            waitFor<Any>("the page under its words") { true.takeIf { top() > scrolled } }
+            assertEquals("\"complete\"", js("document.readyState"))
+        }
+
+    fun testThePageIsNotDrawnWhileThePenWrites() =
+        withDrawing(MACHINE, loaded = false) {
+            val touches = WindowTouches(instrumentation, activity)
+            val window = activity.window.decorView
+            val pen =
+                Touch(0, MotionEvent.TOOL_TYPE_STYLUS, window.width * RIGHT_SIDE + PEN_PX, window.height * HIGH)
+            val before = top()
+            touches.send(MotionEvent.ACTION_DOWN, pen)
+            waitFor<Any>("the page loaded") { true.takeIf { js("document.readyState") == "\"complete\"" } }
+            SystemClock.sleep(SETTLE_MS)
+            assertEquals("still not drawn", before, top())
+            assertEquals(View.INVISIBLE, checkNotNull(drawing()).visibility)
+            touches.send(MotionEvent.ACTION_UP, pen)
+            waitFor<Any>("the page under its words") { true.takeIf { top() > before } }
+        }
+
     fun testAPageThatCrashesLeavesThePictureAndTheApp() =
         withDrawing(MACHINE) {
             val page = checkNotNull(drawing())
@@ -136,20 +164,22 @@ class DrawingOnDeviceTest : PaneScreenTestCase() {
 
     private fun withDrawing(
         page: String,
+        words: String = WORDS,
+        loaded: Boolean = true,
         test: () -> Unit,
     ) {
         val lessons = File(folder, "$FIRST.scratch/lessons").apply { mkdirs() }
-        File(lessons, "1000.md").writeText(WORDS)
+        File(lessons, "1000.md").writeText(words)
         File(lessons, "1000.html").writeText(page)
         // Something under it, so the panel has somewhere to scroll to.
         File(lessons, "2000.md").writeText("line\n".repeat(LINES))
         onPanes {
             val toggle = button("AI")
             assertTrue(toggle.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            waitFor<Any>(
-                "the page",
-            ) { drawing()?.takeIf { it.height > 0 && js("document.readyState") == "\"complete\"" } }
-            SystemClock.sleep(SETTLE_MS)
+            waitFor<Any>("the page") {
+                drawing()?.takeIf { !loaded || (it.height > 0 && js("document.readyState") == "\"complete\"") }
+            }
+            if (loaded) SystemClock.sleep(SETTLE_MS)
             test()
             assertTrue(button("AI").performAction(AccessibilityNodeInfo.ACTION_CLICK))
             waitFor<Any>("the page gone") { true.takeIf { drawing() == null } }

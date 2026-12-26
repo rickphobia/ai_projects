@@ -20,6 +20,17 @@ internal val MACHINE =
     </script></html>
     """.trimIndent()
 
+internal const val SLOW_MS = 9_000L
+
+// Is long at work on what goes on it.
+internal val SLOW =
+    """
+    <!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#cdc}</style>
+    <div style="height:300px;touch-action:none"></div>
+    <script>for (const end = Date.now() + $SLOW_MS; Date.now() < end;);</script>
+    <div style="height:900px">late</div></html>
+    """.trimIndent()
+
 internal const val HOST = "127.0.0.1"
 internal val WAYS_OUT =
     listOf(

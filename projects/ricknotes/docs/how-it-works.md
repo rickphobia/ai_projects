@@ -630,9 +630,13 @@ An older RickNotes doesn't read `lessons/`, and passes over a `lesson` from the 
 ### A moving drawing
 
 A Lesson with `html` shows that page live (`viewer/DrawingItem`), with the Lesson's text above it. Its picture, a
-still of the same drawing, shows while the page loads, while the pen is busy (the first page of a run holds up the
-main thread), and for good if the page is too big, isn't all there, crashes or hangs. A page that broke isn't tried
-again until the Document is opened anew. A drawing whose text and picture haven't come yet isn't listed.
+still of the same drawing, covers it until it has loaded and drawn itself (seconds for a big one), and stays for good if
+the page is too big, isn't all there, crashes or hangs. A finger on the still scrolls the panel. A page that broke isn't
+tried again until the Document is opened anew. A drawing whose text and picture haven't come yet isn't listed.
+
+**The pen comes first:** loading a page, and drawing it for the first time, each hold up the main thread, and ink with
+it (1.6 seconds for the first real drawing on the emulator, which has no graphics chip). So the page loads unseen, and
+each of the two waits until the pen has been away for 2 seconds.
 
 **Shut in** (`viewer/DrawingView`): the page was written by an AI, so its scripts run and reach nothing. It comes from
 memory, at an address that can't exist, with a policy that allows only what is in the page. There is no file access,

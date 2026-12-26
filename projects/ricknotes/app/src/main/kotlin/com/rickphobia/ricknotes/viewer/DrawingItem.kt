@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,8 +42,8 @@ private const val MAX_LOADS = 3
 
 /**
  * The [drawing] of [lesson], live, under the Lesson's words. [still], which has the words in it, is
- * there until the page is, and stays if the page can't be shown. The page waits while [pen] is busy:
- * the first one of a run holds up the main thread, and ink with it.
+ * there until the page is, and stays if the page can't be shown. The page waits while [pen] is busy,
+ * to load and again to be drawn: the first of each holds up the main thread, and ink with it.
  */
 @Composable
 internal fun Drawing(
@@ -60,15 +61,25 @@ internal fun Drawing(
     var heightPx by rememberSaveable(page) { mutableIntStateOf(0) }
     key(page, loads) {
         var shown by remember { mutableStateOf(false) }
+        var loaded by remember { mutableStateOf<DrawingView?>(null) }
         val html by produceState<ByteArray?>(null) {
             val page = read(drawing)
-            while (pen.keepsWhatShows()) delay(PEN_LOOK_MS)
+            pen.awaitAway()
             value = page
             broken = page == null
+        }
+        LaunchedEffect(loaded) {
+            val page = loaded ?: return@LaunchedEffect
+            pen.awaitAway()
+            page.reveal()
         }
         val events =
             remember {
                 object : DrawingEvents {
+                    override fun loaded(page: DrawingView) {
+                        loaded = page
+                    }
+
                     override fun shown() {
                         shown = true
                     }
@@ -86,9 +97,9 @@ internal fun Drawing(
         val least = with(LocalDensity.current) { if (shown) 0.dp else heightPx.toDp() }
         if (shown) lesson.words?.let { ArrivedWords(it) }
         Box(Modifier.fillMaxWidth().heightIn(min = least)) {
-            html?.let { LivePage(it, events) { height -> if (shown) heightPx = height } }
+            html?.let { LivePage(it, events, { shown }) { height -> if (shown) heightPx = height } }
             if (!shown) {
-                // The page shows its ground before what is on it.
+                // The page shows its ground before what is on it. A finger here scrolls the panel.
                 Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surface))
                 still()
             }
@@ -100,6 +111,7 @@ internal fun Drawing(
 private fun LivePage(
     html: ByteArray,
     events: DrawingEvents,
+    isShown: () -> Boolean,
     measured: (Int) -> Unit,
 ) {
     var view by remember { mutableStateOf<DrawingView?>(null) }
@@ -118,7 +130,7 @@ private fun LivePage(
         },
         modifier =
             Modifier
-                .fingersOf { view }
+                .fingersOf { view?.takeIf { isShown() } }
                 .fillMaxWidth()
                 .heightIn(max = MAX_HEIGHT)
                 .onSizeChanged { measured(it.height) },
@@ -127,6 +139,10 @@ private fun LivePage(
             view = null
         },
     )
+}
+
+private suspend fun PenNearby.awaitAway() {
+    while (keepsWhatShows()) delay(PEN_LOOK_MS)
 }
 
 private suspend fun read(drawing: ReplyFile): ByteArray? =
