@@ -11,7 +11,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 
 /**
  * Whether the volume-up key is held, which makes the pen erase in every Pane until it is let go. It stands in for the
- * pen's side button, whose hold the tablet keeps from apps. A stroke or an erase already begun ends as what it began as.
+ * pen's side button, whose hold the tablet keeps from apps. A stroke or an erase already begun ends as what it began
+ * as.
  *
  * The key is taken only while a Document shows; elsewhere it turns the sound up. Call on the main thread.
  */
