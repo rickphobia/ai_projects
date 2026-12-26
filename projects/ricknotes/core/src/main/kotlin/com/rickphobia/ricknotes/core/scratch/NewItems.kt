@@ -4,16 +4,22 @@ import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import java.io.IOException
 import java.util.Base64
 
-/** One thing the study chat wrote, straight from the receiver. [id] is its files' name without the ending. */
+/**
+ * One thing the study chat wrote, straight from the receiver. [id] is its files' name without the
+ * ending. Only a Lesson has a [drawing], a whole HTML page.
+ */
 internal class NewItem(
     val kind: Kind,
     val id: String,
     val text: String?,
     val png: ByteArray?,
+    val drawing: String? = null,
 ) {
     enum class Kind { ASKED, REPLY, LESSON }
 }
@@ -142,6 +148,7 @@ private data class ItemMessage(
     val id: String = "",
     val text: String? = null,
     val png: String? = null,
+    val html: JsonElement? = null,
 )
 
 private val answerJson = Json { ignoreUnknownKeys = true }
@@ -175,5 +182,7 @@ private fun ItemMessage.checked(): NewItem? {
         }
     val words = text?.takeIf { it.isNotBlank() }
     val picture = png?.takeIf { it.isNotEmpty() }?.let { Base64.getDecoder().decode(it) }
-    return type?.takeIf { words != null || picture != null }?.let { NewItem(it, id, words, picture) }
+    // Without its drawing, or with one that isn't all there, the Lesson still shows its picture.
+    val drawing = (html as? JsonPrimitive)?.contentOrNull?.takeIf { type == NewItem.Kind.LESSON && it.isDrawing() }
+    return type?.takeIf { words != null || picture != null }?.let { NewItem(it, id, words, picture, drawing) }
 }
