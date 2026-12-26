@@ -1,0 +1,24 @@
+name: tmp-cache-look
+on: { push: { branches: [ricknotes/night-build-downloads] } }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: projects/ricknotes } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with: { cache-read-only: true }
+      - run: |
+          cd ~/.gradle/caches/modules-2
+          echo "poms: $(find files-2.1 -name '*.pom' | wc -l) modules: $(find files-2.1 -name '*.module' | wc -l) jars: $(find files-2.1 -name '*.jar' | wc -l)"
+          find files-2.1 -name '*.gradle.plugin-*.pom'
+          ls
+      - run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          ./gradlew assembleDebug assembleDebugAndroidTest --dry-run --info > "$RUNNER_TEMP/o" 2>&1 || tail -30 "$RUNNER_TEMP/o"
+          grep -cE 'Download(ing|ed)? http|Resource missing' "$RUNNER_TEMP/o" || true
+          grep -E 'Download|Resource missing|status code' "$RUNNER_TEMP/o" | sort | uniq -c | sort -rn | head -80
