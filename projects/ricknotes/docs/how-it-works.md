@@ -77,17 +77,16 @@ The limits are in `core`'s `TouchThresholds` (0.5 s lockout, 15 mm fingertip, a 
 `ink/DocumentTouch` carries that out: fingers move the list through `viewer/PageNavigation` (`ink/FingerTouch`), both the pen eraser and Finger erase go through `ink/StrokeEraser`, and a pen stroke goes to Jetpack Ink's `InProgressStrokesView`, which draws it straight to the screen's front buffer for the lowest lag. The stroke belongs to the page the pen went down on (`core`'s `pageAt`; none in the gap between pages), and its points are converted to that page's PDF points as it is drawn.
 
 **Scribble to erase** (ticket 121): when the pen lifts, `core`'s `session/Scribble.kt` decides whether that stroke scribbled ink out. If so the ink goes as one undo step and the stroke is never kept, so one Undo brings the ink back.
-A Document asks through `ink/ScribblesErase`, a Question through `viewer/QuestionStroke`; `LocalScribbleErase` carries the setting. The Redo pad has no Undo, so it doesn't ask. All of these must hold:
+A Document asks through `ink/ScribblesErase`, a Question through `viewer/QuestionStroke`; `LocalScribbleErase` carries the setting. The Redo pad has no Undo, so it doesn't ask. All of these must hold. The price of the last one: a long line alone can't be scribbled out, so it needs the Eraser or longer swings. The outline is what lies within an eighth of the hull's narrower side from its edge.
 
 | Rule | Keeps as ink |
 |---|---|
 | Drawn with a pen | highlighting back and forth |
-| 6 swings or more, each at least 3 mm on the screen | an "m" or a "w", filling in an arrowhead |
+| 6 swings or more, each at least 3 mm on the screen | an "m" or a "w", filling in something small |
 | At most 250 ms a swing on average | shading and hatching drawn with care |
-| The swings go along one line (0.7 or more, where 1 is exactly) | circles, a resistor's or a triangle wave's teeth |
-| The scribble's hull covers at least half of a stroke's length; only such strokes go | the outline of a shape shaded inside, a long underline |
-| At least half of the swings meet those strokes | a big zigzag with a little ink under it |
-| Not all of those strokes are back and forth themselves | shading gone over again or hatched across |
+| The swings go along one line (0.55 or more, where 1 is exactly and narrow loops are about 0.6) | circles, wide loops |
+| The scribble's hull covers at least half of a stroke's length; only such strokes go | a long underline |
+| At least half of the swings meet ink the hull covers that is more than its outline, a straight line of 1.5 swings or more, or back and forth itself | a big zigzag with a little ink under it, a shape shaded up to its edge, a filled arrowhead, a wave, resistor or coil on its axis or wire, shading gone over again |
 
 **Fast moves:** Android may put several of a pen's points in one event. The interpreter sees only the newest, so whatever follows a path (the Eraser, the Lasso) reads all of them from the event with `pathOf` (`ink/RawPointer`).
 For a stroke or an erase the app also asks for each point as it comes (`askUnbuffered`): a move sent once a frame ends in Android's guess at where the pen goes next.

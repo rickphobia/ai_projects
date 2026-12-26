@@ -11,6 +11,7 @@
 
 - **Six swings at least,** as an "m" has five. Each is at least 3 mm on the screen, so it works the same at any zoom.
 - **Whole strokes go,** as with the Eraser, and only those at least half covered.
+- **What a drawing is drawn on stays:** a long straight line alone (an axis, a wire) or the outline of what is shaded isn't scribbled out. The Eraser takes those.
 - **The Redo pad has none,** as it has no Undo.
 
 **Blocked by:** 120
@@ -22,7 +23,7 @@
 **Effort:** medium
 
 - [x] A quick scribble takes the word in any direction, and only the ink it covers (tested)
-- [x] Slow shading, small swings, circles, a resistor, handwriting, the highlighter and a zigzag beside ink stay (tested)
+- [x] Slow shading, small swings, circles, waves, resistors and coils on their line, shading up to an outline, handwriting, the highlighter and a zigzag beside ink stay (tested)
 - [x] On a Document and a Question one Undo brings the ink back, and turned off it is ink (tested on the emulator)
 
 **Owner steps:** only what an emulator can't show.

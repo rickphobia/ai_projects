@@ -42,7 +42,7 @@ internal class ScribbleEraseTest : PenPageTest() {
     fun testBesideTheStrokeItIsInk() =
         onDocument { kept ->
             write()
-            scribble(WRITTEN_Y + 150f)
+            scribble(WRITTEN_Y + 400f)
             assertEquals("the stroke and the zigzag", 2, kept(2).size)
         }
 
@@ -77,7 +77,11 @@ internal class ScribbleEraseTest : PenPageTest() {
 
     /** Up and down over all [write] leaves, if it is at [y]: one swing for each frame. */
     private fun scribble(y: Float) {
-        val corners = (0..SWINGS).map { pen(480f + it * 440f / SWINGS, if (it % 2 == 0) y + 60f else y - 60f) }
+        val corners =
+            (0..SWINGS).map {
+                val side = if (it % 2 == 0) 1 else -1
+                pen(480f + it * 440f / SWINGS, y + side * SWING_PX / 2)
+            }
         window.send(MotionEvent.ACTION_DOWN, corners.first())
         for (corner in corners.drop(1)) window.send(MotionEvent.ACTION_MOVE, corner)
         window.send(MotionEvent.ACTION_UP, corners.last())
@@ -85,5 +89,8 @@ internal class ScribbleEraseTest : PenPageTest() {
 
     private companion object {
         const val SWINGS = 14
+
+        /** So long that the line [write] leaves isn't taken for an axis. */
+        const val SWING_PX = 320f
     }
 }

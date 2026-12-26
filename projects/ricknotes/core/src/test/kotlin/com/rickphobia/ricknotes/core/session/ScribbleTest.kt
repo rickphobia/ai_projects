@@ -13,45 +13,6 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 class ScribbleTest {
-    private val page = PageId.ofPdfPage(0)
-
-    private fun stroke(
-        id: String,
-        corners: List<Pair<Float, Float>>,
-        msPerCorner: Long = 100,
-    ): Stroke {
-        val points = mutableListOf(StrokePoint(corners[0].first, corners[0].second, 0.5f, 0))
-        corners.zipWithNext().forEachIndexed { index, (from, to) ->
-            for (step in 1..STEPS) {
-                val part = step.toFloat() / STEPS
-                val x = from.first + (to.first - from.first) * part
-                val y = from.second + (to.second - from.second) * part
-                points += StrokePoint(x, y, 0.5f, index * msPerCorner + msPerCorner * step / STEPS)
-            }
-        }
-        return Stroke(StrokeId(id), page, Tool.PEN, 0, widthPt = 1.5f, drawnAtMs = 0, points)
-    }
-
-    /** Up and down between [top] and [bottom], [swings] times, going right from [left] to [right]. */
-    private fun zigzag(
-        left: Float = 98f,
-        right: Float = 142f,
-        top: Float = 96f,
-        bottom: Float = 114f,
-        swings: Int = 12,
-    ): Stroke {
-        val corners =
-            (0..swings).map { left + (right - left) * it / swings to if (it % 2 == 0) bottom else top }
-        return stroke("scribble", corners)
-    }
-
-    private fun circle(
-        id: String,
-        x: Float,
-        y: Float,
-        radius: Float,
-    ) = stroke(id, (0..24).map { x + radius * cos(it * PI.toFloat() / 12) to y + radius * sin(it * PI.toFloat() / 12) })
-
     /** Letters 10 pt high from (100, 100) to (140, 110): l, o, t with its bar, o. */
     private val word =
         listOf(
@@ -62,8 +23,6 @@ class ScribbleTest {
             circle("o2", 135f, 106f, 4f),
         )
     private val wholeWord = setOf("l", "o", "t", "bar", "o2")
-
-    private fun Stroke.takes(strokes: List<Stroke>) = scribbledOut(strokes, SMALLEST_SWING_PT).map { it.value }.toSet()
 
     private fun Stroke.turned(degrees: Float): Stroke {
         val angle = degrees * PI.toFloat() / 180
@@ -257,10 +216,31 @@ class ScribbleTest {
         }
     }
 
-    private companion object {
-        const val STEPS = 10
+    @Test
+    fun `loops and bent swings over a word take it`() {
+        val across = turns(16).mapIndexed { step, (cos, sin) -> 100f + step / 4.8f + 3.5f * cos to 105f + 11f * sin }
+        val round = turns(16).map { (cos, sin) -> 120f + 26f * cos to 105f + 9.5f * sin }
+        val scribble = zigzag()
+        val bent = scribble.points.map { it.copy(x = it.x + (it.y - 105f) * (it.y - 105f) / 27) }
 
-        /** 3 mm on the tablet with an A4 page as wide as its screen. */
-        const val SMALLEST_SWING_PT = 10f
+        assertEquals("upright loops", wholeWord, stroke("loops", across, msPerCorner = 8).takes(word))
+        assertEquals("flat loops", wholeWord, stroke("loops", round, msPerCorner = 8).takes(word))
+        assertEquals("bent swings", wholeWord, scribble.copy(points = bent).takes(word))
+        assertEquals("six wide swings", wholeWord, zigzag(94f, 148f, 93f, 115f, swings = 6).takes(word))
+    }
+
+    @Test
+    fun `resting the pen before it starts changes nothing`() {
+        val scribble = zigzag()
+        val later = scribble.points.drop(1).map { it.copy(elapsedMs = it.elapsedMs + 9_000) }
+
+        assertEquals(wholeWord, scribble.copy(points = scribble.points.take(1) + later).takes(word))
+    }
+
+    @Test
+    fun `ink is asked for only once there is a scribble`() {
+        val taken = zigzag(swings = 5).scribbledOut({ error("not a scribble") }, SMALLEST_SWING_PT)
+
+        assertEquals(emptySet<StrokeId>(), taken)
     }
 }

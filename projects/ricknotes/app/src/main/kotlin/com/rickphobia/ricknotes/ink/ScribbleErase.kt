@@ -16,7 +16,7 @@ private const val SMALLEST_SWING_MM = 3f
 /** Which of [strokes] the [written] stroke scribbles out on [page]. */
 internal fun scribbledOut(
     written: Stroke,
-    strokes: List<Stroke>,
+    strokes: () -> List<Stroke>,
     page: PagePlacement,
     pixelsPerMm: Float,
 ): Set<StrokeId> =
@@ -37,7 +37,7 @@ internal class ScribblesErase(
     override fun add(stroke: DrawnStroke) {
         val written = stroke.stroke
         val page = placements().firstOrNull { it.pageId == written.pageId }?.takeIf { isOn() }
-        val out = page?.let { scribbledOut(written, ink.on(it.pageId).map(DrawnStroke::stroke), it, pixelsPerMm) }
+        val out = page?.let { scribbledOut(written, { ink.on(it.pageId).map(DrawnStroke::stroke) }, it, pixelsPerMm) }
         if (out.isNullOrEmpty()) ink.add(stroke) else ink.delete(out)
     }
 

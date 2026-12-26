@@ -78,7 +78,7 @@ internal class QuestionStroke(
         val page = writtenOn
         val perMm = pixelsPerMm
         val scribbles = page != null && perMm != null
-        val out = if (scribbles) scribbledOut(written, pad.question(number).strokes, page, perMm) else emptySet()
+        val out = if (scribbles) scribbledOut(written, { pad.question(number).strokes }, page, perMm) else emptySet()
         if (out.isEmpty()) pad.add(number, written) else pad.erase(number, out)
         points.clear()
     }
