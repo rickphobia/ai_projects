@@ -17,11 +17,16 @@ import kotlinx.serialization.json.JsonElement
 /** Turns an [InkFile] into the JSON text saved beside the PDF, and back. */
 object InkFileCodec {
     /**
-     * Raised whenever the layout below changes in a way an older app couldn't read. 2 added
+     * The format this app writes. Raised whenever the layout below changes in a way an older app couldn't
+     * read, a new [Tool] or [PageBackground] included, and only once the version on the tablet reads it
+     * ([READS_UP_TO]; the README's "A new file format" has the steps). 2 added
      * Pictures; a version 1 file reads as one with none. 3 added Inserted pages, which an older app
      * would save back as PDF pages; a version 1 or 2 file reads as one with none.
      */
     const val FORMAT_VERSION = 3
+
+    /** The newest format this app opens. Raised one release before [FORMAT_VERSION], so going back opens every page. */
+    const val READS_UP_TO = 3
 
     private val json =
         Json {
@@ -68,7 +73,7 @@ object InkFileCodec {
         }
 
     private fun InkFileJson.toInkFile(): InkFile {
-        require(formatVersion <= FORMAT_VERSION) { "format version $formatVersion is newer than this app reads" }
+        require(formatVersion <= READS_UP_TO) { "format version $formatVersion is newer than this app reads" }
         val inkPages = pages.map { it.toPage() }
         require(inkPages.map { it.id }.toSet().size == inkPages.size) { "a page is listed twice" }
         val pageIds = inkPages.map { it.id }.toSet()

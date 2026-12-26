@@ -108,6 +108,12 @@ jobs:
         run: pipx run --spec zizmor==1.33.1 zizmor --offline --min-severity high .github/workflows/
       - name: lint ratchet
         run: python3 scripts/lint-ratchet.py
+      # Going back to the version on the tablet must open every page a new one saves.
+      - name: RickNotes writes no format the tablet's version can't open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/ricknotes-format-check.sh
       # Every test in scripts/tests, so a new one runs without editing this file.
       - name: scripts/tests
         run: |
