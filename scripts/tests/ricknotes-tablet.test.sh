@@ -129,6 +129,8 @@ version 1041 4 2 4 2
 releases ricknotes-v1041 ricknotes-v1040 ricknotes-v1021
 press "a version that reads the newer Revision log is built again" 1040 false 0 "$(rebuild 1040)" "Version 1040 is being built again"
 press "one that can't read the newer Revision log is refused" 1021 false 1 "" "can't open notes"
+releases ricknotes-v1041:pre ricknotes-v1040:pre ricknotes-v1021
+press "one whose Revision log the version on the tablet can't open is refused, and the step between named" 1041 false 1 "" "Put version 1040 on the tablet first, then version 1041."
 releases gloss-v1
 press "no version at all" "" false 1 "" "There is no RickNotes version yet"
 
