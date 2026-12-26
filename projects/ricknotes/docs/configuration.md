@@ -57,6 +57,7 @@ Those that ticket 99 raised (Gradle, the Android plugin, Kotlin, the Compose BOM
 | Core KTX | 1.19.1 | Google Maven `androidx.core` |
 | Lifecycle | 2.11.0 | Google Maven `androidx.lifecycle` |
 | Jetpack Ink (before changing it: decision [0014](decisions/0014-hold-inks-thread-while-it-closes.md)) | 1.0.0 | Google Maven `androidx.ink` |
+| AndroidX Webkit (cuts drawings off the network, decision [0015](decisions/0015-drawings-are-cut-off-with-a-dead-proxy.md)) | 1.18.0 (latest stable; checked 2026-12-26) | Google Maven `androidx.webkit` |
 | PdfBox-Android (without Bouncy Castle, decision [0008](decisions/0008-export-with-pdfbox-android.md)) | 2.0.27.0 (latest; checked 2026-11-23) | Maven Central `com.tom-roush:pdfbox-android` |
 | kotlinx.serialization JSON | 1.13.0 | Maven Central `org.jetbrains.kotlinx:kotlinx-serialization-json` |
 | JUnit | 4.13.2 | Maven Central `junit:junit` |
