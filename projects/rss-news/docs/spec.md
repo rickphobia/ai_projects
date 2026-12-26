@@ -344,7 +344,7 @@ The monthly limit defaults to 100 USD.
 - **Seam 4, the Docker smoke test:**
   - **Steps:** build the image, start it with dummy settings and fakes turned off, check that `/healthz` answers and that the PWA loads under the prefix, then check that the container's memory stays under 300MB after start-up and one tick against a local fixture server.
   - Prior art is court-booker's `scripts/docker-smoke-test.sh`.
-- **CI:** `.github/workflows/rss-news.yml` runs ruff, a type check (mypy in strict mode), pytest, eslint, prettier, `tsc` and Vitest, then the smoke test.
+- **CI:** the `rss-news` job in `.github/workflows/ci.yml` runs ruff, a type check (mypy in strict mode), pytest, eslint, prettier, `tsc` and Vitest, then the smoke test.
 
 ## Out of Scope
 

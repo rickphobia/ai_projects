@@ -48,7 +48,7 @@ uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest 
 
 A single file: `uv run pytest tests/web/test_app.py`, or `npx vitest run tests/screens/shell.test.ts` in `pwa/`. `uv run ruff format` and `npm run format` fix formatting.
 
-CI (`.github/workflows/rss-news.yml`) runs the same commands, `shellcheck` on `scripts/` and `deploy/`, and the Docker smoke test below.
+CI (the `rss-news` job in `.github/workflows/ci.yml`) runs the same commands on every pull request and `main` push that changes this project, `shellcheck` on `scripts/` and `deploy/`, and the Docker smoke test below.
 
 ## Docker
 

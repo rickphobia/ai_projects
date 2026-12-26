@@ -15,6 +15,7 @@ set -euo pipefail
 shellcheck_spec='shellcheck-py==0.9.0.6'
 ci_scripts='.githooks/* .github/scripts/*.sh scripts/*.sh scripts/tests/*.sh .claude/hooks/*.sh'
 ci_scripts+=' .agents/skills/verify-ricknotes/helpers/*.sh'
+ci_scripts+=' projects/rss-news/scripts/*.sh projects/rss-news/deploy/*.sh'
 ci_scripts+=' projects/ricknotes/scripts/*.sh projects/ricknotes/scripts/tests/*.sh'
 
 objects="$(git rev-parse --path-format=absolute --git-path objects)"
@@ -39,7 +40,8 @@ changed_scripts() {
 }
 
 # run_shellcheck <folder> <script>...: one process per script, four at a time, because one process
-# for all of them is too slow. -x follows a sourced file, which CI gets by listing every script.
+# for all of them is too slow. -x follows a sourced file, which CI gets by listing every script;
+# -P finds one named from its project's folder (source=deploy/settings.sh), where that project's job runs.
 run_shellcheck() {
   if ! command -v uvx >/dev/null; then
     echo "pre-push: warning: uvx is not installed, so shellcheck was skipped; CI will run it" >&2
@@ -47,7 +49,7 @@ run_shellcheck() {
   fi
   cd "$1"
   shift
-  printf '%s\0' "$@" | xargs -0 -n 1 -P 4 uvx --from "$shellcheck_spec" shellcheck -x
+  printf '%s\0' "$@" | xargs -0 -n 1 -P 4 uvx --from "$shellcheck_spec" shellcheck -x -P SCRIPTDIR/..
 }
 
 # check <commit>: runs both checks on it. Called in a condition, where set -e is off, so each
