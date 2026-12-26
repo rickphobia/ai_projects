@@ -40,6 +40,7 @@ internal fun InkLayer(
     val mode = rememberUpdatedState(penMode)
     val landings = remember { PenLandings() }
     val ringOn = LocalEraserRing.current
+    val scribbleErases = rememberUpdatedState(LocalScribbleErase.current)
     AndroidView(
         // The ring of an Eraser at the page's edge stays off what is beside it.
         modifier = Modifier.fillMaxSize().clipToBounds().then(landings.modifier),
@@ -56,8 +57,8 @@ internal fun InkLayer(
                         ink = ink,
                         placements = { currentPlacements.value() },
                         navigation = DelegatingNavigation { currentNavigation.value },
-                        clockMs = System::currentTimeMillis,
                         penMode = { mode.value() },
+                        scribbleErases = { scribbleErases.value },
                     )
                 val held =
                     HeldFingerWatch(layer, interpreter, thresholds) { at ->

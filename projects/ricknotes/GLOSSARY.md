@@ -84,6 +84,10 @@ _Avoid_: palm mode, touch rejection
 The ring that shows how far the Eraser reaches while it hovers over a page. It is never ink. The setting calls it "Ring round the Eraser".
 _Avoid_: cursor, pointer
 
+**Scribble**:
+A quick pen stroke back and forth over ink that erases that ink. It is never kept as a Stroke itself. The setting calls it "Scribble to erase".
+_Avoid_: scratch-out, scratch (that is the scratch pad), doodle
+
 **Favourite pens**:
 The short list of pen colours that tapping the current pen in the toolbar cycles through.
 

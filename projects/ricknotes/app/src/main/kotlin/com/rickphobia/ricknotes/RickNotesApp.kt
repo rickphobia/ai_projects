@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,7 +28,6 @@ import com.rickphobia.ricknotes.home.HomeScreen
 import com.rickphobia.ricknotes.home.TreeEditHooks
 import com.rickphobia.ricknotes.imports.AddPdf
 import com.rickphobia.ricknotes.imports.IncomingShare
-import com.rickphobia.ricknotes.ink.LocalEraserRing
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.panes.PaneSources
@@ -44,6 +42,7 @@ import com.rickphobia.ricknotes.settings.CourseFoldersSetting
 import com.rickphobia.ricknotes.settings.LayoutSetting
 import com.rickphobia.ricknotes.settings.PenSettings
 import com.rickphobia.ricknotes.settings.ReceiverSetting
+import com.rickphobia.ricknotes.settings.WithPenSettings
 import com.rickphobia.ricknotes.studyfolder.AllFilesAccessScreen
 import com.rickphobia.ricknotes.studyfolder.PickFolderScreen
 import com.rickphobia.ricknotes.theme.RickNotesTheme
@@ -253,7 +252,7 @@ fun <S> RickNotesApp(
                         DocumentNotebooks(current.studyFolder, storage, courseFolders) { editsRun ->
                             val sources =
                                 PaneSources(settings, TreeSource(recentDocuments::paths, courseFolders, editsRun))
-                            CompositionLocalProvider(LocalEraserRing provides pen.eraserRing.on) {
+                            WithPenSettings(pen) {
                                 DocumentRoute(current, storage, system.shortcuts, sources) { screen = it }
                             }
                         }

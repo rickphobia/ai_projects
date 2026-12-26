@@ -90,7 +90,7 @@ Milestones 1–2 are specified in detail below and ticketed now. Milestone 2 is 
 20. As a student, I want the stroke to respond to pen pressure, so that my handwriting looks natural.
 21. As a student, I want pens in black, blue, red, green and grey, so that I can use colour the way I do on paper.
 22. As a student, I want a highlighter that sits under my writing and doesn't hide the text, so that I can mark key lines in a lecture.
-23. As a student, I want a stroke eraser that removes whole strokes I touch, so that I can fix mistakes quickly.
+23. As a student, I want a stroke eraser that removes whole strokes I touch, and scribbling over ink with the pen to remove it too, so that I can fix mistakes quickly.
 24. As a student, I want a Lasso that selects my strokes so I can move, recolour, resize, copy, cut or delete them, so that I can make room for working I forgot.
 25. As a student, I want undo and redo for each open Document, so that a mistake is one tap away from gone.
 26. As a student, I want undo history to last as long as the Tab is open, so that I can undo several steps back.

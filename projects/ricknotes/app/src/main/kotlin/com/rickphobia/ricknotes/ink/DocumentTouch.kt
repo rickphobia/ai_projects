@@ -36,20 +36,21 @@ internal interface TouchNavigation {
  * Carries out what `core`'s touch interpreter makes of each touch on an open Document. The pen's
  * strokes, with whichever [penMode] is picked when each starts, are drawn by Jetpack Ink's
  * low-latency [InProgressStrokesView] in page coordinates, and are in [ink], which saves them, the
- * moment the pen lifts ([PenStrokes]). In [PenMode.Erase] the pen instead erases
- * every stroke it touches on the page it went down on, as one undo step per gesture (a finger does the
- * same with Finger erase on), and in [PenMode.Lasso] it works [DocumentInk.lasso]. Neither pen nor
- * finger does anything on a read-only Document.
+ * moment the pen lifts ([PenStrokes]), unless one scribbles ink out ([ScribblesErase]). In
+ * [PenMode.Erase] the pen instead erases every stroke it touches on the page it went down on, as one
+ * undo step per gesture (a finger does the same with Finger erase on), and in [PenMode.Lasso] it works
+ * [DocumentInk.lasso]. Neither pen nor finger does anything on a read-only Document.
  */
 internal class DocumentTouch(
     private val inProgress: InProgressStrokesView,
     private val ink: DocumentInk,
     private val placements: () -> List<PagePlacement>,
     private val navigation: TouchNavigation,
-    clockMs: () -> Long,
     private val penMode: () -> PenMode,
+    scribbleErases: () -> Boolean,
 ) {
-    private val strokes = PenStrokes(inProgress, ink, clockMs)
+    private val kept = ScribblesErase(ink, placements, pixelsPerMm(inProgress.context), scribbleErases)
+    private val strokes = PenStrokes(inProgress, kept, System::currentTimeMillis)
     private val eraser = StrokeEraser(ink, placements)
     private val fingers = FingerTouch(ink, placements, navigation, eraser)
 

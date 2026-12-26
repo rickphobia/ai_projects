@@ -201,6 +201,8 @@
   <string name="three_finger_tap_redo">Three-finger tap to redo</string>
   <string name="eraser_ring">Ring round the Eraser</string>
   <string name="eraser_ring_help">While the Eraser hovers over a page, a ring shows how far it reaches.</string>
+  <string name="scribble_erase">Scribble to erase</string>
+  <string name="scribble_erase_help">Scribble quickly back and forth over ink with a pen, at least three times each way, and it goes. Undo brings it back.</string>
   <string name="picture_drop_unreadable">Couldn\'t read that image, so nothing was added.</string>
   <string name="picture_drop_not_image">Only PNG, JPEG and WebP images can go on a page.</string>
   <string name="picture_drop_too_big">That image is over 50 MB, so it wasn\'t added.</string>
