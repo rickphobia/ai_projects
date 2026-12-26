@@ -33,18 +33,20 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.AiItem
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
 import com.rickphobia.ricknotes.core.scratch.Ask
+import com.rickphobia.ricknotes.core.scratch.Lesson
 import com.rickphobia.ricknotes.core.scratch.Reply
 import com.rickphobia.ricknotes.core.scratch.WritingSide
 import kotlinx.coroutines.launch
 
 /**
  * What the study chat wrote for this Document and what the student asked, read-only. Tapping a Reply
- * shows its Question in [panel].
+ * shows its Question in [panel]. A new drawing waits for the [pen] beside it.
  */
 @Composable
 internal fun AiPanel(
     state: AiState,
     panel: ScratchPanelState,
+    pen: PenNearby,
 ) = Box(Modifier.fillMaxSize()) {
     val seen = state.seen ?: return@Box
     if (seen.items.isEmpty()) {
@@ -59,11 +61,19 @@ internal fun AiPanel(
             when (val content = item.content) {
                 is Reply -> ReplyWithQuestion(content, state, panel)
                 is Ask -> ArrivedItem(content.title(), content, R.string.you_asked_no_picture)
-                else -> ArrivedItem(stringResource(R.string.lesson), content, R.string.lesson_unreadable)
+                is Lesson -> LessonItem(content, pen)
             }
         }
     }
     NewButton(state, seen, Modifier.align(Alignment.BottomCenter))
+}
+
+@Composable
+private fun LessonItem(
+    lesson: Lesson,
+    pen: PenNearby,
+) = ArrivedItem(stringResource(R.string.lesson), lesson, R.string.lesson_unreadable) { still ->
+    lesson.drawing?.let { Drawing(lesson, it, pen, still) } ?: still()
 }
 
 @Composable

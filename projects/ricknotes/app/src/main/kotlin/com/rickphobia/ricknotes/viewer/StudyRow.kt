@@ -38,7 +38,7 @@ internal fun AiWithStudyRow(
     panel: ScratchPanelState,
     taps: StudyTaps,
 ) = Column {
-    Box(Modifier.weight(1f)) { AiPanel(ai.state, panel) }
+    Box(Modifier.weight(1f)) { AiPanel(ai.state, panel, ai.pen) }
     StudyRow(taps, ai.palms)
 }
 
