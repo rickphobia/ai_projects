@@ -68,7 +68,10 @@ class EraserKeysOnDeviceTest : InstrumentationTestCase() {
 
     fun testThePenTestScreenShowsEachKeyOnce() {
         val seen = mutableListOf<PenEvent>()
-        show { AndroidView({ PenEventView(it) { event -> seen += event } }) }
+        lateinit var screen: PenEventView
+        show { AndroidView({ PenEventView(it) { event -> seen += event }.also { made -> screen = made } }) }
+        waitUntil { screen.isFocused }
+        assertTrue("the pen test screen has the focus", screen.isFocused)
         penButton()
         send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A)
         send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A)
@@ -76,8 +79,16 @@ class EraserKeysOnDeviceTest : InstrumentationTestCase() {
     }
 
     private fun show(content: @Composable () -> Unit) {
-        instrumentation.runOnMainSync { activity.setContent { content() } }
-        waitUntil { activity.hasWindowFocus() }
+        var shown = false
+        instrumentation.runOnMainSync {
+            activity.setContent {
+                content()
+                // Runs once the content is there, after its own effects.
+                LaunchedEffect(Unit) { shown = true }
+            }
+        }
+        waitUntil { shown && activity.hasWindowFocus() }
+        assertTrue("the content shows", shown)
         instrumentation.waitForIdleSync()
     }
 
