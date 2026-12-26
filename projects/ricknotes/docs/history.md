@@ -23,7 +23,8 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   once, and any version before it refused those pages. Why: since the button can go back, the owner said yes
   to closing that gap (task card C565). CI compares with the version last offered to the tablet, not with the
   last merge: two merges on one day would pass while the tablet jumps over the one that only reads. A format
-  that an offered version already writes passes, so an older version put back doesn't stop every other change.
+  that an offered version already writes passes, so an older version put back doesn't stop every other change. The
+  button compares again: a change that passed CI can still be too new once the tablet went back (found by Codex).
 
 ### Signing key
 

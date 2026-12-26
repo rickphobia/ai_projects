@@ -181,9 +181,11 @@ format, and so is a new name in the file, such as a new tool or page background.
 2. **Put that release on the tablet.** A prerelease doesn't count: the tablet never had it.
 3. **Write it:** a later release raises `FORMAT_VERSION`, the format the app writes.
 
-CI fails a change that skips a step (`.github/scripts/ricknotes-format-check.sh` at the repo root): it compares the
-format the app writes with what the version last offered to the tablet opens. An optional field that an older app can
-ignore needs none of this.
+CI fails a change that raises `FORMAT_VERSION` too early (`.github/scripts/ricknotes-format-check.sh` at the repo
+root): it compares that number with what the version last offered to the tablet opens. The button checks it again, in
+case the tablet went back since the merge, and names the version to put there first. Both compare only the numbers:
+that the release in step 1 really opens and keeps the new format needs tests of its own. An optional field that an
+older app can ignore needs none of this.
 
 ### RickNotes Preview, from a pull request
 

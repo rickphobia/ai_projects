@@ -16,6 +16,8 @@ versions() {
 # The value of a constant in the Kotlin source on stdin, or nothing.
 constant() { sed -nE "s/.*const val $1 = ([0-9]+).*/\1/p"; }
 
+# In the functions below, "|| return" passes a failure on: bash doesn't stop inside $(...) by itself.
+
 # A codec as this version has it: nothing if the version is from before the file. Fails if git can't tell.
 source_of() { # VERSION FILE
   local listed
@@ -27,7 +29,7 @@ source_of() { # VERSION FILE
 writes() { # VERSION FILE
   local code number
   code=$(source_of "$1" "$2") || return
-  number=$(constant FORMAT_VERSION <<<"$code")
+  number=$(constant FORMAT_VERSION <<<"$code") || return
   printf '%s\n' "${number:-0}"
 }
 
@@ -35,7 +37,7 @@ writes() { # VERSION FILE
 reads() { # VERSION FILE
   local code number
   code=$(source_of "$1" "$2") || return
-  number=$(constant READS_UP_TO <<<"$code")
-  [[ -n $number ]] || number=$(constant FORMAT_VERSION <<<"$code")
+  number=$(constant READS_UP_TO <<<"$code") || return
+  if [[ -z $number ]]; then number=$(constant FORMAT_VERSION <<<"$code") || return; fi
   printf '%s\n' "${number:-0}"
 }

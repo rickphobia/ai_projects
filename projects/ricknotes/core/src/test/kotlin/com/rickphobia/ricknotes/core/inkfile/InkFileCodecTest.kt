@@ -177,7 +177,10 @@ class InkFileCodecTest {
             good.replace("7250,10025,400,0,51", "7250,10025,400,0,x"),
             good.replace("7250,10025,400,0,51,-26,112,8,", "7250,10025,400,0,51,-26,"),
             good.replace("\"page\": \"pdf-2\"", "\"page\": \"pdf-9\""),
-            good.replace("\"formatVersion\": 3", "\"formatVersion\": 4"),
+            good.replace(
+                "\"formatVersion\": ${InkFileCodec.FORMAT_VERSION}",
+                "\"formatVersion\": ${InkFileCodec.READS_UP_TO + 1}",
+            ),
             """{"formatVersion": 3, "pdfPageCount": 1, "pages": [{"id": "pdf-1"}, {"id": "pdf-1"}], "strokes": []}""",
             good.replace("\"page\": \"pdf-2\",\n            \"image\"", "\"page\": \"pdf-9\",\n            \"image\""),
             good.replace("\"image\": \"p.png\"", "\"image\": \"../p.png\""),

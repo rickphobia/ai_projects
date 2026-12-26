@@ -38,11 +38,12 @@ export RELEASES="$work/releases.json" LOG="$work/log"
 repo="$work/repo"
 core=projects/ricknotes/core/src/main/kotlin/com/rickphobia/ricknotes/core
 git init -q -b main "$repo"
-version() { # version NUMBER INK_FORMAT [REVISION_FORMAT] [INK_READS]: a commit with these format numbers, tagged
+version() { # version NUMBER INK_FORMAT [REVISION_FORMAT] [INK_READS] [REVISION_READS]: a commit with these format numbers, tagged
   mkdir -p "$repo/$core/inkfile" "$repo/$core/revisionlog"
   echo "    const val FORMAT_VERSION = $2" >"$repo/$core/inkfile/InkFileCodec.kt"
   if [[ -n ${3:-} ]]; then echo "    const val FORMAT_VERSION = $3" >"$repo/$core/revisionlog/RevisionLogCodec.kt"; fi
   if [[ -n ${4:-} ]]; then echo "    const val READS_UP_TO = $4" >>"$repo/$core/inkfile/InkFileCodec.kt"; fi
+  if [[ -n ${5:-} ]]; then echo "    const val READS_UP_TO = $5" >>"$repo/$core/revisionlog/RevisionLogCodec.kt"; fi
   git -C "$repo" add .
   git -C "$repo" -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m "$1"
   git -C "$repo" tag "ricknotes-v$1"
@@ -110,6 +111,24 @@ press "a version that reads the newer format is built again" 1020 false 0 "$(reb
 press "one from before it could read the newer format is refused" 1006 false 1 "" "can't open notes"
 releases ricknotes-v1020 ricknotes-v1006
 press "reading a format doesn't count as having written it" 1006 false 0 "$(rebuild 1006)" "Version 1006 is being built again"
+
+# He went back to 1006 (built again as 1030) after 1021 passed CI, and 1021 was never on the tablet.
+git -C "$repo" tag ricknotes-v1030 ricknotes-v1006
+releases ricknotes-v1030 ricknotes-v1021:pre ricknotes-v1020 ricknotes-v1006
+press "a version whose notes the one on the tablet can't open is refused, and the step between named" 1021 false 1 "" "Put version 1020 on the tablet first, then version 1021."
+press "so is the newest, with nothing typed" "" false 1 "" "Put version 1020 on the tablet first"
+press "the ticked box puts it there anyway" 1021 true 0 "$(rebuild 1021)" "Version 1021 is being built again"
+releases ricknotes-v1030 ricknotes-v1021 ricknotes-v1020 ricknotes-v1006
+press "once the tablet had that format, updating again after going back is not refused" 1021 false 0 "$(rebuild 1021)" "Version 1021 is being built again"
+releases ricknotes-v1021:pre ricknotes-v1006
+press "a waiting version is refused too, without a step between if there is none" 1021 false 1 "" "couldn't go back to it. Or run this again"
+releases ricknotes-v1021:pre ricknotes-v1020
+press "it is offered when the version on the tablet opens its notes" 1021 false 0 "$(offer 1021)" "Version 1021 is ready"
+version 1040 4 1 4 2 # reads Revision log 2, still writes 1
+version 1041 4 2 4 2
+releases ricknotes-v1041 ricknotes-v1040 ricknotes-v1021
+press "a version that reads the newer Revision log is built again" 1040 false 0 "$(rebuild 1040)" "Version 1040 is being built again"
+press "one that can't read the newer Revision log is refused" 1021 false 1 "" "can't open notes"
 releases gloss-v1
 press "no version at all" "" false 1 "" "There is no RickNotes version yet"
 
@@ -121,6 +140,15 @@ if [[ $code != 0 && ! -s $LOG ]]; then
   pass "a failed release list stops it with nothing changed"
 else
   fail "a failed release list stops it with nothing changed" "exit $code; gh calls: $(cat "$LOG")"
+fi
+
+# A number that can't be read must stop the button, not count as 0.
+# shellcheck disable=SC2016 # expanded by the inner bash
+if (cd "$repo" && bash -c 'set -euo pipefail; source "$1"; constant() { return 2; }
+    ! writes 1006 "${formats[0]}" && ! reads 1006 "${formats[0]}"' _ "$root/.github/scripts/ricknotes-formats.sh") >/dev/null; then
+  pass "a format number that can't be read is a failure"
+else
+  fail "a format number that can't be read is a failure" "writes or reads succeeded"
 fi
 
 # The two files must exist under these names, or every version would count as able to read everything.

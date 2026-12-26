@@ -50,6 +50,8 @@ version 1001 3
 version 1002 3 4 # reads 4, still writes 3
 version 1003 4 4
 git -C "$repo" tag ricknotes-v1010 ricknotes-v1001 # 1001 built again
+write revisionlog/RevisionLogCodec.kt 1 2 # reads 2, still writes 1
+version 1004 4 4
 
 releases() { # releases TAG[:pre]...
   local one
@@ -83,6 +85,8 @@ check "a version that reads it but was never on the tablet doesn't count" 4 1 1 
 releases ricknotes-v1002 ricknotes-v1001
 check "it passes once the tablet's version reads it" 4 1 0 "version 1002 on the tablet opens up to 4"
 check "a format beyond the one it reads fails" 5 1 1 "opens only up to 4"
+releases ricknotes-v1004 ricknotes-v1001
+check "the Revision log passes too once the tablet's version reads it" 4 2 0 "RevisionLogCodec writes format 2, and version 1004 on the tablet opens up to 2"
 releases ricknotes-v1010 ricknotes-v1002 ricknotes-v1001
 check "it fails again when he went back to one that can't read it" 4 1 1 "but version 1010"
 releases ricknotes-v1010 ricknotes-v1003 ricknotes-v1002 ricknotes-v1001
