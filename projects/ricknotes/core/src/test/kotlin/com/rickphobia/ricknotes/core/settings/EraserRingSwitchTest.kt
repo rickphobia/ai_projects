@@ -6,28 +6,28 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class HoverDotSwitchTest {
+class EraserRingSwitchTest {
     private val stored = mutableMapOf<String, String>()
     private val source = SettingsSource { stored[it] }
     private val store = SettingsStore { key, value -> stored[key] = value }
 
     @Test
     fun `the dot is on until it is turned off`() {
-        assertTrue(HoverDotSwitch.load(source))
+        assertTrue(EraserRingSwitch.load(source))
 
-        HoverDotSwitch.save(store, on = false)
-        assertFalse(HoverDotSwitch.load(source))
+        EraserRingSwitch.save(store, on = false)
+        assertFalse(EraserRingSwitch.load(source))
 
-        HoverDotSwitch.save(store, on = true)
-        assertTrue(HoverDotSwitch.load(source))
+        EraserRingSwitch.save(store, on = true)
+        assertTrue(EraserRingSwitch.load(source))
     }
 
     @Test
     fun `a stored switch that isn't true or false is rejected with its key`() {
-        stored[HoverDotSwitch.KEY] = "yes"
+        stored[EraserRingSwitch.KEY] = "yes"
 
-        val error = assertThrows(InvalidSettingException::class.java) { HoverDotSwitch.load(source) }
+        val error = assertThrows(InvalidSettingException::class.java) { EraserRingSwitch.load(source) }
 
-        assertEquals(HoverDotSwitch.KEY, error.key)
+        assertEquals(EraserRingSwitch.KEY, error.key)
     }
 }

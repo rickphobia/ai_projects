@@ -1,5 +1,7 @@
 # 75: A dot shows where the pen will land
 
+> Since ticket 120 only the Eraser's ring is left: on the real tablet the dot trailed the pen and got in the way.
+
 **What to build:** While the pen hovers over a page or a Question, a dot shows where it will write, in the pen's
 colour and width at that zoom. With the Eraser it is a ring as wide as the Eraser reaches.
 **Settings → Dot under the pen** turns it off. It starts on.

@@ -12,77 +12,42 @@ import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.session.ERASER_RADIUS_PT
 import kotlin.math.ceil
 
-/** The student's setting: whether pages show a [HoverDot]. */
-internal val LocalHoverDot = staticCompositionLocalOf { true }
+/** The student's setting: whether pages show an [EraserRing]. */
+internal val LocalEraserRing = staticCompositionLocalOf { true }
 
-/** What a hovering pen shows: a circle of [widthPx] filled with [fillArgb], and a thin ring round it. */
-internal data class HoverMark(
-    val fillArgb: Int,
-    val widthPx: Float,
-    val ringArgb: Int,
-)
+/** How wide the Eraser reaches on [page], in pixels. Null for what isn't the Eraser: nothing shows under it. */
+internal fun PenMode.ringWidthPx(page: PagePlacement): Float? =
+    if (this == PenMode.Erase) ERASER_RADIUS_PT * 2 * page.pixelsPerPoint else null
 
 /**
- * What the pen leaves where it lands on [page], never smaller than [smallestPx], and for the Eraser how far it reaches.
- * Null for the Lasso, which leaves nothing.
- */
-internal fun PenMode.hoverMark(
-    page: PagePlacement,
-    smallestPx: Float,
-): HoverMark? =
-    when (this) {
-        is PenMode.Draw -> {
-            val widthPx = (tool.widthPt * page.pixelsPerPoint).coerceAtLeast(smallestPx)
-            HoverMark(tool.colourArgb, widthPx, if (isLight(tool.colourArgb)) Color.GRAY else Color.WHITE)
-        }
-
-        PenMode.Erase -> {
-            HoverMark(Color.TRANSPARENT, ERASER_RADIUS_PT * 2 * page.pixelsPerPoint, Color.GRAY)
-        }
-
-        PenMode.Lasso -> {
-            null
-        }
-    }
-
-// The ring keeps a yellow dot in sight on white paper and a black one on a dark slide.
-private fun isLight(argb: Int): Boolean {
-    val brightest = maxOf(argb shr RED_SHIFT and BYTE, argb shr GREEN_SHIFT and BYTE, argb and BYTE)
-    return brightest > LIGHT_FROM
-}
-
-private const val RED_SHIFT = 16
-private const val GREEN_SHIFT = 8
-private const val BYTE = 0xFF
-
-// Every pen's strongest colour is below this, and the Highlighter's is not.
-private const val LIGHT_FROM = 0xE0
-
-/**
- * Shows over a page where the hovering pen will land. It is never part of the ink, and takes no touches.
+ * Shows over a page how far the hovering Eraser reaches. It is never part of the ink, and takes no touches.
  *
- * A view of its own, no bigger than the dot: following the pen only moves it, so neither the page nor the dot is
+ * A view of its own, no bigger than the ring: following the pen only moves it, so neither the page nor the ring is
  * drawn again. It is hidden by its opacity for the same reason: [setVisibility] would draw the page again.
  *
  * [pageUnder] says which page a stroke begun at a point would be on, if any.
  */
 @SuppressLint("ViewConstructor")
-internal class HoverDot(
+internal class EraserRing(
     context: Context,
     private val pageUnder: (ScreenPoint) -> PagePlacement?,
 ) : View(context) {
     private val ringPx = RING_DP * resources.displayMetrics.density
-    private val smallestPx = SMALLEST_DP * resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = ringPx }
+    private val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeWidth = ringPx
+            style = Paint.Style.STROKE
+            color = Color.GRAY
+        }
     private var mode: PenMode? = null
     private var on = true
-    private var mark: HoverMark? = null
+    private var widthPx: Float? = null
     private var sizePx = 0
 
-    // Where the pen hovers, while the dot is to show.
+    // Where the pen hovers, while the ring is to show.
     private var pen: ScreenPoint? = null
 
-    // Where it hovered when the dot was hidden, until it moves or leaves.
+    // Where it hovered when the ring was hidden, until it moves or leaves.
     private var hiddenAt: ScreenPoint? = null
 
     val isShowing get() = alpha > 0f
@@ -107,7 +72,7 @@ internal class HoverDot(
         super.onDetachedFromWindow()
     }
 
-    /** From now on the dot is [mode]'s. One that is showing goes until the pen moves again. */
+    /** From now on the ring is [mode]'s. One that is showing goes until the pen moves again. */
     fun show(
         mode: PenMode,
         on: Boolean,
@@ -120,7 +85,7 @@ internal class HoverDot(
 
     /** The pen hovers at [at], or over the page no more. */
     fun follow(at: ScreenPoint?) {
-        // Compose sends the last hover again after a new layout, also when a dialog or a turned tablet hid the dot.
+        // Compose sends the last hover again after a new layout, also when a dialog or a turned tablet hid the ring.
         if (at != null && at == hiddenAt) return
         hiddenAt = null
         pen = at?.takeIf { on }
@@ -140,10 +105,10 @@ internal class HoverDot(
         if (!hasWindowFocus) hide()
     }
 
-    /** Puts the dot where the pen is. Also for when the page scrolled or zoomed, perhaps under a pen held still. */
+    /** Puts the ring where the pen is. Also for when the page scrolled or zoomed, perhaps under a pen held still. */
     fun place() {
         val at = pen
-        val new = at?.let(pageUnder)?.let { mode?.hoverMark(it, smallestPx) }
+        val new = at?.let(pageUnder)?.let { mode?.ringWidthPx(it) }
         if (at != null && new != null) {
             become(new)
             translationX = at.x - sizePx / 2f
@@ -152,11 +117,11 @@ internal class HoverDot(
         alpha = if (new != null) 1f else 0f
     }
 
-    private fun become(new: HoverMark) {
-        if (new == mark) return
-        mark = new
-        sizePx = ceil(new.widthPx + ringPx * 2).toInt()
-        // Not requestLayout(): that would lay the whole page out again for a dot.
+    private fun become(new: Float) {
+        if (new == widthPx) return
+        widthPx = new
+        sizePx = ceil(new + ringPx * 2).toInt()
+        // Not requestLayout(): that would lay the whole page out again for a ring.
         forceLayout()
         measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         layout(0, 0, sizePx, sizePx)
@@ -169,21 +134,13 @@ internal class HoverDot(
     ) = setMeasuredDimension(sizePx, sizePx)
 
     override fun onDraw(canvas: Canvas) {
-        val mark = mark ?: return
+        val widthPx = widthPx ?: return
         val middle = sizePx / 2f
-        paint.style = Paint.Style.FILL
-        paint.color = mark.fillArgb
-        canvas.drawCircle(middle, middle, mark.widthPx / 2, paint)
         // Outside the width, so the width is the true one.
-        paint.style = Paint.Style.STROKE
-        paint.color = mark.ringArgb
-        canvas.drawCircle(middle, middle, (mark.widthPx + ringPx) / 2, paint)
+        canvas.drawCircle(middle, middle, (widthPx + ringPx) / 2, paint)
     }
 
     private companion object {
         const val RING_DP = 1f
-
-        // A pen is 1.5 pt wide: under 2 dp on a page beside another, which is hard to see from writing distance.
-        const val SMALLEST_DP = 3f
     }
 }

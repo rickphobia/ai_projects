@@ -31,9 +31,9 @@ import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
+import com.rickphobia.ricknotes.ink.EraserRing
 import com.rickphobia.ricknotes.ink.HeldFingerWatch
-import com.rickphobia.ricknotes.ink.HoverDot
-import com.rickphobia.ricknotes.ink.LocalHoverDot
+import com.rickphobia.ricknotes.ink.LocalEraserRing
 import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
@@ -64,7 +64,7 @@ internal fun QuestionPage(
     val scroll = remember(current, number) { QuestionScroll(current.pad, number, scrolls) }
     val paste = rememberQuestionPaste(scroll, lasso, shown.onPaste)
     val landings = remember { PenLandings() }
-    val dotOn = LocalHoverDot.current
+    val ringOn = LocalEraserRing.current
     val besideThePage = MaterialTheme.colorScheme.surfaceVariant.toArgb()
     Box(Modifier.fillMaxSize().clipToBounds().mouseWheel(taken = false) { scroll.by(down = it) }) {
         AndroidView(
@@ -72,7 +72,7 @@ internal fun QuestionPage(
             factory = { scrolls.place.follow(QuestionView(it, current, shown, scroll, lasso, landings), number) },
             update = { view ->
                 view.mode = penMode
-                view.dot.show(penMode(), dotOn)
+                view.ring.show(penMode(), ringOn)
                 view.switch = switch
                 view.onHeld = paste::heldAt
                 view.shown = shown
@@ -107,7 +107,7 @@ private class QuestionView(
     private val held = HeldFingerWatch(this, touch, TouchThresholds()) { onHeld(it) }
     private val wet = InProgressStrokesView(context)
     private val renderer = CanvasStrokeRenderer.create()
-    val dot = HoverDot(context, scroll::pageUnder)
+    val ring = EraserRing(context, scroll::pageUnder)
     private val pageToView = Matrix()
     private val meshes = mutableMapOf<StrokeId, InkStroke?>()
     private var strokes = emptyList<Stroke>()
@@ -130,15 +130,15 @@ private class QuestionView(
         }
         scroll.moved = {
             lasso.page = scroll.page
-            dot.place()
+            ring.place()
             invalidate()
         }
         addView(wet)
         wet.initSafely()
         landings.onPen = ::onTouchEvent
-        landings.onHover = dot::follow
+        landings.onHover = ring::follow
         wet.dropFinished()
-        addView(dot)
+        addView(ring)
     }
 
     fun refresh() {

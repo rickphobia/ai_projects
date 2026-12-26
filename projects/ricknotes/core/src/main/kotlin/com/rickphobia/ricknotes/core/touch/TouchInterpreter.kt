@@ -29,8 +29,8 @@ class TouchInterpreter(
     // is near, so a finger that carries on after the pen has gone moves the view from where it is.
     private val fingers = LinkedHashMap<Int, Position>()
 
-    /** Tells when a finger is held still. With Finger erase on, one finger erases and is never held. */
-    val heldFinger = HeldFinger(fingers, tap, hand, thresholds.holdMs.takeUnless { gestures.fingerErase })
+    /** Tells when a finger is held still, also one that erases: [callOffErase] if holding it did something else. */
+    val heldFinger = HeldFinger(fingers, tap, hand, thresholds.holdMs)
 
     // The finger erasing with Finger erase on, if one is.
     private var eraser: Int? = null
@@ -102,8 +102,8 @@ class TouchInterpreter(
             else -> hand.rejectionReason(event)?.let { reject(event.pointerId, it) } ?: handleCountedFinger(event)
         }
 
-    /** Ends the finger erase going on, if there is one: the action that says so, or null. */
-    private fun callOffErase(): TouchAction.CancelErase? {
+    /** Ends the finger erase going on, if any: the action that says so, or null. The finger can then scroll. */
+    fun callOffErase(): TouchAction.CancelErase? {
         val erasing = eraser ?: return null
         eraser = null
         return TouchAction.CancelErase(erasing)

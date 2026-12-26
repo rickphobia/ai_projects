@@ -28,6 +28,7 @@ import com.rickphobia.ricknotes.ink.PenHold
 import com.rickphobia.ricknotes.ink.SaveThread
 import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.TurnHold
+import com.rickphobia.ricknotes.ink.heldEraser
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.panes.KeyShortcuts
 import com.rickphobia.ricknotes.rest.AndroidBell
@@ -72,7 +73,14 @@ class MainActivity : ComponentActivity() {
             // Android's leave to read a picked PDF ended with the closed app, so its folder isn't asked for.
             addPdf.adding.forget()
         }
-        lifecycle.addObserver(LifecycleEventObserver { _, now -> if (now == Lifecycle.Event.ON_PAUSE) penLeaves() })
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, now ->
+                if (now == Lifecycle.Event.ON_PAUSE) {
+                    PenHold.leave()
+                    turnHold.leave()
+                }
+            },
+        )
         lifecycle.addObserver(AppSound.OnScreen)
         val breaks = Breaks.of(this)
         breaks.opened()
@@ -116,11 +124,6 @@ class MainActivity : ComponentActivity() {
         return PenHold.dispatch(event) { super.dispatchGenericMotionEvent(it) }
     }
 
-    private fun penLeaves() {
-        PenHold.leave()
-        turnHold.leave()
-    }
-
     override fun onKeyShortcut(
         keyCode: Int,
         event: KeyEvent,
@@ -129,7 +132,12 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
+    ): Boolean = heldEraser.keyDown(keyCode) || shortcuts.keyDown(event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = heldEraser.keyUp(keyCode) || super.onKeyUp(keyCode, event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

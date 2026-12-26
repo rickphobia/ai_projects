@@ -36,12 +36,14 @@ internal class PagePaste(
 
     private val pastesInk: Boolean get() = copiedInk.isNewerThan(if (clip.holdsPicture) clip.copiedMs else 0)
 
-    /** A finger was held at [point]: offers Paste there, on a page, but no picture on one of its Pictures. */
-    fun heldAt(point: ScreenPoint) {
-        val page = pageAt(placements(), point) ?: return
+    /** A finger was held at [point]: offers Paste there, on a page, but no picture on a Picture. True if it did. */
+    fun heldAt(point: ScreenPoint): Boolean {
+        val page = pageAt(placements(), point) ?: return false
         val onPage = page.toPage(point)
         val isFree = pastesInk || ink.picturesOn(page.pageId).none { onPage in it.rect() }
-        if (isFree && offered) held.offerAt(point)
+        val offers = isFree && offered
+        if (offers) held.offerAt(point)
+        return offers
     }
 
     /** Pastes round [point] on the page there. */

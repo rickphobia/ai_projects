@@ -19,7 +19,7 @@ internal class HeldFingerWatch(
 
     /** Call with every action of [touch]. */
     fun after(action: TouchAction) {
-        if (action != TouchAction.ScrollStart) return
+        if (action != TouchAction.ScrollStart && action !is TouchAction.StartErase) return
         view.removeCallbacks(check)
         view.postDelayed(check, thresholds.holdMs)
     }

@@ -10,7 +10,7 @@ class PenSettings<S>(
 ) where S : SettingsSource, S : SettingsStore {
     val favouritePens = FavouritePensSetting(settings)
     val fingerGestures = FingerGesturesSetting(settings)
-    val hoverDot = HoverDotSetting(settings)
+    val eraserRing = EraserRingSetting(settings)
 }
 
 /** The editors of [settings], one under the other. */
@@ -18,5 +18,5 @@ class PenSettings<S>(
 fun PenSettingsEditor(settings: PenSettings<*>) {
     FavouritePensEditor(settings.favouritePens.pens, settings.favouritePens::change)
     FingerGesturesEditor(settings.fingerGestures.gestures, settings.fingerGestures::change)
-    HoverDotEditor(settings.hoverDot.on, settings.hoverDot::change)
+    EraserRingEditor(settings.eraserRing.on, settings.eraserRing::change)
 }
