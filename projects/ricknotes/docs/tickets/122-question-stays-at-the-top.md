@@ -10,19 +10,20 @@
 - **The question has its own zoom,** so zooming in to write leaves it readable. It never gets narrower than the panel.
 - **A finger on the question moves only the question,** also a short one that has nothing to scroll.
 - **Ink over the question stays on it.** One can still write there.
+- **A stroke that runs past the line is kept only as far as it showed,** unless both bands are one page there.
 
 **Blocked by:** 87, 120
 
-**Status:** ready
+**Status:** done
 
 **Touches:** app-viewer (`Question*.kt`, `MouseWheel.kt`, `ScratchPanelState.kt`)
 
 **Effort:** medium
 
-- [ ] With working longer than the screen the question is still in view, and ink is under the pen (tested: `QuestionBandsTest`, device test `AskedBandTest`)
-- [ ] A question taller than the cap scrolls by itself with a finger (tested: the same and `FingersOnAskedTest`)
-- [ ] Ink of an older app is in the same place on its page, also over the question
-- [ ] Done still sends the question and the working in one picture
-- [ ] On the emulator: a study chat's question, long working, scroll, Done and a restart
+- [x] With working longer than the screen the question is still in view, and ink is under the pen (tested: `QuestionBandsTest`, device test `AskedBandTest`)
+- [x] A question taller than the cap scrolls by itself with a finger (tested: the same and `FingersOnAskedTest`)
+- [x] Ink of an older app is in the same place on its page, also over the question
+- [x] Done still sends the question and the working in one picture
+- [x] On the emulator: a study chat's question, long working, scroll, Done and a restart
 
 **Owner steps:** try it on the tablet with a question from the study chat.
