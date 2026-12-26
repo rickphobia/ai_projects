@@ -11,7 +11,7 @@ Experienced engineers all land on the same loop: **spec → plan → build in sm
 | 1 | Start a session on `main`: in the cloud (claude.ai/code), or on the home server in your checkout of the repo | "New project: `pdf-summarizer`" (or "work on `projects/pdf-summarizer`") | Claude knows which folder it owns |
 | 2 | Describe it | What you want and what the finished product looks like | — |
 | 3 | Get grilled | `/grill-with-docs` | Rounds of questions in Claude Code's question picker, your recommended answer first. Builds `GLOSSARY.md` and decision records as you go |
-| 4 | Try the ugly page (projects with a screen) | Click through it on your phone and say what is wrong | One plain HTML page with made-up data and every main feature, no design; a game has only its main part, no menus. It changes until you say yes; then the spec |
+| 4 | Try the ugly page (projects with a screen) | Click through it on your phone and say what is wrong | One plain HTML page with made-up data and every main feature, no design; a game has only its main part, no menus. It changes until you say yes; then the spec. When you aren't sure of the direction: three very different ugly pages, and you pick one to correct |
 | 5 | Write the spec | `/to-spec` | `docs/spec.md`. **Read it.** |
 | 6 | Split into tickets | `/to-tickets` | `docs/tickets/01-…md`, `02-…md`, each with **Blocked by** and **Touches**, plus which can run in parallel. You approve the breakdown |
 | 7 | Build the skeleton | `scripts/next-tickets.sh <name>` (or a new session: `/implement projects/<name>/docs/tickets/01-…md`) | Project runs, one test passes, CI green. One PR |
