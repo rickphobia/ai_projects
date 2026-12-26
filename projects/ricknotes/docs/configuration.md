@@ -30,6 +30,7 @@ Build-time values come from environment variables listed in `.env.example`:
 |----------|----------|--------------|
 | `ANDROID_HOME` | no | Where the Android SDK lives. Default `~/Android/Sdk`; `local.properties` (written by the setup script) also points Gradle at it |
 | `RICKNOTES_BUILD_NUMBER` | no | `versionCode` and `versionName`. Default 1; CI sets the run number plus 1000 |
+| `MAVEN_CENTRAL_COPY` | no | Another server with Maven Central's files, asked before Maven Central. Unset by default; CI's retry of a failed download sets it to Google's copy |
 | `RICKNOTES_KEYSTORE_FILE` | for release builds | Path to the release keystore (`.jks`) |
 | `RICKNOTES_KEYSTORE_PASSWORD` | for release builds | The keystore's password |
 | `RICKNOTES_KEY_ALIAS` | for release builds | The key's alias in the keystore (`ricknotes`) |

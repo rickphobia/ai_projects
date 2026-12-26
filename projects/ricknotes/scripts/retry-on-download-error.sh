@@ -4,6 +4,9 @@
 # before each retry, because a retry straight away meets the same failure. Any other failure, such
 # as a lint, test or compile error or a download the server refuses (403, 404), exits at once with
 # the command's own exit code. The output still streams.
+# Maven Central can refuse one machine for longer than these waits, so a retried Gradle build may
+# also ask Google's copy of it (settings.gradle.kts reads MAVEN_CENTRAL_COPY). Every file's checksum
+# is still checked.
 # Usage: scripts/retry-on-download-error.sh <command> [args...]
 #
 # Settings (environment variables):
@@ -34,6 +37,7 @@ download_error+='|curl: \((5|6|7|16|18|28|35|52|55|56|92)\)'
 download_error+="|curl: \(22\) The requested URL returned error: $passing"
 # Gradle's build says "Could not GET" for any answer. One of these stays the same on a retry.
 refused='Received status code 4([013-9][0-9]|2[0-8]) from server'
+central_copy='https://maven-central.storage-download.googleapis.com/maven2/'
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 
@@ -43,14 +47,27 @@ run() { # run the command, show its output and keep a copy in $log; returns its 
   return "$status"
 }
 is_download_error() { grep -qE "$download_error" "$log" && ! grep -qE "$refused" "$log"; }
+answer() { # the HTTP code a server gives for a file it has; 000 = no answer
+  curl -sIL --max-time 10 -o /dev/null -w '%{http_code}' "$1" || true
+}
+# Gradle says "was not found" for a refusal and a server fault alike, so ask the servers themselves.
+say_servers_answers() {
+  local central portal
+  central="$(answer https://repo.maven.apache.org/maven2/junit/junit/maven-metadata.xml)"
+  portal="$(answer https://plugins.gradle.org/m2/org/jlleitschuh/gradle/ktlint/org.jlleitschuh.gradle.ktlint.gradle.plugin/maven-metadata.xml)"
+  echo "::warning::Download error (exit $status): Maven Central answers $central, Gradle Plugin Portal answers $portal" >&2
+}
 
 status=0
 run "$@" || status=$?
 for wait in "${waits[@]}"; do
   if [[ $status -eq 0 ]] || ! is_download_error; then break; fi
-  echo "::warning::Download error (exit $status); retrying in $wait s: $*" >&2
+  say_servers_answers
+  echo "::warning::Retrying in $wait s: $*" >&2
   sleep "$wait"
+  export MAVEN_CENTRAL_COPY="$central_copy"
   status=0
   run "$@" || status=$?
 done
+if [[ $status -ne 0 ]] && is_download_error; then say_servers_answers; fi
 exit "$status"
