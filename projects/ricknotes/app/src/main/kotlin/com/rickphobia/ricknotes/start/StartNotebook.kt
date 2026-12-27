@@ -102,10 +102,10 @@ internal fun wantedNotebook(
         ?: focused?.takeIf { courses.courseFolderOfDocument(it) == course }
 
 /**
- * Resolves the Notebook to ask for when [wish] starts. A wish of the window's [windowCourse] uses
- * [picked] if it is in that course, else [focused] if it is in that course. Another course's wish
- * gets none, so it uses that course's last Notebook. With an older receiver ([isOlder]), only the
- * file list showed, so the window named nothing and the note names the opened Notebook.
+ * Resolves the Notebook to ask for when [wish] starts: [picked] if it is in the wish's course,
+ * else [focused] if it is in that course, else none (so that course's last Notebook opens). The
+ * window only names the target when the wish matches [windowCourse] and the receiver isn't older
+ * ([isOlder]); otherwise [StartTarget.named] is blank so a sent Start's note names what opened.
  */
 internal fun StartPlace.targetFor(
     wish: StartWish,
@@ -116,7 +116,7 @@ internal fun StartPlace.targetFor(
 ): StartTarget {
     val targetCourse = wish.course ?: return StartTarget(named = OTHER_NOTEBOOK)
     val sameCourse = targetCourse == windowCourse
-    val wanted = if (sameCourse) wantedNotebook(targetCourse, courses, picked, focused) else null
+    val wanted = wantedNotebook(targetCourse, courses, picked, focused)
     val named =
         when {
             isOlder -> OTHER_NOTEBOOK

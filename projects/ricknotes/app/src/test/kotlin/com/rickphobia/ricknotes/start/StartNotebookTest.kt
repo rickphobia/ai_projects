@@ -79,6 +79,17 @@ class StartNotebookTest {
     }
 
     @Test
+    fun `targetFor keeps focused for a wish of its course when the window shows another`() {
+        val focused = "$CIRCUIT/Tutorial 3.pdf"
+        val p = place(focused)
+
+        val target =
+            p.targetFor(StartWish(CIRCUIT), CALC, "$CALC/Picked.pdf", TargetNotebook.Found("$CALC/Picked.pdf"))
+        assertEquals(StartTarget(wanted = focused, named = ""), target)
+        assertFalse(matchesNamedNotebook(target.named, focused))
+    }
+
+    @Test
     fun `targetFor leaves named blank on an older receiver so the note names what opened`() {
         val focused = "$CIRCUIT/Tutorial 3.pdf"
         val p = place(focused)

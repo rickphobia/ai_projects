@@ -477,7 +477,7 @@ An older receiver refuses the kind, and the waiting line says it goes by sync. A
 What was picked then goes these steps:
 
 1. `core`'s `studyfolder/StudyNotebooks` finds the course's study Notebook: what he picked with **Change** if it is in that course, else the Document showing if it is a Notebook of the course, else the last one used with the AI panel on that is still in the course, or else "Study notes", which `Notebooks` makes if it isn't there.
-   The window reads the same choice without making a file or noting it. A wish of another course uses that course's last Notebook, and the final note names the opened Notebook whenever it wasn't the one the window named.
+   The window reads the same choice without making a file or noting it. A wish of another course uses that course's last Notebook unless the student is in one of that course, and the note of a sent Start names the opened Notebook whenever it wasn't the one the window named.
    The list of used ones is in the app's settings and follows a rename or move in the app.
 2. The Notebook opens in the Focused Pane, and `viewer/StudyTurn` turns that Tab to the AI panel with the page beside it.
 3. `core`'s `scratch/Starts` posts the Start once, to the same address as a Send. **There is no marker:** a Start never goes by the sync.
