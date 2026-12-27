@@ -215,7 +215,7 @@ class BoxActivity : ComponentActivity() {
     }
 }
 
-private fun Context.openPage(): Boolean =
+fun Context.openPage(): Boolean =
     try {
         startActivity(Intent(Intent.ACTION_VIEW, Config.page.toString().toUri()))
         true

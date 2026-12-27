@@ -120,8 +120,10 @@ fun dimensions(
     val sp = minOf(13f, (inner / 21f) / font, row * .74f / font)
     val number = ceil(sp * font * 1.85f).toInt() + 2
     val time = ceil(sp * font * 3.4f).toInt() + 2
-    // The first column is as wide as its longest name, so the bars get the rest.
-    val name = minOf((inner * .35f).toInt(), ceil(sp * font * .75f * letters).toInt() + 8)
-    val bar = ((inner - name) / 2 - number - time).coerceAtLeast(1)
+    // The first column is as wide as its longest name, so the bars get the rest: 16 dp each at least.
+    val gap = 6
+    val widest = minOf((inner * .35f).toInt(), inner - gap - 2 * (number + time + 16))
+    val name = minOf(widest, ceil(sp * font * .75f * letters).toInt() + 8)
+    val bar = ((inner - name - gap) / 2 - number - time).coerceAtLeast(1)
     return Dimensions(ceil(sp * font * 3.7f).toInt() + 6, name, bar, number, time, row, sp, sp * font)
 }

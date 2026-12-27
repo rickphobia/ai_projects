@@ -80,7 +80,8 @@
         android:id="@+id/waiting" style="@style/Line"
         android:paddingHorizontal="6dp"/>
       <TextView
-        android:id="@+id/sleep" style="@style/Line"/>
+        android:id="@+id/sleep" style="@style/Line"
+        android:paddingHorizontal="9dp"/>
     </LinearLayout>
     <TextView
       android:layout_width="match_parent"

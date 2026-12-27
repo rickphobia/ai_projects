@@ -39,7 +39,7 @@ The wrapper, Gradle JVM file and `gradle/libs.versions.toml` pin the build. Grad
 
 Open Desk. On the private network open the desk's Door page, switch it on and make a phone code. Enter it within ten minutes. Add either widget from settings or the launcher. Turn the private network off and refresh each widget.
 
-Tap anything on a widget: its box opens beside the tapped place. A tap outside it or Back closes it. Settings opens only to pair, when this phone is refused, and from its own icon.
+Tap anything on a widget: its box opens beside the tapped place. A tap outside it or Back closes it. Settings opens only to pair, when this phone is refused, and from a long press on the app's icon; a tap on the icon opens the desk's page once paired. The page needs the private network.
 
 To check by hand:
 

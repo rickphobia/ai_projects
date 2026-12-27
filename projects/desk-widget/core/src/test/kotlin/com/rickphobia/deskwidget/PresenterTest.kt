@@ -149,9 +149,16 @@ class PresenterTest {
                 val label = "$width $font $size"
                 assertTrue(label, size.name >= 4 * .75f * size.textDp)
                 assertTrue(label, size.bar >= 1.5 * dimensions(width, 280, font, 11, 12).bar)
-                assertTrue(label, size.name + 2 * (size.bar + size.number + size.time) <= width - 24)
+                assertTrue(label, size.name + 2 * (size.bar + size.number + size.time) + 6 <= width - 24)
             }
         }
+    }
+
+    @Test
+    fun `sleep stands out only while it is on`() {
+        assertTrue(tasks(Answer(sleep = Sleep(on = true)), false).asleep)
+        assertFalse(tasks(Answer(sleep = Sleep(on = false)), false).asleep)
+        assertFalse(tasks(Answer(), false).asleep)
     }
 
     @Test
@@ -173,7 +180,7 @@ class PresenterTest {
         for (width in listOf(300, 369, 412)) {
             for (font in listOf(1f, 1.3f)) {
                 val size = dimensions(width, 302, font, 10, 12)
-                assertTrue(size.name + 2 * (size.bar + size.number + size.time) <= width - 24)
+                assertTrue(size.name + 2 * (size.bar + size.number + size.time) + 6 <= width - 24)
                 assertEquals(size.sp * font, size.textDp, .001f)
                 assertTrue(size.time >= size.textDp * 3.3f)
                 assertTrue(size.bar >= 16)

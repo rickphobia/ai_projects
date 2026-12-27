@@ -21,6 +21,7 @@ val teal = 0xFF5EEAD4.toInt()
 
 @Suppress("MagicNumber")
 val orange = 0xFFFDBA74.toInt()
+val dark = 0xFF121828.toInt()
 
 @Suppress("MagicNumber")
 val red = 0xFFFCA5A5.toInt()

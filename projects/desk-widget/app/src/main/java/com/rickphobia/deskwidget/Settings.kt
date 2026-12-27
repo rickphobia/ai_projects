@@ -1,6 +1,7 @@
 package com.rickphobia.deskwidget
 
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -51,6 +52,12 @@ class Settings : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The app's icon opens the desk's page once this phone is paired. Settings has its own shortcut on the icon.
+        val icon = savedInstanceState == null && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        if (icon && deskApp.store.state.phone != null && openPage()) {
+            finish()
+            return
+        }
         setContent {
             val state by deskApp.store.states.collectAsStateWithLifecycle()
             MaterialTheme(colorScheme = deskColors) {

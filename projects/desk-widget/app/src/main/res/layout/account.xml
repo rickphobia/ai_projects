@@ -71,6 +71,7 @@
   <ImageView
     android:id="@+id/weekbar"
     android:layout_width="0dp"
+    android:layout_marginStart="6dp"
     android:layout_weight="1"
     android:layout_height="5dp"
     android:layout_gravity="center_vertical"

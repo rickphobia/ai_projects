@@ -4,7 +4,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 
 ## Must hold
 
-1. A tap opens a small box beside the tapped place, over the home screen. It never opens a whole screen, except the settings and pairing screen.
+1. A tap opens a small box beside the tapped place, over the home screen. It never opens a whole screen, except the settings and pairing screen. The app's icon opens the desk's page in the browser once the phone is paired; settings are behind a long press on the icon.
 2. Every fact stands once. Tasks has no CPU or usage; Desk has no task counts.
 3. The desk words, sorts and filters everything. The app shows its texts as they come and never makes up a number: not known is `–`, never 0.
 4. A change shows at once, and goes back with the desk's own words if it is refused. A change whose result is not known is never sent again by itself. A guess is kept apart from the desk's last answer, so an app that is stopped halfway never shows a guess as saved: it reads the desk again.
@@ -15,7 +15,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 ## Tasks widget (the large one: a whole home screen, about 369 x 612 dp)
 
 - **Top:** `52 to do` and `19 done` as two tabs, then new idea, search, order and filters, and the age with refresh.
-- **Line below:** `Auto` with its level, `Waiting` (with a count only when the desk's words give one), `Sleep` (or `Asleep`).
+- **Line below:** `Auto` with its level, `Waiting` (with a count only when the desk's words give one), `Sleep`, or `Asleep` on a filled chip while it is on.
 - **List:** groups `Working` (cards a chat is on, with `6 of 6` builders) and `Next` (the rest, with their count). A row is a dot in the label's colour (a hollow ring: no label), the title in at most two lines, and `OR-26 · due Sat 26 Dec · first OR-24`; a late date is red. The rows are joined by a thin line, as stops on a route.
 - With an order or filter on, the first row says `Filtered · clear`.
 - `done` shows the finished cards the desk still watches.

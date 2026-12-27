@@ -25,10 +25,13 @@ fun RemoteViews.taskList(
     control(R.id.order, "Order and filters", app.box(Box(Kind.ORDER)))
     setTextViewText(R.id.auto, accent("Auto ${data.auto}", data.auto))
     setTextViewText(R.id.waiting, accent(data.waiting, data.waiting.substringAfter(' ', "")))
-    setTextViewText(R.id.sleep, data.sleep)
+    val sleep = if (data.asleep) "Asleep" else "Sleep"
+    setTextViewText(R.id.sleep, sleep)
+    setTextColor(R.id.sleep, if (data.asleep) dark else soft)
+    setInt(R.id.sleep, "setBackgroundResource", if (data.asleep) R.drawable.asleep else 0)
     control(R.id.auto, "Auto ${data.auto}", app.box(Box(Kind.AUTO)))
     control(R.id.waiting, data.waiting, app.box(Box(Kind.WAITING)))
-    control(R.id.sleep, data.sleep, app.box(Box(Kind.SLEEP)))
+    control(R.id.sleep, sleep, app.box(Box(Kind.SLEEP)))
     show(R.id.clear, data.filtered)
     control(R.id.clear, "Clear order and filters", app.action(Feed.TASKS, WidgetTap.CLEAR))
     val rows = data.rows.ifEmpty { listOf(Heading(data.empty, "")) }
