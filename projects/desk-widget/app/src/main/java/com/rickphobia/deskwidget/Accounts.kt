@@ -86,8 +86,7 @@ private class Accounts(
         for ((job, id) in buttons) {
             show(id, job in data.jobs)
             if (job in data.jobs) {
-                // A plan's own line has room for all three; an account's line shares it with the name.
-                width(id, if (data.account == null) 32 else minOf(32, size.name / 2 / data.jobs.size - 2))
+                width(id, if (data.account == null) minOf(26, size.name / 2 / data.jobs.size - 2) else size.icon)
                 control(id, "${job.name.lowercase()} on ${data.name}", app.box(Box(Kind.JOB, job.name)))
             }
         }

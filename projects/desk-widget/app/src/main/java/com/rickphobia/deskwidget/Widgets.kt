@@ -139,8 +139,8 @@ class Widgets(
         if (feed == Feed.TASKS) {
             view.taskList(app, tasks(answer, state.choices.done), state.choices.done, header)
         } else {
-            val model = desk(answer)
-            val size = dimensions(width, bounds.height.toInt(), font, model.rows.size)
+            val model = desk(answer, System.currentTimeMillis() / 1000)
+            val size = dimensions(width, bounds.height.toInt(), font, model.rows.size, model.crowded)
             view.accounts(app, model, size, header)
         }
         return view

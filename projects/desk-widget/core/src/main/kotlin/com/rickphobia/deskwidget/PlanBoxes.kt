@@ -95,7 +95,7 @@ private fun window(
     name: String,
     window: Window?,
 ): String {
-    val left = Gauge(window, null).left?.let { "$it% left" } ?: UNKNOWN
+    val left = Gauge(window, null, 0).left?.let { "$it% left" } ?: UNKNOWN
     val time = window?.long?.takeIf(String::isNotBlank) ?: window?.short?.takeIf(String::isNotBlank) ?: UNKNOWN
     return "$name: $left · $time"
 }

@@ -155,4 +155,35 @@ class PresenterTest {
             }
         }
     }
+
+    @Test
+    fun `a short plan name keeps its room beside job icons`() {
+        for (width in listOf(300, 369, 412)) {
+            for (font in listOf(1f, 1.15f, 1.3f)) {
+                for (jobs in 1..3) {
+                    val size = dimensions(width, 407, font, 10, jobs)
+                    val label = "$width $font $jobs $size"
+                    assertTrue(label, size.name - jobs * (size.icon + 2) >= 3.6f * size.textDp)
+                    assertTrue(label, size.bar >= 16)
+                    assertTrue(label, size.name + 2 * (size.bar + size.number + size.time) <= width - 24)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `each window shows the time left until it resets`() {
+        val now = 1_798_380_000L
+        val five = Window(50.0, resets = now + 5 * 3600 + 31 * 60, short = "Mon")
+        val week = Window(50.0, resets = now + (5 * 24 + 21) * 3600, short = "3 Jan")
+        val line = desk(Answer(accounts = listOf(Account(five = five, week = week))), now).rows.last()
+        assertEquals("5h31m", line.five.time)
+        assertEquals("5d21h", line.week.time)
+        assertEquals("Mon", Line("Example", Account(five = Window(50.0, short = "Mon")), now = now).five.time)
+        val texts = listOf(0L, -90L, 59L, 60L, 3599L, 3600L, 7500L, 35_999L, 36_000L, 86_399L, 86_400L).map(::remaining)
+        assertEquals(
+            listOf("now", "now", "now", "1m", "59m", "1h00m", "2h05m", "9h59m", "10h", "23h", "1d0h"),
+            texts,
+        )
+    }
 }
