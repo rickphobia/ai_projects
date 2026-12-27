@@ -10,10 +10,10 @@ class DeskBoxTest {
     private val now = noon.toEpochSecond()
     private val answer =
         json.decodeFromString<Answer>(
-            """{"load":{"texts":["2 of 4 builders · CPU 23% · memory 2.4 of 8.0 GB","Calm"]},
+            """{"load":{"texts":["2 of 4 builders · CPU 23% · memory 2.4 of 8.0 GB","2/4 builders · CPU 23% · RAM 2.4/8.0 GB"]},
             "chats":[{"id":"a","name":"Claude a","on":true},{"id":"agy","name":"agy b","on":false},
             {"id":"codex","name":"Codex","on":null}],
-            "refill":{"plan":"codex","short":"Fri","long":"Fri 1 Jan 8:00","how":"By itself"},
+            "refill":{"plan":"codex","short":"Fri","long":"Fri 1 Jan 8:00","how":"around"},
             "usage":{"words":"All is normal","note":"A note","most":95,"step":5,
             "presets":[{"value":"normal","name":"Normal","on":true},{"value":"week","name":"This week","on":false},
             {"value":"all","name":"Use it all","on":false}],
@@ -49,7 +49,7 @@ class DeskBoxTest {
 
     @Test
     fun cpu() {
-        assertEquals(listOf("Builders 2 of 4", "CPU 23%", "Memory 2.4 of 8.0 GB", "Calm"), open(Kind.CPU).words())
+        assertEquals(listOf("Builders 2 of 4", "CPU 23%", "Memory 2.4 of 8.0 GB"), open(Kind.CPU).words())
         assertEquals(listOf("Builders –", "CPU –", "Memory –"), open(Kind.CPU, with = nothing).words())
     }
 
@@ -195,13 +195,13 @@ class DeskBoxTest {
         assertNull(unknown.pick("Helpers may use it").tap)
         assertEquals("–", unknown.pick("Helpers may use it").note)
         assertEquals(listOf("5 hours: – · –", "Week: – · –"), unknown.words())
-        assertTrue(unknown.items.filterIsInstance<Buttons>().all { row -> row.picks.all { it.tap == null } })
+        assertTrue("nothing is kept of it", unknown.items.none { it is Buttons || it is Header })
         assertEquals(listOf(NOTHING), open(Kind.ACCOUNT, "gone/one").words())
     }
 
     @Test
     fun aFreeRefill() {
-        assertEquals(listOf("Fri 1 Jan 8:00", "By itself"), open(Kind.REFILL, "codex").words())
+        assertEquals(listOf("Around Fri 1 Jan 8:00"), open(Kind.REFILL, "codex").words())
         assertEquals(listOf(NOTHING), open(Kind.REFILL, "claude").words())
     }
 }

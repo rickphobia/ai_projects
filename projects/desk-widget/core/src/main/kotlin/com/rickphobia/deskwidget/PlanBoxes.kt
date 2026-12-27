@@ -81,10 +81,12 @@ internal fun accountBox(
             add(Words(window("5 hours", account.five)))
             add(Words(window("Week", account.week)))
             if (account.stale) add(Words("An old reading.", Tone.SOFT))
-            add(Header("Kept for you"))
-            add(keep(usage, plan, WEEK, account.kept.week))
-            add(keep(usage, plan, FIVE, account.kept.five))
-            if (shared != null) add(Words("Shared with $shared.", Tone.SOFT))
+            if (plan != null) {
+                add(Header("Kept for you"))
+                add(keep(usage, plan, WEEK, account.kept.week))
+                add(keep(usage, plan, FIVE, account.kept.five))
+            }
+            if (plan != null && shared != null) add(Words("Shared with $shared.", Tone.SOFT))
             addAll(use(account, facts))
             addAll(saved(account))
         },
@@ -155,6 +157,7 @@ internal fun refillBox(
     facts: Facts,
 ): Sheet {
     val refill = facts.desk.refill?.takeIf { it.plan == plan }
-    val time = said(refill?.long ?: refill?.short, Tone.PLAIN)
-    return Sheet("Free refill", listOfNotNull(time, said(refill?.how)).ifEmpty { listOf(Words(NOTHING, Tone.SOFT)) })
+    val time = refill?.long ?: refill?.short
+    val words = time?.let { "${refill?.how.orEmpty()} $it".trim().replaceFirstChar(Char::uppercase) }
+    return Sheet("Free refill", listOf(said(words, Tone.PLAIN) ?: Words(NOTHING, Tone.SOFT)))
 }

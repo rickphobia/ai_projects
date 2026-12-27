@@ -6,6 +6,7 @@ private const val ALL = "all"
 
 internal fun cpuBox(facts: Facts): Sheet {
     val texts = facts.desk.load.texts
+    // The others are this same line, shorter.
     val machine = load(texts.firstOrNull())
     val lines =
         listOf(
@@ -13,7 +14,7 @@ internal fun cpuBox(facts: Facts): Sheet {
             "CPU ${machine.cpu?.let { "$it%" } ?: UNKNOWN}",
             "Memory ${machine.memory ?: UNKNOWN}",
         )
-    return Sheet("Server", lines.map { Words(it) } + texts.drop(1).mapNotNull { said(it) })
+    return Sheet("Server", lines.map { Words(it) })
 }
 
 internal fun usageBox(facts: Facts): Sheet {

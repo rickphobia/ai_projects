@@ -210,7 +210,10 @@ private fun Chip(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         Dot(pick)
-        Text(pick.name, color = (if (pick.on) lit else Color.White).faded(pick, mood), fontSize = 13.sp)
+        val color = (if (pick.on) lit else Color.White).faded(pick, mood)
+        // A line without a tap only shows something, but this has a button's edge.
+        val dead = pick.tap == null && !pick.on
+        Text(pick.name, color = if (dead) color.copy(alpha = FAINT) else color, fontSize = 13.sp)
     }
 }
 
