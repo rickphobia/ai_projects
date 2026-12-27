@@ -17,6 +17,7 @@ import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchPhase
+import com.rickphobia.ricknotes.ink.scribbledOut
 import java.util.UUID
 import androidx.ink.strokes.Stroke as InkStroke
 
@@ -28,6 +29,9 @@ internal class QuestionStroke(
     private val pad: ScratchPad,
     private val number: Int,
 ) {
+    /** The screen's, while scribbling over ink erases it; null keeps every stroke. */
+    var pixelsPerMm: Float? = null
+    private var writtenOn: PagePlacement? = null
     private val points = mutableListOf<StrokePoint>()
 
     /** Adds every point of [pointer] in [event] that [shows], where it is on [page]. */
@@ -38,6 +42,7 @@ internal class QuestionStroke(
         shows: (ScreenPoint) -> Boolean,
     ) {
         val index = event.findPointerIndex(pointer)
+        writtenOn = page
 
         fun add(
             x: Float,
@@ -66,12 +71,18 @@ internal class QuestionStroke(
         points += point
     }
 
+    /** Keeps the stroke, or erases what it scribbles out. */
     fun keep(
         tool: InkTool,
         nowMs: Long,
     ) {
         val id = StrokeId(UUID.randomUUID().toString())
-        pad.add(number, Stroke(id, QUESTION_PAGE, tool.tool, tool.colourArgb, tool.widthPt, nowMs, points.toList()))
+        val written = Stroke(id, QUESTION_PAGE, tool.tool, tool.colourArgb, tool.widthPt, nowMs, points.toList())
+        val page = writtenOn
+        val perMm = pixelsPerMm
+        val scribbles = page != null && perMm != null
+        val out = if (scribbles) scribbledOut(written, { pad.question(number).strokes }, page, perMm) else emptySet()
+        if (out.isEmpty()) pad.add(number, written) else pad.erase(number, out)
         points.clear()
     }
 

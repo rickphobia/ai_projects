@@ -27,6 +27,7 @@ import com.rickphobia.ricknotes.core.touch.TouchThresholds
 import com.rickphobia.ricknotes.ink.EraserRing
 import com.rickphobia.ricknotes.ink.HeldFingerWatch
 import com.rickphobia.ricknotes.ink.LocalEraserRing
+import com.rickphobia.ricknotes.ink.LocalScribbleErase
 import com.rickphobia.ricknotes.ink.PenLandings
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.ink.SteadyTouch
@@ -55,6 +56,7 @@ internal fun QuestionPage(
     val paste = rememberQuestionPaste(bands, lasso, shown.onPaste)
     val landings = remember { PenLandings() }
     val ringOn = LocalEraserRing.current
+    val scribbleErases = LocalScribbleErase.current
     val besideThePage = MaterialTheme.colorScheme.surfaceVariant.toArgb()
     val wheel =
         Modifier.mouseWheel(taken = false) { down, at -> bands.bandAt(ScreenPoint(at.x, at.y)).by(down) }
@@ -65,6 +67,7 @@ internal fun QuestionPage(
             update = { view ->
                 view.mode = penMode
                 view.ring.show(penMode(), ringOn)
+                view.stroke.pixelsPerMm = view.pixelsPerMm.takeIf { scribbleErases }
                 view.switch = switch
                 view.onHeld = paste::heldAt
                 view.shown = shown
@@ -94,7 +97,7 @@ private class QuestionView(
     lateinit var onHeld: (ScreenPoint) -> Unit
     private val number = shown.number
     private val pad = current.pad
-    private val pixelsPerMm = resources.displayMetrics.xdpi / MM_PER_INCH
+    val pixelsPerMm = resources.displayMetrics.xdpi / MM_PER_INCH
     private val touch = TouchInterpreter(shown.tapGestures, TouchThresholds(), pixelsPerMm)
     private val held = HeldFingerWatch(this, touch, TouchThresholds()) { onHeld(it) }
     private val wet = InProgressStrokesView(context)
@@ -110,7 +113,7 @@ private class QuestionView(
 
     // Where the page was when the stroke being written began. The wet line stays with that, so its points do too.
     private var writtenOn: PagePlacement? = null
-    private val stroke = QuestionStroke(pad, number)
+    val stroke = QuestionStroke(pad, number)
     private val erased = mutableSetOf<StrokeId>()
     private var last: PagePoint? = null
     private var pen: Int? = null

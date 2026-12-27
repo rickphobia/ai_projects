@@ -25,7 +25,7 @@ fun strokesTouched(
  * Whether any part of this stroke's line is at most [reach] from the segment [from]-[to]. The eraser asks this of
  * every stroke on the page for every point the pen sends, so a piece that is plainly too far costs no more than a look.
  */
-private fun Stroke.comesWithin(
+internal fun Stroke.comesWithin(
     reach: Float,
     from: PagePoint,
     to: PagePoint,
@@ -83,7 +83,7 @@ private fun crosses(
 ): Boolean = side(b1, b2, a1) * side(b1, b2, a2) < 0 && side(a1, a2, b1) * side(a1, a2, b2) < 0
 
 // Positive if p is left of the line o-q, negative if right, zero if on it.
-private fun side(
+internal fun side(
     o: PagePoint,
     q: PagePoint,
     p: PagePoint,

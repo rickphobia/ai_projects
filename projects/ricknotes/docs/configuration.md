@@ -2,9 +2,10 @@
 
 ## Configuration
 
-App settings live in the app's private `settings` SharedPreferences file (`adapters/settings/SharedPreferencesSettingsSource.kt`), not in environment variables. Seven classes read and write it through `SettingsSource` / `SettingsStore`:
+App settings live in the app's private `settings` SharedPreferences file (`adapters/settings/SharedPreferencesSettingsSource.kt`), not in environment variables. These read and write it through `SettingsSource` / `SettingsStore`:
 
 - `core/.../settings/SettingsLoader.kt`: Study folder (`study_folder`), Favourite pens (`favourite_pens`), and the Finger erase, two-finger tap and three-finger tap switches (`finger_erase`, `two_finger_tap_undo`, `three_finger_tap_redo`), validated strictly.
+- `core/.../settings/EraserRingSwitch.kt` and `ScribbleEraseSwitch.kt`: the ring round the Eraser (`hover_dot`) and Scribble to erase (`scribble_erase`), both on unless saved as `false`.
 - `core/.../settings/CourseFoldersLoader.kt`: manual Course folder marks and unmarks (`course_marks`, `course_unmarks`), validated strictly, and `course_three_levels_kept`, set once the Course folders of the old three-level default that hold a Revision log have been marked (decision [0011](decisions/0011-course-folders-two-levels-in.md)).
 - `core/.../settings/ReceiverAddress.kt`: where instant Send posts to, and new questions and Replies are asked for (`receiver_address`), such as `https://example.test`. Missing or empty means off, and an unusable value turns it off with a warning.
   It must start with `https://` and have no user name, `?` or `#` part. It may have a port and a path; `/send` or `/new` is added to it. The address is never logged.
