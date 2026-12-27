@@ -39,11 +39,11 @@ import java.text.DateFormat
 import java.util.Date
 
 @Suppress("MagicNumber")
-private val deskColors =
+val deskColors =
     darkColorScheme(primary = Color(0xFF5EEAD4), error = Color(0xFFFCA5A5), onSurface = Color.White)
 
 @Suppress("MagicNumber")
-private val background = Brush.verticalGradient(listOf(Color(0xFF1E2840), Color(0xFF121828)))
+val background = Brush.verticalGradient(listOf(Color(0xFF1E2840), Color(0xFF121828)))
 
 class Settings : ComponentActivity() {
     private var message by mutableStateOf("")
@@ -108,6 +108,7 @@ class Settings : ComponentActivity() {
         perform {
             Keys.forget()
             deskApp.store.forget()
+            deskApp.guesses.forget()
             Feed.entries.forEach { deskApp.widgets.draw(it) }
             ""
         }

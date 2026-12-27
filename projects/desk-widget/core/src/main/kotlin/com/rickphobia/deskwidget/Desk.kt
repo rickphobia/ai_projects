@@ -24,6 +24,7 @@ class Line(
     val head: Boolean = false,
     val jobs: List<Job> = emptyList(),
     val gift: String? = null,
+    val plan: String? = null,
 ) {
     val five = Gauge(account?.five, account?.kept?.five)
     val week = Gauge(account?.week, account?.kept?.week)
@@ -52,7 +53,7 @@ fun desk(answer: Answer): Desk =
                         group.singleOrNull()?.takeIf {
                             (it.name == null || it.name.equals(plan, true)) && (gift == null || roles.isEmpty())
                         }
-                    add(Line(single?.name ?: name, single, true, roles, gift))
+                    add(Line(single?.name ?: name, single, true, roles, gift, plan))
                     if (single == null) group.forEach { add(Line(it.name ?: UNKNOWN, it)) }
                 }
             }

@@ -24,9 +24,9 @@ fun RemoteViews.accounts(
     setTextViewText(R.id.usage, accent("Usage ${model.usage}", model.usage))
     setTextViewText(R.id.chats, accent("Chats ${model.chats}", model.chats))
     listOf(R.id.cpu, R.id.usage, R.id.chats).forEach { textDp(it, header) }
-    control(app, R.id.cpu, "CPU $cpu")
-    control(app, R.id.usage, "Usage ${model.usage}")
-    control(app, R.id.chats, "Chats ${model.chats}")
+    control(R.id.cpu, "CPU $cpu", app.box(Box(Kind.CPU)))
+    control(R.id.usage, "Usage ${model.usage}", app.box(Box(Kind.USAGE)))
+    control(R.id.chats, "Chats ${model.chats}", app.box(Box(Kind.CHATS)))
     removeAllViews(R.id.lines)
     val renderer = Accounts(app, size)
     model.rows.forEach { addView(R.id.lines, renderer.line(it)) }
@@ -68,10 +68,12 @@ private class Accounts(
             show(R.id.gift, gift != null)
             setTextViewText(R.id.gift, gift)
             textDp(R.id.gift, if (planOnly) size.textDp else size.textDp * .75f)
-            if (gift != null) control(app, R.id.gift, "Free refill ${data.gift}")
-            if (data.account != null) {
+            if (gift != null) {
+                control(R.id.gift, "Free refill $gift", app.box(Box(Kind.REFILL, data.plan.orEmpty())))
+            }
+            data.account?.let {
                 val label = "${data.name}, 5 hours ${data.five.number}, week ${data.week.number}"
-                control(app, R.id.line, label)
+                control(R.id.line, label, app.box(Box(Kind.ACCOUNT, it.ref)))
             }
             val five = Slots(R.id.fivebar, R.id.fivenum, R.id.fivetime)
             val week = Slots(R.id.weekbar, R.id.weeknum, R.id.weektime)
@@ -84,8 +86,9 @@ private class Accounts(
         for ((job, id) in buttons) {
             show(id, job in data.jobs)
             if (job in data.jobs) {
-                width(id, minOf(26, size.name / 2 / data.jobs.size - 2))
-                control(app, id, "${job.name.lowercase()} on ${data.name}")
+                // A plan's own line has room for all three; an account's line shares it with the name.
+                width(id, if (data.account == null) 32 else minOf(32, size.name / 2 / data.jobs.size - 2))
+                control(id, "${job.name.lowercase()} on ${data.name}", app.box(Box(Kind.JOB, job.name)))
             }
         }
     }

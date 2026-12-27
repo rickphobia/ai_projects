@@ -2,7 +2,6 @@ package com.rickphobia.deskwidget
 
 import android.os.SystemClock
 import android.util.Log
-import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -12,7 +11,7 @@ import java.time.Instant
 
 const val TAG = "DeskWidget"
 private const val CONNECT = 10_000
-private const val READ = 50_000
+private const val SECOND = 1000
 private const val MAX_BODY = 8192
 
 object Config {
@@ -21,9 +20,7 @@ object Config {
             require(it.path.endsWith("/")) { "DESK_WIDGET_DOOR_URL must end in /" }
         }
 
-    init {
-        address("DESK_WIDGET_PAGE_URL", BuildConfig.PAGE_URL)
-    }
+    val page = address("DESK_WIDGET_PAGE_URL", BuildConfig.PAGE_URL)
 
     private fun address(
         name: String,
@@ -37,11 +34,6 @@ object Config {
         }
 }
 
-data class Reply(
-    val answer: Answer? = null,
-    val error: Failure? = null,
-)
-
 class Door(
     private val root: URI,
 ) {
@@ -53,7 +45,8 @@ class Door(
             reply.copy(answer = reply.answer?.copy(phone = phoneId(key.publicBytes)))
         }
 
-    fun read(
+    /** Sends one call once. What didn't come back clearly says so: the desk may have had it. */
+    fun ask(
         call: Call,
         phone: String,
     ): Reply =
@@ -75,9 +68,7 @@ class Door(
             } catch (error: ProviderException) {
                 failed(name, error, Failure.KEY)
             } catch (error: IOException) {
-                failed(name, error, Failure.NETWORK)
-            } catch (error: SerializationException) {
-                failed(name, error, Failure.NETWORK)
+                failed(name, error, Failure.NETWORK).copy(clear = false)
             }
         Log.i(TAG, "$name ${result.error ?: "ok"} ${SystemClock.elapsedRealtime() - start}ms")
         return result
@@ -99,13 +90,13 @@ class Door(
     ): Reply {
         val url = root.resolve("v1/${call.call}").toURL()
         val body = call.body()
-        if (body.size > MAX_BODY) return Reply(error = Failure.VALUE)
+        if (body.size > MAX_BODY) return Reply(error = Failure.VALUE, words = "Too long to send.")
         val connection = url.openConnection() as HttpURLConnection
         return try {
             connection.apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT
-                readTimeout = READ
+                readTimeout = call.patience * SECOND
                 requestMethod = "POST"
                 doOutput = true
                 setFixedLengthStreamingMode(body.size)
@@ -122,12 +113,7 @@ class Door(
         val status = connection.responseCode
         val ok = status == HttpURLConnection.HTTP_OK
         val stream = if (ok) connection.inputStream else connection.errorStream
-        val text = stream?.bufferedReader()?.use { it.readText() } ?: return Reply(error = Failure.NETWORK)
-        val envelope = json.decodeFromString<Envelope>(text)
-        return if (ok && envelope.answer != null) {
-            Reply(envelope.answer)
-        } else {
-            Reply(error = failure(status, envelope.time, Instant.now().epochSecond))
-        }
+        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        return reply(status, text, Instant.now().epochSecond)
     }
 }

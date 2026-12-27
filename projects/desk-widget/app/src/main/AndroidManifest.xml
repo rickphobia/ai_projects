@@ -16,6 +16,13 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <activity
+      android:name=".BoxActivity"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:taskAffinity="com.rickphobia.deskwidget.box"
+      android:theme="@style/Box"
+      android:windowSoftInputMode="adjustResize" />
     <receiver android:name=".TasksProvider" android:label="@string/tasks" android:exported="false">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

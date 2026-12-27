@@ -17,32 +17,32 @@ fun RemoteViews.taskList(
     done: Boolean,
     header: Float,
 ) {
-    tab(app, Tap.TODO, data.total, !done)
-    tab(app, Tap.DONE, data.done, done)
-    listOf(R.id.todo, R.id.done, R.id.auto, R.id.sleep, R.id.waiting).forEach { textDp(it, header) }
-    control(app, R.id.idea, "New idea")
-    control(app, R.id.search, "Search")
-    control(app, R.id.order, "Order and filters")
+    tab(app, WidgetTap.TODO, data.total, !done)
+    tab(app, WidgetTap.DONE, data.done, done)
+    listOf(R.id.todo, R.id.done, R.id.auto, R.id.sleep, R.id.waiting, R.id.clear).forEach { textDp(it, header) }
+    control(R.id.idea, "New idea", app.box(Box(Kind.IDEA)))
+    control(R.id.search, "Search", app.box(Box(Kind.SEARCH)))
+    control(R.id.order, "Order and filters", app.box(Box(Kind.ORDER)))
     setTextViewText(R.id.auto, accent("Auto ${data.auto}", data.auto))
     setTextViewText(R.id.waiting, accent(data.waiting, data.waiting.substringAfter(' ', "")))
     setTextViewText(R.id.sleep, data.sleep)
-    control(app, R.id.auto, "Auto ${data.auto}")
-    control(app, R.id.waiting, data.waiting)
-    control(app, R.id.sleep, data.sleep)
+    control(R.id.auto, "Auto ${data.auto}", app.box(Box(Kind.AUTO)))
+    control(R.id.waiting, data.waiting, app.box(Box(Kind.WAITING)))
+    control(R.id.sleep, data.sleep, app.box(Box(Kind.SLEEP)))
     show(R.id.clear, data.filtered)
-    control(app, R.id.clear, "Clear order and filters", app.action(Feed.TASKS, Tap.CLEAR))
+    control(R.id.clear, "Clear order and filters", app.action(Feed.TASKS, WidgetTap.CLEAR))
     val rows = data.rows.ifEmpty { listOf(Heading(data.empty, "")) }
-    setPendingIntentTemplate(R.id.cards, app.settings(collection = true))
-    setRemoteAdapter(R.id.cards, app.collection(rows))
+    setPendingIntentTemplate(R.id.cards, app.box(Box(Kind.CARD)))
+    setRemoteAdapter(R.id.cards, app.collection(rows, header))
 }
 
 private fun RemoteViews.tab(
     context: Context,
-    tap: Tap,
+    tap: WidgetTap,
     count: String,
     active: Boolean,
 ) {
-    val todo = tap == Tap.TODO
+    val todo = tap == WidgetTap.TODO
     val id = if (todo) R.id.todo else R.id.done
     val text = if (todo) "$count to do" else "$count done"
     val color = if (active) Color.WHITE else soft
@@ -50,10 +50,13 @@ private fun RemoteViews.tab(
     if (active) title.setSpan(UnderlineSpan(), 0, text.length, 0)
     setTextColor(id, color)
     setTextViewText(id, title)
-    control(context, id, text, context.action(Feed.TASKS, tap))
+    control(id, text, context.action(Feed.TASKS, tap))
 }
 
-private fun Context.collection(rows: List<Row>): RemoteViews.RemoteCollectionItems {
+private fun Context.collection(
+    rows: List<Row>,
+    header: Float,
+): RemoteViews.RemoteCollectionItems {
     val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(2)
     val shown =
         if (rows.size <= ITEM_LIMIT) {
@@ -69,11 +72,13 @@ private fun Context.collection(rows: List<Row>): RemoteViews.RemoteCollectionIte
                     RemoteViews(packageName, R.layout.heading).apply {
                         setTextViewText(R.id.heading, row.name)
                         setTextViewText(R.id.count, row.count)
+                        textDp(R.id.heading, header)
+                        textDp(R.id.count, header)
                     }
                 }
 
                 is Task -> {
-                    taskView(row)
+                    taskView(row, header)
                 }
             }
         items.addItem(index.toLong(), item)
@@ -81,9 +86,20 @@ private fun Context.collection(rows: List<Row>): RemoteViews.RemoteCollectionIte
     return items.build()
 }
 
-private fun Context.taskView(task: Task): RemoteViews =
+// The sizes of a row beside the header's 13.
+private const val DOT = 16 / 13f
+private const val TITLE = 15 / 13f
+private const val DETAIL = 12 / 13f
+
+private fun Context.taskView(
+    task: Task,
+    header: Float,
+): RemoteViews =
     RemoteViews(packageName, R.layout.task).apply {
         val card = task.card
+        textDp(R.id.dot, header * DOT)
+        textDp(R.id.title, header * TITLE)
+        textDp(R.id.detail, header * DETAIL)
         val dot = card.dot?.takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }
         setTextViewText(R.id.dot, if (card.label.isNullOrEmpty()) "○" else "●")
         setTextColor(R.id.dot, dot?.toColorInt() ?: soft)
@@ -93,5 +109,5 @@ private fun Context.taskView(task: Task): RemoteViews =
         val line = if (card.late) accent(detail, card.due.orEmpty(), red) else SpannableString(detail)
         setTextViewText(R.id.detail, line)
         setContentDescription(R.id.item, "$title $detail")
-        setOnClickFillInIntent(R.id.item, Intent().putExtra("card", card.id))
+        setOnClickFillInIntent(R.id.item, Intent().putExtra(OF, card.id))
     }

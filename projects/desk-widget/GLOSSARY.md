@@ -15,3 +15,4 @@
 | **Saved refill** | A Codex reset that can be used once, at a time the owner picks |
 | **Box** | The small window beside a tapped place |
 | **Guess** | A change shown before the desk has answered |
+| **Press** | One tap that uses a saved refill. It has a random ID, so that sending it twice uses one refill |

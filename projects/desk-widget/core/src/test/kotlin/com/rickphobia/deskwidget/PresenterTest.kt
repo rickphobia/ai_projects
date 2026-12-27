@@ -12,7 +12,7 @@ class PresenterTest {
         val answer = json.decodeFromString<Answer>("""{"future":true,"auto":{"on":null}}""")
         val tasks = tasks(answer, false)
         assertEquals("–", tasks.total)
-        assertEquals("?", tasks.auto)
+        assertEquals("–", tasks.auto)
         assertEquals("Waiting", tasks.waiting)
         assertTrue(tasks.rows.isEmpty())
         assertTrue(desk(answer).rows.isEmpty())
@@ -56,7 +56,7 @@ class PresenterTest {
         val fallback = auto.copy(levels = listOf(first))
         assertEquals("First", tasks(Answer(auto = fallback), false).auto)
         assertEquals("–", tasks(Answer(auto = fallback.copy(level = "unknown")), false).auto)
-        assertEquals("?", tasks(Answer(auto = auto.copy(on = null)), false).auto)
+        assertEquals("–", tasks(Answer(auto = auto.copy(on = null)), false).auto)
     }
 
     @Test

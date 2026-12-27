@@ -27,6 +27,12 @@
     <item name="android:gravity">end|center_vertical</item>
     <item name="android:textColor">@color/teal</item>
   </style>
+  <style name="Box" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:backgroundDimEnabled">false</item>
+    <item name="android:windowAnimationStyle">@null</item>
+  </style>
   <string name="idea">New idea</string>
   <string name="search">Search</string>
   <string name="order">Order and filters</string>

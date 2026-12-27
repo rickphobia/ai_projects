@@ -48,7 +48,7 @@ fun tasks(
     }
 
 private fun Auto.levelName(): String {
-    if (on == null) return "?"
+    if (on == null) return UNKNOWN
     val selected =
         levels.firstOrNull { it.on == true }
             ?: levels.firstOrNull { it.value != null && it.value == level }
