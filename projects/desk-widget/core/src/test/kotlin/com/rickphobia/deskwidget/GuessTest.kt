@@ -172,11 +172,13 @@ class GuessTest {
         val answered = usage.copy(words = "new", accounts = listOf(PlanUse("lake", used = true)))
         val kept = state.changed(Change.Keep("lake", WEEK, 15), Answer(usage = answered), 9)
         val shown = checkNotNull(kept.desk.answer)
-        assertEquals(15, shown.accounts.single().kept.week)
+        val line = shown.accounts.single()
+        assertEquals(15, line.kept.week)
         assertEquals("the desk's own words win", answered, shown.usage)
         val used = State(desk = Snapshot(Answer(usage = answered, accounts = listOf(account)), 1))
         val off = used.changed(Change.Used("lake", false), Answer(usage = answered), 9)
-        assertEquals(false, checkNotNull(off.desk.answer).accounts.single().use.on)
+        val after = checkNotNull(off.desk.answer)
+        assertEquals(listOf(false), after.accounts.map { it.use.on })
     }
 
     @Test
