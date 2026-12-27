@@ -97,7 +97,7 @@ async function showAlerts(
     const setup = await api.pushSetup();
     const limits = document.createElement("p");
     limits.setAttribute("aria-label", "Alert limits");
-    limits.textContent = `No Alerts from ${setup.quietHours.start} to ${setup.quietHours.end}, and at most ${String(setup.dailyCap)} a day. Alerts held back by these are dropped; the Items stay in the Inbox.`;
+    limits.textContent = `No Alerts from ${setup.quietHours.start} to ${setup.quietHours.end}. Outside quiet hours, the biggest news always comes through. Other stock news gets up to ${String(setup.dailyCap)} Alerts a day. Missed Alerts won’t be sent later. Items stay in the Inbox.`;
     status.after(limits);
     if (setup.publicKey === null) {
       status.textContent = "Alerts aren't set up on the server yet.";

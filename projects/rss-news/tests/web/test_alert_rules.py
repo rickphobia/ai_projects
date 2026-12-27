@@ -149,25 +149,25 @@ def at_local(clock: FakeClock, hour: int, minute: int = 0, *, day: int = 12) -> 
 
 
 @pytest.mark.usefixtures("phone_on", "watching_nvda")
-def test_items_mentioning_a_watchlist_stock_or_with_importance_5_send_an_alert(
+def test_important_stock_news_and_items_with_importance_5_send_an_alert(
     client: TestClient,
     wiring: Wiring,
     clock: FakeClock,
     fetcher: FakeFeedFetcher,
     sender: FakePushSender,
 ) -> None:
-    arrive(wiring, clock, fetcher, "Story 2 Nvidia earnings", "Story 5 war", "Story 4 rates")
+    arrive(wiring, clock, fetcher, "Story 3 Nvidia earnings", "Story 5 war", "Story 4 rates")
 
     sent = alerts(sender)
     by_title = {item["title"]: item["id"] for item in inbox(client)}
     assert sorted(alert.item_id for alert in sent if alert.item_id is not None) == sorted(
-        [by_title["Story 2 Nvidia earnings"], by_title["Story 5 war"]]
+        [by_title["Story 3 Nvidia earnings"], by_title["Story 5 war"]]
     )
     stock_alert = next(
-        alert for alert in sent if alert.item_id == by_title["Story 2 Nvidia earnings"]
+        alert for alert in sent if alert.item_id == by_title["Story 3 Nvidia earnings"]
     )
-    assert stock_alert.title == "NVDA: Story 2 Nvidia earnings"
-    assert stock_alert.body == "Summary of Story 2 Nvidia earnings"
+    assert stock_alert.title == "NVDA: Story 3 Nvidia earnings"
+    assert stock_alert.body == "Summary of Story 3 Nvidia earnings"
 
 
 @pytest.mark.usefixtures("phone_on", "watching_nvda")
@@ -208,16 +208,76 @@ def test_quiet_hours_end_at_their_end_time_not_before(
     assert alerts(sender) == []
 
 
+@pytest.mark.usefixtures("phone_on", "watching_nvda")
+def test_stock_alerts_start_at_importance_three(
+    wiring: Wiring,
+    settings: Settings,
+    clock: FakeClock,
+    fetcher: FakeFeedFetcher,
+    sender: FakePushSender,
+) -> None:
+    arrive(wiring, clock, fetcher, "Story 2 Nvidia mention", "Story 3 Nvidia results")
+
+    assert [alert.title for alert in alerts(sender)] == ["NVDA: Story 3 Nvidia results"]
+    with sqlite3.connect(settings.database_path) as connection:
+        assert connection.execute(
+            "SELECT alert FROM items WHERE title = 'Story 2 Nvidia mention'"
+        ).fetchone() == ("no_rule",)
+
+
+def test_importance_five_bypasses_a_full_stock_cap(
+    tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
+) -> None:
+    wiring = build(
+        load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="1")), clock, fetcher, sender
+    )
+    wiring.stocks.watch("NVDA")
+    subscribe(wiring)
+    arrive(wiring, clock, fetcher, "Story 3 Nvidia results")
+    clock.advance(NEXT_FETCH)
+    arrive(wiring, clock, fetcher, "Story 5 war", "Story 5 Nvidia halted")
+
+    assert sorted(alert.title for alert in alerts(sender)) == [
+        "NVDA: Story 3 Nvidia results",
+        "NVDA: Story 5 Nvidia halted",
+        "Story 5 war",
+    ]
+
+
+def test_importance_five_leaves_the_full_stock_cap_across_ticks(
+    tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
+) -> None:
+    wiring = build(
+        load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="2")), clock, fetcher, sender
+    )
+    wiring.stocks.watch("NVDA")
+    subscribe(wiring)
+    arrive(wiring, clock, fetcher, "Story 5 war", "Story 5 Nvidia halted")
+    clock.advance(NEXT_FETCH)
+    arrive(wiring, clock, fetcher, "Story 5 rates", "Story 3 Nvidia one", "Story 4 Nvidia two")
+
+    assert sorted(alert.title for alert in alerts(sender)) == [
+        "NVDA: Story 3 Nvidia one",
+        "NVDA: Story 4 Nvidia two",
+        "NVDA: Story 5 Nvidia halted",
+        "Story 5 rates",
+        "Story 5 war",
+    ]
+
+
 def test_alerts_past_the_daily_cap_are_dropped(
     tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
 ) -> None:
     wiring = build(
         load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="2")), clock, fetcher, sender
     )
+    wiring.stocks.watch("NVDA")
     subscribe(wiring)
-    arrive(wiring, clock, fetcher, "Story 5 one", "Story 5 two", "Story 5 three")
+    arrive(
+        wiring, clock, fetcher, "Story 4 Nvidia one", "Story 4 Nvidia two", "Story 4 Nvidia three"
+    )
     clock.advance(NEXT_FETCH)
-    arrive(wiring, clock, fetcher, "Story 5 four")
+    arrive(wiring, clock, fetcher, "Story 4 Nvidia four")
     clock.advance(NEXT_FETCH)
     wiring.tick.run()
 
@@ -230,23 +290,37 @@ def test_the_daily_cap_starts_again_at_midnight_in_the_owners_time_zone(
     wiring = build(
         load_settings(
             app_env(
-                tmp_path, RSS_NEWS_ALERT_DAILY_CAP="1", RSS_NEWS_ALERT_QUIET_HOURS="03:00-04:00"
+                tmp_path,
+                RSS_NEWS_ALERT_DAILY_CAP="1",
+                RSS_NEWS_ALERT_QUIET_HOURS="03:00-04:00",
+                RSS_NEWS_FETCH_INTERVAL_MINUTES="5",
             )
         ),
         clock,
         fetcher,
         sender,
     )
+    wiring.stocks.watch("NVDA")
     subscribe(wiring)
     at_local(clock, 23, 50)
-    arrive(wiring, clock, fetcher, "Story 5 late")
+    arrive(wiring, clock, fetcher, "Story 4 Nvidia late")
     # 23:59 local is still the same day there, though UTC moved on long ago.
     at_local(clock, 23, 59)
-    arrive(wiring, clock, fetcher, "Story 5 later", "Story 5 late")
+    arrive(wiring, clock, fetcher, "Story 4 Nvidia later", "Story 4 Nvidia late")
     at_local(clock, 0, 10, day=13)
-    arrive(wiring, clock, fetcher, "Story 5 new day", "Story 5 later", "Story 5 late")
+    arrive(
+        wiring,
+        clock,
+        fetcher,
+        "Story 4 Nvidia new day",
+        "Story 4 Nvidia later",
+        "Story 4 Nvidia late",
+    )
 
-    assert [alert.title for alert in alerts(sender)] == ["Story 5 late", "Story 5 new day"]
+    assert [alert.title for alert in alerts(sender)] == [
+        "NVDA: Story 4 Nvidia late",
+        "NVDA: Story 4 Nvidia new day",
+    ]
 
 
 def test_alerts_keep_working_at_the_spending_limit(
@@ -272,12 +346,13 @@ def test_without_a_phone_nothing_is_sent_and_the_cap_is_not_used_up(
     wiring = build(
         load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="1")), clock, fetcher, sender
     )
-    arrive(wiring, clock, fetcher, "Story 5 nobody listening")
+    wiring.stocks.watch("NVDA")
+    arrive(wiring, clock, fetcher, "Story 4 Nvidia nobody listening")
     subscribe(wiring)
     clock.advance(NEXT_FETCH)
-    arrive(wiring, clock, fetcher, "Story 5 phone on", "Story 5 nobody listening")
+    arrive(wiring, clock, fetcher, "Story 4 Nvidia phone on", "Story 4 Nvidia nobody listening")
 
-    assert [alert.title for alert in alerts(sender)] == ["Story 5 phone on"]
+    assert [alert.title for alert in alerts(sender)] == ["NVDA: Story 4 Nvidia phone on"]
 
 
 def test_without_a_vapid_key_the_tick_still_succeeds(

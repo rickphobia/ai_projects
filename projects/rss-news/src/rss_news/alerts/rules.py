@@ -1,5 +1,5 @@
 """Alert rules: after a tick scores new Items, which of them send an Alert, kept to one per Item,
-out of quiet hours and under the daily cap."""
+outside quiet hours. Only Watchlist news below Importance 5 uses the daily cap."""
 
 import logging
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ from rss_news.clock import Clock
 logger = logging.getLogger(__name__)
 
 ALERT_IMPORTANCE = 5
+STOCK_ALERT_IMPORTANCE = 3
 
 
 class AlertOutcome(StrEnum):
@@ -66,8 +67,8 @@ class AlertStore(Protocol):
 
     def decide(self, item_id: int, outcome: AlertOutcome, *, at: datetime) -> None: ...
 
-    def sent_since(self, moment: datetime) -> int:
-        """How many Alerts were sent from `moment` on."""
+    def capped_alerts_sent_since(self, moment: datetime) -> int:
+        """Count sent Alerts below Importance 5 from `moment` on, including pre-upgrade sends."""
         ...
 
 
@@ -88,28 +89,31 @@ class AlertRules:
         now = self._clock.now()
         local = now.astimezone(self.limits.timezone)
         start_of_day = local.replace(hour=0, minute=0, second=0, microsecond=0)
-        sent_today = self._store.sent_since(start_of_day)
+        cap_used = self._store.capped_alerts_sent_since(start_of_day)
         can_send = self._push.application_server_key is not None and (
             self._push.subscription_count() > 0
         )
         for item in items:
-            outcome = self._outcome(item, local.time(), sent_today, can_send)
+            outcome = self._outcome(item, local.time(), cap_used, can_send)
             if outcome is AlertOutcome.SENT:
                 self._send(item)
-                sent_today += 1
+                if item.importance < ALERT_IMPORTANCE:
+                    cap_used += 1
             elif outcome is not AlertOutcome.NO_RULE:
                 logger.info("alert dropped", extra={"item_id": item.id, "reason": outcome.value})
             # One at a time, so an Alert already sent isn't sent again if a later one fails.
             self._store.decide(item.id, outcome, at=now)
 
     def _outcome(
-        self, item: ScoredItem, local_time: time, sent_today: int, can_send: bool
+        self, item: ScoredItem, local_time: time, cap_used: int, can_send: bool
     ) -> AlertOutcome:
-        if not item.stocks and item.importance < ALERT_IMPORTANCE:
+        if item.importance < ALERT_IMPORTANCE and (
+            not item.stocks or item.importance < STOCK_ALERT_IMPORTANCE
+        ):
             return AlertOutcome.NO_RULE
         if self.limits.quiet_hours.contain(local_time):
             return AlertOutcome.QUIET_HOURS
-        if sent_today >= self.limits.daily_cap:
+        if item.importance < ALERT_IMPORTANCE and cap_used >= self.limits.daily_cap:
             return AlertOutcome.DAILY_CAP
         if not can_send:
             return AlertOutcome.NOBODY_TO_SEND_TO
@@ -122,7 +126,7 @@ class AlertRules:
             "alert sent",
             extra={
                 "item_id": item.id,
-                "rule": "stock" if item.stocks else "importance",
+                "rule": "importance" if item.importance >= ALERT_IMPORTANCE else "stock",
                 "delivered": report.delivered,
                 "removed": report.removed,
                 "failed": report.failed,

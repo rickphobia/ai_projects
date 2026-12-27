@@ -127,7 +127,7 @@ describe("the Alerts settings", () => {
     await renderSettings(root, api, phone);
 
     expect(screen.getByLabelText("Alert limits").textContent).toBe(
-      "No Alerts from 23:00 to 07:00, and at most 10 a day. Alerts held back by these are dropped; the Items stay in the Inbox.",
+      "No Alerts from 23:00 to 07:00. Outside quiet hours, the biggest news always comes through. Other stock news gets up to 10 Alerts a day. Missed Alerts won’t be sent later. Items stay in the Inbox.",
     );
   });
 

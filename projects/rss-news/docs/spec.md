@@ -16,7 +16,7 @@ rss-news is a private, single-user PWA on the home server at `rickphobia.com/ai-
 - **Inbox and Chat:** the Inbox lists every Item. A Chat docked in the Inbox answers questions such as "what happened in Malaysia" with matching Items, each with a one-line summary, a Source button that opens the Item, and a button to turn them into a Briefing.
 - **Simple summary:** a Summarise button in the Item view explains the whole Item in plain words: a one-sentence gist and a few short points.
 - **Selecting text:** a popup offers Ask AI (opens the Chat with the selection), Note, or a short Dictionary definition.
-- **Alerts:** push notifications to the owner's Android phone for Items about their Watchlist stocks, and for Importance 5 Items.
+- **Alerts:** push notifications to the owner's Android phone for Importance 5 Items and Watchlist news of Importance 3 or 4.
 - **Spending:** every AI call is logged with its cost, and a monthly spending limit protects the budget.
 
 ## User Stories
@@ -120,10 +120,10 @@ rss-news is a private, single-user PWA on the home server at `rickphobia.com/ai-
 
 ### Alerts
 
-65. As the owner, I want a push Alert when an Item mentions one of my Watchlist stocks, so that I hear about my money quickly.
-66. As the owner, I want a push Alert when an Item scores Importance 5, so that I hear about wars, disasters, Fed decisions or big model releases quickly.
-67. As the owner, I want no Alerts during quiet hours (23:00 to 07:00 by default), so that I can sleep.
-68. As the owner, I want at most 10 Alerts a day by default, so that a busy news day can't flood my phone.
+65. As the owner, I want a push Alert when an Item of Importance 3 or 4 mentions a Watchlist stock, so that passing mentions at Importance 1 or 2 leave my phone quiet.
+66. As the owner, I want a push Alert for every Importance 5 Item outside quiet hours, even after the stock cap is reached, so that I hear about wars, disasters, Fed decisions or big model releases quickly.
+67. As the owner, I want no Item Alerts during quiet hours, even at Importance 5 (23:00 to 07:00 by default), so that I can sleep.
+68. As the owner, I want up to 10 Watchlist Alerts a day by default for Importance 3 or 4, so that big news never takes a place from stock news.
 69. As the owner, I want tapping an Alert to open that Item, so that I can read it straight away.
 70. As the owner, I want one Alert per Item even if it matches several rules, so that I'm not notified twice.
 71. As the owner, I want to turn Alerts on for my phone from the settings page and send a test Alert, so that I know they work.
@@ -224,8 +224,8 @@ These are the only places that touch the network or the system. Each has one rea
 - **dictionary:** one cheap-model call with the selected word or phrase and the text around it, returning a short definition.
 - **notes:** Notes (selection, optional comment, link back to a Briefing, Item or Chat), listing, editing, deleting and exporting as Markdown.
 - **alerts:**
-  - **When:** after a tick scores new Items, an Item qualifies if it mentions a Watchlist stock, or has Importance 5.
-  - **Limits:** each Item gets at most one Alert, none are sent during quiet hours, and at most 10 are sent per day. Quiet hours and the daily cap are set in config.
+  - **When:** after a tick scores new Items, an Item qualifies at Importance 5 or at Importance 3 or 4 with a Watchlist stock.
+  - **Limits:** each Item gets at most one Alert. Quiet hours block all Item Alerts. The daily cap (10 by default) resets at local midnight and applies only to Watchlist news of Importance 3 or 4. Importance 5 bypasses the cap and never counts towards it. Both limits are configurable.
   - **What happens to blocked Alerts:** an Alert blocked by quiet hours or the cap is not sent later. The Item still shows in the Inbox.
   - **Push subscriptions** are stored. Gone subscriptions are removed, and a test Alert can be sent.
 - **spending:** a ledger with one row per AI call, recording feature, model, tokens, web searches, cost and duration. It gives the month-to-date total, the total per feature and the limit status: ok, warning at 80%, or stopped at 100%. Briefings, Chat, Simple summaries and Dictionary check the status before calling and refuse with a clear error when stopped. Scoring is never stopped.

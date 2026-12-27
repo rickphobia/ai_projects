@@ -6,7 +6,7 @@ from datetime import datetime
 
 from rss_news.adapters.sqlite.database import SqliteDatabase, to_db_time
 from rss_news.alerts.push import PushSubscription
-from rss_news.alerts.rules import AlertOutcome, ScoredItem
+from rss_news.alerts.rules import ALERT_IMPORTANCE, AlertOutcome, ScoredItem
 
 
 class SqlitePushSubscriptions:
@@ -61,11 +61,12 @@ class SqliteAlertDecisions:
                 (outcome.value, to_db_time(at), item_id),
             )
 
-    def sent_since(self, moment: datetime) -> int:
+    def capped_alerts_sent_since(self, moment: datetime) -> int:
         with self._database.connection() as connection:
             (count,) = connection.execute(
-                "SELECT COUNT(*) FROM items WHERE alert = ? AND alert_decided_at >= ?",
-                (AlertOutcome.SENT.value, to_db_time(moment)),
+                "SELECT COUNT(*) FROM items WHERE alert = ? AND alert_decided_at >= ? "
+                "AND importance < ?",
+                (AlertOutcome.SENT.value, to_db_time(moment), ALERT_IMPORTANCE),
             ).fetchone()
         count_sent: int = count
         return count_sent
