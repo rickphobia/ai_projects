@@ -98,7 +98,7 @@ class Refresh(
             for (wait in polls) {
                 if (!reading || SystemClock.elapsedRealtime() + wait > deadline) break
                 delay(wait)
-                reading = app.load(feed, phone, false).answer?.reading == true
+                reading = app.load(feed, phone, false, again = true).answer?.reading == true
             }
         } finally {
             app.widgets.draw(feed, false)
@@ -111,6 +111,7 @@ fun DeskApp.load(
     feed: Feed,
     phone: String,
     fresh: Boolean,
+    again: Boolean = false,
 ): Reply {
     while (true) {
         val before = store.state
@@ -119,7 +120,7 @@ fun DeskApp.load(
         val reply = door.ask(call, phone)
         var kept = false
         store.update { state ->
-            val next = state.read(feed, before, reply, System.currentTimeMillis())
+            val next = state.read(feed, before, reply, System.currentTimeMillis(), again)
             kept = next != null
             next ?: state
         }

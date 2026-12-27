@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 enum class Feed { TASKS, DESK }
 
 private const val FRESH_FOR = 60_000L
-private const val WORTH = 5 * 60_000L
 
 @Serializable
 data class Snapshot(
@@ -20,12 +19,6 @@ data class Snapshot(
 
     /** Older than a minute, or never loaded: a box that opens on it asks again. */
     fun old(now: Long): Boolean = loaded == null || now - loaded !in 0..FRESH_FOR
-
-    /** A failed load worth showing: one just after a good load leaves numbers that are still new. */
-    fun failed(now: Long): Boolean {
-        val worth = loaded != null && now - loaded in 0..WORTH
-        return error != null && !(error == Failure.NETWORK && worth)
-    }
 
     fun result(
         data: Answer?,
@@ -53,16 +46,18 @@ data class State(
 
     /**
      * The state after a load that began at [before], or null when that load must be done again: a change ended or the
-     * filters changed meanwhile, so its answer may be the older one.
+     * filters changed meanwhile, so its answer may be the older one. One [again] asks only whether the desk has read
+     * something newer: lost on the way, it takes nothing from the good load just before it.
      */
     fun read(
         feed: Feed,
         before: State,
         reply: Reply,
         now: Long,
+        again: Boolean = false,
     ): State? =
         when {
-            phone != before.phone -> this
+            phone != before.phone || (again && reply.error == Failure.NETWORK) -> this
             edits != before.edits || (feed == Feed.TASKS && choices.args() != before.choices.args()) -> null
             else -> updated(feed, this[feed].result(reply.answer, reply.error, now))
         }

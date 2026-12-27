@@ -52,12 +52,7 @@ class Settings : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The app's icon opens the desk's page once this phone is paired. Settings has its own shortcut on the icon.
-        val icon = savedInstanceState == null && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
-        if (icon && deskApp.store.state.phone != null && openPage()) {
-            finish()
-            return
-        }
+        if (savedInstanceState == null && toPage(intent)) return
         setContent {
             val state by deskApp.store.states.collectAsStateWithLifecycle()
             MaterialTheme(colorScheme = deskColors) {
@@ -76,6 +71,20 @@ class Settings : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The icon was tapped while this screen was still open behind another. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        toPage(intent)
+    }
+
+    /** The app's icon opens the desk's page once this phone is paired. Settings has its own shortcut on the icon. */
+    private fun toPage(intent: Intent): Boolean {
+        val icon = intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        val opened = icon && deskApp.store.state.phone != null && openPage()
+        if (opened) finish()
+        return opened
     }
 
     private fun perform(action: () -> String) {

@@ -46,7 +46,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 ## Data
 
 - The door's calls and errors, and what a phone signs, are described in the server's own README, outside this repo. `core` has them as code, with the test vector.
-- `queue` fills Tasks, `desk` fills Desk. Both are kept on the phone. They are asked for every 15 minutes, on refresh, and when a box opens on data older than a minute. The age turns orange when the last request failed; one lost on the way counts only once the numbers are 5 minutes old.
+- `queue` fills Tasks, `desk` fills Desk. Both are kept on the phone. They are asked for every 15 minutes, on refresh, and when a box opens on data older than a minute. The age turns orange when the last request failed; a follow-up that only asks for newer numbers doesn't count when it is lost.
 - Refresh on Desk asks for a new reading (`fresh=1`), then reads again until the desk has it, at most a minute.
 
 ## Later

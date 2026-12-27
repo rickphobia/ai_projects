@@ -1,9 +1,7 @@
 package com.rickphobia.deskwidget
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StateTest {
@@ -21,14 +19,13 @@ class StateTest {
     }
 
     @Test
-    fun `a request lost just after a good load isn't shown as a failure`() {
-        val minute = 60_000L
-        val lost = Snapshot().result(Answer(), null, 0).result(null, Failure.NETWORK, 1)
-        assertFalse(lost.failed(minute))
-        assertTrue(lost.failed(6 * minute))
-        assertTrue(lost.copy(error = Failure.REFUSED).failed(minute))
-        assertTrue(Snapshot().result(null, Failure.NETWORK, 1).failed(minute))
-        assertFalse(Snapshot().failed(minute))
+    fun `a follow-up lost on the way leaves the good load alone, any other failure shows`() {
+        val good = State(desk = Snapshot().result(Answer(), null, 4))
+        val lost = Reply(error = Failure.NETWORK)
+        assertEquals(good, good.read(Feed.DESK, good, lost, 9, again = true))
+        assertEquals(Failure.NETWORK, good.read(Feed.DESK, good, lost, 9)?.desk?.error)
+        val refused = Reply(error = Failure.REFUSED)
+        assertEquals(Failure.REFUSED, good.read(Feed.DESK, good, refused, 9, again = true)?.desk?.error)
     }
 
     @Test
