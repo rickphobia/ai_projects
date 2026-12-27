@@ -140,7 +140,7 @@ class Widgets(
             view.taskList(app, tasks(answer, state.choices.done), state.choices.done, header)
         } else {
             val model = desk(answer, System.currentTimeMillis() / 1000)
-            val size = dimensions(width, bounds.height.toInt(), font, model.rows.size, model.crowded)
+            val size = dimensions(width, bounds.height.toInt(), font, model.rows.size, model.letters)
             view.accounts(app, model, size, header)
         }
         return view
@@ -157,11 +157,12 @@ class Widgets(
         setChronometer(R.id.age, SystemClock.elapsedRealtime() - (elapsed ?: 0), null, elapsed != null)
         textDp(R.id.age, header * .82f)
         textDp(R.id.refresh, header * 18 / 13)
-        val tint = if (snapshot.error == null) soft else orange
+        val failed = snapshot.failed(System.currentTimeMillis())
+        val tint = if (failed) orange else soft
         setTextColor(R.id.age, tint)
         setTextColor(R.id.refresh, tint)
         setTextViewText(R.id.refresh, if (feed in loading) "…" else "↻")
-        val description = snapshot.error?.words ?: if (feed in loading) "Refreshing" else "Refresh"
+        val description = snapshot.error?.words?.takeIf { failed } ?: if (feed in loading) "Refreshing" else "Refresh"
         control(R.id.reload, "$description ${feed.label}", app.action(feed, WidgetTap.REFRESH))
     }
 }

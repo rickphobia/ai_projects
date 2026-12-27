@@ -1,7 +1,9 @@
 package com.rickphobia.deskwidget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StateTest {
@@ -16,6 +18,17 @@ class StateTest {
         assertEquals(Failure.NETWORK, restored.tasks.error)
         assertNull(restored.desk.loaded)
         assertNull(failed.result(Answer(), null, 8).error)
+    }
+
+    @Test
+    fun `a request lost just after a good load isn't shown as a failure`() {
+        val minute = 60_000L
+        val lost = Snapshot().result(Answer(), null, 0).result(null, Failure.NETWORK, 1)
+        assertFalse(lost.failed(minute))
+        assertTrue(lost.failed(6 * minute))
+        assertTrue(lost.copy(error = Failure.REFUSED).failed(minute))
+        assertTrue(Snapshot().result(null, Failure.NETWORK, 1).failed(minute))
+        assertFalse(Snapshot().failed(minute))
     }
 
     @Test

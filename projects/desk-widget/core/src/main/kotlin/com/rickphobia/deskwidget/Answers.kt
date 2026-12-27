@@ -161,6 +161,7 @@ data class Card(
 data class Account(
     val id: String? = null,
     val name: String? = null,
+    val short: String? = null,
     val plan: String? = null,
     val week: Window? = null,
     val five: Window? = null,

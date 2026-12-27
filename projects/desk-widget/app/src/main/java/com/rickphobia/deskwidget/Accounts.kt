@@ -39,6 +39,8 @@ private val buttons =
         Job.CHECK to R.id.check,
     )
 
+private const val ICON = 26
+
 private class Accounts(
     private val app: DeskApp,
     private val size: Dimensions,
@@ -50,17 +52,16 @@ private class Accounts(
         RemoteViews(app.packageName, R.layout.account).apply {
             setViewLayoutHeight(R.id.line, size.row.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
             // Some launchers draw a widget narrower than they say. The bars give way then, not the name.
-            width(R.id.left, size.name)
             val planOnly = data.account == null
+            width(R.id.left, if (planOnly) size.plan + Job.entries.size * (ICON + 2) else size.name)
             show(R.id.name, !planOnly)
             show(R.id.plan, planOnly)
             show(R.id.gap, planOnly)
             setTextViewText(R.id.plan, data.name)
             textDp(R.id.plan, size.textDp)
-            width(R.id.plan, size.name / 2)
+            width(R.id.plan, size.plan)
             if (data.head) setInt(R.id.line, "setBackgroundResource", R.drawable.divider)
-            val bold = data.head && !data.pale
-            setTextViewText(R.id.name, if (bold) accent(data.name, data.name, Color.WHITE) else data.name)
+            setTextViewText(R.id.name, data.name)
             textDp(R.id.name, size.textDp)
             setTextColor(R.id.name, if (data.pale) soft else Color.WHITE)
             setTextViewText(R.id.saved, data.saved?.let { "↺ $it " })
@@ -69,7 +70,7 @@ private class Accounts(
             val gift = data.gift
             show(R.id.gift, gift != null)
             setTextViewText(R.id.gift, gift)
-            textDp(R.id.gift, if (planOnly) size.textDp else size.textDp * .75f)
+            textDp(R.id.gift, size.textDp)
             if (gift != null) {
                 control(R.id.gift, "Free refill $gift", app.box(Box(Kind.REFILL, data.plan.orEmpty())))
             }
@@ -83,12 +84,11 @@ private class Accounts(
             gauge(week, data.week, data)
         }
 
-    @Suppress("MagicNumber")
     private fun RemoteViews.roles(data: Line) {
         for ((job, id) in buttons) {
             show(id, job in data.jobs)
             if (job in data.jobs) {
-                width(id, if (data.account == null) minOf(26, size.name / 2 / data.jobs.size - 2) else size.icon)
+                width(id, ICON)
                 control(id, "${job.name.lowercase()} on ${data.name}", app.box(Box(Kind.JOB, job.name)))
             }
         }
