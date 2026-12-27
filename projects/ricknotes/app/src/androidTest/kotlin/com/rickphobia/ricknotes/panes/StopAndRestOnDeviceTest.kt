@@ -9,6 +9,7 @@ import com.rickphobia.ricknotes.core.scratch.Rest
 import com.rickphobia.ricknotes.rest.Bell
 import com.rickphobia.ricknotes.rest.BreakTeller
 import com.rickphobia.ricknotes.rest.Breaks
+import com.rickphobia.ricknotes.start.StartTarget
 import com.rickphobia.ricknotes.start.StartWish
 import com.rickphobia.ricknotes.start.rememberBreakEnd
 import com.rickphobia.ricknotes.viewer.StopState
@@ -54,10 +55,16 @@ class StopAndRestOnDeviceTest : PaneScreenTestCase() {
         onPanes {
             val breaks = Breaks(MemorySettings(), SilentBell, teller, log = {})
             val started = mutableListOf<CompletableFuture<*>>()
+            val target = StartTarget(wanted = "y1s1/$FIRST", named = FIRST)
+            val targets = mutableListOf<StartTarget>()
             instrumentation.runOnMainSync {
                 activity.setContent {
-                    val start = rememberBreakEnd(breaks) { _, told -> started.add(told) }
-                    TextButton({ start(StartWish("y1s1")) }) { Text("Teach me") }
+                    val start =
+                        rememberBreakEnd(breaks) { _, seen, told ->
+                            targets.add(seen)
+                            started.add(told)
+                        }
+                    TextButton({ start(StartWish("y1s1"), target) }) { Text("Teach me") }
                 }
                 breaks.begin(FIRST, path, MINUTES)
             }
@@ -73,6 +80,7 @@ class StopAndRestOnDeviceTest : PaneScreenTestCase() {
             tap("Teach me")
             assertEquals("no break, no question", 2, started.size)
             assertTrue(started.last().isDone)
+            assertEquals(listOf(target, target), targets)
         }
 
     private val path get() = File(folder, FIRST).path
