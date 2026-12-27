@@ -60,10 +60,15 @@ internal sealed interface StartQuestion {
     ) : StartQuestion
 }
 
-/** Where a Start is tapped: in [studyFolder], with the Document at tree path [focused] showing, if any. */
+/**
+ * Where a Start is tapped: in [studyFolder], with the Document at tree path [focused] showing, if any.
+ * [findNotebook] and [listNotebooks] are read-only and slow: call them off the main thread.
+ */
 internal class StartPlace(
     val studyFolder: String,
     val recentPaths: () -> List<String>,
     val courses: CourseFolders,
     val focused: String?,
+    val findNotebook: (course: String, wanted: String?) -> String? = { _, _ -> null },
+    val listNotebooks: (course: String, paths: List<String>) -> List<String> = { _, _ -> emptyList() },
 )

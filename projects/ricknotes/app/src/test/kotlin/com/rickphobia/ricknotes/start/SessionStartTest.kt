@@ -16,11 +16,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class SessionStartTest {
     private var address = ReceiverAddress.parse("https://example.test")
-    private var notebook: (String) -> String = { "$it/Study notes.pdf" }
+    private var notebook: (String, String?) -> String = { course, _ -> "$course/Study notes.pdf" }
     private var answer: () -> StartAnswer = { StartAnswer.STORED }
     private val waiting = mutableListOf<Runnable>()
     private val happened = mutableListOf<String>()
     private val notes = mutableListOf<Int>()
+    private val noteObjects = mutableListOf<StartNote>()
+    private val wantedSeen = mutableListOf<Pair<String, String?>>()
     private val onItsWay = AtomicBoolean()
 
     /** As a screen makes it: home and the Tabs each have their own. */
@@ -28,13 +30,19 @@ class SessionStartTest {
         SessionStart(
             receiver = { address },
             steps =
-                StartSteps({ notebook(it) }) { _, start ->
+                StartSteps({ course, wanted ->
+                    wantedSeen.add(course to wanted)
+                    notebook(course, wanted)
+                }) { _, start ->
                     happened.add("sent $start")
                     answer()
                 },
             threads = StartThreads(waiting::add, Runnable::run, onItsWay),
             open = { happened.add("opened $it") },
-            show = { note, _ -> notes.add(note) },
+            show = { note, _ ->
+                notes.add(note.words)
+                noteObjects.add(note)
+            },
             log = { _, _ -> },
         )
 
@@ -90,16 +98,51 @@ class SessionStartTest {
 
     @Test
     fun `without a Notebook nothing is sent, and the next tap works`() {
-        notebook = { throw NotebookNotCreated(pdfMade = false, IOException("disk full")) }
+        notebook = { _, _ -> throw NotebookNotCreated(pdfMade = false, IOException("disk full")) }
         session().start(StartWish(CIRCUIT))
         runAll()
         assertEquals(R.string.start_no_notebook, notes.last())
         answer = { error("a bug") }
-        notebook = { "$it/a.pdf" }
+        notebook = { course, _ -> "$course/a.pdf" }
         session().start(StartWish(CIRCUIT))
         runAll()
         assertEquals(R.string.start_failed, notes.last())
         assertTrue(session().isReady())
+    }
+
+    @Test
+    fun `wanted is passed to notebook lookup and sent note names opened only when it differs`() {
+        val tutorial = "$CIRCUIT/Tutorial 3.pdf"
+        notebook = { _, wanted -> wanted ?: "$CIRCUIT/Study notes.pdf" }
+
+        session().start(StartWish(CIRCUIT), StartTarget(wanted = tutorial, named = tutorial))
+        runAll()
+        assertEquals(CIRCUIT to tutorial, wantedSeen.last())
+        assertEquals(StartNote(R.string.start_sent), noteObjects.last())
+
+        notebook = { course, _ -> "$course/Study notes.pdf" }
+        session().start(StartWish("y1s1/calc"), StartTarget(wanted = null, named = tutorial))
+        runAll()
+        assertEquals("y1s1/calc" to null, wantedSeen.last())
+        assertEquals(StartNote(R.string.start_sent_in, name = "Study notes"), noteObjects.last())
+
+        answer = { StartAnswer.NOT_REACHED }
+        session().start(StartWish("y1s1/calc"), StartTarget(wanted = null, named = tutorial))
+        runAll()
+        assertEquals(StartNote(R.string.start_not_reached), noteObjects.last())
+    }
+
+    @Test
+    fun `new Study notes matches Study notes and names Study notes (2)`() {
+        notebook = { course, _ -> "$course/Study notes.pdf" }
+        session().start(StartWish(CIRCUIT), StartTarget(named = "Study notes.pdf"))
+        runAll()
+        assertEquals(StartNote(R.string.start_sent), noteObjects.last())
+
+        notebook = { course, _ -> "$course/Study notes (2).pdf" }
+        session().start(StartWish(CIRCUIT), StartTarget(named = "Study notes.pdf"))
+        runAll()
+        assertEquals(StartNote(R.string.start_sent_in, name = "Study notes (2)"), noteObjects.last())
     }
 
     @Test

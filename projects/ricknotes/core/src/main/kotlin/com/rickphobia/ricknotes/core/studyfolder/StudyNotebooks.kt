@@ -21,8 +21,9 @@ class StudyNotebooks(
     private val used: RecentDocuments<*>,
 ) {
     /**
-     * The tree path of the Notebook for [course], one of [courses]. Of [before], the Documents that had the
-     * AI panel on before [used] was kept, the first Notebook counts too. Slow: call it off the main thread.
+     * The tree path of the Notebook for [course], one of [courses]. [wanted], when it is a Notebook of
+     * [course], wins over the one last used. Of [before], the Documents that had the AI panel on before
+     * [used] was kept, the first Notebook counts too. Slow: call it off the main thread.
      *
      * @throws NotebookNotCreated if there is none and it can't be made.
      */
@@ -30,27 +31,69 @@ class StudyNotebooks(
         course: String,
         courses: CourseFolders,
         before: List<String> = emptyList(),
-    ): String {
+        wanted: String? = null,
+    ): String =
+        (find(course, courses, before, wanted) ?: maker.create(course, courses, PageBackground.LINED, NAME))
+            .also(used::opened)
+
+    /**
+     * Same choice as [of], but read-only: returns null when [course] has no Notebook yet, and never makes a
+     * file or writes [used]. Slow: call it off the main thread.
+     */
+    fun find(
+        course: String,
+        courses: CourseFolders,
+        before: List<String> = emptyList(),
+        wanted: String? = null,
+    ): String? {
         val inCourse = { path: String -> courses.courseFolderOfDocument(path) == course }
-        val folder = Notebooks.notebookFolder(course, courses) { Files.isDirectory(root.resolve(it), NOFOLLOW) }
-        val known =
-            used.paths().firstOrNull { inCourse(it) && Files.isRegularFile(root.resolve(it), NOFOLLOW) }
-                ?: (before.filter(inCourse) + childPath(folder, NAME)).firstOrNull(::isNotebook)
-        return (known ?: maker.create(course, courses, PageBackground.LINED, NAME)).also(used::opened)
+        val knownUsed = used.paths().filter { inCourse(it) && isRegularFile(it) }
+        val chosen = wanted?.takeIf { inCourse(it) && isRegularFile(it) && (it in knownUsed || isNotebook(it)) }
+        return chosen
+            ?: knownUsed.firstOrNull()
+            ?: run {
+                val folder = Notebooks.notebookFolder(course, courses) { Files.isDirectory(root.resolve(it), NOFOLLOW) }
+                (before.filter(inCourse) + childPath(folder, NAME)).firstOrNull(::isNotebook)
+            }
     }
+
+    /**
+     * The Notebooks of [course] among [paths]: those in [used] first in that order, then the rest by path.
+     * Read-only: never makes a file or writes [used]. Slow: call it off the main thread.
+     */
+    fun list(
+        course: String,
+        courses: CourseFolders,
+        paths: List<String>,
+    ): List<String> {
+        val inCourse = { path: String -> courses.courseFolderOfDocument(path) == course }
+        val candidates = paths.filter { inCourse(it) && isRegularFile(it) }.distinct()
+        val candidateSet = candidates.toSet()
+        val first = used.paths().filter { it in candidateSet }.distinct()
+        val firstSet = first.toSet()
+        val rest = candidates.filterNot { it in firstSet }.filter(::isNotebook).sorted()
+        return first + rest
+    }
+
+    private fun isRegularFile(path: String): Boolean = Files.isRegularFile(root.resolve(path), NOFOLLOW)
 
     // A PDF that only has the name, such as a lecturer's own "Study notes", has no pages to add to.
     private fun isNotebook(path: String): Boolean {
         val pdf = root.resolve(path)
+        if (!Files.isRegularFile(pdf, NOFOLLOW)) return false
         val ink = InkFileStore(pdf).inkFile
-        return try {
-            Files.isRegularFile(pdf, NOFOLLOW) &&
-                InkFileCodec.decode(Files.readAllBytes(ink).decodeToString(), "${ink.fileName}").notebook != null
-        } catch (_: IOException) {
-            false
-        } catch (_: InkFileDamaged) {
-            false
-        }
+        return Files.isRegularFile(ink, NOFOLLOW) &&
+            try {
+                val text = Files.readAllBytes(ink).decodeToString()
+                // Many lecture PDFs have big Ink files without this field; skip a full decode there.
+                text.contains("\"notebook\"") && InkFileCodec.decode(text, "${ink.fileName}").notebook != null
+            } catch (_: IOException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            } catch (_: InkFileDamaged) {
+                false
+            }
     }
 
     companion object {

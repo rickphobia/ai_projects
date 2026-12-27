@@ -7,10 +7,11 @@ import com.rickphobia.ricknotes.core.scratch.QueueAnswer
 import com.rickphobia.ricknotes.core.scratch.StartsAnswer
 import com.rickphobia.ricknotes.core.scratch.TapState
 
-/** A line in the window: the string [words], with the time [atMs] in it if it has one. */
+/** A line in the window or note: the string [words], with the time [atMs] or [name] in it if it has one. */
 internal data class StartNote(
     val words: Int,
     val atMs: Long? = null,
+    val name: String? = null,
 )
 
 /** The last Start the receiver has, and how it stands: null once it no longer waits. */

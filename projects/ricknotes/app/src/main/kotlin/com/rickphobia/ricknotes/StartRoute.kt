@@ -92,16 +92,27 @@ internal fun <S> WithStart(
     LifecycleStartEffect(window) { onStopOrDispose { window.settle() } }
     DisposableEffect(window) { onDispose { window.close() } }
     val begin =
-        rememberBreakEnd(Breaks.of(context)) { wish, told ->
+        rememberBreakEnd(Breaks.of(context)) { wish, target, told ->
             wiring.breakTold = told
-            session.start(wish)
+            session.start(wish, target)
         }
     if (!window.isOpen && window.wish == null) return
     val focused =
         storage.layout.layout.selectedTab
             ?.path
             .takeIf { screen is Screen.Document }
-    StartFlow(window, StartPlace(studyFolder, storage.recentDocuments::paths, courses.folders, focused), begin)
+    val place =
+        remember(wiring, courses.folders, focused) {
+            StartPlace(
+                studyFolder = studyFolder,
+                recentPaths = storage.recentDocuments::paths,
+                courses = courses.folders,
+                focused = focused,
+                findNotebook = { course, wanted -> wiring.findNotebook(course, courses.folders, wanted) },
+                listNotebooks = { course, paths -> wiring.listNotebooks(course, courses.folders, paths) },
+            )
+        }
+    StartFlow(window, place, begin)
 }
 
 /** What a Start needs in the Study folder at [studyFolder], and where it goes. */
@@ -116,6 +127,13 @@ private class StartWiring<S>(
     private val toasts = SendToasts(context)
     private val starts = Starts(storage.settings, HttpSendPost(sendThreads), System::currentTimeMillis, AppLog::i)
     private val choices = StartsChoices(storage.settings, HttpStarts(sendThreads), System::currentTimeMillis, AppLog::i)
+    private val notebooks =
+        StudyNotebooks(
+            Path.of(studyFolder),
+            Notebooks(Path.of(studyFolder), context.cacheDir.toPath(), ::writeNotebookPdf),
+            storage.studyNotebooks,
+        )
+    private val views by lazy { SharedPreferencesScratchViews.open(context) }
 
     val window =
         StartWindow(
@@ -131,26 +149,38 @@ private class StartWiring<S>(
     /** Whether something can be queued, as far as is known. */
     fun hasQueue() = storage.receiver.address != null && choices.kept()?.isOlder != true
 
+    fun findNotebook(
+        course: String,
+        courses: CourseFolders,
+        wanted: String?,
+    ): String? = notebooks.find(course, courses, before(), wanted)
+
+    fun listNotebooks(
+        course: String,
+        courses: CourseFolders,
+        paths: List<String>,
+    ): List<String> = notebooks.list(course, courses, paths)
+
+    // An older version of the app didn't note which Notebooks were used with the AI panel.
+    private fun before(): List<String> {
+        val hadAi = { pdf: String -> (0..1).any { views.load(pdf, it)?.aiOpen == true } }
+        return storage.recentDocuments.paths().filter { hadAi(pdfAt(studyFolder, it).path) }
+    }
+
     fun session(
         courses: CourseFoldersSetting<*>,
         open: (notebook: String) -> Unit,
-    ): SessionStart {
-        val maker = Notebooks(Path.of(studyFolder), context.cacheDir.toPath(), ::writeNotebookPdf)
-        val notebooks = StudyNotebooks(Path.of(studyFolder), maker, storage.studyNotebooks)
-        val views = SharedPreferencesScratchViews.open(context)
-        // An older version of the app didn't note which Notebooks were used with the AI panel.
-        val before = {
-            val hadAi = { pdf: String -> (0..1).any { views.load(pdf, it)?.aiOpen == true } }
-            storage.recentDocuments.paths().filter { hadAi(pdfAt(studyFolder, it).path) }
-        }
-        return SessionStart(
+    ): SessionStart =
+        SessionStart(
             receiver = { storage.receiver.address },
-            steps = StartSteps({ notebooks.of(it, courses.folders, before()) }, ::send),
+            steps = StartSteps({ course, wanted -> notebooks.of(course, courses.folders, before(), wanted) }, ::send),
             threads = StartThreads(sendThreads, context.mainExecutor, onItsWay),
             open = open,
-            show = { note, isFinal -> toasts.show(context.getString(note), isFinal) },
+            show = { note, isFinal ->
+                val text = note.name?.let { context.getString(note.words, it) } ?: context.getString(note.words)
+                toasts.show(text, isFinal)
+            },
         )
-    }
 
     private fun send(
         address: ReceiverAddress,

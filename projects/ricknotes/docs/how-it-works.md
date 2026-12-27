@@ -469,20 +469,23 @@ An older receiver refuses the kind, and the waiting line says it goes by sync. A
 **Start** opens a revise session for a Course folder (`start/SessionStart`, wired in `StartRoute`). It is on home and in the Document toolbar, and opens a window with, from the top (`start/StartWindow` and `start/StartFlow`):
 
 - **Carry on** with the course on it: the one of the Document showing, or else of the newest Recent Document. **Another course** changes it.
+- **The Notebook line** under it (`start/StartNotebook`): the Notebook's name without `.pdf` (or a new "Study notes"), with **Change** to pick another Notebook of that course for this window only. Its height is reserved while loading or before a course is known.
 - **Suggested** and **My queue,** the student's own list for later. A tap on an entry starts it; the **×** takes one off the queue.
 - **A box for his own words,** with **Start** and **Add to queue**. While an entry is on its way to the queue, adding the same one again does nothing.
 - **Pick a file:** the course's folders and PDFs (`start/StartDialog`), each with its own **Add to queue**.
 
 What was picked then goes these steps:
 
-1. `core`'s `studyfolder/StudyNotebooks` finds the course's study Notebook: the last one used with the AI panel on that is still in the course, or else "Study notes", which `Notebooks` makes if it isn't there. The list of used ones is in the app's settings and follows a rename or move in the app.
+1. `core`'s `studyfolder/StudyNotebooks` finds the course's study Notebook: what he picked with **Change** if it is in that course, else the Document showing if it is a Notebook of the course, else the last one used with the AI panel on that is still in the course, or else "Study notes", which `Notebooks` makes if it isn't there.
+   The window reads the same choice without making a file or noting it. A wish of another course uses that course's last Notebook unless the student is in one of that course, and the note of a sent Start names the opened Notebook whenever it wasn't the one the window named.
+   The list of used ones is in the app's settings and follows a rename or move in the app.
 2. The Notebook opens in the Focused Pane, and `viewer/StudyTurn` turns that Tab to the AI panel with the page beside it.
 3. `core`'s `scratch/Starts` posts the Start once, to the same address as a Send. **There is no marker:** a Start never goes by the sync.
 
 | Field | Request |
 |---|---|
 | `v` | 1 |
-| `document` | the Notebook's path inside the Study folder: this session's Lessons and questions go there |
+| `document` | the opened Notebook's path inside the Study folder (the one he is in, picked, last used, or made): this session's Lessons and questions go there |
 | `kind` | `start` |
 | `timestamp` | when it was tapped, in ms |
 | `course` | the Course folder's path inside the Study folder; `document` is inside it |

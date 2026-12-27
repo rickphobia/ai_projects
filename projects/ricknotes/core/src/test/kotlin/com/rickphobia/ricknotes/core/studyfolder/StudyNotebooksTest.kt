@@ -1,10 +1,14 @@
 package com.rickphobia.ricknotes.core.studyfolder
 
 import com.rickphobia.ricknotes.core.ink.PageBackground
+import com.rickphobia.ricknotes.core.inkfile.InkFile
+import com.rickphobia.ricknotes.core.inkfile.InkFileCodec
+import com.rickphobia.ricknotes.core.session.InkFileStore
 import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,7 +50,37 @@ class StudyNotebooksTest {
     private fun of(
         course: String = CIRCUIT,
         before: List<String> = emptyList(),
-    ) = StudyNotebooks(study.toPath(), maker, used).of(course, courses, before)
+        wanted: String? = null,
+    ) = StudyNotebooks(study.toPath(), maker, used).of(course, courses, before, wanted)
+
+    private fun find(
+        course: String = CIRCUIT,
+        before: List<String> = emptyList(),
+        wanted: String? = null,
+        folderCourses: CourseFolders = courses,
+    ) = StudyNotebooks(study.toPath(), maker, used).find(course, folderCourses, before, wanted)
+
+    private fun list(
+        paths: List<String>,
+        course: String = CIRCUIT,
+        folderCourses: CourseFolders = courses,
+    ) = StudyNotebooks(study.toPath(), maker, used).list(course, folderCourses, paths)
+
+    private fun lecturePdf(path: String): String {
+        File(study, path).apply {
+            parentFile?.mkdirs()
+            writeBytes(byteArrayOf(1))
+        }
+        return path
+    }
+
+    private fun inkFile(
+        pdfPath: String,
+        ink: InkFile,
+    ) {
+        val file = InkFileStore(study.toPath().resolve(pdfPath)).inkFile
+        Files.write(file, InkFileCodec.encode(ink).toByteArray(Charsets.UTF_8))
+    }
 
     private fun notebook(name: String) = maker.create(CIRCUIT, courses, PageBackground.GRID, name)
 
@@ -151,6 +185,110 @@ class StudyNotebooksTest {
             StudyNotebooks(study.toPath(), failing, used).of(CIRCUIT, courses)
         }
         assertEquals(emptyList<String>(), used.paths())
+    }
+
+    @Test
+    fun `wanted wins over the last used, also when not in used`() {
+        folder(CIRCUIT)
+        val first = of()
+        val inUsed = notebook("Used.pdf")
+        used.opened(inUsed)
+        val notInUsed = notebook("Fresh.pdf")
+
+        assertEquals(first, of(wanted = first))
+        assertEquals(listOf(first, inUsed), used.paths())
+        assertEquals(notInUsed, of(wanted = notInUsed))
+        assertEquals(listOf(notInUsed, first, inUsed), used.paths())
+    }
+
+    @Test
+    fun `a lecture PDF, another course, a missing file and a nested course do not win`() {
+        folder(CIRCUIT)
+        folder("y1s1/calc")
+        val last = of()
+        val lecture = lecturePdf("$CIRCUIT/lec1.pdf")
+        inkFile(lecture, InkFile(1, InkFile.pdfPages(1), emptyList(), notebook = null))
+        val otherCourse = maker.create("y1s1/calc", courses, PageBackground.LINED, "Other.pdf")
+        val nestedCourses = courses.mark("$CIRCUIT/sub")
+        folder("$CIRCUIT/sub")
+        val nested = maker.create("$CIRCUIT/sub", nestedCourses, PageBackground.LINED, "Sub.pdf")
+
+        assertEquals(last, find(wanted = lecture))
+        assertEquals(last, find(wanted = otherCourse))
+        assertEquals(last, find(wanted = "$CIRCUIT/missing.pdf"))
+        assertEquals(last, find(wanted = nested, folderCourses = nestedCourses))
+        assertEquals(
+            last,
+            StudyNotebooks(study.toPath(), maker, used).of(CIRCUIT, nestedCourses, wanted = nested),
+        )
+    }
+
+    @Test
+    fun `find creates and notes nothing and agrees with of`() {
+        folder(CIRCUIT)
+        assertNull(find())
+        assertEquals(0, pdfs(CIRCUIT))
+        assertEquals(emptyList<String>(), used.paths())
+
+        val made = of()
+        assertEquals(made, find())
+        val other = notebook("Other.pdf")
+        assertEquals(other, find(wanted = other))
+        assertEquals(listOf(made), used.paths())
+        assertEquals(other, of(wanted = other))
+        assertEquals(listOf(other, made), used.paths())
+    }
+
+    @Test
+    fun `list puts used first in order, then other Notebooks by path, skipping lectures and damaged ink`() {
+        folder(CIRCUIT)
+        folder("$CIRCUIT/w1")
+        folder("y1s1/calc")
+        val zeta = notebook("Zeta.pdf")
+        val alpha = notebook("Alpha.pdf")
+        val usedFirst = notebook("UsedFirst.pdf")
+        val usedSecond = notebook("UsedSecond.pdf")
+        val usedNotListed = notebook("NotListed.pdf")
+        val sub = maker.create("$CIRCUIT/w1", courses, PageBackground.LINED, "Notes.pdf")
+        used.opened(usedSecond)
+        used.opened(usedFirst)
+        used.opened(usedNotListed)
+
+        val lectureWithInk = lecturePdf("$CIRCUIT/lec1.pdf")
+        inkFile(lectureWithInk, InkFile(1, InkFile.pdfPages(1), emptyList(), notebook = null))
+        val lectureWithWord = lecturePdf("$CIRCUIT/lec2.pdf")
+        val lec2Ink = InkFileStore(study.toPath().resolve(lectureWithWord)).inkFile
+        val nullNotebookJson =
+            """{"formatVersion":1,"pdfPageCount":1,"pages":[{"id":"pdf-1"}],"strokes":[],"notebook":null}"""
+        Files.write(lec2Ink, nullNotebookJson.toByteArray())
+        val damaged = lecturePdf("$CIRCUIT/damaged.pdf")
+        val damagedInk = InkFileStore(study.toPath().resolve(damaged)).inkFile
+        Files.write(damagedInk, """{"notebook":"lined","broken":""".toByteArray())
+        val dirAsInk = lecturePdf("$CIRCUIT/dirink.pdf")
+        InkFileStore(study.toPath().resolve(dirAsInk)).inkFile.toFile().mkdirs()
+        val otherCourse = maker.create("y1s1/calc", courses, PageBackground.LINED, "Calc.pdf")
+        val nestedCourses = courses.mark("$CIRCUIT/sub")
+        folder("$CIRCUIT/sub")
+        val nested = maker.create("$CIRCUIT/sub", nestedCourses, PageBackground.LINED, "Nested.pdf")
+
+        val all =
+            listOf(
+                zeta,
+                alpha,
+                usedFirst,
+                usedSecond,
+                sub,
+                lectureWithInk,
+                lectureWithWord,
+                damaged,
+                dirAsInk,
+                otherCourse,
+                nested,
+            )
+        assertEquals(
+            listOf(usedFirst, usedSecond, alpha, zeta, sub),
+            list(all, folderCourses = nestedCourses),
+        )
     }
 
     private companion object {

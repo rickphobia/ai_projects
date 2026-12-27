@@ -50,9 +50,11 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
   - **Ask** (ticket 91) — Write a question of your own and tap **Ask**, under a Question or, with **AI** on, under your page. It shows in the AI panel as **You asked**, and the answer comes below it. It is never marked, and **Next** still asks about an answer you haven't sent.
   - **The waiting line** (ticket 103) — After **Done**, **Stuck**, **Next**, **Ask** or **Start** a line by the buttons says what became of it, until the answer comes: sent, your study chat is working on it, no study chat is open, or your computer can't be reached. Tap **×** to take it away.
     It needs a receiver that tells how a Send stands to know that a chat is working. Without one it says only what the app knows itself.
-  - **Start** (tickets 92 and 105) — Tap **Start** on the home screen or in the Document toolbar, then **Carry on**, something suggested, something from your queue, your own words, or a folder or PDF you want to be taught.
+  - **Start** (tickets 92, 105 and 123) — Tap **Start** on the home screen or in the Document toolbar, then **Carry on**, something suggested, something from your queue, your own words, or a folder or PDF you want to be taught.
     **Add to queue** keeps it for later instead; it is also in the long-press menu of a folder or PDF on the home screen.
-    Your course's study Notebook opens with **AI** on, and your study chat begins there. It makes a Notebook called "Study notes" if the course has none.
+    Inside a Notebook, Start stays in it. From home or a lecture PDF it picks the course's last Notebook, or makes a new "Study notes".
+    The window names the Notebook under **Carry on**, with **Change** to pick another Notebook of that course for this Start.
+    That Notebook opens with **AI** on, and your study chat begins there. A wish of another course goes in that course's last Notebook and the note names it.
     It needs the receiver's address from **Instant Send**. If your computer can't be reached, a note says so and nothing is sent later. With an older receiver there is only the folder and PDF list.
   - **Stop and Rest** (ticket 110) — With **AI** on, both are at the bottom left. **Stop** sends the writing of the open Question as unfinished, then tells your study chat to mark it and wrap up. For 5 seconds **Undo** takes it back.
     **Rest** begins a break of 5, 15 or 25 minutes. The tablet rings at its end, for a minute at most, also with RickNotes closed and the screen off, and waits until you tap **I'm back**.

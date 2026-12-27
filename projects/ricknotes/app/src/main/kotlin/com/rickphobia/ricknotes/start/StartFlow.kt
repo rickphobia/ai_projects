@@ -16,7 +16,22 @@ import com.rickphobia.ricknotes.home.WhenListed
 import com.rickphobia.ricknotes.home.rememberListing
 import java.nio.file.Path
 
-private enum class Picking { COURSE, FILE }
+private enum class Picking { COURSE, FILE, NOTEBOOK }
+
+/** What [StartPicking] shows while picking a course, a Notebook, or a file. */
+private class PickerView(
+    val window: StartWindow,
+    val place: StartPlace,
+    val listing: Listing,
+    val course: String?,
+)
+
+/** Updates the window's chosen course, Notebook, or active picker. */
+private class PickCallbacks(
+    val onCourse: (String?) -> Unit,
+    val onNotebook: (String) -> Unit,
+    val onStopPicking: () -> Unit,
+)
 
 /** [onAnswer] gets the wish with the answer in it, or null for Cancel. */
 private class WishAnswers(
@@ -29,44 +44,110 @@ private class WishAnswers(
 internal fun StartFlow(
     window: StartWindow,
     place: StartPlace,
-    start: (StartWish) -> Unit,
+    start: (StartWish, StartTarget) -> Unit,
 ) {
     val folder = remember(place.studyFolder) { StudyFolder(Path.of(place.studyFolder)) }
     val listing by rememberListing(folder, place.recentPaths)
     val recent = (listing as? Listing.Ready)?.recent.orEmpty()
-    var otherCourse by remember { mutableStateOf<String?>(null) }
+    var choice by remember { mutableStateOf(CourseNotebook()) }
     var picking by remember { mutableStateOf<Picking?>(null) }
-    val course = otherCourse ?: Notebooks.suggestedFolder(place.courses, place.focused, recent)
+    val course = choice.course(Notebooks.suggestedFolder(place.courses, place.focused, recent))
+    val wanted = course?.let { wantedNotebook(it, place.courses, choice.picked, place.focused) }
+    val shownNotebook = rememberTargetNotebook(place, course, wanted)
     // From the home screen it is known only once the whole folder is listed, with the window long open.
     LaunchedEffect(window, course) { course?.let(window.steady::startWith) }
-    val wish = window.wish
     val isOlder = window.steady.shown?.isOlder == true
-    if (!window.isOpen) {
-        // Something was picked on the home screen, and only what is still to be asked shows.
-    } else if (picking == Picking.COURSE) {
-        val answers =
-            WishAnswers {
-                otherCourse = it?.course ?: otherCourse
-                picking = null
-            }
-        WishDialog(StartWish(null), listing, window, place.courses, answers)
-    } else if (picking == Picking.FILE || isOlder) {
-        val dismiss = { if (isOlder) window.close() else picking = null }
-        val queue = { of: String, about: String ->
-            picking = null
-            window.choose(StartWish(of, about, forQueue = true))
-        }
-        val picked = FilePicked(queue.takeUnless { isOlder }) { of, about -> window.choose(StartWish(of, about)) }
-        WhenListed(listing, stringResource(R.string.start), dismiss) { listed ->
-            StartDialog(listed.tree, place.courses, course, dismiss, picked)
-        }
-    } else {
+    val active = activePicking(picking, course, isOlder)
+    // When closed, something was picked on the home screen, and only what is still to be asked shows.
+    if (window.isOpen && active != null) {
+        val callbacks =
+            PickCallbacks(
+                onCourse = {
+                    choice = choice.pickCourse(it, course)
+                    picking = null
+                },
+                onNotebook = {
+                    choice = choice.pickNotebook(it)
+                    picking = null
+                },
+                onStopPicking = { picking = null },
+            )
+        StartPicking(active, PickerView(window, place, listing, course), callbacks)
+    } else if (window.isOpen) {
         val name = course?.let { window.list.nameOf(it) ?: it.substringAfterLast('/') }
-        val actions = StartWindowActions({ picking = Picking.COURSE }, { picking = Picking.FILE })
-        StartChoicesDialog(window, course, name, actions)
+        val actions =
+            StartWindowActions(
+                otherCourse = { picking = Picking.COURSE },
+                pickFile = { picking = Picking.FILE },
+                pickNotebook = { picking = Picking.NOTEBOOK },
+            )
+        StartChoicesDialog(window, course, name, shownNotebook, actions)
     }
     // Over the window, which would blink if it left the screen while there is nothing to ask.
-    if (wish != null) WishDialogs(window, wish, listing, place.courses, start)
+    val wish = window.wish
+    if (wish != null) {
+        val onStart = { ready: StartWish ->
+            start(ready, place.targetFor(ready, course, choice.picked, shownNotebook, isOlder))
+        }
+        WishDialogs(window, wish, listing, place.courses, onStart)
+    }
+}
+
+private fun activePicking(
+    picking: Picking?,
+    course: String?,
+    isOlder: Boolean,
+): Picking? =
+    when {
+        isOlder -> Picking.FILE
+        picking == Picking.NOTEBOOK && course == null -> null
+        else -> picking
+    }
+
+/** What shows while picking a course, a Notebook, or a file (or always on an older receiver). */
+@Composable
+private fun StartPicking(
+    picking: Picking,
+    view: PickerView,
+    callbacks: PickCallbacks,
+) {
+    when (picking) {
+        Picking.COURSE -> {
+            val answers = WishAnswers { callbacks.onCourse(it?.course) }
+            WishDialog(StartWish(null), view.listing, view.window, view.place.courses, answers)
+        }
+
+        Picking.NOTEBOOK -> {
+            val course = checkNotNull(view.course)
+            val pick = NotebookPick(course, view.place.listNotebooks, callbacks.onNotebook)
+            StartNotebookPicker(pick, view.listing, callbacks.onStopPicking)
+        }
+
+        Picking.FILE -> {
+            StartFilePicker(view.window, view.listing, view.place.courses, view.course, callbacks.onStopPicking)
+        }
+    }
+}
+
+/** The file list for Start, or the only window shown for an older receiver. */
+@Composable
+private fun StartFilePicker(
+    window: StartWindow,
+    listing: Listing,
+    courses: CourseFolders,
+    course: String?,
+    onStopPicking: () -> Unit,
+) {
+    val isOlder = window.steady.shown?.isOlder == true
+    val dismiss = { if (isOlder) window.close() else onStopPicking() }
+    val queue = { of: String, about: String ->
+        onStopPicking()
+        window.choose(StartWish(of, about, forQueue = true))
+    }
+    val picked = FilePicked(queue.takeUnless { isOlder }) { of, about -> window.choose(StartWish(of, about)) }
+    WhenListed(listing, stringResource(R.string.start), dismiss) { listed ->
+        StartDialog(listed.tree, courses, course, dismiss, picked)
+    }
 }
 
 /** Asks what is still to be asked about [wish], one at a time, and then sends it on its way, once. */
