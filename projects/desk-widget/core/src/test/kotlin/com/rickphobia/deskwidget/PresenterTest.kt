@@ -146,6 +146,8 @@ class PresenterTest {
             for (font in listOf(1f, 1.3f)) {
                 val size = dimensions(width, 302, font, 10)
                 assertTrue(size.name + 2 * (size.bar + size.number + size.time) <= width - 24)
+                assertEquals(size.sp * font, size.textDp, .001f)
+                assertTrue(size.time >= size.textDp * 3.3f)
                 assertTrue(size.bar >= 16)
                 assertTrue(size.time >= 3.3 * size.sp * font)
                 assertTrue(size.number >= 1.7 * size.sp * font)

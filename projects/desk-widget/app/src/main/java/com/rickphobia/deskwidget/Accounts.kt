@@ -23,7 +23,7 @@ fun RemoteViews.accounts(
     setInt(R.id.cpu, "setBackgroundResource", if (machine.hot) R.drawable.hot else R.drawable.cool)
     setTextViewText(R.id.usage, accent("Usage ${model.usage}", model.usage))
     setTextViewText(R.id.chats, accent("Chats ${model.chats}", model.chats))
-    listOf(R.id.cpu, R.id.usage, R.id.chats).forEach { size(it, header) }
+    listOf(R.id.cpu, R.id.usage, R.id.chats).forEach { textDp(it, header) }
     control(app, R.id.cpu, "CPU $cpu")
     control(app, R.id.usage, "Usage ${model.usage}")
     control(app, R.id.chats, "Chats ${model.chats}")
@@ -54,20 +54,20 @@ private class Accounts(
             show(R.id.plan, planOnly)
             show(R.id.gap, planOnly)
             setTextViewText(R.id.plan, data.name)
-            size(R.id.plan, size.sp)
+            textDp(R.id.plan, size.textDp)
             width(R.id.plan, size.name / 2)
             if (data.head) setInt(R.id.line, "setBackgroundResource", R.drawable.divider)
             val bold = data.head && !data.pale
             setTextViewText(R.id.name, if (bold) accent(data.name, data.name, Color.WHITE) else data.name)
-            size(R.id.name, size.sp)
+            textDp(R.id.name, size.textDp)
             setTextColor(R.id.name, if (data.pale) soft else Color.WHITE)
             setTextViewText(R.id.saved, data.saved?.let { "↺ $it " })
-            size(R.id.saved, size.sp)
+            textDp(R.id.saved, size.textDp)
             roles(data)
             val gift = data.gift
             show(R.id.gift, gift != null)
             setTextViewText(R.id.gift, gift)
-            size(R.id.gift, if (planOnly) size.sp else size.sp * .75f)
+            textDp(R.id.gift, if (planOnly) size.textDp else size.textDp * .75f)
             if (gift != null) control(app, R.id.gift, "Free refill ${data.gift}")
             if (data.account != null) {
                 val label = "${data.name}, 5 hours ${data.five.number}, week ${data.week.number}"
@@ -106,8 +106,8 @@ private class Accounts(
         width(ids.bar, size.bar)
         width(ids.number, size.number)
         width(ids.time, size.time)
-        size(ids.number, size.sp)
-        size(ids.time, size.sp)
+        textDp(ids.number, size.textDp)
+        textDp(ids.time, size.textDp)
         setTextViewText(ids.number, gauge.number)
         setTextViewText(ids.time, gauge.time)
         val tint =

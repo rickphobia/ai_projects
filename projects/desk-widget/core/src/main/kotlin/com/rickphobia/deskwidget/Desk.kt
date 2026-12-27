@@ -77,6 +77,7 @@ data class Dimensions(
     val time: Int,
     val row: Int,
     val sp: Float,
+    val textDp: Float,
 )
 
 @Suppress("MagicNumber") // Design measurements in dp. Reserve numeric columns before allocating flexible bars.
@@ -93,5 +94,5 @@ fun dimensions(
     val time = ceil(sp * font * 3.4f).toInt() + 2
     val name = (inner * .35f).toInt()
     val bar = ((inner - name) / 2 - number - time).coerceAtLeast(1)
-    return Dimensions(name, bar, number, time, row, sp)
+    return Dimensions(name, bar, number, time, row, sp, sp * font)
 }

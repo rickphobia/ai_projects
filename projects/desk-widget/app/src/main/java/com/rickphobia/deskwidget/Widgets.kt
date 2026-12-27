@@ -30,10 +30,12 @@ fun RemoteViews.show(
     visible: Boolean,
 ) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
-fun RemoteViews.size(
+// The launcher may reapply a cached view after a font change. Keep the scaled text
+// and the fixed-width columns in the same units until we measure both again.
+fun RemoteViews.textDp(
     id: Int,
-    sp: Float,
-) = setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp)
+    dp: Float,
+) = setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, dp)
 
 fun RemoteViews.width(
     id: Int,
@@ -129,7 +131,7 @@ class Widgets(
         }
         val width = bounds.width.toInt().coerceAtLeast(300)
         val font = app.resources.configuration.fontScale
-        val header = minOf(13f, (width - 24) / (24f * font))
+        val header = minOf(13f * font, (width - 24) / 24f)
         view.age(feed, snapshot, header)
         val answer = snapshot.answer ?: Answer()
         if (feed == Feed.TASKS) {
@@ -151,7 +153,7 @@ class Widgets(
         val elapsed = snapshot.loaded?.let { (System.currentTimeMillis() - it).coerceAtLeast(0) }
         show(R.id.age, elapsed != null)
         setChronometer(R.id.age, SystemClock.elapsedRealtime() - (elapsed ?: 0), null, elapsed != null)
-        size(R.id.age, header * .82f)
+        textDp(R.id.age, header * .82f)
         val tint = if (snapshot.error == null) soft else orange
         setTextColor(R.id.age, tint)
         setTextColor(R.id.refresh, tint)

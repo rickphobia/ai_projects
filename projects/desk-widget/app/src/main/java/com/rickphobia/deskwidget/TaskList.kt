@@ -19,7 +19,7 @@ fun RemoteViews.taskList(
 ) {
     tab(app, Tap.TODO, data.total, !done)
     tab(app, Tap.DONE, data.done, done)
-    listOf(R.id.todo, R.id.done, R.id.auto, R.id.sleep, R.id.waiting).forEach { size(it, header) }
+    listOf(R.id.todo, R.id.done, R.id.auto, R.id.sleep, R.id.waiting).forEach { textDp(it, header) }
     control(app, R.id.idea, "New idea")
     control(app, R.id.search, "Search")
     control(app, R.id.order, "Order and filters")
