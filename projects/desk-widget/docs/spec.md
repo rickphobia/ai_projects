@@ -24,7 +24,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 
 - **Top:** a chip with the CPU (orange when a new builder would wait), `Usage` with the running preset, `Chats` as on/total, and the age with refresh.
 - **One line per account:** name, 5-hour bar, number, reset time, week bar, number, reset day. A white mark in a bar is what is kept for the owner. Under 20 is orange. An old reading is pale. `↺ 1` beside a name is a saved refill.
-- **A plan's head line:** its name, the icons of the jobs it does now (runs, builds, checks), and a gift with a time when a free refill is announced. Claude has one account, so its head line is its account line.
+- **A plan's head line:** its name, the icons of the jobs it does now (runs, builds, checks), and a gift with a time when a free refill is announced. Claude has one account, so its head line is its account line, except while a free refill is announced for it, or it has a saved refill and jobs: then the head line stands above it.
 
 ## Boxes
 

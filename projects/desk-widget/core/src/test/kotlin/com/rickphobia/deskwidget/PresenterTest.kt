@@ -107,7 +107,8 @@ class PresenterTest {
                 .week.number,
         )
         val gift = desk(answer.copy(refill = Refill("b", "Fri")))
-        assertEquals("Fri", gift.rows.last().gift)
+        assertEquals("Fri", gift.rows.single { it.plan == "b" }.gift)
+        assertEquals("B", gift.rows.last().name)
     }
 
     @Test
@@ -118,12 +119,31 @@ class PresenterTest {
                 jobs = Jobs(run = Assignment("test")),
                 chats = listOf(Option()),
             )
-        assertEquals(1, desk(answer).rows.single().saved)
+        assertEquals(1, desk(answer.copy(jobs = Jobs())).rows.single().saved)
         assertEquals("–/1", desk(answer).chats)
         val rows = desk(answer.copy(refill = Refill("test", "Wed 14:00"))).rows
         assertEquals("Wed 14:00", rows.first().gift)
         assertEquals(listOf(Job.RUN), rows.first().jobs)
         assertEquals(1, rows.last().saved)
+    }
+
+    @Test
+    fun `an account's own line never holds a refill, nor a saved one beside job icons`() {
+        for (saved in listOf(null, 0, 1)) {
+            for (run in listOf(null, "test")) {
+                for (refill in listOf(null, Refill("test", "Wed 14:00"))) {
+                    val account = Account(name = "Test", plan = "test", saved = saved)
+                    val jobs = Jobs(run = Assignment(run))
+                    val rows = desk(Answer(accounts = listOf(account), jobs = jobs, refill = refill)).rows
+                    val own = rows.single { it.account != null }
+                    val label = "$saved $run $refill"
+                    assertNull(label, own.gift)
+                    assertTrue(label, own.saved == null || own.jobs.isEmpty())
+                    assertEquals(label, refill?.short, rows.first().gift)
+                    assertEquals(label, run != null, Job.RUN in rows.first().jobs)
+                }
+            }
+        }
     }
 
     @Test

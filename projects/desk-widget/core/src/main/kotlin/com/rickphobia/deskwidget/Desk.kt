@@ -71,13 +71,10 @@ fun desk(
                     val name = plan?.replaceFirstChar { it.uppercase() } ?: UNKNOWN
                     val roles = assignments.filterValues { it != null && it == plan }.keys.toList()
                     val gift = refill?.takeIf { plan != null && it.plan == plan }?.short
-                    // Keep a separate header when a refill and jobs would crowd a single account.
-                    val single =
-                        group.singleOrNull()?.takeIf {
-                            (it.name == null || it.name.equals(plan, true)) && (gift == null || roles.isEmpty())
-                        }
+                    val single = group.singleOrNull()?.takeIf { it.sharesHead(gift != null, roles.isNotEmpty()) }
                     add(Line(single?.name ?: name, single, roles, gift, plan.orEmpty(), now))
-                    if (single == null) group.forEach { add(Line(it.name ?: UNKNOWN, it, now = now)) }
+                    val unnamed = if (group.size == 1) name else UNKNOWN
+                    if (single == null) group.forEach { add(Line(it.name ?: unnamed, it, now = now)) }
                 }
             }
         Desk(
@@ -87,6 +84,15 @@ fun desk(
             rows,
         )
     }
+
+/** A plan's only account is its head line too, unless a refill or a saved one leaves its bars or name no room. */
+private fun Account.sharesHead(
+    refill: Boolean,
+    jobs: Boolean,
+): Boolean {
+    val saves = (saved ?: 0) > 0
+    return !refill && !(saves && jobs) && (name == null || name.equals(plan, true))
+}
 
 private fun chatCount(chats: List<Option>?): String {
     if (chats == null) return UNKNOWN
