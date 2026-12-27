@@ -79,6 +79,21 @@ class StartNotebookTest {
     }
 
     @Test
+    fun `targetFor leaves named blank on an older receiver so the note names what opened`() {
+        val focused = "$CIRCUIT/Tutorial 3.pdf"
+        val p = place(focused)
+
+        val olderFound =
+            p.targetFor(StartWish(CIRCUIT), CIRCUIT, null, TargetNotebook.Found(focused), isOlder = true)
+        assertEquals(StartTarget(wanted = focused, named = ""), olderFound)
+        assertFalse(matchesNamedNotebook(olderFound.named, focused))
+
+        val olderNew = p.targetFor(StartWish(CIRCUIT), CIRCUIT, null, TargetNotebook.New, isOlder = true)
+        assertEquals(StartTarget(wanted = focused, named = ""), olderNew)
+        assertFalse(matchesNamedNotebook(olderNew.named, "$CIRCUIT/Study notes.pdf"))
+    }
+
+    @Test
     fun `names drop pdf suffix and labels keep subfolders`() {
         assertEquals("Tutorial 3", notebookName("$CIRCUIT/w1/Tutorial 3.pdf"))
         assertEquals("w1/Tutorial 3", notebookLabel("$CIRCUIT/w1/Tutorial 3.pdf", CIRCUIT))

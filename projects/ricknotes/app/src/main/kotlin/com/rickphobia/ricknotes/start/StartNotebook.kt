@@ -8,9 +8,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,6 +26,7 @@ import com.rickphobia.ricknotes.core.studyfolder.TreeNode
 import com.rickphobia.ricknotes.home.Listing
 import com.rickphobia.ricknotes.home.WhenListed
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 private val NOTEBOOK_LINE_HEIGHT = 48.dp
@@ -48,6 +52,11 @@ internal data class CourseNotebook(
 
     fun pickNotebook(path: String): CourseNotebook = copy(picked = path)
 }
+
+private data class LookupKey(
+    val course: String,
+    val wanted: String?,
+)
 
 /** What the Start window's Notebook line shows. */
 internal sealed interface TargetNotebook {
@@ -95,19 +104,22 @@ internal fun wantedNotebook(
 /**
  * Resolves the Notebook to ask for when [wish] starts. A wish of the window's [windowCourse] uses
  * [picked] if it is in that course, else [focused] if it is in that course. Another course's wish
- * gets none, so it uses that course's last Notebook.
+ * gets none, so it uses that course's last Notebook. With an older receiver ([isOlder]), only the
+ * file list showed, so the window named nothing and the note names the opened Notebook.
  */
 internal fun StartPlace.targetFor(
     wish: StartWish,
     windowCourse: String?,
     picked: String?,
     shown: TargetNotebook,
+    isOlder: Boolean = false,
 ): StartTarget {
     val targetCourse = wish.course ?: return StartTarget(named = OTHER_NOTEBOOK)
     val sameCourse = targetCourse == windowCourse
     val wanted = if (sameCourse) wantedNotebook(targetCourse, courses, picked, focused) else null
     val named =
         when {
+            isOlder -> OTHER_NOTEBOOK
             sameCourse && shown is TargetNotebook.Found -> shown.path
             sameCourse && shown is TargetNotebook.New -> StudyNotebooks.NAME
             else -> OTHER_NOTEBOOK
@@ -136,6 +148,32 @@ internal fun TreeNode.Folder.documentPaths(): List<String> =
             is TreeNode.OrphanedInk -> emptyList()
         }
     }
+
+/**
+ * Looks up the Notebook for [course] and [wanted] off the main thread using [place].
+ * An answer for a course or pick the student has left is never shown.
+ */
+@Composable
+internal fun rememberTargetNotebook(
+    place: StartPlace,
+    course: String?,
+    wanted: String?,
+): TargetNotebook {
+    val key = course?.let { LookupKey(it, wanted) }
+    var lookedUp by remember { mutableStateOf<Pair<LookupKey, TargetNotebook>?>(null) }
+    LaunchedEffect(key, place) {
+        if (key != null) {
+            val found = withContext(Dispatchers.IO) { place.findNotebook(key.course, key.wanted) }
+            val target = found?.let(TargetNotebook::Found) ?: TargetNotebook.New
+            if (isActive) lookedUp = key to target
+        }
+    }
+    return when {
+        key == null -> TargetNotebook.NoCourse
+        lookedUp?.first == key -> lookedUp?.second ?: TargetNotebook.Loading
+        else -> TargetNotebook.Loading
+    }
+}
 
 /** One reserved-height line under Carry on naming [notebook], with Change when a course's choice is ready. */
 @Composable

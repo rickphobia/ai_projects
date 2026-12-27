@@ -89,11 +89,21 @@ internal class SessionStart(
         // Before the answer: a receiver that hangs must not keep the Notebook closed.
         threads.main.execute { open(notebook) }
         return when (steps.send(address, wish.start(notebook))) {
-            StartAnswer.STORED -> sentNote(target.named, notebook)
-            StartAnswer.REFUSED ->
+            StartAnswer.STORED -> {
+                sentNote(target.named, notebook)
+            }
+
+            StartAnswer.REFUSED -> {
                 StartNote(if (wish.entry != null) R.string.start_pick_refused else R.string.start_refused)
-            StartAnswer.NOT_REACHED -> StartNote(R.string.start_not_reached)
-            StartAnswer.NO_ANSWER -> StartNote(R.string.start_no_answer)
+            }
+
+            StartAnswer.NOT_REACHED -> {
+                StartNote(R.string.start_not_reached)
+            }
+
+            StartAnswer.NO_ANSWER -> {
+                StartNote(R.string.start_no_answer)
+            }
         }
     }
 

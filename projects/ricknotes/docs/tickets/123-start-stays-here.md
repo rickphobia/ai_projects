@@ -15,16 +15,16 @@
 
 **Blocked by:** 92, 105
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** core-studyfolder, app-start
 
 **Effort:** medium
 
-- [ ] Start in a Notebook of the course opens nothing else and sends that Notebook, also with **AI** off and with another Notebook used last
-- [ ] From home or a lecture PDF the window shows the last Notebook's name, and "Study notes" as new if the course has none; looking makes no file
-- [ ] Another Notebook picked in the window is the one that opens and is sent
-- [ ] Another course, or an entry of another course, goes in that course's last Notebook and is named
-- [ ] On the emulator, with a stand-in receiver: all of the above
+- [x] Start in a Notebook of the course opens nothing else and sends that Notebook, also with **AI** off and with another Notebook used last
+- [x] From home or a lecture PDF the window shows the last Notebook's name, and "Study notes" as new if the course has none; looking makes no file
+- [x] Another Notebook picked in the window is the one that opens and is sent
+- [x] Another course, or an entry of another course, goes in that course's last Notebook and is named
+- [x] On the emulator, with a stand-in receiver: all of the above
 
 **Owner steps:** try it once on the tablet: Start inside a Notebook, and Start from the home screen.

@@ -173,7 +173,7 @@ _Avoid_: toast, status bar, spinner
 
 **Start**:
 The button that opens a revise session with the study chat for a Course folder: to carry on, with something **Suggested** or from the **Queue**, with the student's own words, or to be taught one folder or PDF.
-It opens the **study Notebook**, the one the course's sessions go in: the Notebook he is in, or else the one last used in the course with the AI panel on, or else "Study notes". A Start leaves no marker.
+It opens the **study Notebook**, the one the course's sessions go in: the Notebook the student is in, or else the one last used in the course with the AI panel on, or else "Study notes". A Start leaves no marker.
 _Avoid_: begin, launch, new session
 
 **Suggested**:
