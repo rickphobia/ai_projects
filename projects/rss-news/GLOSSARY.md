@@ -57,7 +57,7 @@ Text the owner selected and saved, with an optional comment and a link back to w
 _Avoid_: Highlight, bookmark, clip
 
 **Alert**:
-A push notification about one Item, sent because the Item mentions a Watchlist stock or has Importance 5. A Briefing the owner started also sends one when it is finished (opening it) or has failed; those aren't held back by quiet hours or the daily cap.
+A push notification about one Item, sent because the Item has Importance 5, or mentions a Watchlist stock and has Importance 3 or 4 (only these use the daily cap). A Briefing the owner started also sends one when it is finished (opening it) or has failed; those aren't held back by quiet hours or the daily cap.
 _Avoid_: Notification, ping, breaking news
 
 **Test Alert**:

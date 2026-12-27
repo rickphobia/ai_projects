@@ -115,7 +115,7 @@ class Settings:
     vapid_subject: str
     # No Alerts in these hours, in the owner's time zone; they're dropped, not sent later.
     alert_quiet_hours: QuietHours
-    # Most Alerts sent per day, counted from midnight in the owner's time zone.
+    # Most Alerts a day for stock news of Importance 3 or 4, from midnight in the owner's time zone.
     alert_daily_cap: int
     # The newsletter Gmail inbox. None leaves newsletters off; the rest of the app works.
     newsletter_mailbox: NewsletterMailbox | None
