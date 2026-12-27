@@ -165,6 +165,21 @@ class GuessTest {
     }
 
     @Test
+    fun anAccountKeepsItsNewNumbersUntilItIsReadAgain() {
+        val usage = Usage(keep = listOf(PlanKeep("lake", numbers = listOf(KeepNumber(WEEK, 10)))))
+        val account = Account(id = "lake", plan = "lake", kept = Kept(week = 10), use = Use(on = true))
+        val state = State(desk = Snapshot(Answer(usage = usage, accounts = listOf(account)), 1))
+        val answered = usage.copy(words = "new", accounts = listOf(PlanUse("lake", used = true)))
+        val kept = state.changed(Change.Keep("lake", WEEK, 15), Answer(usage = answered), 9)
+        val shown = checkNotNull(kept.desk.answer)
+        assertEquals(15, shown.accounts.single().kept.week)
+        assertEquals("the desk's own words win", answered, shown.usage)
+        val used = State(desk = Snapshot(Answer(usage = answered, accounts = listOf(account)), 1))
+        val off = used.changed(Change.Used("lake", false), Answer(usage = answered), 9)
+        assertEquals(false, checkNotNull(off.desk.answer).accounts.single().use.on)
+    }
+
+    @Test
     fun aLoadFromBeforeAChangeIsDoneAgain() {
         val before = State(phone = "p")
         val reply = Reply(Answer(total = "old"))

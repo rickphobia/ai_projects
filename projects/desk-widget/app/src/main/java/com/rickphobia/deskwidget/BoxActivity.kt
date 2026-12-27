@@ -48,6 +48,9 @@ class BoxActivity : ComponentActivity() {
     private var found by mutableStateOf<Answer?>(null)
     private var asking by mutableStateOf(false)
 
+    /** Which question is the newest: an answer to an older one is dropped. */
+    private var asked = 0
+
     /** Changes up to this number ended before this box was open. */
     private var since = 0
 
@@ -159,7 +162,8 @@ class BoxActivity : ComponentActivity() {
     }
 
     private fun open(tap: Tap.Open) {
-        visit = Visit(visit.trail + tap.box, tap.draft ?: visit.draft)
+        // A date typed for one card isn't meant for the next.
+        visit = Visit(visit.trail + tap.box, tap.draft ?: visit.draft.copy(date = "", dating = false))
         load(tap.box)
     }
 
@@ -199,11 +203,12 @@ class BoxActivity : ComponentActivity() {
     ) {
         val phone = deskApp.store.state.phone ?: return
         val box = visit.trail.last()
+        val number = ++asked
         asking = true
         words = null
         lifecycleScope.launch {
             val reply = withContext(Dispatchers.IO) { deskApp.door.ask(call, phone) }
-            if (visit.trail.last() != box) return@launch
+            if (number != asked || visit.trail.last() != box) return@launch
             asking = false
             reply.answer?.let(show) ?: run { words = reply.words ?: reply.error?.words }
         }

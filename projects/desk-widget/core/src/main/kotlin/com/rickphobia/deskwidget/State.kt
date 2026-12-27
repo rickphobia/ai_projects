@@ -69,12 +69,13 @@ data class State(
         val next = copy(edits = edits + 1)
         if (change is Change.Reset) return next
         val old = desk.answer ?: Answer()
+        // The answer about usage lacks the accounts, so they keep the guess until they are read again.
         val seen =
             when (change) {
                 is Change.Switch -> old.copy(chats = answer.servers ?: old.chats)
                 is Change.Level -> old.copy(auto = answer.auto)
                 is Change.Asleep, is Change.Awake -> old.copy(sleep = answer.sleep)
-                else -> if (change.call == "usage") old.copy(usage = answer.usage) else old
+                else -> if (change.call == "usage") old.guess(change).copy(usage = answer.usage) else old
             }
         // The Desk widget keeps its own age: its other numbers weren't read again.
         val desk = if (desk.answer == null) desk else desk.copy(answer = seen)

@@ -92,7 +92,7 @@ class ChangeTest {
     @Test
     fun aSecondTapOnAnotherButtonIsAFirstTapThere() {
         val first = Sure().tap(Change.UseAll(listOf("claude"), 9, "0"), 0).first
-        val (other, sent) = first.tap(Change.UseAll(listOf("claude", "yeap"), 9, "0"), 100)
+        val (other, sent) = first.tap(Change.UseAll(listOf("claude", "lake"), 9, "0"), 100)
         assertFalse(sent)
         assertFalse(other.armed(Change.UseAll(listOf("claude"), 9, "0"), 100))
         val (plain, plainSent) = first.tap(Change.Preset("week"), 100)

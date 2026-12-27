@@ -95,6 +95,7 @@ class Send(
                 }
                 val words = if (change is Change.Reset) answer.text else answer.said
                 end(pending, settled = true, Ending(pending.number, change, true, words))
+                if (change is Change.Idea && answer.total == null) app.refresh(Feed.TASKS, after = true)
                 if (change.altersDesk) app.refresh(Feed.DESK, after = true, fresh = change is Change.Reset)
             }
 
