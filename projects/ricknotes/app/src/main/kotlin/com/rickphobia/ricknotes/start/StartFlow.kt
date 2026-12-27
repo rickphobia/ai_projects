@@ -14,9 +14,17 @@ import com.rickphobia.ricknotes.core.studyfolder.StudyFolder
 import com.rickphobia.ricknotes.home.Listing
 import com.rickphobia.ricknotes.home.WhenListed
 import com.rickphobia.ricknotes.home.rememberListing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
-private enum class Picking { COURSE, FILE }
+private enum class Picking { COURSE, FILE, NOTEBOOK }
+
+private data class LookupKey(
+    val course: String,
+    val wanted: String?,
+)
 
 /** [onAnswer] gets the wish with the answer in it, or null for Cancel. */
 private class WishAnswers(
@@ -29,14 +37,28 @@ private class WishAnswers(
 internal fun StartFlow(
     window: StartWindow,
     place: StartPlace,
-    start: (StartWish) -> Unit,
+    start: (StartWish, StartTarget) -> Unit,
 ) {
     val folder = remember(place.studyFolder) { StudyFolder(Path.of(place.studyFolder)) }
     val listing by rememberListing(folder, place.recentPaths)
     val recent = (listing as? Listing.Ready)?.recent.orEmpty()
-    var otherCourse by remember { mutableStateOf<String?>(null) }
+    var choice by remember { mutableStateOf(CourseNotebook()) }
+    var lookedUp by remember { mutableStateOf<Pair<LookupKey, TargetNotebook>?>(null) }
     var picking by remember { mutableStateOf<Picking?>(null) }
-    val course = otherCourse ?: Notebooks.suggestedFolder(place.courses, place.focused, recent)
+    val course = choice.course(Notebooks.suggestedFolder(place.courses, place.focused, recent))
+    val key = course?.let { LookupKey(it, wantedNotebook(it, place.courses, choice.picked, place.focused)) }
+    LaunchedEffect(key, place) {
+        if (key == null) return@LaunchedEffect
+        val found = withContext(Dispatchers.IO) { place.findNotebook(key.course, key.wanted) }
+        val target = found?.let(TargetNotebook::Found) ?: TargetNotebook.New
+        if (isActive) lookedUp = key to target
+    }
+    val shownNotebook =
+        when {
+            key == null -> TargetNotebook.NoCourse
+            lookedUp?.first == key -> lookedUp?.second ?: TargetNotebook.Loading
+            else -> TargetNotebook.Loading
+        }
     // From the home screen it is known only once the whole folder is listed, with the window long open.
     LaunchedEffect(window, course) { course?.let(window.steady::startWith) }
     val wish = window.wish
@@ -46,10 +68,17 @@ internal fun StartFlow(
     } else if (picking == Picking.COURSE) {
         val answers =
             WishAnswers {
-                otherCourse = it?.course ?: otherCourse
+                choice = choice.pickCourse(it?.course, course)
                 picking = null
             }
         WishDialog(StartWish(null), listing, window, place.courses, answers)
+    } else if (picking == Picking.NOTEBOOK && course != null) {
+        val pick =
+            NotebookPick(course, place.listNotebooks) { chosen ->
+                choice = choice.pickNotebook(chosen)
+                picking = null
+            }
+        StartNotebookPicker(pick, listing) { picking = null }
     } else if (picking == Picking.FILE || isOlder) {
         val dismiss = { if (isOlder) window.close() else picking = null }
         val queue = { of: String, about: String ->
@@ -62,11 +91,21 @@ internal fun StartFlow(
         }
     } else {
         val name = course?.let { window.list.nameOf(it) ?: it.substringAfterLast('/') }
-        val actions = StartWindowActions({ picking = Picking.COURSE }, { picking = Picking.FILE })
-        StartChoicesDialog(window, course, name, actions)
+        val actions =
+            StartWindowActions(
+                otherCourse = { picking = Picking.COURSE },
+                pickFile = { picking = Picking.FILE },
+                pickNotebook = { picking = Picking.NOTEBOOK },
+            )
+        StartChoicesDialog(window, course, name, shownNotebook, actions)
     }
     // Over the window, which would blink if it left the screen while there is nothing to ask.
-    if (wish != null) WishDialogs(window, wish, listing, place.courses, start)
+    if (wish != null) {
+        val onStart = { ready: StartWish ->
+            start(ready, place.targetFor(ready, course, choice.picked, shownNotebook))
+        }
+        WishDialogs(window, wish, listing, place.courses, onStart)
+    }
 }
 
 /** Asks what is still to be asked about [wish], one at a time, and then sends it on its way, once. */

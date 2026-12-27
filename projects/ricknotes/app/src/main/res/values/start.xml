@@ -2,6 +2,13 @@
   <!-- The Start window. The other words about a Start are in scratch.xml. -->
   <string name="start_carry_on_in">Carry on · %1$s</string>
   <string name="start_carry_on_which">Carry on: pick a course</string>
+  <string name="start_in_notebook">In “%1$s”</string>
+  <string name="start_in_new_notebook">In a new “%1$s”</string>
+  <string name="start_notebook_change">Change</string>
+  <string name="start_notebook_pick">Which Notebook?</string>
+  <string name="start_notebook_loading">Looking for Notebooks…</string>
+  <string name="start_notebook_none">There are no Notebooks in this course yet. Start will make a new “%1$s”.</string>
+  <string name="start_sent_in">Start sent. It is in “%1$s”.</string>
   <string name="start_suggested">Suggested</string>
   <string name="start_queue">My queue</string>
   <string name="start_queue_empty">Nothing yet. Put things here for later with “Add to queue”.</string>

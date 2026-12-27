@@ -48,17 +48,20 @@ private val MAX_HEIGHT = 760.dp
 internal class StartWindowActions(
     val otherCourse: () -> Unit,
     val pickFile: () -> Unit,
+    val pickNotebook: () -> Unit,
 )
 
 /**
- * The Start window: carry on in [course] (called [courseName]), the lists, the student's own words, or a
- * file. Only the lists scroll, and the keyboard takes its room from them, so nothing else ever moves.
+ * The Start window: carry on in [course] (called [courseName]), the [notebook] line, the lists, the
+ * student's own words, or a file. Only the lists scroll, and the keyboard takes its room from them, so
+ * nothing else ever moves.
  */
 @Composable
 internal fun StartChoicesDialog(
     window: StartWindow,
     course: String?,
     courseName: String?,
+    notebook: TargetNotebook,
     actions: StartWindowActions,
 ) {
     val pen = remember { PenNearby(PenNearby.PUT_AWAY_MS) }
@@ -98,6 +101,7 @@ internal fun StartChoicesDialog(
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Heading(window.note)
                     CarryOn(course, courseName, actions.otherCourse) { window.choose(StartWish(course)) }
+                    NotebookLine(notebook, actions.pickNotebook)
                     StartLists(window, Modifier.weight(1f))
                     // Nothing would read the words of an older receiver, so not before it is known.
                     if (window.steady.shown != null) OwnWords(window, course, courseName)
@@ -126,8 +130,12 @@ private fun Heading(note: StartNote?) =
 
 @Composable
 private fun StartNote.text(): String {
-    val at = atMs ?: return stringResource(words)
-    return stringResource(words, DateFormat.getTimeFormat(LocalContext.current).format(Date(at)))
+    val at = atMs
+    return when {
+        name != null -> stringResource(words, name)
+        at != null -> stringResource(words, DateFormat.getTimeFormat(LocalContext.current).format(Date(at)))
+        else -> stringResource(words)
+    }
 }
 
 @Composable

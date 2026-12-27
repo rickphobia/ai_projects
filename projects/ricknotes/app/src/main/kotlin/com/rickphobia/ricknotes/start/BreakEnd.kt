@@ -20,28 +20,28 @@ import java.util.concurrent.CompletableFuture
 @Composable
 internal fun rememberBreakEnd(
     breaks: Breaks<*>,
-    start: (StartWish, told: CompletableFuture<*>) -> Unit,
-): (StartWish) -> Unit {
-    var asking by remember { mutableStateOf<StartWish?>(null) }
-    asking?.let { wish ->
+    start: (StartWish, StartTarget, told: CompletableFuture<*>) -> Unit,
+): (StartWish, StartTarget) -> Unit {
+    var asking by remember { mutableStateOf<Pair<StartWish, StartTarget>?>(null) }
+    asking?.let { (wish, target) ->
         AlertDialog(
             onDismissRequest = { asking = null },
             title = { Text(stringResource(R.string.rest_end)) },
             confirmButton = {
                 TextButton({
                     asking = null
-                    start(wish, breaks.back())
+                    start(wish, target, breaks.back())
                 }) { Text(stringResource(R.string.rest_end_yes)) }
             },
             dismissButton = { TextButton({ asking = null }) { Text(stringResource(R.string.rest_end_no)) } },
         )
     }
-    return { wish ->
+    return { wish, target ->
         if (breaks.isRunning) {
-            asking = wish
+            asking = wish to target
         } else {
             breaks.end()
-            start(wish, CompletableFuture.completedFuture(Unit))
+            start(wish, target, CompletableFuture.completedFuture(Unit))
         }
     }
 }
