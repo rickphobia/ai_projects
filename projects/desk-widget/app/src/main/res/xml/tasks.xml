@@ -5,7 +5,7 @@
   android:minResizeWidth="300dp"
   android:minResizeHeight="180dp"
   android:targetCellWidth="5"
-  android:targetCellHeight="3"
+  android:targetCellHeight="5"
   android:resizeMode="horizontal|vertical"
   android:updatePeriodMillis="0"
   android:widgetCategory="home_screen" />

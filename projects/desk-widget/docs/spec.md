@@ -12,7 +12,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 6. Works at 320 to 420 dp width and font sizes 1.0 to 1.3 without cut numbers or overlap. Touch places are at least 40 dp high where the layout allows, never under 32 dp.
 7. No address, account name or real answer of the owner's is in this repo.
 
-## Tasks widget (made for about 369 x 612 dp)
+## Tasks widget (the large one: a whole home screen, about 369 x 612 dp)
 
 - **Top:** `52 to do` and `19 done` as two tabs, then new idea, search, order and filters, and the age with refresh.
 - **Line below:** `Auto` with its level, `Waiting` (with a count only when the desk's words give one), `Sleep` (or `Asleep`).
@@ -20,7 +20,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 - With an order or filter on, the first row says `Filtered · clear`.
 - `done` shows the finished cards the desk still watches.
 
-## Desk widget (made for about 369 x 302 dp)
+## Desk widget (the small one: about 369 x 220 to 302 dp)
 
 - **Top:** a chip with the CPU (orange when a new builder would wait), `Usage` with the running preset, `Chats` as on/total, and the age with refresh.
 - **One line per account:** name, 5-hour bar, number, reset time, week bar, number, reset day. A white mark in a bar is what is kept for the owner. Under 20 is orange. An old reading is pale. `↺ 1` beside a name is a saved refill.
