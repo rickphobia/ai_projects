@@ -49,6 +49,8 @@ private class Accounts(
     fun line(data: Line) =
         RemoteViews(app.packageName, R.layout.account).apply {
             setViewLayoutHeight(R.id.line, size.row.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            // Some launchers draw a widget narrower than they say. The bars give way then, not the name.
+            width(R.id.left, size.name)
             val planOnly = data.account == null
             show(R.id.name, !planOnly)
             show(R.id.plan, planOnly)
@@ -105,7 +107,6 @@ private class Accounts(
     ) {
         listOf(ids.bar, ids.number, ids.time).forEach { show(it, data.account != null) }
         if (data.account == null) return
-        width(ids.bar, size.bar)
         width(ids.number, size.number)
         width(ids.time, size.time)
         textDp(ids.number, size.textDp)

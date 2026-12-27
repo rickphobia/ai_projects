@@ -20,7 +20,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 - With an order or filter on, the first row says `Filtered · clear`.
 - `done` shows the finished cards the desk still watches.
 
-## Desk widget (the small one: about 369 x 220 to 302 dp)
+## Desk widget (the small one: three rows between apps, about 340 x 280 dp)
 
 - **Top:** a chip with the CPU (orange when a new builder would wait), `Usage` with the running preset, `Chats` as on/total, and the age with refresh.
 - **One line per account:** name, 5-hour bar, number, reset time, week bar, number, reset day. A white mark in a bar is what is kept for the owner. Under 20 is orange. An old reading is pale. `↺ 1` beside a name is a saved refill.
