@@ -84,7 +84,7 @@ private class Accounts(
         for ((job, id) in buttons) {
             show(id, job in data.jobs)
             if (job in data.jobs) {
-                width(id, minOf(26, size.name / 2 / data.jobs.size - 2))
+                width(id, if (data.account == null) minOf(26, size.name / 2 / data.jobs.size - 2) else size.icon)
                 control(app, id, "${job.name.lowercase()} on ${data.name}")
             }
         }

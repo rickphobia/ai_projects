@@ -107,6 +107,7 @@ data class Kept(
 @Serializable
 data class Window(
     val left: Double? = null,
+    val resets: Long? = null,
     val short: String? = null,
 )
 
