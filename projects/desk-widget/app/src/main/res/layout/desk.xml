@@ -1,0 +1,64 @@
+<?xml version="1.0" ?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:id="@android:id/background"
+  android:background="@drawable/card"
+  android:paddingHorizontal="12dp"
+  android:paddingVertical="8dp">
+  <TextView
+    android:id="@+id/message" style="@style/Line"
+    android:gravity="center"
+    android:text="@string/pair"
+    android:maxLines="3"
+    android:layout_width="match_parent"/>
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:id="@+id/content"
+    android:visibility="gone">
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="36dp"
+      android:orientation="horizontal">
+      <TextView
+        android:id="@+id/cpu"
+        android:drawableStart="@drawable/cpu"
+        android:drawablePadding="3dp" style="@style/Line"
+        android:paddingHorizontal="6dp"/>
+      <TextView
+        android:id="@+id/usage" style="@style/Line.Grow"
+        android:gravity="end|center_vertical"/>
+      <TextView
+        android:id="@+id/chats" style="@style/Line"
+        android:paddingHorizontal="6dp"/>
+      <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:id="@+id/reload"
+        android:minWidth="32dp"
+        android:gravity="end">
+        <Chronometer
+          android:id="@+id/age" style="@style/Line"
+          android:textSize="11sp"/>
+        <TextView
+          android:id="@+id/refresh" style="@style/Line"
+          android:paddingStart="3dp"
+          android:paddingEnd="0dp"
+          android:textSize="18sp"/>
+      </LinearLayout>
+    </LinearLayout>
+    <TextView
+      android:layout_width="match_parent"
+      android:layout_height="1dp"
+      android:background="@color/rule"/>
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:id="@+id/lines"/>
+  </LinearLayout>
+</LinearLayout>

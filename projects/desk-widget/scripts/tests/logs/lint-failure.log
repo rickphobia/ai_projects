@@ -1,0 +1,8 @@
+> Task :app:lintDebug FAILED
+/tmp/ricknotes/app/src/main/res/layout/pane.xml:12: Error: Missing contentDescription attribute on image [ContentDescription]
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:lintDebug'.
+> Lint found errors in the project; aborting build.

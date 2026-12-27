@@ -1,0 +1,2 @@
+Downloading https://services.gradle.org/distributions/gradle-9.5.0-bin.zip
+Exception in thread "main" java.io.IOException: Downloading from https://services.gradle.org/distributions/gradle-9.5.0-bin.zip failed: timeout (10000ms)
