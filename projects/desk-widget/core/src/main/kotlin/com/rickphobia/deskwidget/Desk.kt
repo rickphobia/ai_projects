@@ -22,12 +22,13 @@ class Gauge(
 class Line(
     val name: String,
     val account: Account?,
-    val head: Boolean = false,
     val jobs: List<Job> = emptyList(),
     val gift: String? = null,
     val plan: String? = null,
     now: Long = 0,
 ) {
+    /** A plan's first line: only that one names its plan. */
+    val head = plan != null
     val five = Gauge(account?.five, account?.kept?.five, now)
     val week = Gauge(account?.week, account?.kept?.week, now)
     val pale = account?.stale == true || account?.use?.on == false
@@ -75,7 +76,7 @@ fun desk(
                         group.singleOrNull()?.takeIf {
                             (it.name == null || it.name.equals(plan, true)) && (gift == null || roles.isEmpty())
                         }
-                    add(Line(single?.name ?: name, single, true, roles, gift, plan, now))
+                    add(Line(single?.name ?: name, single, roles, gift, plan.orEmpty(), now))
                     if (single == null) group.forEach { add(Line(it.name ?: UNKNOWN, it, now = now)) }
                 }
             }
