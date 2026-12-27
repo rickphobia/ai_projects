@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import kotlin.math.abs
@@ -7,12 +8,12 @@ import kotlin.math.abs
 private const val SWIPE_MM = 12f
 
 /**
- * Moves a Question the way the fingers on it say. One finger scrolls it, sideways too while it is wider than its
- * view, and otherwise swipes to the Question before or after with [switch]. Two fingers pinch it and move it, or
- * only move it while [zoomLocked].
+ * Moves a Question the way the fingers on it say: the one of its [bands] the first finger came down on. One finger
+ * scrolls that, sideways too while it is wider than its view, and otherwise swipes to the Question before or after
+ * with [switch]. Two fingers pinch it and move it, or only move it while [zoomLocked].
  */
 internal class QuestionFingers(
-    private val scroll: QuestionScroll,
+    private val bands: QuestionBands,
     private val pixelsPerMm: Float,
     private val zoomLocked: () -> Boolean,
     private val switch: (Int) -> Unit,
@@ -20,6 +21,7 @@ internal class QuestionFingers(
     // Where the finger that may still turn out to swipe came down.
     private var origin: TouchEvent? = null
     private var follows = false
+    private var scroll = bands.working
     private var pinched = false
 
     /** The pen writes here, so the fingers down are the writing hand's and move nothing more until they lift. */
@@ -38,6 +40,7 @@ internal class QuestionFingers(
             follows = true
             // The pen or a palm may have cut the last pinch short.
             settle()
+            scroll = bands.bandAt(ScreenPoint(pointer.x, pointer.y))
         }
         if (!follows) return
         // A second finger or a rejected palm can't finish or call off the first finger's swipe.

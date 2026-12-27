@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -17,8 +18,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Hands [scrollBy] the pixels to move down for each turn of the wheel over this element, negative
- * for up. A notch moves the step Android sets for its own lists, so the wheel feels the same here
- * as in other apps.
+ * for up, and where the pointer is. A notch moves the step Android sets for its own lists, so the
+ * wheel feels the same here as in other apps.
  *
  * [taken] keeps the turn from what this is on, which would scroll by it too. Not on a page the pen writes on: Compose
  * sends an Android View nothing more once it sees an event of its own taken, and the pen's next stroke would be lost.
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun Modifier.mouseWheel(
     taken: Boolean = true,
-    scrollBy: (Float) -> Unit,
+    scrollBy: (Float, Offset) -> Unit,
 ): Modifier {
     val step = ViewConfiguration.get(LocalContext.current).scaledVerticalScrollFactor
     val scroll = rememberUpdatedState(scrollBy)
@@ -41,7 +42,7 @@ internal fun Modifier.mouseWheel(
                     // Compose already turned Android's positive-is-up axis over.
                     val notches = change.scrollDelta.y
                     if (notches != 0f) {
-                        scroll.value(notches * step)
+                        scroll.value(notches * step, change.position)
                         if (taken) change.consume()
                     }
                 }
@@ -58,7 +59,7 @@ internal fun Modifier.mouseWheel(
     onMove: () -> Unit = {},
 ): Modifier {
     val scope = rememberCoroutineScope()
-    return mouseWheel(taken) { pixels ->
+    return mouseWheel(taken) { pixels, _ ->
         onMove()
         scope.launch { list.scroll(MutatePriority.UserInput) { scrollBy(pixels) } }
     }

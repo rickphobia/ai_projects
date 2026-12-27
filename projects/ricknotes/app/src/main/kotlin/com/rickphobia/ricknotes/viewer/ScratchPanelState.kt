@@ -58,6 +58,9 @@ internal class QuestionScrolls {
     /** Where these Questions show, one at a time. */
     val place = PagePlace()
 
+    /** The same for the asked question at the top of each, which moves by itself. Forgotten with the panel. */
+    val asked: QuestionScrolls by lazy { QuestionScrolls() }
+
     operator fun get(question: Int): QuestionPlace = places[question] ?: QuestionPlace()
 
     operator fun set(
@@ -194,6 +197,7 @@ internal class ScratchPanelState(
         val current = held ?: return
         selected = current.pad.ask(link)
         scrolls[selected] = QuestionPlace()
+        scrolls.asked[selected] = QuestionPlace()
         current.revision++
     }
 
