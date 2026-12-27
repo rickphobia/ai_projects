@@ -1,24 +1,18 @@
-"""Alert rules through the tick: which scored Items send an Alert, one per Item, quiet hours and
-the daily cap in the owner's time zone, and the limits shown in the Alert set-up.
+"""Alert rules through the tick: which scored Items send an Alert, one per Item, quiet hours in
+the owner's time zone, and the limits shown in the Alert set-up.
 
 The fake clock starts at 12:00 UTC, which is 20:00 in Kuala Lumpur, the default time zone.
 """
 
 import sqlite3
-from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
-from email.utils import format_datetime
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from rss_news.adapters.sqlite.database import MIGRATIONS, to_db_time
-from rss_news.alerts.push import Alert
 from rss_news.config import Settings, load_settings
-from rss_news.scoring.item_scoring import ItemScore, ScoringResult, UnscoredItem
-from rss_news.sources.catalog import StarterFolder, StarterSource
-from rss_news.sources.fetching import Fetched
 from rss_news.spending.ledger import AiUsage, Feature
 from rss_news.wiring import Wiring
 from tests.scoring.scored_feeds import inbox, titles
@@ -27,32 +21,22 @@ from tests.support import (
     PREFIX,
     FakeClock,
     FakeFeedFetcher,
-    FakeLanguageModel,
     FakePushSender,
     app_env,
     make_wiring,
 )
-
-PUSH = f"{PREFIX}/api/push"
-FEED = "https://news.example/rss"
-PHONE = "https://fcm.googleapis.com/fcm/send/phone-token"
-STARTER = (StarterFolder("News", (StarterSource("News", FEED),)),)
-# Long enough for the feed to be due again.
-NEXT_FETCH = timedelta(minutes=16)
-
-
-def score_by_title(items: Sequence[UnscoredItem]) -> ScoringResult:
-    """'Story <n> ...' gets Importance n; a title naming Nvidia mentions NVDA."""
-    scores = [
-        ItemScore(
-            item.id,
-            int(item.title.split()[1]),
-            f"Summary of {item.title}",
-            ("NVDA",) if "Nvidia" in item.title else (),
-        )
-        for item in items
-    ]
-    return ScoringResult(scores, FakeLanguageModel.USAGE)
+from tests.web.alert_stories import (
+    FEED,
+    NEXT_FETCH,
+    PHONE,
+    PUSH,
+    STARTER,
+    alerts,
+    arrive,
+    at_local,
+    build,
+    subscribe,
+)
 
 
 @pytest.fixture
@@ -80,21 +64,6 @@ def settings(env: dict[str, str]) -> Settings:
     return load_settings(env)
 
 
-def build(
-    settings: Settings, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
-) -> Wiring:
-    model = FakeLanguageModel()
-    model.answer = score_by_title
-    return make_wiring(
-        settings,
-        clock,
-        feed_fetcher=fetcher,
-        language_model=model,
-        push_sender=sender,
-        starter_folders=STARTER,
-    )
-
-
 @pytest.fixture
 def wiring(
     settings: Settings, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
@@ -120,32 +89,6 @@ def phone_on(client: TestClient) -> None:
 def watching_nvda(client: TestClient) -> None:
     response = client.post(f"{PREFIX}/api/stocks/watchlist", json={"ticker": "NVDA"})
     assert response.status_code < 300
-
-
-def arrive(wiring: Wiring, clock: FakeClock, fetcher: FakeFeedFetcher, *story_titles: str) -> None:
-    """The feed now holds these stories, and a tick fetches and scores the new ones. Each
-    story's link comes from its title, so a story already fetched is a duplicate."""
-    entries = "".join(
-        f"<item><title>{title}</title><link>https://news.example/{title.replace(' ', '-')}"
-        f"</link><pubDate>{format_datetime(clock.now(), usegmt=True)}</pubDate></item>"
-        for title in story_titles
-    )
-    body = f'<rss version="2.0"><channel><title>t</title>{entries}</channel></rss>'
-    fetcher.answers[FEED] = Fetched(
-        body.encode(), "application/rss+xml", etag=None, last_modified=None
-    )
-    wiring.tick.run()
-
-
-def alerts(sender: FakePushSender) -> list[Alert]:
-    return [alert for _, alert in sender.delivered]
-
-
-def at_local(clock: FakeClock, hour: int, minute: int = 0, *, day: int = 12) -> None:
-    """Move the clock to this time of day in Kuala Lumpur (UTC+8) on 2026-10-<day>."""
-    target = datetime(2026, 10, day, hour, minute, tzinfo=UTC) - timedelta(hours=8)
-    assert target >= clock.now(), "the fake clock only moves forward"
-    clock.advance(target - clock.now())
 
 
 @pytest.mark.usefixtures("phone_on", "watching_nvda")
@@ -225,104 +168,6 @@ def test_stock_alerts_start_at_importance_three(
         ).fetchone() == ("no_rule",)
 
 
-def test_importance_five_bypasses_a_full_stock_cap(
-    tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
-) -> None:
-    wiring = build(
-        load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="1")), clock, fetcher, sender
-    )
-    wiring.stocks.watch("NVDA")
-    subscribe(wiring)
-    arrive(wiring, clock, fetcher, "Story 3 Nvidia results")
-    clock.advance(NEXT_FETCH)
-    arrive(wiring, clock, fetcher, "Story 5 war", "Story 5 Nvidia halted")
-
-    assert sorted(alert.title for alert in alerts(sender)) == [
-        "NVDA: Story 3 Nvidia results",
-        "NVDA: Story 5 Nvidia halted",
-        "Story 5 war",
-    ]
-
-
-def test_importance_five_leaves_the_full_stock_cap_across_ticks(
-    tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
-) -> None:
-    wiring = build(
-        load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="2")), clock, fetcher, sender
-    )
-    wiring.stocks.watch("NVDA")
-    subscribe(wiring)
-    arrive(wiring, clock, fetcher, "Story 5 war", "Story 5 Nvidia halted")
-    clock.advance(NEXT_FETCH)
-    arrive(wiring, clock, fetcher, "Story 5 rates", "Story 3 Nvidia one", "Story 4 Nvidia two")
-
-    assert sorted(alert.title for alert in alerts(sender)) == [
-        "NVDA: Story 3 Nvidia one",
-        "NVDA: Story 4 Nvidia two",
-        "NVDA: Story 5 Nvidia halted",
-        "Story 5 rates",
-        "Story 5 war",
-    ]
-
-
-def test_alerts_past_the_daily_cap_are_dropped(
-    tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
-) -> None:
-    wiring = build(
-        load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="2")), clock, fetcher, sender
-    )
-    wiring.stocks.watch("NVDA")
-    subscribe(wiring)
-    arrive(
-        wiring, clock, fetcher, "Story 4 Nvidia one", "Story 4 Nvidia two", "Story 4 Nvidia three"
-    )
-    clock.advance(NEXT_FETCH)
-    arrive(wiring, clock, fetcher, "Story 4 Nvidia four")
-    clock.advance(NEXT_FETCH)
-    wiring.tick.run()
-
-    assert len(alerts(sender)) == 2
-
-
-def test_the_daily_cap_starts_again_at_midnight_in_the_owners_time_zone(
-    tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
-) -> None:
-    wiring = build(
-        load_settings(
-            app_env(
-                tmp_path,
-                RSS_NEWS_ALERT_DAILY_CAP="1",
-                RSS_NEWS_ALERT_QUIET_HOURS="03:00-04:00",
-                RSS_NEWS_FETCH_INTERVAL_MINUTES="5",
-            )
-        ),
-        clock,
-        fetcher,
-        sender,
-    )
-    wiring.stocks.watch("NVDA")
-    subscribe(wiring)
-    at_local(clock, 23, 50)
-    arrive(wiring, clock, fetcher, "Story 4 Nvidia late")
-    # 23:59 local is still the same day there, though UTC moved on long ago.
-    at_local(clock, 23, 59)
-    arrive(wiring, clock, fetcher, "Story 4 Nvidia later", "Story 4 Nvidia late")
-    at_local(clock, 0, 10, day=13)
-    arrive(
-        wiring,
-        clock,
-        fetcher,
-        "Story 4 Nvidia new day",
-        "Story 4 Nvidia later",
-        "Story 4 Nvidia late",
-    )
-
-    assert [alert.title for alert in alerts(sender)] == [
-        "NVDA: Story 4 Nvidia late",
-        "NVDA: Story 4 Nvidia new day",
-    ]
-
-
 def test_alerts_keep_working_at_the_spending_limit(
     tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
 ) -> None:
@@ -338,21 +183,6 @@ def test_alerts_keep_working_at_the_spending_limit(
     arrive(wiring, clock, fetcher, "Story 5 big news")
 
     assert [alert.title for alert in alerts(sender)] == ["Story 5 big news"]
-
-
-def test_without_a_phone_nothing_is_sent_and_the_cap_is_not_used_up(
-    tmp_path: Path, clock: FakeClock, fetcher: FakeFeedFetcher, sender: FakePushSender
-) -> None:
-    wiring = build(
-        load_settings(app_env(tmp_path, RSS_NEWS_ALERT_DAILY_CAP="1")), clock, fetcher, sender
-    )
-    wiring.stocks.watch("NVDA")
-    arrive(wiring, clock, fetcher, "Story 4 Nvidia nobody listening")
-    subscribe(wiring)
-    clock.advance(NEXT_FETCH)
-    arrive(wiring, clock, fetcher, "Story 4 Nvidia phone on", "Story 4 Nvidia nobody listening")
-
-    assert [alert.title for alert in alerts(sender)] == ["NVDA: Story 4 Nvidia phone on"]
 
 
 def test_without_a_vapid_key_the_tick_still_succeeds(
@@ -400,11 +230,3 @@ def test_the_setup_shows_the_quiet_hours_and_the_daily_cap(client: TestClient) -
 
     assert setup["quiet_hours"] == {"start": "23:00", "end": "07:00"}
     assert setup["daily_cap"] == 10
-
-
-def subscribe(wiring: Wiring) -> None:
-    client = TestClient(wiring.app)
-    client.post(f"{PREFIX}/api/login", json={"password": OWNER_PASSWORD})
-    keys = {"p256dh": "BPhoneKey", "auth": "a"}
-    response = client.post(f"{PUSH}/subscriptions", json={"endpoint": PHONE, "keys": keys})
-    assert response.status_code == 204
