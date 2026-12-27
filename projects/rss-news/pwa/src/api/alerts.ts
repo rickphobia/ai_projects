@@ -9,7 +9,7 @@ export interface PushSetup {
   subscriptions: number;
   // No Alerts between these times ("HH:MM", the owner's time zone); start may be after end.
   quietHours: { start: string; end: string };
-  // Most Alerts sent per day.
+  // Most Alerts a day for stock news of Importance 3 or 4; Importance 5 has no cap.
   dailyCap: number;
 }
 
