@@ -25,12 +25,10 @@ scripts/setup-android-sdk.sh
 
 ### Pinned versions
 
-The wrapper, Gradle JVM file and `gradle/libs.versions.toml` pin the build. The dependency locks and verification metadata are still copies from the project this setup came from, and WorkManager is not in them, so the build fails until they are refreshed once with internet access. Run the command below, review the diff and check the new checksums.
-
-The new direct dependency is `androidx.work:work-runtime:2.10.1`. The app also uses the JSON library already pinned for core.
+The wrapper, Gradle JVM file and `gradle/libs.versions.toml` pin the build. Gradle checks the committed dependency locks and SHA-256 verification metadata during normal builds. Only regenerate them when changing dependencies. Review the lock changes and verify new checksums before committing.
 
 ```bash
-./gradlew --write-locks --write-verification-metadata sha256 :app:dependencies lintAll test assembleDebug
+./gradlew --write-locks --write-verification-metadata sha256 :app:dependencies :core:dependencies lintAll test assembleDebug
 ```
 
 ## Run

@@ -48,6 +48,18 @@ class PresenterTest {
     }
 
     @Test
+    fun autoLevelUsesTheSelectionThenFallsBackToItsValue() {
+        val first = Option(name = "First", value = "a")
+        val second = Option(name = "Second", value = "b", on = true)
+        val auto = Auto(on = true, level = "a", levels = listOf(first, second))
+        assertEquals("Second", tasks(Answer(auto = auto), false).auto)
+        val fallback = auto.copy(levels = listOf(first))
+        assertEquals("First", tasks(Answer(auto = fallback), false).auto)
+        assertEquals("–", tasks(Answer(auto = fallback.copy(level = "unknown")), false).auto)
+        assertEquals("?", tasks(Answer(auto = auto.copy(on = null)), false).auto)
+    }
+
+    @Test
     fun emptyListsSayWhatTheDeskSays() {
         val answer = Answer(empty = "Nothing here.", finished = Finished(text = "Watched: 0"))
         assertEquals("Nothing here.", tasks(answer, false).empty)

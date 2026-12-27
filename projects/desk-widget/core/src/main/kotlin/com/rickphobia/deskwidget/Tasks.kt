@@ -34,14 +34,11 @@ fun tasks(
     done: Boolean,
 ): Tasks =
     with(answer) {
-        val level =
-            auto.levels.firstOrNull { it.on == true }
-                ?: auto.levels.firstOrNull { it.value != null && it.value == auto.level }
         val count = leadingNumber.find(auto.words.orEmpty())?.value
         Tasks(
             leadingNumber.find(total.orEmpty())?.value ?: UNKNOWN,
             Regex("""\d+""").find(finished.text.orEmpty())?.value ?: UNKNOWN,
-            if (auto.on == null) "?" else level?.name ?: UNKNOWN,
+            auto.levelName(),
             count?.let { "Waiting $it" } ?: "Waiting",
             if (sleep.on == true) "Asleep" else "Sleep",
             filter.on == true || sort.on == true,
@@ -49,6 +46,14 @@ fun tasks(
             (if (done) finished.text else empty) ?: UNKNOWN,
         )
     }
+
+private fun Auto.levelName(): String {
+    if (on == null) return "?"
+    val selected =
+        levels.firstOrNull { it.on == true }
+            ?: levels.firstOrNull { it.value != null && it.value == level }
+    return selected?.name ?: UNKNOWN
+}
 
 private fun Answer.openRows(): List<Row> =
     buildList {
