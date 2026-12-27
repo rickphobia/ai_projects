@@ -17,4 +17,13 @@ class StateTest {
         assertNull(restored.desk.loaded)
         assertNull(failed.result(Answer(), null, 8).error)
     }
+
+    @Test
+    fun aSavedIdeaWithoutTheListKeepsTheOldOne() {
+        val state = State(tasks = Snapshot(Answer(total = "2 tasks"), 4))
+        val idea = Change.Idea("Buy rice", null, null)
+        assertEquals(state.tasks, state.changed(idea, Answer(said = "Saved as C4"), 9).tasks)
+        val listed = Answer(said = "Saved as C4", total = "3 tasks")
+        assertEquals(listed, state.changed(idea, listed, 9).tasks.answer)
+    }
 }

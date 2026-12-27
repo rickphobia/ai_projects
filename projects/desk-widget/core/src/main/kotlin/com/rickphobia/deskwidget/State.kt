@@ -78,6 +78,8 @@ data class State(
             }
         // The Desk widget keeps its own age: its other numbers weren't read again.
         val desk = if (desk.answer == null) desk else desk.copy(answer = seen)
-        return next.copy(desk = desk, tasks = if (change.lists) tasks.result(answer, null, now) else tasks)
+        // A saved idea may come back without the list, when the desk couldn't read it again.
+        val listed = change.lists && !(change is Change.Idea && answer.total == null)
+        return next.copy(desk = desk, tasks = if (listed) tasks.result(answer, null, now) else tasks)
     }
 }
