@@ -35,6 +35,7 @@ import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.DrawnStroke
 import com.rickphobia.ricknotes.ink.InkSessions
+import com.rickphobia.ricknotes.ink.LassoSelection
 import com.rickphobia.ricknotes.ink.toMesh
 import com.rickphobia.ricknotes.revisionlog.RevisionLogAdder
 import kotlinx.coroutines.CoroutineScope
@@ -178,15 +179,24 @@ internal class CarriedPageDrawTest : InstrumentationTestCase() {
 
     private fun carryToSecond() {
         val density = activity.resources.displayMetrics.density
+        var selected: LassoSelection? = null
+        var moving = false
         instrumentation.runOnMainSync {
             ink.lasso.down(FIRST, PagePoint(40f, 40f), density)
             ink.lasso.moveTo(FIRST, PagePoint(320f, 40f))
             ink.lasso.moveTo(FIRST, PagePoint(320f, 260f))
             ink.lasso.moveTo(FIRST, PagePoint(40f, 260f))
             ink.lasso.up()
-            ink.lasso.down(FIRST, PagePoint(150f, 150f), density)
+            selected = ink.lasso.selection
+            // The selection box wraps only its strokes (y 82..98 plus 6 pt), not the Picture.
+            ink.lasso.down(FIRST, PagePoint(150f, 90f), density)
             ink.lasso.moveTo(SECOND, PagePoint(150f, 150f))
+            moving = ink.lasso.isMoving
         }
+        val picked = selected
+        assertEquals("expected selected stroke in $picked", setOf(StrokeId("red-1")), picked?.ids)
+        assertEquals("expected selected Picture in $picked", 1, picked?.pictures?.size)
+        assertTrue("expected Lasso to be moving selection after drag", moving)
     }
 
     private fun assertOnlyOnFirst(whenLabel: String) =

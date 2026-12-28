@@ -23,19 +23,19 @@ Chapters and single-page drawing of carried strokes and Pictures.
 
 **Blocked by:** 89, 128
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** core-session, app-ink, app-viewer
 
 **Effort:** high
 
-- [ ] Undo on A after A→B→B and A→B→C leaves one copy, redoes step by step, and undoes back cleanly
-- [ ] Own ink cut along with carried ink, mixed erasures, and removed Inserted pages leave one copy on Undo
-- [ ] A closed third side stops Undo on A with no change on any side
-- [ ] Redo waits for its ink and stays grey until earlier steps on the source side are made again
-- [ ] `RandomCutsTest`, `CarriedCutTest` and `CarriedCutOnDiskTest` pass
-- [ ] `LassoTool.moveTo` scales `grabOffset` by `InkLanding.fitScale` so the grabbed spot stays under the pen
-- [ ] Device tests `LassoGrabOffsetTest`, `ChapterMoveOnDeviceTest` and `CarriedPageDrawTest` pass on the emulator
-- [ ] On the emulator: cut ink from A, paste on B, cut again and paste, Undo on A, and confirm only one copy remains
+- [x] Undo on A after A→B→B and A→B→C leaves one copy, redoes step by step, and undoes back cleanly
+- [x] Own ink cut along with carried ink, mixed erasures, and removed Inserted pages leave one copy on Undo
+- [x] A closed third side stops Undo on A with no change on any side
+- [x] Redo waits for its ink and stays grey until earlier steps on the source side are made again
+- [x] `RandomCutsTest`, `CarriedCutTest` and `CarriedCutOnDiskTest` pass
+- [x] `LassoTool.moveTo` scales `grabOffset` by `InkLanding.fitScale` so the grabbed spot stays under the pen
+- [x] Device tests `LassoGrabOffsetTest`, `ChapterMoveOnDeviceTest` and `CarriedPageDrawTest` pass on the emulator
+- [x] On the emulator: cut ink from A, paste on B, cut again and paste, Undo on A, and confirm only one copy remains
 
 **Owner steps:** none: covered on the emulator.
