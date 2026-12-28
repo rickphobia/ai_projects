@@ -94,7 +94,7 @@ internal sealed interface Change {
         }
     }
 
-    /** [before] and [after] are the same Picture before and after a move or resize. */
+    /** [before] and [after] are the same Picture before and after a resize. */
     data class Reframed(
         val before: Picture,
         val after: Picture,

@@ -259,7 +259,8 @@ The menu it opens lets touches beside it through to the page, so the pen never l
 Paste puts down what was copied last, ink or picture. Its `PasteSpot` places the ink round the finger and keeps it on the page, smaller only if it is too big for it. The strokes get new IDs and keep their time, so pasted ink isn't new to **Ask**. Red ones go in `hiddenStrokes`.
 
 A Picture goes along when at least three quarters of it is inside the loop (`core`'s `picturesInLoop`). `session/InkPiece` is the strokes and Pictures of one Copy, placed, scaled, cut and undone together.
-The pasted ink isn't selected then, as a drag moves strokes only and would pull them off the Picture. A Question holds no Pictures: it gets the ink, a cut Picture stays on its page, and a message says so.
+Ink pasted with a Picture is left unselected, though a loop round both moves them together.
+A Question holds no Pictures: it gets the ink, a cut Picture stays on its page, and a message says so.
 In another Document the image is first copied into its `.assets`, off the main thread (`InkClip.bringImages`), so its Ink file never names an image that isn't there. If that fails nothing is pasted. In the same Document both Pictures use the one image, as images are never changed or removed.
 
 A Cut changes no file. Its strokes and Pictures are drawn faint until the paste. The paste takes them away in memory at once, but their file keeps them (`HeldBack`, and for Questions `scratch/HandOvers`) until the other side's file is saved. A stop in between leaves the ink on both sides, never on neither. Undo and Redo of it hand the ink over in the same order.

@@ -125,6 +125,10 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   the strokes, so none of them touches one", and `DocumentTouch.lassos` pinned every Lasso gesture to the page it began
   on while `ChapterNavigation` always called `lasso.clear()` when turning, adding or jumping Chapters. Why: a drag alone
   could not cross pages or reach another Chapter, and left Pictures behind (ticket 128).
+- **2026-12-29 (ticket 128): updated pasted-ink wording in `docs/how-it-works.md` and `PagePaste.kt`.**
+  Was "The pasted ink isn't selected then, as a drag moves strokes only and would pull them off the Picture." and
+  "Dragging the selected strokes would pull them off their Pictures." Why: since ticket 128, a loop round strokes and
+  Pictures moves them together, though ink pasted with a Picture is still left unselected.
 
 ### Export with ink
 

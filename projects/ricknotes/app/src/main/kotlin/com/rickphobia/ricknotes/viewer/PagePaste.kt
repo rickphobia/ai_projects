@@ -85,7 +85,7 @@ internal class PagePaste(
         val pasted = copier.pasteWithPictures(spot) ?: return
         ink.catchUp()
         onPaste()
-        // Dragging the selected strokes would pull them off their Pictures.
+        // Ink pasted with a Picture is left unselected; a loop round both moves them together.
         ink.lasso.clear(selecting = pasted.strokes.selection().takeIf { pasted.pictures.isEmpty() })
     }
 
