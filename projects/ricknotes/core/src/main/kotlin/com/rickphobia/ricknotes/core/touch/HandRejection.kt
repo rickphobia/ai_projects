@@ -47,6 +47,9 @@ internal class HandRejection(
         rejected.clear()
     }
 
+    /** Whether any rejected touch (a resting palm or locked-out finger) is still down. */
+    val hasRejected: Boolean get() = rejected.isNotEmpty()
+
     /** The pen is touching, hovering, or was one of those less than the lockout time ago. */
     fun penNear(timeMs: Long): Boolean {
         val lastSeen = penLastSeenMs ?: return false

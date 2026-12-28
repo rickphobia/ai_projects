@@ -133,7 +133,7 @@ A question the study chat asked, in the pad's `asked/` folder: a picture, its te
 _Avoid_: prompt, exercise, incoming question
 
 **Lesson**:
-An explanation from the study chat, in the pad's `lessons/` folder: a picture, its text or both, and sometimes a **moving drawing**, a machine the student moves with a finger. It shows in the AI panel, with nothing to answer. Only the study chat writes them.
+An explanation from the study chat, in the pad's `lessons/` folder: a picture, its text or both, sometimes a **moving drawing** (a machine the student moves with a finger), and optionally a topic shown beside its heading. It shows in the AI panel, with nothing to answer. Only the study chat writes them.
 _Avoid_: explanation, message, tutorial
 
 **AI panel**:

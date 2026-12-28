@@ -170,8 +170,9 @@ class SnipPicturesTest : AndroidTestCase() {
     /** The two Snips of an Entry made from a loop round (100, 100) to (200, 180) on [page]. */
     private fun addLoop(page: PageId): List<Bitmap> {
         val at = PagePlacement(page, 0f, 0f, 1f, 595f, 842f)
+        val density = context.resources.displayMetrics.density
         return added {
-            ink.lasso.down(at, PagePoint(100f, 100f))
+            ink.lasso.down(at, PagePoint(100f, 100f), density)
             listOf(PagePoint(200f, 100f), PagePoint(200f, 180f), PagePoint(100f, 180f)).forEach {
                 ink.lasso.moveTo(at, it)
             }

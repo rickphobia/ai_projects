@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.export.ExportPlan
 import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
@@ -79,6 +80,36 @@ class ScratchPadTest {
         pad.saveNow()
 
         assertEquals(colours, open().question(id).strokes.map { it.colourArgb })
+    }
+
+    @Test
+    fun `resizing a Lasso selection is one undo step and Undo gives the exact strokes back`() {
+        val pad = open()
+        val id = pad.newQuestion()
+        val first = stroke("a", 10f)
+        val second = stroke("b", 20f)
+        val outside = stroke("outside", 90f)
+        pad.add(id, first)
+        pad.add(id, second)
+        pad.add(id, outside)
+        val original = pad.question(id)
+        val selected = setOf(first.id, second.id)
+        val resize = StrokeEdit.Resize(PagePoint(10f, 10f), 2f)
+
+        assertFalse(pad.edit(id, selected, StrokeEdit.Resize(PagePoint(10f, 10f), 1f)))
+        assertTrue(pad.edit(id, selected, resize))
+        val resized = pad.question(id)
+        assertEquals(
+            listOf(resize.applyTo(first), resize.applyTo(second), outside),
+            resized.strokes,
+        )
+
+        pad.undo(id)
+        assertEquals(original, pad.question(id))
+        pad.redo(id)
+        assertEquals(resized, pad.question(id))
+        pad.saveNow()
+        assertEquals(resized, open().question(id))
     }
 
     @Test

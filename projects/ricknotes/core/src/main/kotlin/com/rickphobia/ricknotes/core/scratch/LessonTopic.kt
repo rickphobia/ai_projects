@@ -1,0 +1,106 @@
+package com.rickphobia.ricknotes.core.scratch
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
+import java.nio.file.Files
+
+/** The ending of a Lesson's topic file: a small JSON object naming where it sits in the course. */
+internal const val TOPIC = ".json"
+
+/** A bigger file isn't read: the Lesson still shows, with no topic. */
+const val MAX_TOPIC_BYTES = 10_000L
+
+private const val MAX_NUMBER_CHARS = 12
+private val TOPIC_NUMBER = Regex("""[0-9A-Za-z]+(\.[0-9A-Za-z]+)*""")
+private val WHOLE_NUMBER = Regex("""[1-9]\d{0,2}""")
+private val topicJson = Json { ignoreUnknownKeys = true }
+
+/** Where a Lesson sits in the course, shown beside its heading (e.g. `7.1 · topic 1 of 6`). */
+@Serializable
+data class LessonTopic(
+    val number: String,
+    val at: Int,
+    val of: Int,
+) {
+    /** The file's text, as kept beside the Lesson in `<id>.json`. */
+    internal fun encode(): String = topicJson.encodeToString(TopicFile(this))
+}
+
+@Serializable
+private data class TopicFile(
+    val topic: LessonTopic,
+)
+
+/** Reads the topic from this JSON file, or null when it is too big, half written, bad UTF-8 or broken. */
+@Throws(IOException::class)
+internal fun ReplyFile.lessonTopic(): LessonTopic? =
+    if (bytes > MAX_TOPIC_BYTES) {
+        null
+    } else {
+        readSmallBytes()?.let(::decodeStrictUtf8)?.let(::parseTopicFile)
+    }
+
+/** Decodes and checks a `"topic"` JSON value; anything invalid or of another JSON type gives null. */
+internal fun decodeLessonTopic(element: JsonElement?): LessonTopic? {
+    val obj = element as? JsonObject ?: return null
+    val number = obj["number"].topicNumber()
+    val at = obj["at"].wholeInRange()
+    val of = obj["of"].wholeInRange()
+    return if (number != null && at != null && of != null) {
+        LessonTopic(number, at, of).takeIf { it.at <= it.of }
+    } else {
+        null
+    }
+}
+
+private fun ReplyFile.readSmallBytes(): ByteArray? =
+    Files.newInputStream(path).use { stream ->
+        val buffer = ByteArray(MAX_TOPIC_BYTES.toInt() + 1)
+        var length = 0
+        while (length < buffer.size) {
+            val read = stream.read(buffer, length, buffer.size - length)
+            if (read < 0) break
+            length += read
+        }
+        if (length > MAX_TOPIC_BYTES) null else buffer.copyOf(length)
+    }
+
+private fun decodeStrictUtf8(raw: ByteArray): String? =
+    try {
+        Charsets.UTF_8
+            .newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(raw))
+            .toString()
+    } catch (_: CharacterCodingException) {
+        null
+    }
+
+private fun parseTopicFile(text: String): LessonTopic? =
+    try {
+        decodeLessonTopic((topicJson.parseToJsonElement(text) as? JsonObject)?.get("topic"))
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+private fun JsonElement?.topicNumber(): String? =
+    (this as? JsonPrimitive)
+        ?.takeIf { it.isString }
+        ?.content
+        ?.takeIf { it.length <= MAX_NUMBER_CHARS && TOPIC_NUMBER.matches(it) }
+
+private fun JsonElement?.wholeInRange(): Int? =
+    (this as? JsonPrimitive)
+        ?.takeIf { !it.isString }
+        ?.content
+        ?.takeIf { WHOLE_NUMBER.matches(it) }
+        ?.toInt()

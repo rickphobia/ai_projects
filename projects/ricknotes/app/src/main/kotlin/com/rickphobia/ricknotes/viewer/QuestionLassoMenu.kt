@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.ink.ColourRow
+import com.rickphobia.ricknotes.ink.LASSO_MENU_GAP
 import com.rickphobia.ricknotes.ink.ScreenBox
 import com.rickphobia.ricknotes.ink.ScreenSize
 import com.rickphobia.ricknotes.ink.lassoMenuSpot
@@ -43,7 +44,7 @@ internal fun QuestionLassoMenu(lasso: QuestionLasso) {
                             screenBox,
                             ScreenSize(menu.width.toFloat(), menu.height.toFloat()),
                             ScreenSize(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()),
-                            12.dp.toPx(),
+                            LASSO_MENU_GAP.toPx(),
                         )
                     menu.place(spot.x.roundToInt(), spot.y.roundToInt())
                 }

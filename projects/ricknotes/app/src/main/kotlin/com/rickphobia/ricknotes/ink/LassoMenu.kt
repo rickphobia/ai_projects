@@ -22,8 +22,6 @@ import com.rickphobia.ricknotes.toolbar.ToolIcon
 import com.rickphobia.ricknotes.toolbar.penName
 import kotlin.math.roundToInt
 
-// Far enough from the selection's box that the pen doesn't hit the menu when grabbing the box.
-private val MENU_GAP = 12.dp
 private val COLOUR = 24.dp
 
 /** One thing the Lasso menu can do with the selection. */
@@ -61,7 +59,7 @@ internal fun LassoMenu(
                                 box,
                                 ScreenSize(menu.width.toFloat(), menu.height.toFloat()),
                                 ScreenSize(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()),
-                                MENU_GAP.toPx(),
+                                LASSO_MENU_GAP.toPx(),
                             )
                         menu.place(spot.x.roundToInt(), spot.y.roundToInt())
                     }
