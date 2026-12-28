@@ -200,6 +200,31 @@ class NeedsTest {
             Jump.Web("https://antigravity.google.com"),
             jump(base.copy(ai = "Gemini", where = "work account")),
         )
+        val geminiInstance = "fb4ff9f2-2aaf-412c-86c0-c9c4279558e3-v2"
+        val geminiConv = "ea7e4a9c-ee81-44fa-b5bb-fb86bb1c9a97"
+        val geminiChat = "$geminiInstance/$geminiConv"
+        assertEquals(
+            Jump.Web("https://antigravity.google.com/remote/r/$geminiInstance/c/$geminiConv"),
+            jump(base.copy(ai = "Gemini", chat = geminiChat)),
+        )
+        for (bad in listOf(
+            "",
+            "fb4ff9f2-2aaf-412c-86c0-c9c4279558e3/$geminiConv",
+            "$geminiInstance/",
+            geminiInstance,
+            "$geminiChat/evil",
+            "../$geminiChat",
+            "$geminiInstance/../$geminiConv",
+            "FB4FF9F2-2aaf-412c-86c0-c9c4279558e3-v2/$geminiConv",
+            "$geminiInstance/ga7e4a9c-ee81-44fa-b5bb-fb86bb1c9a97",
+            "$geminiChat?x=1",
+        )) {
+            assertEquals(
+                "bad chat: $bad",
+                Jump.Web("https://antigravity.google.com"),
+                jump(base.copy(ai = "Gemini", chat = bad)),
+            )
+        }
         val cards = listOf(Card(id = "C24", name = "OR-24"))
         assertEquals(Jump.Card("C24"), jump(base.copy(ai = "", card = "OR-24"), cards))
         assertEquals(Jump.Card("OR-99"), jump(base.copy(ai = "", card = "OR-99"), cards))
