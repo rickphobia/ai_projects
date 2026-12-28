@@ -97,11 +97,17 @@ def stop_session_best_effort(slug: str, state: dict[str, Any]) -> None:
 
 
 def verify_run_commit(
-    name: str, slug: str, state: dict[str, Any], head: str, info: dict[str, Any] | None = None
+    name: str,
+    slug: str,
+    state: dict[str, Any],
+    head: str,
+    info: dict[str, Any] | None = None,
+    *,
+    wait_for_appear: bool = False,
 ) -> None:
     run_id = int(state["run_id"])
     if info is None:
-        info = run_status_or_none(slug, run_id)
+        info = run_status_or_none(slug, run_id, wait_for_appear=wait_for_appear)
     if info is None:
         raise DriveError(f"could not read run {run_id} to verify its commit against HEAD {head[:7]}")
     run_sha = str(info.get("head_sha") or "")
@@ -135,8 +141,8 @@ def ensure_session(name: str, slug: str, branch: str, head: str, wait_s: float) 
         else:
             print("Previous GitHub tablet session ended; starting a new one (app data is gone).", file=sys.stderr)
     state = dispatch_run(name, slug, branch, head)
-    verify_run_commit(name, slug, state, head)
     save_state(name, state)
+    verify_run_commit(name, slug, state, head, wait_for_appear=True)
     if wait_for_ready(slug, state, wait_s):
         return state
     raise DriveError(f"still starting (run {state['run_id']}: {state.get('run_url')}); ask again to keep waiting.")

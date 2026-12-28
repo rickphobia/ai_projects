@@ -137,25 +137,38 @@ def run_status(slug: str, run_id: int) -> dict[str, Any]:
     return gh_api(f"repos/{slug}/actions/runs/{run_id}")
 
 
-def run_status_or_none(slug: str, run_id: int, retry_wait_s: float | None = None) -> dict[str, Any] | None:
-    """Return run status, or None on 404. Retries transient errors before raising."""
+def run_status_or_none(
+    slug: str,
+    run_id: int,
+    retry_wait_s: float | None = None,
+    *,
+    wait_for_appear: bool = False,
+) -> dict[str, Any] | None:
+    """Return run status, or None on 404 unless wait_for_appear is set.
+
+    Retries transient errors (and 404 or missing head_sha when wait_for_appear is set).
+    """
     wait_s = (
         float(os.environ.get("DRIVE_STATUS_WAIT", str(STATUS_RETRY_WAIT_S)))
         if retry_wait_s is None
         else retry_wait_s
     )
     deadline = time.monotonic() + wait_s
-    last_err: DriveApiError | None = None
+    last_err: str | None = None
+    last_exc: DriveApiError | None = None
     while True:
         try:
-            return run_status(slug, run_id)
+            info = run_status(slug, run_id)
+            if not wait_for_appear or info.get("head_sha"):
+                return info
+            last_err, last_exc = f"run {run_id} has no head_sha yet", None
         except DriveApiError as exc:
-            if is_not_found_error(exc):
+            if is_not_found_error(exc) and not wait_for_appear:
                 return None
-            last_err = exc
+            last_err, last_exc = str(exc), exc
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise DriveApiError(f"could not check GitHub tablet run {run_id}: {last_err}") from last_err
+            raise DriveApiError(f"could not check GitHub tablet run {run_id}: {last_err}") from last_exc
         time.sleep(min(poll_interval(), remaining))
 
 

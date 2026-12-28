@@ -127,18 +127,22 @@ def git_out(bare: Path, *args: str, data: bytes | None = None, check: bool = Tru
 
 
 def maybe_fail_status(runner_temp: Path) -> bool:
-    spec = os.environ.get("FAKE_GH_STATUS_FAIL_COUNT", "")
-    if not spec:
-        return False
-    if spec == "always":
-        print("500 server error", file=sys.stderr)
-        return True
-    counter_file = runner_temp / "status-fail-count"
-    seen = int(counter_file.read_text(encoding="utf-8")) if counter_file.is_file() else 0
-    if seen < int(spec):
-        counter_file.write_text(str(seen + 1), encoding="utf-8")
-        print("500 server error", file=sys.stderr)
-        return True
+    for env_key, counter_name, msg in (
+        ("FAKE_GH_STATUS_404_COUNT", "status-404-count", "404 not found"),
+        ("FAKE_GH_STATUS_FAIL_COUNT", "status-fail-count", "500 server error"),
+    ):
+        spec = os.environ.get(env_key, "")
+        if not spec:
+            continue
+        if spec == "always":
+            print(msg, file=sys.stderr)
+            return True
+        counter_file = runner_temp / counter_name
+        seen = int(counter_file.read_text(encoding="utf-8")) if counter_file.is_file() else 0
+        if seen < int(spec):
+            counter_file.write_text(str(seen + 1), encoding="utf-8")
+            print(msg, file=sys.stderr)
+            return True
     return False
 
 

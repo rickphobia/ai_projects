@@ -165,6 +165,50 @@ run_split env EVIDENCE="$ev_dir" bash "$lock" run cat "$wt/new-commit-file.txt"
 assert_eq "item7b: new session ok" "0" "$st"
 assert_has "item7b: new session sees new commit's file" "new-commit-content-v2" "$out"
 
+# --- Round 5: 404 twice right after dispatch retries, keeps state, one dispatch ---
+r5_state="$EMU_LOCK_STATE/github/chat-r5.json"
+r5_db="$work/gh/r5-db.json"
+r5_temp="$work/r5-runner-temp"
+run_split env EVIDENCE="$ev_dir" EMULATOR_LOCK_NAME="chat-r5" \
+  FAKE_GH_STATE="$r5_db" FAKE_GH_RUNNER_TEMP="$r5_temp" FAKE_GH_STATUS_404_COUNT=2 \
+  bash "$lock" run echo "after-404"
+assert_eq "r5a: 404 twice after dispatch exits 0" "0" "$st"
+assert_has "r5a: drive output comes back" "after-404" "$out"
+r5_dispatches="$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["runs"]))' "$r5_db")"
+assert_eq "r5a: only one dispatch" "1" "$r5_dispatches"
+if [[ -f $r5_state ]]; then r5_has_state=1; else r5_has_state=0; fi
+assert_eq "r5a: state file exists" "1" "$r5_has_state"
+r5_404_seen="$(cat "$r5_temp/status-404-count" 2>/dev/null || echo 0)"
+assert_eq "r5a: fake actually returned 404 twice" "2" "$r5_404_seen"
+
+# Persistent 404 right after dispatch errors and keeps state; missing head_sha retries;
+# existing session 404 still returns None (ended).
+r5_edge_state="$EMU_LOCK_STATE/github/chat-r5-fail.json"
+r5_edge_db="$work/gh/r5-fail-db.json"
+run_split env EVIDENCE="$ev_dir" EMULATOR_LOCK_NAME="chat-r5-fail" DRIVE_STATUS_WAIT=0.15 \
+  FAKE_GH_STATE="$r5_edge_db" FAKE_GH_RUNNER_TEMP="$work/r5-fail-temp" FAKE_GH_STATUS_404_COUNT=always \
+  bash "$lock" run echo "must-not-run-404"
+assert_eq "r5b: persistent 404 after dispatch exits 1" "1" "$st"
+assert_has "r5b: persistent 404 error message" "could not check GitHub tablet run" "$errs"
+if [[ -f $r5_edge_state ]]; then r5_edge_has_state=1; else r5_edge_has_state=0; fi
+assert_eq "r5b: persistent 404 keeps state" "1" "$r5_edge_has_state"
+
+r5_api="$(python3 - "$helpers" <<'PY'
+import sys
+from unittest import mock
+sys.path.insert(0, sys.argv[1])
+import drive_github_api as api
+
+seq = [{}, {"status": "queued"}, {"status": "in_progress", "head_sha": "abc123"}]
+with mock.patch.object(api, "run_status", side_effect=seq):
+    got = api.run_status_or_none("o/r", 1, retry_wait_s=1.0, wait_for_appear=True)
+with mock.patch.object(api, "run_status", side_effect=api.DriveApiError("404 not found")):
+    ended = api.run_status_or_none("o/r", 1, retry_wait_s=0.15, wait_for_appear=False)
+print(f"sha={got.get('head_sha')} ended={ended}")
+PY
+)"
+assert_eq "r5c: missing head_sha retries; existing 404 means ended" "sha=abc123 ended=None" "$r5_api"
+
 cd "$repo"
 if ((failures > 0)); then
   printf '%d check(s) failed (%d s)\n' "$failures" "$SECONDS"

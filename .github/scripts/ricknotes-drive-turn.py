@@ -84,8 +84,10 @@ def capture_tablet(adb_path: str, out_dir: Path, drive_env: dict[str, str], note
 
     xml = run_adb([
         "shell",
-        f"rm -f /sdcard/ui.xml {DRIVE_DUMP_FILE} && uiautomator dump {DRIVE_DUMP_FILE} >/dev/null 2>&1 "
-        f"&& test -s {DRIVE_DUMP_FILE} && cat {DRIVE_DUMP_FILE}",
+        (
+            f"rm -f /sdcard/ui.xml {DRIVE_DUMP_FILE} && uiautomator dump {DRIVE_DUMP_FILE} >/dev/null 2>&1 "
+            f"&& test -s {DRIVE_DUMP_FILE} && cat {DRIVE_DUMP_FILE}"
+        ),
     ])
     if xml is not None and xml.returncode == 0 and xml.stdout.strip():
         (out_dir / "screen.xml").write_bytes(xml.stdout)
