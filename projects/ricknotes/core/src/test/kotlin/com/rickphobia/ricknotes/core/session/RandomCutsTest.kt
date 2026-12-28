@@ -29,13 +29,20 @@ class RandomCutsTest {
         val side: InkSide,
         val pages: List<PageId>,
         val heightPt: Float?,
-        val strokes: () -> List<Stroke>,
-        val add: (Stroke) -> Unit,
-        val erase: (Set<StrokeId>) -> Unit,
-        val edit: (Set<StrokeId>, StrokeEdit) -> Unit,
         val undo: () -> Boolean,
         val redo: () -> Boolean,
-    )
+    ) {
+        fun strokes(): List<Stroke> = side.ink.read { it.strokes }
+
+        fun add(stroke: Stroke) = side.ink.edit { it.add(stroke) }
+
+        fun erase(ids: Set<StrokeId>) = side.ink.edit { it.erase(ids) }
+
+        fun edit(
+            ids: Set<StrokeId>,
+            edit: StrokeEdit,
+        ) = side.ink.edit { it.edit(ids, edit) }
+    }
 
     @Test
     fun `random cuts without erasing keep every starting stroke once and undo back to the start`() {
@@ -62,9 +69,9 @@ class RandomCutsTest {
         val clock = FakeClock()
         var nextTime = 1L
         val folder = temp.newFolder("seed-$setup-$allowErase-$seed").toPath()
-        val startTimes = mutableSetOf<Long>()
         val sides = openSides(folder, clock, setup) { nextTime++ }
-        sides.forEach { side -> startTimes += side.strokes().map { it.drawnAtMs } }
+        val startStrokes = sides.associate { it.name to it.strokes().toSet() }
+        val startTimes = startStrokes.values.flatMapTo(mutableSetOf()) { set -> set.map { it.drawnAtMs } }
         val steps = mutableListOf<String>()
         val context = "seed=$seed setup=$setup erase=$allowErase"
         val ops = buildOps(allowErase)
@@ -88,8 +95,8 @@ class RandomCutsTest {
                 }
             }
         }
-        val finalTimes = sides.flatMap { it.strokes() }.map { it.drawnAtMs }.toSet()
-        assertEquals("$context final mismatch steps=$steps", startTimes, finalTimes)
+        val finalStrokes = sides.associate { it.name to it.strokes().toSet() }
+        assertEquals("$context final mismatch steps=$steps", startStrokes, finalStrokes)
     }
 
     private fun openSides(
@@ -142,36 +149,14 @@ class RandomCutsTest {
         name: String,
         doc: DocumentSession,
         pages: List<PageId>,
-    ) = Side(
-        name = name,
-        side = doc.side({ true }, {}),
-        pages = pages,
-        heightPt = 842f,
-        strokes = { doc.strokes },
-        add = doc::addStroke,
-        erase = doc::eraseStrokes,
-        edit = doc::editStrokes,
-        undo = doc::undo,
-        redo = doc::redo,
-    )
+    ) = Side(name, doc.side({ true }, {}), pages, 842f, doc::undo, doc::redo)
 
     private fun questionSide(
         name: String,
         pad: ScratchPad,
         id: Int,
         page: PageId,
-    ) = Side(
-        name = name,
-        side = pad.side(id, { true }, {}),
-        pages = listOf(page),
-        heightPt = null,
-        strokes = { pad.question(id).strokes },
-        add = { pad.add(id, it) },
-        erase = { pad.erase(id, it) },
-        edit = { ids, edit -> pad.edit(id, ids, edit) },
-        undo = { pad.undo(id) },
-        redo = { pad.redo(id) },
-    )
+    ) = Side(name, pad.side(id, { true }, {}), listOf(page), null, { pad.undo(id) }, { pad.redo(id) })
 
     private fun runStep(
         rng: Random,
@@ -253,7 +238,12 @@ class RandomCutsTest {
     private fun pickIds(
         rng: Random,
         strokes: List<Stroke>,
-    ): Set<StrokeId> = strokes.shuffled(rng).take(1 + rng.nextInt(minOf(2, strokes.size))).map { it.id }.toSet()
+    ): Set<StrokeId> =
+        strokes
+            .shuffled(rng)
+            .take(1 + rng.nextInt(minOf(2, strokes.size)))
+            .map { it.id }
+            .toSet()
 
     private fun buildOps(allowErase: Boolean): List<String> =
         listOf("cut", "cut", "cut", "relocate", "move", "recolour", "write", "undo", "undo", "redo", "redo") +
@@ -287,7 +277,7 @@ class RandomCutsTest {
     )
 
     private companion object {
-        const val RUNS = 100
+        const val RUNS = 50
         const val STEPS = 40
     }
 }

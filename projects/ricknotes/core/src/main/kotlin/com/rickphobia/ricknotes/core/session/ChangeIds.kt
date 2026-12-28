@@ -3,40 +3,28 @@ package com.rickphobia.ricknotes.core.session
 import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.StrokeId
 
-internal val EMPTY_IDS = InkIds(emptySet())
-
-internal fun InkIds.intersects(other: InkIds): Boolean =
-    strokes.any { it in other.strokes } || pictures.any { it in other.pictures }
-
-internal operator fun InkIds.plus(other: InkIds): InkIds =
-    when {
-        isEmpty -> other
-        other.isEmpty -> this
-        else -> InkIds(strokes + other.strokes, pictures + other.pictures)
-    }
-
-internal fun InkPiece.without(ids: InkIds): InkPiece =
-    InkPiece(
-        strokes.filterNot { it.id in ids.strokes },
-        pictures.filterNot { it.id in ids.pictures },
-    )
-
 /** Every stroke and Picture ID named by this change, of any kind. */
 internal fun Change.ids(): InkIds =
     when (this) {
-        is Change.ChaptersChanged -> page?.ids() ?: EMPTY_IDS
-        is Change.PageInserted -> InkIds(emptySet(), setOfNotNull(picture?.id))
-        is Change.PageRemoved -> removedIds(this)
         is Change.Added -> InkIds(setOf(stroke.id))
-        is Change.Placed -> InkIds(emptySet(), setOf(picture.id))
-        is Change.Reframed -> InkIds(emptySet(), setOf(before.id, after.id))
-        is Change.Deleted -> InkIds(emptySet(), setOf(deleted.value.id))
         is Change.Erased -> piece.ids
         is Change.Pasted -> piece.ids
         is Change.Moved -> cut.piece.ids + pasted.piece.ids
         is Change.Half -> change.ids()
         is Change.Edited -> InkIds(before.ids() + after.ids() + hidden)
         is Change.Relocated -> before.ids + after.ids
+        else -> pageOrPictureIds(this)
+    }
+
+private fun pageOrPictureIds(change: Change): InkIds =
+    when (change) {
+        is Change.ChaptersChanged -> change.page?.ids() ?: EMPTY_IDS
+        is Change.PageInserted -> InkIds(emptySet(), setOfNotNull(change.picture?.id))
+        is Change.PageRemoved -> removedIds(change)
+        is Change.Placed -> InkIds(emptySet(), setOf(change.picture.id))
+        is Change.Reframed -> InkIds(emptySet(), setOf(change.before.id, change.after.id))
+        is Change.Deleted -> InkIds(emptySet(), setOf(change.deleted.value.id))
+        else -> error("unexpected change $change")
     }
 
 private fun removedIds(removed: Change.PageRemoved): InkIds =

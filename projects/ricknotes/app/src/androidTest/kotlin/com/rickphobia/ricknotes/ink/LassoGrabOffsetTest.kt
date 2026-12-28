@@ -48,7 +48,11 @@ internal class LassoGrabOffsetTest : PenPageTest() {
         window.send(MotionEvent.ACTION_DOWN, pen(grab.x, grab.y))
         window.send(MotionEvent.ACTION_MOVE, pen(drop.x, drop.y))
         var preview: PageRect? = null
-        instrumentation.runOnMainSync { preview = ink.lasso.selection?.landing?.applyTo(before) }
+        instrumentation.runOnMainSync {
+            val selection = ink.lasso.selection
+            val landing = selection?.landing
+            preview = landing?.applyTo(before)
+        }
         window.send(MotionEvent.ACTION_UP, pen(drop.x, drop.y))
 
         val after = checkNotNull(boundsOf(snapshotStrokes()))

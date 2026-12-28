@@ -126,14 +126,14 @@ internal class PastedCut(
 
     private fun canUndo(seen: MutableSet<PastedCut>): Boolean {
         if (!seen.add(this)) return true
-        if (!both { it.canTakeBack(this) }) return false
-        return to.ink.read { it.carriersAfter(this) }.all { carrier ->
-            when (carrier) {
-                is Change.Half -> carrier.cut.canUndo(seen)
-                is Change.Moved -> to.ink.read { it.canTakeBackMoved(carrier) }
-                else -> false
+        return both { it.canTakeBack(this) } &&
+            to.ink.read { it.carriersAfter(this) }.all { carrier ->
+                when (carrier) {
+                    is Change.Half -> carrier.cut.canUndo(seen)
+                    is Change.Moved -> to.ink.read { it.havePagesOf(carrier.cut.piece) }
+                    else -> false
+                }
             }
-        }
     }
 
     // Takes back the newest carrier on [to] first (looking again after each), so redo stacks end in order.
