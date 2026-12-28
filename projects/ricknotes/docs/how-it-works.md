@@ -337,9 +337,13 @@ An Entry that doesn't fit on what is left of a page starts the next one, so none
 
 In `app`, `revisionlog/ExportPdfButton` runs `logpdf/exportLogPdf` off the main thread with a spinner: it reads each back Snip's size, lays out the pages, draws them with Android's `PdfDocument` (`logpdf/LogPdfDrawing`, one Snip decoded at a time) and then opens the Share sheet through the `FileProvider` (`share/sharePdf`). The log records the Entry count, page count and size in bytes, or the failure, never Snips or "why" text.
 
-**Export with ink** (ticket 49): `core`'s `export/ExportPlan` decides what goes from a `DocumentSnapshot` (the session's pages, strokes and Pictures read together under its lock as Export with ink is tapped, so later ink is left out) and whether ink is wanted: Bare (ink not wanted, or no strokes, Pictures or Inserted pages), With ink (every page in order, each the PDF's page by index or an A4 Inserted page, with its strokes in the order written; pages the PDF no longer has are left out), Ink unreadable, or Pick a side first.
+**Export with ink** (tickets 49 and 126): `core`'s `export/ExportPlan` decides what goes from a `DocumentSnapshot` (the session's pages, strokes and Pictures read together under its lock as Export with ink is tapped, so later ink is left out) and whether ink is wanted: Bare (ink not wanted, or no strokes, Pictures or Inserted pages), With ink (every page in order, each the PDF's page by index or an A4 Inserted page, with its strokes in the order written; pages the PDF no longer has are left out), Ink unreadable, or Pick a side first.
 
-In `app`, `sendto/InkExportRun` acts on it: Bare shares the PDF itself, the refusals show a dialog, and With ink runs `export/exportWithInk` off the main thread behind a progress dialog (pages done of all) with Cancel, then shares through `share/sharePdf`, as the Log PDF export does.
+In `app`, `sendto/ExportButton` is its own toolbar button, after undo and redo and before the zoom lock, grey until the
+ink has loaded; one tap calls `sendto/InkExportRun.start` with no picker. **Save a copy…** stays in the Send to menu
+(`sendto/SendToButton`), for the Document Send to was opened from. `sendto/InkExportRun` acts on the plan: Bare shares
+the PDF itself, the refusals show a dialog, and With ink runs `export/exportWithInk` off the main thread behind a
+progress dialog (pages done of all) with Cancel, then shares through `share/sharePdf`, as the Log PDF export does.
 
 `export/ExportDrawing` opens the PDF with PdfBox-Android (decision [0008](decisions/0008-export-with-pdfbox-android.md)), appends one content stream to each PDF page that has strokes (its own content is copied unchanged and wrapped in `q`…`Q`), adds Inserted pages after the page before them, and saves the Export, without the PDF's encryption, as `cache/shared/export/<Document name>.pdf`; that folder is emptied before each Export.
 
@@ -792,7 +796,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   snip/                renders a Lasso area of a page as front (with Pictures, no ink) and back (with ink too) PNGs, or as one picture to copy
   revisionlog/         Add mistake / Add key point and the Revision log screen: one Revision log session per Course folder while a screen uses it, the "Added" note and edit dialog, Export PDF
   logpdf/              draws a Revision log's PDF pages with Android's PDF writer
-  sendto/              Send to menu: Presets by target app, Both Panes, Export with ink and its progress dialog
+  sendto/              Export with ink toolbar button, Send to menu (Presets by target app, Both Panes, Save a copy…) and the Export progress dialog
   export/              draws an Export with PdfBox-Android: strokes onto the PDF's own pages, Inserted pages between them
   share/               opens the Share sheet for a PDF through the FileProvider (Log PDF and Export with ink)
 app/src/test/kotlin/   JUnit tests for app code that runs on the JVM

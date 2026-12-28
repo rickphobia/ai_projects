@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn for RickNotes: an open box with an arrow pointing up out of it (24px). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+  <group android:translateY="960">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M160-160V-460H240V-240H720V-460H800V-160ZM440-340V-686L337-583L280-640L480-840L680-640L623-583L520-686V-340Z" />
+  </group>
+</vector>
