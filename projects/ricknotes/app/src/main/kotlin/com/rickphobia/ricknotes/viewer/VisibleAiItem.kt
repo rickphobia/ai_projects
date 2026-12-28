@@ -71,7 +71,9 @@ internal fun mapBoxToPicture(
 ): PageRect? {
     val shownW = shownPx.right - shownPx.left
     val shownH = shownPx.bottom - shownPx.top
-    if (shownW <= 0f || shownH <= 0f || imageWidth <= 0 || imageHeight <= 0) return null
+    val shownEmpty = shownW <= 0f || shownH <= 0f
+    val imageEmpty = imageWidth <= 0 || imageHeight <= 0
+    if (shownEmpty || imageEmpty) return null
     val left = ((loopPx.left - shownPx.left) * imageWidth / shownW).coerceIn(0f, imageWidth.toFloat())
     val top = ((loopPx.top - shownPx.top) * imageHeight / shownH).coerceIn(0f, imageHeight.toFloat())
     val right = ((loopPx.right - shownPx.left) * imageWidth / shownW).coerceIn(0f, imageWidth.toFloat())
@@ -98,11 +100,11 @@ internal fun AiItem.toItemAbout(): ItemAbout =
         else -> ItemAbout("other", key)
     }
 
-/** What "You asked" and the waiting line call an item Ask. */
-internal fun ItemAbout.label(text: (Int, Array<Any>) -> String): String =
+/** Resource id and optional single format argument naming an item Ask. */
+internal fun ItemAbout.labelResource(): Pair<Int, String?> =
     when (kind) {
-        ItemAbout.LESSON -> text(R.string.ask_about_lesson, emptyArray())
-        ItemAbout.REPLY -> text(R.string.ask_about_reply, arrayOf(id.substringBefore('-')))
-        ItemAbout.ASK -> text(R.string.ask_about_ask, emptyArray())
-        else -> text(R.string.ask_about_other, emptyArray())
+        ItemAbout.LESSON -> R.string.ask_about_lesson to null
+        ItemAbout.REPLY -> R.string.ask_about_reply to id.substringBefore('-')
+        ItemAbout.ASK -> R.string.ask_about_ask to null
+        else -> R.string.ask_about_other to null
     }

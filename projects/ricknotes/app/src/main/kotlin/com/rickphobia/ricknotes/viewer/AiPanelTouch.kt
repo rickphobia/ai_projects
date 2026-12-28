@@ -47,43 +47,68 @@ private suspend fun AwaitPointerEventScope.trackPanelPointers(
     slopPx: Float,
     tapMaxMs: Long,
 ) {
-    var penId: PointerId? = null
-    val penPoints = mutableListOf<PagePoint>()
-    var finger: FingerTap? = null
+    val state = PanelPointerState(env, circling, slopPx, tapMaxMs)
     try {
         while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val changes = event.changes
-            val activePen = penId?.let { id -> changes.firstOrNull { it.id == id } }
-            if (penId != null && activePen == null) {
-                penId = null
-                penPoints.clear()
-                circling.cancelPen()
-            }
-            if (activePen != null) {
-                if (handleActivePen(activePen, penPoints, circling)) penId = null
-                continue
-            }
-            if (!env.isActive) {
-                finger = null
-                continue
-            }
-            val downPen = changes.firstOrNull { it.isPen() && it.changedToDownIgnoreConsumed() }
-            if (downPen != null) {
-                downPen.consume()
-                val start = PagePoint(downPen.position.x, downPen.position.y)
-                if (circling.startPen(start)) {
-                    penId = downPen.id
-                    penPoints.clear()
-                    penPoints.add(start)
-                }
-                finger = null
-                continue
-            }
-            finger = handleFinger(changes, finger, env, slopPx, tapMaxMs)
+            state.onEvent(awaitPointerEvent(PointerEventPass.Initial).changes)
         }
     } finally {
-        if (penId != null) circling.cancelPen()
+        state.cancelIfNeeded()
+    }
+}
+
+private class PanelPointerState(
+    private val env: AiCircleEnv,
+    private val circling: AiPanelCircling,
+    private val slopPx: Float,
+    private val tapMaxMs: Long,
+) {
+    private var penId: PointerId? = null
+    private val penPoints = mutableListOf<PagePoint>()
+    private var finger: FingerTap? = null
+
+    fun onEvent(changes: List<PointerInputChange>) {
+        val activePen = penId?.let { id -> changes.firstOrNull { it.id == id } }
+        if (penId != null && activePen == null) cancelPen()
+        when {
+            activePen != null -> onActivePen(activePen)
+            !env.isActive -> finger = null
+            else -> onPenDownOrFinger(changes)
+        }
+    }
+
+    fun cancelIfNeeded() {
+        if (penId != null) cancelPen()
+    }
+
+    private fun cancelPen() {
+        penId = null
+        penPoints.clear()
+        circling.cancelPen()
+    }
+
+    private fun onActivePen(change: PointerInputChange) {
+        if (handleActivePen(change, penPoints, circling)) penId = null
+    }
+
+    private fun onPenDownOrFinger(changes: List<PointerInputChange>) {
+        val downPen = changes.firstOrNull { it.isPen() && it.changedToDownIgnoreConsumed() }
+        if (downPen != null) {
+            onPenDown(downPen)
+        } else {
+            finger = handleFinger(changes, finger, env, slopPx, tapMaxMs)
+        }
+    }
+
+    private fun onPenDown(change: PointerInputChange) {
+        change.consume()
+        val start = PagePoint(change.position.x, change.position.y)
+        if (circling.startPen(start)) {
+            penId = change.id
+            penPoints.clear()
+            penPoints.add(start)
+        }
+        finger = null
     }
 }
 

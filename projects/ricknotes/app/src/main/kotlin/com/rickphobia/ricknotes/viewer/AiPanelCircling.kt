@@ -167,8 +167,8 @@ private fun prepareWindowCopy(
     copyWindowWithoutLoop(window, req.view, copy.first, setLoopHidden) { bitmap ->
         if (bitmap == null) {
             bytes.complete(null)
-            req.env.circleAsk.dismissPending()
-            req.env.tell(R.string.ask_item_copy_failed)
+            // Only tell if still pending; once settled, sendPrepared shows the failure.
+            if (req.env.circleAsk.undo(logged = false)) req.env.tell(R.string.ask_item_copy_failed)
         } else {
             encodeCopied(req, bitmap, bytes)
         }
@@ -187,8 +187,7 @@ private fun encodeCopied(
     bytes.complete(png)
     if (png == null) {
         req.view.post {
-            req.env.circleAsk.dismissPending()
-            req.env.tell(R.string.ask_item_copy_failed)
+            if (req.env.circleAsk.undo(logged = false)) req.env.tell(R.string.ask_item_copy_failed)
         }
     }
 }
@@ -244,8 +243,8 @@ private fun pictureItemAsk(
     if (!ready || !panelCoords.isAttached) return null
     val bounds = panelCoords.localBoundingBoxOf(checkNotNull(picCoords), clipBounds = false)
     val shownRect = PageRect(bounds.left, bounds.top, bounds.right, bounds.bottom)
-    val mapped = mapBoxToPicture(loopBox, shownRect, checkNotNull(size).width, size.height) ?: return null
-    return ItemAsk(about, mapped, size.width.toFloat(), size.height.toFloat())
+    val mapped = mapBoxToPicture(loopBox, shownRect, checkNotNull(size).width, size.height)
+    return mapped?.let { ItemAsk(about, it, size.width.toFloat(), size.height.toFloat()) }
 }
 
 private fun copyAreaAndBox(
@@ -265,15 +264,17 @@ private fun copyAreaAndBox(
             (origin.x + panelCoords.size.width).roundToInt().coerceIn(0, decorView.width),
             (origin.y + visBottom).roundToInt().coerceIn(0, decorView.height),
         )
-    if (area.width() <= 0 || area.height() <= 0) return null
-    val shiftX = area.left - origin.x
-    val shiftY = area.top - origin.y
-    val box =
-        PageRect(
-            (loopBox.left - shiftX).coerceIn(0f, area.width().toFloat()),
-            (loopBox.top - shiftY).coerceIn(0f, area.height().toFloat()),
-            (loopBox.right - shiftX).coerceIn(0f, area.width().toFloat()),
-            (loopBox.bottom - shiftY).coerceIn(0f, area.height().toFloat()),
-        )
-    return area to box
+    val copyArea = area.takeIf { it.width() > 0 && it.height() > 0 }
+    return copyArea?.let {
+        val shiftX = it.left - origin.x
+        val shiftY = it.top - origin.y
+        val box =
+            PageRect(
+                (loopBox.left - shiftX).coerceIn(0f, it.width().toFloat()),
+                (loopBox.top - shiftY).coerceIn(0f, it.height().toFloat()),
+                (loopBox.right - shiftX).coerceIn(0f, it.width().toFloat()),
+                (loopBox.bottom - shiftY).coerceIn(0f, it.height().toFloat()),
+            )
+        it to box
+    }
 }

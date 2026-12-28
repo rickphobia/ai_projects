@@ -29,7 +29,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -117,8 +116,10 @@ private fun LessonItem(lesson: Lesson) {
 
 @Composable
 private fun Ask.title(): String {
-    val context = LocalContext.current
-    val aboutLabel = about?.label { id, args -> context.getString(id, *args) }
+    val aboutLabel =
+        about?.labelResource()?.let { (id, arg) ->
+            if (arg == null) stringResource(id) else stringResource(id, arg)
+        }
     val page = pageNumber?.let { stringResource(R.string.ask_page, it) }
     val question = questionId?.let { stringResource(R.string.scratch_question, it) }
     return stringResource(R.string.you_asked, aboutLabel ?: page ?: question.orEmpty())

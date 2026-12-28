@@ -165,19 +165,19 @@ internal class CircleAsk(
         log("Ask circle ready; Undo for $UNDO_MS ms")
     }
 
-    /** Drops a pending loop without running its send (for example when its Window copy failed). */
-    fun dismissPending() {
-        take()
-    }
-
     /** The gesture was cancelled: drop the loop and keep circling on. */
     fun cancel() {
         drawing = null
     }
 
-    /** Undo was tapped during the [UNDO_MS] window: drop the loop and send nothing. */
-    fun undo() {
-        if (take() != null) log("Ask circle was taken back")
+    /**
+     * Undo was tapped during the [UNDO_MS] window, or a capture failed ([logged] = false): drop the
+     * loop and send nothing. Returns true if a pending Ask was dropped.
+     */
+    fun undo(logged: Boolean = true): Boolean {
+        val dropped = take() != null
+        if (dropped && logged) log("Ask circle was taken back")
+        return dropped
     }
 
     /**

@@ -108,6 +108,7 @@ class ItemAskTest {
         val pad = open()
         val ask = ItemAsk(ItemAbout(ItemAbout.LESSON, "1"), PageRect(0f, 0f, 20f, 20f), 100f, 100f)
         pad.askItem(ask, 1000L) {}
+        clock.advance(200)
         pad.askItem(ask, 1200L) {}
         pad.askItem(ask, 1200L) {}
         var after: Long? = null
@@ -136,7 +137,11 @@ class ItemAskTest {
         reloaded.look()
         assertEquals(about, reloaded.line()?.about)
 
-        val lessonsDir = pdf.parent.resolve("Notes.pdf.scratch/lessons").toFile().apply { mkdirs() }
+        val lessonsDir =
+            pdf.parent
+                .resolve("Notes.pdf.scratch/lessons")
+                .toFile()
+                .apply { mkdirs() }
         File(lessonsDir, "2000.md").writeText("Here is why.")
         reloaded.look()
         assertNull(reloaded.line())
@@ -145,7 +150,9 @@ class ItemAskTest {
     @Test
     fun `AwaitedAnswers reads waiting records with unknown about kind`() {
         val received = ReceivedItems(receivedDir, pdf)
-        received.waitingRecord.parent.toFile().mkdirs()
+        received.waitingRecord.parent
+            .toFile()
+            .mkdirs()
         received.waitingRecord.toFile().writeText(
             """[{"kind":"ask","timestamp":1000,"questionId":null,"pageNumber":null,"way":"SENT",""" +
                 """"about":{"kind":"diagram","id":"77"}}]""",

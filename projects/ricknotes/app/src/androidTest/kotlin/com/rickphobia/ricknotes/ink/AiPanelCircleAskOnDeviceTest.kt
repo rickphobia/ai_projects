@@ -239,7 +239,7 @@ internal class AiPanelCircleAskOnDeviceTest : PenPageTest() {
         pdf: File,
         panel: ScratchPanelState,
     ): AiState {
-        val folder = File(temp, "private-${System.nanoTime()}").apply { mkdirs() }
+        val folder = File(checkNotNull(pdf.parentFile), "private-${System.nanoTime()}").apply { mkdirs() }
         val replies = ReplyShelfState(pdf.path, folder.toPath().resolve("replies"))
         val asks = Asks(pdf.toPath(), folder.toPath().resolve("you-asked"))
         val source = AiSource(Lessons(pdf.toPath()), asks, AiItems(folder.toPath().resolve("ai-panel.json")))

@@ -2,8 +2,8 @@ package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PagePoint
-import com.rickphobia.ricknotes.core.scratch.ASK_KIND
 import com.rickphobia.ricknotes.core.scratch.ItemAbout
+import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.TapKey
 import com.rickphobia.ricknotes.core.scratch.Waiting
 import com.rickphobia.ricknotes.core.scratch.WaitingLine
@@ -133,7 +133,7 @@ internal class AiCircleAskTest : AskedStateSetup() {
                 ItemAbout("future", "9") to "Ask on item sent",
             )
         for ((about, expected) in cases) {
-            val line = WaitingLine(TapKey(ASK_KIND, 1_000L), null, null, Waiting.SENT, 0, 0, about)
+            val line = WaitingLine(TapKey(ScratchSend.ASK.kind, 1_000L), null, null, Waiting.SENT, 0, 0, about)
             assertEquals(expected, line.words(text))
         }
     }
