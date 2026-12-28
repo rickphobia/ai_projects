@@ -201,19 +201,14 @@ internal class ScratchSaves(
         val (outgoing, batch) =
             synchronized(unsaved) {
                 schedule.started()
-                sends.toList().also { sends.clear() } to unsaved.values.map { it to handOvers.fileOf(it) }
+                val taken = sends.toList()
+                sends.clear()
+                taken to unsaved.values.map { it to handOvers.fileOf(it) }
             }
-        val asked = mutableSetOf<Int>()
-        savedByAsk = asked
-        try {
-            outgoing.forEach { it() }
-        } finally {
-            savedByAsk = null
-        }
+        val asked = runRecordingAsked(outgoing) { savedByAsk = it }
         var failed = false
-        for ((question, onDisk) in batch) {
+        for ((question, onDisk) in batch.filterNot { it.first.id in asked }) {
             // A successful Ask in this run already wrote the newest Question; leave newer edits in unsaved.
-            if (question.id in asked) continue
             try {
                 store.save(onDisk, clock.nowMs())
                 synchronized(unsaved) {
@@ -233,7 +228,9 @@ internal class ScratchSaves(
                     return
                 }
                 status = SaveStatus.SAVED
-                waiting.toList().also { waiting.clear() }
+                val listeners = waiting.toList()
+                waiting.clear()
+                listeners
             }
         ready.forEach { it() }
     }
@@ -255,4 +252,18 @@ private fun <T> tell(
     // As a task of its own it reaches the clock's error report without stopping the saves.
     clock.schedule(0) { throw e }
     Unit
+}
+
+private fun runRecordingAsked(
+    outgoing: List<() -> Unit>,
+    setAsked: (MutableSet<Int>?) -> Unit,
+): Set<Int> {
+    val asked = mutableSetOf<Int>()
+    setAsked(asked)
+    try {
+        outgoing.forEach { it() }
+    } finally {
+        setAsked(null)
+    }
+    return asked
 }

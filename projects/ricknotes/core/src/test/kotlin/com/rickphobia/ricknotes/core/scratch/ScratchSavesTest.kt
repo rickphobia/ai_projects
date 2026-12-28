@@ -36,6 +36,13 @@ class ScratchSavesTest {
             .orEmpty()
             .sorted()
 
+    private fun strokesOnDisk() =
+        ScratchStore(pdf)
+            .questions()
+            .single()
+            .strokes
+            .map { it.id.value }
+
     // One stroke a second: never a pause long enough for a save, so each save is a forced one.
     private fun ScratchPad.writeFor(
         ms: Long,
@@ -216,7 +223,7 @@ class ScratchSavesTest {
         assertEquals(SaveStatus.PENDING, pad.status)
         clock.advance(ScratchPad.SAVE_DELAY_MS)
         assertEquals(SaveStatus.SAVED, pad.status)
-        val onDisk = ScratchStore(pdf).questions().single().strokes.map { it.id.value }
+        val onDisk = strokesOnDisk()
         assertEquals(listOf("s1", "s2", "s3", "s4"), onDisk)
     }
 
@@ -239,11 +246,11 @@ class ScratchSavesTest {
         )
         pad.saveNow()
         assertEquals(SaveStatus.PENDING, pad.status)
-        val beforeTimer = ScratchStore(pdf).questions().single().strokes.map { it.id.value }
+        val beforeTimer = strokesOnDisk()
         assertEquals(listOf("s1", "s2"), beforeTimer)
         clock.advance(ScratchPad.SAVE_DELAY_MS)
         assertEquals(SaveStatus.SAVED, pad.status)
-        val onDisk = ScratchStore(pdf).questions().single().strokes.map { it.id.value }
+        val onDisk = strokesOnDisk()
         assertEquals(listOf("s1", "s2", "s3"), onDisk)
     }
 
@@ -263,7 +270,7 @@ class ScratchSavesTest {
         pad.saveNow()
         assertTrue(results.single().exceptionOrNull() is java.io.IOException)
         assertEquals(SaveStatus.SAVED, pad.status)
-        val onDisk = ScratchStore(pdf).questions().single().strokes.map { it.id.value }
+        val onDisk = strokesOnDisk()
         assertEquals(listOf("s1", "s2"), onDisk)
     }
 }

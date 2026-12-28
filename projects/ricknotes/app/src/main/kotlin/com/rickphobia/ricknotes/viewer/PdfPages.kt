@@ -127,7 +127,7 @@ class PdfPages(
         region: PixelRect,
     ): Bitmap =
         try {
-            if (closing) throw PdfPagesClosedException(file.name)
+            checkNotClosing()
             withContext(thread) {
                 if (closed) throw PdfPagesClosedException(file.name)
                 val scale = pageWidthPx / size.widthPt.toFloat()
@@ -138,9 +138,10 @@ class PdfPages(
                     }
                 draw(pageIndex, region.width, region.height, transform)
             }
-        } catch (e: CancellationException) {
-            if (closing && e !is PdfPagesClosedException) throw PdfPagesClosedException(file.name, e)
+        } catch (e: PdfPagesClosedException) {
             throw e
+        } catch (e: CancellationException) {
+            throw if (closing) PdfPagesClosedException(file.name, e) else e
         }
 
     /**
@@ -199,6 +200,10 @@ class PdfPages(
             descriptor = null
             AppLog.i("closed ${file.name}")
         }
+    }
+
+    private fun checkNotClosing() {
+        if (closing) throw PdfPagesClosedException(file.name)
     }
 
     private fun openFailure(cause: Exception): DocumentOpenException {
