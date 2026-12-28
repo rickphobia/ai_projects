@@ -19,4 +19,4 @@
 | **Needs you** | Questions or cards waiting on the owner, shown at the top of Tasks and in notifications |
 | **Wake** | An empty or untrusted push hint from UnifiedPush that makes the phone fetch `needs` and `tasks` (queued with `APPEND_OR_REPLACE`) |
 | **Distributor** | The installed UnifiedPush app (such as ntfy) that holds the push connection and delivers wakes |
-| **Calm it down** | A button in the CPU box that asks the desk to reduce server load |
+| **Calm it down** | The button at the end of the CPU box that asks the desk to reduce server load; called **Look into it anyway** when not hot |
