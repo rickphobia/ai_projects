@@ -393,6 +393,7 @@ These entries describe the file before the split above; the sections they name n
   - Why: the Cloud credit ends between late January and early March 2027. The owner's words, 28 Dec 2026: "after March, the Cloud VM's usage can expire".
   - GitHub Actions is free for this public repo and provides KVM; Colab has none.
   - There is no remote control or live screen because GitHub's terms ban remote desktops, headless too. A script goes in through a non-branch ref and files come back as artifacts.
+  - The owner said yes to the words in `SKILL.md`, `emulator-vm.md` and `docs/workflow.md` the same day: "Yes, add them".
 
 ### emulator-vm.md: when the VMs stop
 

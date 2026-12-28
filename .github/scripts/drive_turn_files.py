@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import stat
 import subprocess
@@ -79,8 +80,68 @@ def link_worktree(worktree: Path, checkout: Path) -> None:
     os.symlink(str(checkout_real), str(norm_wt))
 
 
+def _tracked_in_head(checkout: Path, rel_path: str) -> bool:
+    res = subprocess.run(
+        ["git", "-C", str(checkout), "ls-tree", "--name-only", "HEAD", "--", rel_path],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return res.returncode == 0 and bool(res.stdout.strip())
+
+
+def tracked_state_path(default_root: Path) -> Path:
+    root = Path(os.environ.get("RUNNER_TEMP") or default_root)
+    run_id = os.environ.get("DRIVE_RUN_ID") or os.environ.get("GITHUB_RUN_ID") or ""
+    suffix = f"-{run_id}" if run_id else ""
+    return root / f"ricknotes-drive-overwritten-tracked{suffix}.json"
+
+
+def _read_tracked_list(state_file: Path) -> list[str]:
+    if not state_file.is_file():
+        return []
+    data = json.loads(state_file.read_text(encoding="utf-8"))
+    return [str(p) for p in data] if isinstance(data, list) else []
+
+
+def record_overwritten_tracked(checkout: Path, dest: Path, state_file: Path) -> None:
+    try:
+        rel_path = dest.resolve().relative_to(checkout.resolve()).as_posix()
+    except ValueError:
+        return
+    if not _tracked_in_head(checkout, rel_path):
+        return
+    paths = _read_tracked_list(state_file)
+    if rel_path not in paths:
+        paths.append(rel_path)
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps(paths), encoding="utf-8")
+
+
+def restore_overwritten_tracked(checkout: Path, state_file: Path) -> None:
+    paths = _read_tracked_list(state_file)
+    if not paths:
+        return
+    for rel_path in paths:
+        res = subprocess.run(
+            ["git", "-C", str(checkout), "checkout", "HEAD", "--", rel_path],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"failed to restore {rel_path}: {res.stderr.strip()}")
+    state_file.unlink(missing_ok=True)
+
+
 def place_files(
-    tar: tarfile.TarFile, files: list[dict[str, Any]], worktree: Path, checkout: Path
+    tar: tarfile.TarFile,
+    files: list[dict[str, Any]],
+    worktree: Path,
+    checkout: Path,
+    tracked_state: Path | None = None,
 ) -> dict[str, str]:
     """Extract sent files to their mapped paths and return {home_path: sha256}."""
     sent_hashes: dict[str, str] = {}
@@ -110,6 +171,8 @@ def place_files(
         digest = hashlib.sha256(data).hexdigest()
         if digest != entry.get("sha256"):
             raise ValueError(f"checksum mismatch for {raw_path}")
+        if tracked_state is not None:
+            record_overwritten_tracked(checkout, dest, tracked_state)
         dest.write_bytes(data)
         os.chmod(dest, int(entry.get("mode", 0o644)) & 0o777)
         sent_hashes[str(home_path)] = digest

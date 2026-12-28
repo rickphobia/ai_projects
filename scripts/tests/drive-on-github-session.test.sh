@@ -209,6 +209,24 @@ PY
 )"
 assert_eq "r5c: missing head_sha retries; existing 404 means ended" "sha=abc123 ended=None" "$r5_api"
 
+# --- Round 6: Overwritten tracked helper is restored before next turn; drive-created files stay ---
+printf '#!/usr/bin/env bash\necho "helper=original"\n' >"$wt/helper.sh"
+chmod +x "$wt/helper.sh"
+git -C "$wt" add helper.sh && git -C "$wt" commit -m "add helper" >/dev/null
+git -C "$wt" push local feature >/dev/null
+printf '#!/usr/bin/env bash\necho "helper=changed"\necho "kept-by-drive" >"${0%%/*}/made-by-turn1.txt"\n' >"$wt/helper.sh"
+chmod +x "$wt/helper.sh"
+run_split env EVIDENCE="$ev_dir" bash "$lock" run bash "$wt/helper.sh"
+assert_eq "r6: turn 1 with changed tracked helper exits 0" "0" "$st"
+assert_has "r6: turn 1 ran changed helper" "helper=changed" "$out"
+git -C "$wt" checkout HEAD -- helper.sh
+rm -f "$wt/made-by-turn1.txt"
+run_split env EVIDENCE="$ev_dir" bash "$lock" run sh -c 'bash "$1"; cat "${1%/*}/made-by-turn1.txt"' _ "$wt/helper.sh"
+assert_eq "r6: turn 2 exits 0" "0" "$st"
+assert_has "r6: turn 2 did not resend helper" "sending (none);" "$errs"
+assert_has "r6: turn 2 ran restored original helper" "helper=original" "$out"
+assert_has "r6: file created by turn 1 stayed for turn 2" "kept-by-drive" "$out"
+
 cd "$repo"
 if ((failures > 0)); then
   printf '%d check(s) failed (%d s)\n' "$failures" "$SECONDS"

@@ -97,7 +97,7 @@ bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh run bash my-drive.
 The first `acquire` or `run` dispatches `.github/workflows/ricknotes-drive.yml` on the branch.
 The job builds the branch's pushed commit, boots `ricknotes-tablet`, and waits for turns.
 Call `acquire` first, since a boot can take longer than a chat's command may run; if it times out waiting, run `acquire` again to keep waiting on the same job.
-Further `run` calls reuse the same booted tablet, so app data stays between turns. `release` stops the job. `who` lists active GitHub sessions.
+Further `run` calls reuse the same booted tablet, so app data stays between turns. `release` stops the job. `who` lists the GitHub sessions it knows, also ones that have ended by themselves.
 
 The repo is public. Every sent file, command, output, returned file, screenshot, UI dump and logcat can be read by anyone.
 Before each turn, `drive-on-github.py` prints one line naming every sent file and warning about this.

@@ -34,7 +34,9 @@ from drive_turn_files import (  # noqa: E402
     link_worktree,
     map_home_to_runner,
     place_files,
+    restore_overwritten_tracked,
     snapshot_roots,
+    tracked_state_path,
 )
 
 STRIP_ENV_PREFIXES = ("GITHUB_", "ACTIONS_", "RUNNER_", "GH_")
@@ -207,10 +209,12 @@ def execute_turn(
     sent_hashes: dict[str, str] = {}
     scan_roots: list[tuple[Path, Path]] = []
     before: dict[str, tuple[int, int, int, int]] = {}
+    state_file = tracked_state_path(out_root)
     try:
         link_worktree(worktree, checkout)
+        restore_overwritten_tracked(checkout, state_file)
         with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as tar:
-            sent_hashes = place_files(tar, list(req.get("files") or []), worktree, checkout)
+            sent_hashes = place_files(tar, list(req.get("files") or []), worktree, checkout, state_file)
         run_cwd = map_home_to_runner(home_cwd, worktree, checkout)
         ensure_dir(run_cwd)
         req_roots = req.get("result_roots")
