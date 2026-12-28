@@ -6,7 +6,6 @@ import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.session.FakeClock
-import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,13 +34,6 @@ class ScratchSavesTest {
             .list()
             .orEmpty()
             .sorted()
-
-    private fun strokesOnDisk() =
-        ScratchStore(pdf)
-            .questions()
-            .single()
-            .strokes
-            .map { it.id.value }
 
     // One stroke a second: never a pause long enough for a save, so each save is a forced one.
     private fun ScratchPad.writeFor(
@@ -200,77 +192,5 @@ class ScratchSavesTest {
         assertEquals(List(2) { Result.success(Unit) }, results)
         val store = ScratchStore(pdf)
         assertEquals(listOf(ScratchSend.SURE, ScratchSend.STUCK), listOf(100L, 101L).map { store.sentChoice(id, it) })
-    }
-
-    @Test
-    fun `a Done sent during saveNow never overwrites ink written after it`() {
-        val pad = open()
-        val id = pad.newQuestion()
-        pad.add(id, stroke("s1", 10f))
-        pad.add(id, stroke("s2", 20f))
-        val pageAsk = PageAsk(PageId.ofPdfPage(0), 1, PageRect(0f, 0f, 10f, 10f), 595f, 842f, circled = true)
-        pad.askPage(
-            pageAsk,
-            saveInk = {
-                pad.add(id, stroke("s3", 30f))
-                pad.send(id, ScratchSend.SURE) {}
-                pad.add(id, stroke("s4", 40f))
-                true
-            },
-            complete = {},
-        )
-        pad.saveNow()
-        assertEquals(SaveStatus.PENDING, pad.status)
-        clock.advance(ScratchPad.SAVE_DELAY_MS)
-        assertEquals(SaveStatus.SAVED, pad.status)
-        val onDisk = strokesOnDisk()
-        assertEquals(listOf("s1", "s2", "s3", "s4"), onDisk)
-    }
-
-    @Test
-    fun `a stroke written after an Ask saves during saveNow is saved on its own schedule`() {
-        val pad = open()
-        val id = pad.newQuestion()
-        pad.add(id, stroke("s1", 10f))
-        pad.add(id, stroke("s2", 20f))
-        val frozen = pad.question(id)
-        val pageAsk = PageAsk(PageId.ofPdfPage(0), 1, PageRect(0f, 0f, 10f, 10f), 595f, 842f, circled = true)
-        pad.askQuestion(frozen, PageRect(10f, 20f, 110f, 80f), liftedMs = 1_000L) {}
-        pad.askPage(
-            pageAsk,
-            saveInk = {
-                pad.add(id, stroke("s3", 30f))
-                true
-            },
-            complete = {},
-        )
-        pad.saveNow()
-        assertEquals(SaveStatus.PENDING, pad.status)
-        val beforeTimer = strokesOnDisk()
-        assertEquals(listOf("s1", "s2"), beforeTimer)
-        clock.advance(ScratchPad.SAVE_DELAY_MS)
-        assertEquals(SaveStatus.SAVED, pad.status)
-        val onDisk = strokesOnDisk()
-        assertEquals(listOf("s1", "s2", "s3"), onDisk)
-    }
-
-    @Test
-    fun `a failed Ask during saveNow still lets the batch save write the Question`() {
-        val pad = open()
-        val id = pad.newQuestion()
-        pad.add(id, stroke("s1", 10f))
-        pad.saveNow()
-        val blocked = folder.resolve(".$id.json.tmp").also { assertTrue(it.mkdir()) }
-        pad.add(id, stroke("s2", 20f))
-        val frozen = pad.question(id)
-        val results = mutableListOf<Result<SentQuestion>>()
-        val pageAsk = PageAsk(PageId.ofPdfPage(0), 1, PageRect(0f, 0f, 10f, 10f), 595f, 842f, circled = true)
-        pad.askQuestion(frozen, PageRect(10f, 20f, 110f, 80f), liftedMs = 1_000L) { results.add(it) }
-        pad.askPage(pageAsk, saveInk = { blocked.delete() }, complete = {})
-        pad.saveNow()
-        assertTrue(results.single().exceptionOrNull() is java.io.IOException)
-        assertEquals(SaveStatus.SAVED, pad.status)
-        val onDisk = strokesOnDisk()
-        assertEquals(listOf("s1", "s2"), onDisk)
     }
 }

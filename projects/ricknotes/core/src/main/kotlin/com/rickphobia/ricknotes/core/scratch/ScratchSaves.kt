@@ -20,9 +20,6 @@ internal class ScratchSaves(
     private val waiting = mutableListOf<() -> Unit>()
     private val taps = LastTaps()
 
-    // Guarded by this (the @Synchronized monitor of saveNow and sendNow).
-    private var savedByAsk: MutableSet<Int>? = null
-
     // Guarded by [unsaved], like the lists and [taps] above.
     private val schedule = SaveSchedule(clock, ::saveNow)
 
@@ -68,8 +65,8 @@ internal class ScratchSaves(
     }
 
     /**
-     * Publishes a circled Ask using [frozen] and [boxPt] at [liftedMs], while saving the newest Question
-     * snapshot so writing made after the pen lifted is never lost or overwritten on disk.
+     * Publishes a circled Ask using [frozen] and [boxPt] at [liftedMs], saving [current] as it was
+     * when queued (through [handOvers]); strokes written later stay in [unsaved] for their own save.
      */
     fun askQuestion(
         frozen: Question,
@@ -83,14 +80,7 @@ internal class ScratchSaves(
             if (frozen.id in handOvers) changed(current)
             sends.add {
                 publish(sent, complete) {
-                    // Read the newest snapshot inside the send so edits queued while waiting are kept too.
-                    val latest = synchronized(unsaved) { unsaved[frozen.id] ?: current }
-                    val onDisk = handOvers.fileOf(latest)
-                    store.askQuestion(frozen, onDisk, boxPt, sent.timestamp)
-                    synchronized(unsaved) {
-                        if (unsaved[latest.id] === latest) unsaved.remove(latest.id)
-                    }
-                    savedByAsk?.add(frozen.id)
+                    store.askQuestion(frozen, handOvers.fileOf(current), boxPt, sent.timestamp)
                     SentQuestion(frozen, ScratchSend.ASK, sent.timestamp, boxPt)
                 }
             }
@@ -196,7 +186,6 @@ internal class ScratchSaves(
     @Synchronized
     @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
     override fun saveNow() {
-        // Even a previously queued fold save must publish tap-time snapshots before newer ink.
         // Take both lists together and retry only edits, never sends.
         val (outgoing, batch) =
             synchronized(unsaved) {
@@ -205,10 +194,10 @@ internal class ScratchSaves(
                 sends.clear()
                 taken to unsaved.values.map { it to handOvers.fileOf(it) }
             }
-        val asked = runRecordingAsked(outgoing) { savedByAsk = it }
+        // Each queued send writes its queue-time snapshot in order, so none goes back and batch is at least as new.
+        outgoing.forEach { it() }
         var failed = false
-        for ((question, onDisk) in batch.filterNot { it.first.id in asked }) {
-            // A successful Ask in this run already wrote the newest Question; leave newer edits in unsaved.
+        for ((question, onDisk) in batch) {
             try {
                 store.save(onDisk, clock.nowMs())
                 synchronized(unsaved) {
@@ -252,18 +241,4 @@ private fun <T> tell(
     // As a task of its own it reaches the clock's error report without stopping the saves.
     clock.schedule(0) { throw e }
     Unit
-}
-
-private fun runRecordingAsked(
-    outgoing: List<() -> Unit>,
-    setAsked: (MutableSet<Int>?) -> Unit,
-): Set<Int> {
-    val asked = mutableSetOf<Int>()
-    setAsked(asked)
-    try {
-        outgoing.forEach { it() }
-    } finally {
-        setAsked(null)
-    }
-    return asked
 }

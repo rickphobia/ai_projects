@@ -20,7 +20,10 @@ All steps below were tried on the emulator on 28 Dec 2026.
 4. **Question:** repeat steps 2 and 3 under `Doing questions`, also using `Done` in place of `Next`.
 5. **AI panel:** circle each item. For the picture Lesson and the Reply, the sent picture is the file's own bytes. For the words-only Lesson and the moving drawing, it is what shows on the screen, without the loop. While `Ask` is on, a finger still moves the moving drawing and the pen never reaches it. Scroll the list within the 3 s: the loop stays with its item.
 6. **Receiver capabilities:** serve `can` without `circle`, then omit `can` completely: circling an item sends nothing and a message says so, while a page circle still goes. Clear the receiver address in Settings: circling an item sends nothing.
-7. **AI panel closed:** close the AI panel while `Ask` is on: it turns off and the pen writes. With the panel closed and the scratch pad beside the page, circle the page: the AI panel opens when the Ask goes once the pen has been away (if you keep writing on the Question, it stays expanded until you pause, and tapping AI or Scratch pad drops the wait).
+7. **AI panel closed:** close the AI panel while `Ask` is on: it turns off and the pen writes. With the panel closed and
+   the scratch pad beside the page, circle the page: the AI panel opens when the Ask goes once the pen has been away
+   (if you keep writing on the Question, it stays expanded until you pause, and tapping AI or Scratch pad, or switching
+   Tabs, drops the wait). Circle a page with the AI panel open and close AI within the 3 s: it stays closed.
 
 Watch for two traps:
 

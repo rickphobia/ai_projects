@@ -111,6 +111,8 @@ internal class ScratchPanel(
 
     @Composable
     fun Beside(document: OpenDocument) {
+        // Hidden Tabs keep DocumentScreen and its panel alive; drop any pending AI open when Beside leaves.
+        DisposableEffect(state) { onDispose { state.pendingAiOpen.cancel() } }
         val current = state.held
         val aiOpen = state.aiOpen
         if (state.expanded || aiOpen) {
@@ -163,11 +165,12 @@ internal class ScratchPanel(
                 if (pad == null || frozen == null) {
                     null
                 } else {
-                    {
-                        val wasAiOff = !state.aiOpen
+                    if (state.aiOpen) state.pendingAiOpen.disarm() else state.pendingAiOpen.arm()
+                    val send: () -> Unit = {
                         sending.ask.page(pad, frozen)
-                        if (wasAiOff) state.pendingAiOpen.request(ai.pen.keepsWhatShows())
+                        state.pendingAiOpen.request(ai.pen.keepsWhatShows())
                     }
+                    send
                 }
             }
         val pageDoc = document.copy(ask = pageAsk)

@@ -205,6 +205,8 @@ class AskOnAQuestionTest {
             ),
         )
         clock.advance(0)
+        assertTrue("newer ink stays saved", "newer" in File(padPath(), "1.json").readText())
+        clock.advance(ScratchPad.SAVE_DELAY_MS)
 
         val saved = File(padPath(), "1.json").readText()
         assertTrue("newer ink stays saved", "newer" in saved)
@@ -267,6 +269,7 @@ class AskOnAQuestionTest {
         openPad.askQuestion(frozen, PageRect(10f, 20f, 110f, 80f), liftedMs = 1_000L) {}
 
         openPad.saveNow()
+        clock.advance(ScratchPad.SAVE_DELAY_MS)
 
         val onDisk = File(padPath(), "1.json").readText()
         assertEquals(listOf("s1", "s2", "s3"), openPad.question(1).strokes.map { it.id.value })
