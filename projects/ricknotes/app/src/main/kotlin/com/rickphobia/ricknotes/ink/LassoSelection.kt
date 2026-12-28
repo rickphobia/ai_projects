@@ -92,17 +92,27 @@ internal data class LassoSelection(
     /** The selection once the strokes are saved as [shown], ready for the next drag. */
     fun settled() = copy(bounds = shown, drag = NOT_MOVED, resize = null, landing = null)
 
-    /** The selection once a move landed on [target], ready for the next drag. */
-    fun landed(target: InkLanding) =
-        copy(
+    /**
+     * The selection once a move landed on [target], ready for the next drag. [held] is the box round
+     * everything that moved, before the move.
+     */
+    fun landed(
+        target: InkLanding,
+        held: PageRect,
+    ): LassoSelection {
+        // Pictures follow the move, so keeping the old loop would leave the old spot or miss moved Pictures.
+        // Ink alone on its page keeps the loop so a Snip or Revision log Entry still covers the same area.
+        val movedLoop = target.pageId != pageId || picture != null || pictures.isNotEmpty()
+        return copy(
             pageId = target.pageId,
             bounds = target.applyTo(bounds),
-            loopBounds = if (target.pageId != pageId) target.applyTo(bounds) else loopBounds,
+            loopBounds = if (movedLoop) target.applyTo(held) else loopBounds,
             drag = NOT_MOVED,
             resize = null,
             resized = null,
             landing = null,
         )
+    }
 
     /** The part of the page a Snip of this selection shows: the loop and the strokes, wherever they are now. */
     val snipArea: PageRect get() = loopBounds.union(bounds)

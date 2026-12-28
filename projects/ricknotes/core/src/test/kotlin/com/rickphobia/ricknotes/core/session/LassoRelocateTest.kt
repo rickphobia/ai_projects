@@ -39,11 +39,10 @@ class LassoRelocateTest {
         x: Float,
         y: Float,
         colour: PenColour = PenColour.BLACK,
-        page: PageId = first,
         drawnAtMs: Long = 1_000L,
     ) = Stroke(
         StrokeId(id),
-        page,
+        first,
         Tool.PEN,
         colour.argb,
         2f,

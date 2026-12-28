@@ -243,7 +243,7 @@ internal class LassoTool(
                         "Lasso moved ${dragged.ids.size} strokes and ${dragged.movedPictures.size} Pictures " +
                             "to ${move.pageId.value}",
                     )
-                    dragged.landed(move)
+                    dragged.landed(move, grabbedBox)
                 }
 
                 move != null -> {
@@ -262,7 +262,6 @@ internal class LassoTool(
                 }
             }
     }
-
 }
 
 private fun DocumentInk.dropPicture(

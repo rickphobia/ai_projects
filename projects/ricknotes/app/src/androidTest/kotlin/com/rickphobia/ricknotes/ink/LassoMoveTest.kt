@@ -121,13 +121,9 @@ internal class LassoMoveTest : PenPageTest() {
             window.send(MotionEvent.ACTION_DOWN, pen(200f, STROKE_Y))
             window.send(MotionEvent.ACTION_MOVE, pen(200f, SECOND_Y))
             window.send(MotionEvent.ACTION_CANCEL, pen(200f, SECOND_Y), flags = MotionEvent.FLAG_CANCELED)
-            assertEquals("normal cancel stays on first page", FIRST.pageId, strokes().single().pageId)
-            assertEquals(
-                "original spot kept",
-                before.points.first().y,
-                strokes().single().points.first().y,
-                TOLERANCE_PX,
-            )
+            val stayed = strokes().single()
+            assertEquals("normal cancel stays on first page", FIRST.pageId, stayed.pageId)
+            assertEquals("original spot kept", before.points.first().y, stayed.points.first().y, TOLERANCE_PX)
 
             instrumentation.runOnMainSync { ink.lasso.placing = true }
             window.send(MotionEvent.ACTION_DOWN, pen(200f, SECOND_Y))
@@ -249,7 +245,10 @@ internal class LassoMoveTest : PenPageTest() {
 
     private fun selectionPictures(): Set<PictureId> {
         var result = emptySet<PictureId>()
-        instrumentation.runOnMainSync { result = ink.lasso.selection?.pictures.orEmpty() }
+        instrumentation.runOnMainSync {
+            val selected = ink.lasso.selection
+            result = selected?.pictures.orEmpty()
+        }
         return result
     }
 

@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.PagePlacement
@@ -65,20 +66,7 @@ internal fun LassoMenu(
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     // Read while placing, so a drag or scroll moves the menu without recomposing it.
                     val box = ink.lasso.selection?.let { selected -> onScreen(selected, placements()) }
-                    val spot =
-                        when {
-                            box != null && (!placing || inSight(box, screen)) -> {
-                                lassoMenuSpot(box, menuSize, screen, LASSO_MENU_GAP.toPx())
-                            }
-
-                            placing -> {
-                                topCentreSpot(menuSize, screen, TOP_CENTRE_MARGIN.toPx())
-                            }
-
-                            else -> {
-                                null
-                            }
-                        }
+                    val spot = menuSpot(box, placing, menuSize, screen)
                     spot?.let { menu.place(it.x.roundToInt(), it.y.roundToInt()) }
                 }
             },
@@ -134,6 +122,19 @@ internal fun ColourRow(onPick: (PenColour) -> Unit) {
         }
     }
 }
+
+/** Where the menu goes on [screen] for [box], or null when its page is out of sight. */
+private fun Density.menuSpot(
+    box: ScreenBox?,
+    placing: Boolean,
+    menuSize: ScreenSize,
+    screen: ScreenSize,
+): MenuSpot? =
+    when {
+        box != null && (!placing || inSight(box, screen)) -> lassoMenuSpot(box, menuSize, screen, LASSO_MENU_GAP.toPx())
+        placing -> topCentreSpot(menuSize, screen, TOP_CENTRE_MARGIN.toPx())
+        else -> null
+    }
 
 /** Where [selection]'s box is on screen, or null when its shown page is scrolled out of sight. */
 private fun onScreen(
