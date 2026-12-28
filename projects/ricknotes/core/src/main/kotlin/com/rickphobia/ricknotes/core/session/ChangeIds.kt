@@ -13,19 +13,15 @@ internal fun Change.ids(): InkIds =
         is Change.Half -> change.ids()
         is Change.Edited -> InkIds(before.ids() + after.ids() + hidden)
         is Change.Relocated -> before.ids + after.ids
-        else -> pageOrPictureIds(this)
+        is Change.ChaptersChanged -> page.idsOrNone()
+        is Change.PageInserted -> InkIds(emptySet(), setOfNotNull(picture?.id))
+        is Change.PageRemoved -> removedIds(this)
+        is Change.Placed -> InkIds(emptySet(), setOf(picture.id))
+        is Change.Reframed -> InkIds(emptySet(), setOf(before.id, after.id))
+        is Change.Deleted -> InkIds(emptySet(), setOf(deleted.value.id))
     }
 
-private fun pageOrPictureIds(change: Change): InkIds =
-    when (change) {
-        is Change.ChaptersChanged -> change.page?.ids() ?: EMPTY_IDS
-        is Change.PageInserted -> InkIds(emptySet(), setOfNotNull(change.picture?.id))
-        is Change.PageRemoved -> removedIds(change)
-        is Change.Placed -> InkIds(emptySet(), setOf(change.picture.id))
-        is Change.Reframed -> InkIds(emptySet(), setOf(change.before.id, change.after.id))
-        is Change.Deleted -> InkIds(emptySet(), setOf(change.deleted.value.id))
-        else -> error("unexpected change $change")
-    }
+private fun Change?.idsOrNone(): InkIds = this?.ids() ?: EMPTY_IDS
 
 private fun removedIds(removed: Change.PageRemoved): InkIds =
     InkIds(
