@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.view.MotionEvent
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,12 +38,16 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
     private var frozenQuestion: Question? = null
     private var sentCount = 0
 
+    @Volatile
+    private var composedCanAsk = false
+
     override fun setUp() {
         super.setUp()
         circleAsk = newCircleAsk()
         frozenBox = null
         frozenQuestion = null
         sentCount = 0
+        composedCanAsk = false
     }
 
     fun testCircleOnBlankPageThenPenWrites() {
@@ -115,6 +120,7 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
             show {
                 // Captured by value so InkLayer must read the updated AskCircling rather than its factory copy.
                 val canAsk = enabled
+                SideEffect { composedCanAsk = canAsk }
                 val ask =
                     AskCircling<PageId>(circleAsk, enabled = { canAsk }) { _, box, _ ->
                         frozenBox = box
@@ -133,7 +139,9 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
             assertTrue("finger tap does not turn off the other Pane's circling", circleAsk.isActive)
 
             instrumentation.runOnMainSync { enabled = true }
-            instrumentation.waitForIdleSync()
+            // waitForIdleSync does not wait for Compose's next frame, so pen could land while canAsk is still false.
+            waitUntil { composedCanAsk }
+            assertTrue("canAsk recomposed as true", composedCanAsk)
             window.sendFast(ROUND_WRITTEN)
             assertFalse("circling turns off on lift once enabled", circleAsk.isActive)
             assertEquals("circle adds no ink", 1, ink.snapshot().strokes.size)

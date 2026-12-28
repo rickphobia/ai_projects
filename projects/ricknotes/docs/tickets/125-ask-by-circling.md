@@ -6,7 +6,7 @@
 
 **Choices made here,** not the owner's picks:
 
-- **One Ask state per Document (`viewer/CircleAsk.kt`).** Both Panes and both writing sides share it, with a sealed `AskTarget` seam for AI panel items next.
+- **One Ask state per Document (`viewer/CircleAsk.kt`).** Both Panes and both writing sides share it, with a sealed `AskTarget` covering `Page`, `Question` and AI panel `Item`.
 - **Ask is a switch.** Tapping it turns circling on (filled button, `selected` semantics, "Circle what you don’t get" in the line slot). Tapping it again or tapping a finger turns it off. It isn't grey for want of ink.
 - **Frozen at pen lift, 3 s Undo.** The page picture inputs or `Question` object, box and lift time are captured on lift. Writing during the 3 s never enters the request and is never overwritten on disk: the current `Question` is saved while the marker and POST use the frozen one.
 - **Four-sided cut in "You asked".** `PagePart` and `cutPicture` crop all four sides with the red-mark margin and place the crop at its horizontal position on a white strip as wide as the page.
@@ -27,8 +27,8 @@
 - [x] Both markers and POST bodies include `"circled": true`, `boxPt` and `pageSizePt` (Question); older markers without them still read; non-circled sends stay unchanged
 - [x] Two circles within a second on one page or Question both send with unique timestamps
 - [x] "You asked" shows only the four-sided cut on a white strip as wide as the page
-- [ ] Circling an item in the AI panel
-- [ ] Device test `CircleAskOnDeviceTest` passes on the emulator
-- [ ] On the emulator: circle on a page, on a Question, with AI panel off (opens AI panel on page), finger scroll/tap, and Undo
+- [x] Circling an item in the AI panel
+- [ ] Device tests `CircleAskOnDeviceTest` and `AiPanelCircleAskOnDeviceTest` pass on the emulator
+- [x] On the emulator: circle on a page, on a Question, with AI panel off (opens AI panel on page), finger scroll/tap, and Undo. Question, AI panel items, a receiver without `circle`, an old one and no address were tried too (28 Dec 2026).
 
-**Owner steps:** none yet; wait until emulator checks pass.
+**Owner steps:** circle something once on the page, on a Question and in the AI panel (the panel needs the computer's half, card C730).
