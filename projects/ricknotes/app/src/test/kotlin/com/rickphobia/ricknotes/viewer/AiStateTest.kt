@@ -275,11 +275,10 @@ internal class AiStateTest : AskedStateSetup() {
             look(ai)
             ai.passed(setOf("$FIRST"))
             assertEquals(emptySet<String>(), ai.seen?.unread)
-            assertNull((ai.seen?.items?.single()?.content as? Lesson)?.topic)
+            assertNull(ai.singleLesson()?.topic)
             put("lessons/$FIRST.json", """{"topic":{"number":"7.1","at":1,"of":6}}""")
             assertFalse(ai.look(null))
-            val lesson = ai.seen?.items?.single()?.content as? Lesson
-            assertEquals(LessonTopic("7.1", 1, 6), lesson?.topic)
+            assertEquals(LessonTopic("7.1", 1, 6), ai.singleLesson()?.topic)
             assertEquals(emptySet<String>(), ai.seen?.unread)
             assertEquals(WritingSide.SCRATCH_PAD, panel.side)
         }
@@ -287,6 +286,11 @@ internal class AiStateTest : AskedStateSetup() {
     private fun teachBoth() {
         teach(FIRST)
         teach(SECOND)
+    }
+
+    private fun AiState.singleLesson(): Lesson? {
+        val items = seen?.items ?: return null
+        return items.single().content as? Lesson
     }
 
     private companion object {

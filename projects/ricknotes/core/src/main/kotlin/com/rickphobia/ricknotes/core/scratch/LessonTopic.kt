@@ -54,7 +54,11 @@ internal fun decodeLessonTopic(element: JsonElement?): LessonTopic? {
     val number = obj["number"].topicNumber()
     val at = obj["at"].wholeInRange()
     val of = obj["of"].wholeInRange()
-    return if (number != null && at != null && of != null && at <= of) LessonTopic(number, at, of) else null
+    return if (number != null && at != null && of != null) {
+        LessonTopic(number, at, of).takeIf { it.at <= it.of }
+    } else {
+        null
+    }
 }
 
 private fun ReplyFile.readSmallBytes(): ByteArray? =
