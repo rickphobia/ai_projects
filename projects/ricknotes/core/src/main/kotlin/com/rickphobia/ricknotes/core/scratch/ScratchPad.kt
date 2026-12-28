@@ -274,4 +274,14 @@ interface ScratchSavingSession : SavingSession {
         complete: (Result<SentAsk>) -> Unit,
         liftedMs: Long? = null,
     )
+
+    /**
+     * Asks about a circled item in the AI panel. [complete] runs on the save thread once the marker
+     * is on disk.
+     */
+    fun askItem(
+        ask: ItemAsk,
+        liftedMs: Long,
+        complete: (Result<SentItemAsk>) -> Unit,
+    )
 }

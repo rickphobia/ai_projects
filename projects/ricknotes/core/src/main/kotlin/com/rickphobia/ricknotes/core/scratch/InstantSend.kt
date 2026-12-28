@@ -79,6 +79,32 @@ class InstantSend(
             }
         }
 
+    /** Slow as well. [picture] returns the frozen picture bytes of the AI panel item. */
+    fun deliver(
+        address: ReceiverAddress,
+        document: String,
+        sent: SentItemAsk,
+        picture: () -> ByteArray?,
+    ): Delivery =
+        deliver(address, "instant Ask on ${sent.ask.about.kind}") {
+            picture()?.let { png ->
+                val ask = sent.ask
+                val message =
+                    ItemAskMessage(
+                        v = 1,
+                        document = document,
+                        kind = ASK_KIND,
+                        timestamp = sent.timestamp,
+                        about = ask.about,
+                        boxPt = ask.boxPt.toNumbers(),
+                        pageSizePt = listOf(ask.widthPt, ask.heightPt),
+                        circled = true,
+                        png = Base64.getEncoder().encodeToString(png),
+                    )
+                messageJson.encodeToString(message).encodeToByteArray()
+            }
+        }
+
     @Suppress("TooGenericExceptionCaught") // Whatever goes wrong, the marker stands and the student is told.
     private fun deliver(
         address: ReceiverAddress,
@@ -173,6 +199,19 @@ private data class AskMessage(
     val boxPt: List<Float>?,
     val pageSizePt: List<Float>,
     val circled: Boolean? = null,
+    val png: String,
+)
+
+@Serializable
+private data class ItemAskMessage(
+    val v: Int,
+    val document: String,
+    val kind: String,
+    val timestamp: Long,
+    val about: ItemAbout,
+    val boxPt: List<Float>,
+    val pageSizePt: List<Float>,
+    val circled: Boolean,
     val png: String,
 )
 

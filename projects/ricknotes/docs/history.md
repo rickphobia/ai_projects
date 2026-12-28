@@ -75,6 +75,12 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ### Scratch pad
 
+- **2026-12-28 (ticket 125, round 2): Ask circling also works on AI panel items when the receiver lists `circle`.**
+  `GLOSSARY.md` and `README.md` noted only the page and Question; `docs/how-it-works.md` had only the page and Question
+  columns. Added the item Ask contract (`about`, pixel `boxPt`/`pageSizePt`, no `questionId`/`pageId`/`pageNumber`),
+  the `circle` capability check, `PointerEventPass.Initial` pen capture with `PixelCopy` for words-only items and live
+  drawings, and the new "You asked" titles.
+
 - **2026-12-28 (ticket 125): Ask turns circling on with a 3-second Undo.** Was "The button that sends the student's own
   handwritten question, from a Question or from the Document's page." (and in `README.md`: "Write a question of your own
   and tap **Ask**, under a Question or, with **AI** on, under your page."). Why: the owner asked "the ask should be like

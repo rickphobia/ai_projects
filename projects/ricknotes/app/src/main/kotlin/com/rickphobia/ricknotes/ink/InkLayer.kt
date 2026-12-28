@@ -13,23 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.ink.authoring.InProgressStrokesView
-import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
-import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
-import com.rickphobia.ricknotes.viewer.AskCircling
-
-/** What the pen and fingers do on the pages: [penMode], [gestures], and optional [ask] circling. */
-internal class InkInput(
-    val penMode: () -> PenMode,
-    val gestures: FingerGestures,
-    val ask: AskCircling<PageId>? = null,
-)
 
 /**
  * The layer over an open Document's pages that takes every touch on them: the pen draws in it with

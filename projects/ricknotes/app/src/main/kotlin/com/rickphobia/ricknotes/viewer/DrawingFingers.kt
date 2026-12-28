@@ -13,11 +13,12 @@ import androidx.compose.ui.input.pointer.pointerInput
  * Hands the drawing that [view] gives the finger on it, and leaves one that scrolls to the panel round it.
  * Only the first finger counts. It works the same whether the pen beside it came down before or after.
  */
-internal fun Modifier.fingersOf(view: () -> DrawingView?): Modifier =
+internal fun Modifier.fingersOf(view: () -> DrawingPointerTarget?): Modifier =
     pointerInput(Unit) {
         val touch = DrawingTouch(viewConfiguration.touchSlop)
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            if (down.isConsumed) return@awaitEachGesture
             val page = view() ?: return@awaitEachGesture
             follow(down, page, touch)
         }
@@ -25,7 +26,7 @@ internal fun Modifier.fingersOf(view: () -> DrawingView?): Modifier =
 
 private suspend fun AwaitPointerEventScope.follow(
     down: PointerInputChange,
-    page: DrawingView,
+    page: DrawingPointerTarget,
     touch: DrawingTouch,
 ) {
     val send = { action: Int, at: PointerInputChange ->

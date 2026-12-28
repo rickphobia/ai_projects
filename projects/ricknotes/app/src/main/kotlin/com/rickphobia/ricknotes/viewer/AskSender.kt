@@ -4,6 +4,7 @@ import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Awaited
 import com.rickphobia.ricknotes.core.scratch.Delivery
+import com.rickphobia.ricknotes.core.scratch.ItemAsk
 import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
@@ -84,6 +85,24 @@ internal class AskSender(
         )
     }
 
+    /** Asks about an item in the AI panel with its frozen picture bytes. */
+    fun item(
+        pad: ScratchPad,
+        ask: ItemAsk,
+        liftedMs: Long,
+        picture: () -> ByteArray?,
+    ) {
+        tapped()
+        pad.askItem(ask, liftedMs) { result ->
+            finish(result, { waiting.notSent(ScratchSend.ASK.kind, about = ask.about) }) { sent ->
+                val part = PagePart.of(sent.ask.boxPt, sent.ask.widthPt, sent.ask.heightPt)
+                Asked({ Awaited.of(sent, it) }, part, picture) { to, bytes ->
+                    to.sends.deliver(to.receiver, document, sent, bytes)
+                }
+            }
+        }
+    }
+
     private fun <T> finish(
         result: Result<T>,
         failed: () -> Unit,
@@ -95,7 +114,8 @@ internal class AskSender(
                 return failed()
             }
         val tap = ask.tap(if (route == null) SendWay.SAVED else SendWay.SENDING)
-        AppLog.i("asked about ${tap.questionId?.let { "Q$it" } ?: "page ${tap.pageNumber}"}")
+        val what = tap.questionId?.let { "Q$it" } ?: tap.about?.kind ?: "page ${tap.pageNumber}"
+        AppLog.i("asked about $what")
         waiting.tapped(tap)
         if (route == null) {
             shelf.threads.execute { drawn(ask, tap.timestamp) }

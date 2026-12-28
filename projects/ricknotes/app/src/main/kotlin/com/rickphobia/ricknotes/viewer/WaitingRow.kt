@@ -107,11 +107,12 @@ internal fun WaitingLine.words(text: (Int, Array<Any>) -> String): String {
 private fun WaitingLine.name(text: (Int, Array<Any>) -> String): String {
     signalNames[tap.kind]?.let { return text(it, emptyArray()) }
     val question = questionId
+    val item = about
     val place =
-        if (question == null) {
-            text(R.string.ask_page, arrayOf(pageNumber ?: 0))
-        } else {
-            text(R.string.scratch_question, arrayOf(question))
+        when {
+            question != null -> text(R.string.scratch_question, arrayOf(question))
+            item != null -> item.label(text)
+            else -> text(R.string.ask_page, arrayOf(pageNumber ?: 0))
         }
     return if (tap.kind == ScratchSend.ASK.kind) text(R.string.waiting_ask, arrayOf(place)) else place
 }

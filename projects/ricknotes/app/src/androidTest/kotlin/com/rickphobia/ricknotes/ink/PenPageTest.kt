@@ -84,7 +84,7 @@ internal abstract class PenPageTest : InstrumentationTestCase() {
     ) {
         val pdf = documentFile()
         ink = DocumentInk.open(pdf, pageCount = 1)
-        show { around { InkLayer(ink, { listOf(page) }, scrolled, { penMode }, gestures) } }
+        show { around { InkLayer(ink, { listOf(page) }, scrolled, InkInput({ penMode }, gestures)) } }
         check { count -> settled(count) { ink.snapshot().strokes.map { Span.of(it, page.pixelsPerPoint) } } }
         instrumentation.runOnMainSync(ink::close)
         // The folder is deleted next, and a save still to come would fail and retry.

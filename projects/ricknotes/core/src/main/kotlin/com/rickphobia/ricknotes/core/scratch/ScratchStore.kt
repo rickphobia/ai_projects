@@ -116,6 +116,12 @@ class ScratchStore internal constructor(
         markers.write(ask)
     }
 
+    /** Tells the study chat of a circled question on an item in the AI panel. */
+    fun send(ask: SentItemAsk) {
+        checkDocument()
+        markers.write(ask)
+    }
+
     fun sentChoice(
         questionId: Int,
         timestamp: Long,

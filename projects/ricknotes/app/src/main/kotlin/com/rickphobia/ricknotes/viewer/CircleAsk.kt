@@ -6,11 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.scratch.ItemAbout
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.logging.AppLog
 
-/** Where an Ask loop is being drawn or waits for Undo. Round 2 adds an AI panel item here. */
+/** Where an Ask loop is being drawn or waits for Undo. */
 internal sealed interface AskTarget {
     data class Page(
         val pageId: PageId,
@@ -18,6 +19,12 @@ internal sealed interface AskTarget {
 
     data class Question(
         val questionId: Int,
+    ) : AskTarget
+
+    /** An item in the AI panel, or empty [itemKey] while the loop is still being drawn. */
+    data class Item(
+        val itemKey: String,
+        val about: ItemAbout,
     ) : AskTarget
 }
 
@@ -136,6 +143,31 @@ internal class CircleAsk(
         active = false
         pending = Pending(drawn, send, later(UNDO_MS, ::settle))
         log("Ask circle ready; Undo for $UNDO_MS ms")
+    }
+
+    /**
+     * Like [up], when the winning [target] and [points] are known only at pen lift (as on the AI panel).
+     */
+    fun upAnchored(
+        target: AskTarget,
+        points: List<PagePoint>,
+        freeze: (liftedMs: Long) -> (() -> Unit)?,
+    ) {
+        drawing = null
+        val send = freeze(nowMs())
+        if (send == null) {
+            log("Ask circle was a slip; circling stays on")
+            return
+        }
+        val anchored = CircleAskLoop(target).apply { this.points.addAll(points) }
+        active = false
+        pending = Pending(anchored, send, later(UNDO_MS, ::settle))
+        log("Ask circle ready; Undo for $UNDO_MS ms")
+    }
+
+    /** Drops a pending loop without running its send (for example when its Window copy failed). */
+    fun dismissPending() {
+        take()
     }
 
     /** The gesture was cancelled: drop the loop and keep circling on. */

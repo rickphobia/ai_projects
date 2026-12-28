@@ -3,7 +3,6 @@ package com.rickphobia.ricknotes.viewer
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,14 +14,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.ink.InkTool
-import com.rickphobia.ricknotes.core.session.SessionWarning
 import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
@@ -112,7 +108,7 @@ internal fun DocumentScreen(
     val shared =
         remember(pdf.path, sharedImage) { sharedImage?.let { SharedPicture(it) { kind.value = PenKind.LASSO } } }
     val opening by rememberOpening(pdf, pages)
-    (opening as? Opening.Ready)?.let { InkUpkeep(it, tab, scratch, shown) }
+    (opening as? Opening.Ready)?.let { InkUpkeep(it.ink, it.pageSizes, tab, scratch, shown) }
     if (shown) (opening as? Opening.Ready)?.let { StudySide(tab, it.ink, scratch.state) }
     // Counted in a hidden Tab too, so the badge is right as soon as it shows.
     val redInk = (opening as? Opening.Ready)?.let { rememberRedInk(pdf, pages, it.pageSizes, it.ink, settings.course) }
@@ -130,9 +126,13 @@ internal fun DocumentScreen(
             ToolbarEnd(File(pdf.path), opening.exportSource(), tab.switches.zoomLocked)
         }
         when (val current = opening) {
-            Opening.InProgress -> Text(stringResource(R.string.opening_document), modifier = Modifier.padding(24.dp))
+            Opening.InProgress -> {
+                Text(stringResource(R.string.opening_document), modifier = Modifier.padding(24.dp))
+            }
 
-            is Opening.Failed -> OpeningFailed(current.error)
+            is Opening.Failed -> {
+                OpeningFailed(current.error)
+            }
 
             is Opening.Ready -> {
                 ReadyEffects(current.ink, kind.value, scratch.circleAsk.isActive, shared)
@@ -233,55 +233,4 @@ private fun ShowPageFor(
 ) {
     val wantsPage = redInk?.pendingJump != null || shared?.placement != null
     LaunchedEffect(wantsPage) { if (wantsPage) scratch.showPage() }
-}
-
-/** Keeps an open Document's ink saved, and drawing what its other Tabs change, even while hidden. */
-@Composable
-private fun InkUpkeep(
-    ready: Opening.Ready,
-    tab: DocumentTab,
-    scratch: ScratchPanel,
-    shown: Boolean,
-) {
-    val ink = ready.ink
-    FollowOtherTabs(ink)
-    if (!shown || !scratch.showsPage) tab.chapters.Hidden(tab, ink, ready.pageSizes)
-    LifecycleStartEffect(ink) { onStopOrDispose { ink.saveInBackground() } }
-    DisposableEffect(ink) { onDispose { scratch.closeWhenSaved(ink::close) } }
-}
-
-/** Draws the strokes another Tab of the same Document adds, erases or undoes, on the next frame. */
-@Composable
-private fun FollowOtherTabs(ink: DocumentInk) {
-    LaunchedEffect(ink) { snapshotFlow { ink.revision }.collect { ink.catchUp() } }
-}
-
-@Composable
-private fun InkWarnings(ink: DocumentInk) {
-    ink.warnings.forEach { InkWarning(it) }
-    ConflictWarning(ink)
-}
-
-@Composable
-private fun InkWarning(warning: SessionWarning) {
-    val text =
-        when (warning) {
-            is SessionWarning.InkFileUnreadable -> {
-                stringResource(R.string.ink_file_unreadable, warning.error.fileName, warning.error.reason)
-            }
-
-            is SessionWarning.ChaptersIgnored -> {
-                stringResource(R.string.chapters_ignored)
-            }
-
-            is SessionWarning.PdfPageCountChanged -> {
-                stringResource(R.string.pdf_page_count_changed, warning.recordedPages, warning.nowPages)
-            }
-        }
-    Text(
-        text = text,
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-    )
 }

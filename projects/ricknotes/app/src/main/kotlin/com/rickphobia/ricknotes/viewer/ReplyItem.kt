@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -24,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
@@ -38,6 +41,9 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 private const val CACHE_BYTES = 64 * 1024 * 1024
+
+/** Optional handle so the AI panel knows whether each item shows a picture or live drawing. */
+internal val LocalItemMedia = compositionLocalOf<ShownItemMedia?> { null }
 
 @Composable
 internal fun ReplyItem(reply: Reply) =
@@ -92,16 +98,31 @@ private fun Picture(
     name: String,
     @StringRes unreadable: Int,
 ) {
+    val media = LocalItemMedia.current
     var broken by remember(file) { mutableStateOf(false) }
     val bitmap by produceState(ReplyPictures.cached(file), file) {
         value = withContext(Dispatchers.IO) { ReplyPictures.load(file, sample) }
         broken = value == null
+        media?.pictureBroken = broken
+    }
+    DisposableEffect(media, file) {
+        media?.pictureBroken = broken
+        onDispose {
+            media?.pictureCoords = null
+            media?.pictureBroken = false
+        }
     }
     if (broken) return Words(item, unreadable)
     val size = checkNotNull(item.size)
     // The picture's shape from the start, so the rows never jump as it arrives. White like a page: one
     // with a clear background would be dark on dark at night.
-    Box(Modifier.fillMaxWidth().aspectRatio(size.width.toFloat() / size.height).background(Color.White)) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(size.width.toFloat() / size.height)
+            .background(Color.White)
+            .onGloballyPositioned { media?.pictureCoords = it },
+    ) {
         bitmap?.let { Image(it.asImageBitmap(), name, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
     }
 }

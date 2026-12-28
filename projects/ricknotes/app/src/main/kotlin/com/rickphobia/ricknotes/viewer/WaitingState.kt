@@ -8,6 +8,7 @@ import com.rickphobia.ricknotes.core.scratch.Awaited
 import com.rickphobia.ricknotes.core.scratch.AwaitedAnswers
 import com.rickphobia.ricknotes.core.scratch.Delivery
 import com.rickphobia.ricknotes.core.scratch.HearsReceiver
+import com.rickphobia.ricknotes.core.scratch.ItemAbout
 import com.rickphobia.ricknotes.core.scratch.ReceivedItems
 import com.rickphobia.ricknotes.core.scratch.SendWay
 import com.rickphobia.ricknotes.core.scratch.TapKey
@@ -70,7 +71,8 @@ internal class WaitingState(
         kind: String,
         questionId: Int? = null,
         pageNumber: Int? = null,
-    ) = change { answers.tapped(Awaited(kind, nowMs(), questionId, pageNumber, SendWay.FAILED)) }
+        about: ItemAbout? = null,
+    ) = change { answers.tapped(Awaited(kind, nowMs(), questionId, pageNumber, SendWay.FAILED, about = about)) }
 
     override fun coming(
         replies: Map<Int, Int>,

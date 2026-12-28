@@ -121,12 +121,22 @@ internal class ScratchPanel(
             }
         }
         LaunchedEffect(aiOpen, state.side) { if (aiOpen) ai.state.shown(state.side) }
+        val circleEnv =
+            remember(sending, state) {
+                AiCircleEnv(
+                    sending.circleAsk,
+                    sending.study.hasReceiver,
+                    { state.held?.pad },
+                    sending.ask::item,
+                    sending.study.tell,
+                )
+            }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 // The same place in the layout with the AI panel on or off, so what shows isn't made anew.
                 SideBySide(
                     sideShare("ai", LocalContext.current),
-                    left = if (aiOpen) ({ AiWithStudyRow(ai, state, sending.study) }) else null,
+                    left = if (aiOpen) ({ AiWithStudyRow(ai, state, sending.study, circleEnv) }) else null,
                     right = { WritingSides(document, current) },
                 )
             }

@@ -24,6 +24,7 @@ data class WaitingLine(
     val says: Waiting,
     val minutes: Long,
     val more: Int,
+    val about: ItemAbout? = null,
 )
 
 /** What to say about this tap, [ageMs] old. The receiver last told its [state], and has been silent for [silentMs]. */

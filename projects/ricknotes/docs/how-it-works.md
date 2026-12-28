@@ -459,11 +459,11 @@ The request adds `v` and `document`, as for a Next. **What the receiver takes:**
 **Ask** is a switch that lets the student circle what they don't get with the pen (`viewer/CircleAsk`, `viewer/AskSender`). The study chat answers it and never marks it. One `CircleAsk` state belongs to each Document, so both Panes and both writing sides share it.
 
 - **Switch:** tapping **Ask** under the page (AI panel on) or under a Question turns circling on; tapping it again or
-  tapping a finger on the page or Question turns it off. It also turns off when a tap closes the last Ask button in
-  this Pane (closing the AI panel with the pad folded, or folding the pad with the AI panel off) and when the Pane
-  stops or leaves the Document (`onStopOrDispose`, after settling). Opening a second Pane doesn't turn it off in the
-  first. While on, the button is filled with a `selected` accessibility state and the line slot of `WritingRow` says
-  "Circle what you don’t get". It is not grey for want of ink.
+  tapping a finger on the page, Question or AI panel turns it off (a tap on a Reply there does nothing else). It also
+  turns off when a tap closes the last Ask button in this Pane (closing the AI panel with the pad folded, or folding
+  the pad with the AI panel off) and when the Pane stops or leaves the Document (`onStopOrDispose`, after settling).
+  Opening a second Pane doesn't turn it off in the first. While on, the button is filled with a `selected` accessibility
+  state and the line slot of `WritingRow` says "Circle what you don’t get". It is not grey for want of ink.
 - **Unheld pad:** a Pane whose scratch pad isn't held yet (`state.held == null`) can't send an Ask, so the pen writes
   as always there (and a finger tap leaves circling alone) even while circling is on in the other Pane. `InkLayer`
   reads the current `AskCircling` through updated state, not a copy captured when the view was made.
@@ -478,26 +478,49 @@ The request adds `v` and `document`, as for a Next. **What the receiver takes:**
 - **AI panel off:** a circle drawn on the page beside a Question still works and opens the AI panel with the page side showing when it goes out, since its answer is a Lesson there.
 - **Timestamps and double taps:** the marker and request timestamp is when the pen lifted (made unique through `LastTaps`). Two circles within a second on one page or Question are two Asks.
 
-**On a Question** it is a Send of kind `ask`, without Confidence. **On the Document's page** it has its own marker and request. Both add `"circled": true` (never written when false); older markers without `circled`, `boxPt` or `pageSizePt` are still read everywhere markers are read. Other kinds (Done, Stuck, Unfinished) stay byte for byte as before.
+**On a Question** it is a Send of kind `ask`, without Confidence. **On the Document's page** or **on an AI panel
+item** it has its own marker `sent/ask-<timestamp>.json` and request. All three add `"circled": true` (never written
+when false); older markers without `circled`, `boxPt`, `pageSizePt` or `about` (and markers with an unknown
+`about.kind`) are still read everywhere markers are read. Other kinds (Done, Stuck, Unfinished) stay byte for byte as
+before.
 
-| Field | Page marker `sent/ask-<timestamp>.json` | Page request | Question marker `sent/<id>-<timestamp>.json` | Question request |
-|---|---|---|---|---|
-| `v` | – | 1 | – | 1 |
-| `document` | – | PDF path inside Study folder | – | PDF path inside Study folder |
-| `questionId`, `questionNumber` | – | – | `questionId` only | both |
-| `kind` | `ask` | `ask` | `ask` | `ask` |
-| `timestamp` | when the pen lifted, in ms | the same | when the pen lifted, in ms | the same |
-| `pageId` | page's `id` in Ink file | the same | – | – |
-| `pageNumber` | from 1 through Document | the same | – | – |
-| `heightPt` | – | – | frozen Question height in pt | the same |
-| `boxPt` | `[left, top, right, bottom]` cut to page | the same | `[left, top, right, bottom]` cut to frozen Question | the same |
-| `pageSizePt` | `[width, height]` as shown | the same | `[page width, heightPt]` | the same |
-| `circled` | `true` | `true` | `true` | `true` |
-| `png` | – | whole page with Pictures and ink, base64 | – | frozen Question with asked head, base64 |
+| Field | Page marker `sent/ask-<timestamp>.json` | Page request | Question marker `sent/<id>-<timestamp>.json` | Question request | Item marker `sent/ask-<timestamp>.json` | Item request |
+|---|---|---|---|---|---|---|
+| `v` | – | 1 | – | 1 | – | 1 |
+| `document` | – | PDF path inside Study folder | – | PDF path inside Study folder | – | PDF path inside Study folder |
+| `questionId`, `questionNumber` | – | – | `questionId` only | both | – | – |
+| `kind` | `ask` | `ask` | `ask` | `ask` | `ask` | `ask` |
+| `timestamp` | when the pen lifted, in ms | the same | when the pen lifted, in ms | the same | when the pen lifted, in ms | the same |
+| `pageId` | page's `id` in Ink file | the same | – | – | – | – |
+| `pageNumber` | from 1 through Document | the same | – | – | – | – |
+| `about` | – | – | – | – | `{"kind":"lesson"\|"reply"\|"ask","id":"<text>"}` | the same |
+| `heightPt` | – | – | frozen Question height in pt | the same | – | – |
+| `boxPt` | `[left, top, right, bottom]` cut to page | the same | `[left, top, right, bottom]` cut to frozen Question | the same | `[left, top, right, bottom]` in picture px, cut to picture | the same |
+| `pageSizePt` | `[width, height]` as shown | the same | `[page width, heightPt]` | the same | `[width, height]` in picture px | the same |
+| `circled` | `true` | `true` | `true` | `true` | `true` | `true` |
+| `png` | – | whole page with Pictures and ink, base64 | – | frozen Question with asked head, base64 | – | whole picture file bytes, or window copy without loop, base64 |
 
-- **The ink is saved first,** on the save thread, and only then the marker. If the save fails there is no marker, and the waiting line says so.
+- **In the AI panel** (`viewer/AiPanelCircling`, `viewer/AiPanelTouch`, `viewer/WindowCopy`): while circling is on, a
+  parent of the list consumes stylus touches (never hovers) in `PointerEventPass.Initial`, so the pen never reaches a
+  live `DrawingView` (`DrawingFingers` also drops any consumed down before calling the web page). A finger still scrolls
+  the list and moves a live drawing; a clean finger tap turns circling off and consumes its up event so a Reply doesn't
+  open its Question. On lift, the item holding most of the loop's box wins (none under it keeps circling on). The loop
+  stays with its item if the list scrolls during Undo.
+- **What is sent for an AI panel item:** an item showing its picture sends that file's own bytes whole with `boxPt`
+  mapped onto the picture's pixels. Words only or a live drawing copies what shows of the item on screen with
+  `PixelCopy` after hiding the loop for a drawn frame, then puts the loop back; if the copy fails, nothing is written
+  or sent and a message says so. `about.id` is a lesson's id, a reply's `<question-id>-<n>`, or an own question's
+  timestamp, always as text.
+- **What needs `circle`:** circling an AI panel item checks `"circle"` in `can` of `GET /new` (`ReceiverKinds.known`),
+  like `stop`, with its own messages for no address, no answer yet, and an older computer ("needs the computer's
+  update"). Without it nothing is written or sent. Page and Question circles never depend on `circle`.
+- **The ink is saved first,** on the save thread, and only then the marker (for a page Ask). If the save fails there is no marker, and the waiting line says so.
 - **It is no answer.** Next still asks about the writing, and the page doesn't give way to a new question. A request for a Next still waits until that of an Ask before it has ended.
-- **"You asked"** in the AI panel comes from the markers (`core`'s `scratch/Asks`). Its picture cuts all four sides (`PagePart`/`cutPicture`, box plus `RED_MARK_MARGIN_PT`) and puts the crop at its horizontal place on a white strip as wide as the page, so a small circle isn't blown up to the panel's width. Kept in `you-asked/`, the newest 100.
+- **"You asked"** in the AI panel comes from the markers (`core`'s `scratch/Asks`). Item Asks are titled "You asked ·
+  lesson", "You asked · reply on Q3" or "You asked · your own question", and the waiting line names them alike (never
+  "page 0"). Its picture cuts all four sides (`PagePart`/`cutPicture`, box plus `RED_MARK_MARGIN_PT`) and puts the crop
+  at its horizontal place on a white strip as wide as the picture, so a small circle isn't blown up to the panel's width.
+  Kept in `you-asked/`, the newest 100.
 
 An older receiver refuses the kind, and the waiting line says it goes by sync. An older RickNotes passes over `ask-` markers, but takes a Question's Ask for an answer after a restart.
 

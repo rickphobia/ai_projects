@@ -72,6 +72,21 @@ internal class SendMarkers(
         write(file("$ASK_KIND-${sent.timestamp}"), markerJson.encodeToString(record))
     }
 
+    // Passed over in the same way; leaves out questionId, pageId and pageNumber.
+    fun write(sent: SentItemAsk) {
+        val ask = sent.ask
+        val record =
+            ItemAskMarker(
+                ASK_KIND,
+                sent.timestamp,
+                ask.about,
+                ask.boxPt.toNumbers(),
+                listOf(ask.widthPt, ask.heightPt),
+                circled = true,
+            )
+        write(file("$ASK_KIND-${sent.timestamp}"), markerJson.encodeToString(record))
+    }
+
     private fun write(
         marker: Path,
         record: String,
@@ -164,6 +179,16 @@ private data class AskMarker(
     val boxPt: List<Float>?,
     val pageSizePt: List<Float>,
     val circled: Boolean? = null,
+)
+
+@Serializable
+private data class ItemAskMarker(
+    val kind: String,
+    val timestamp: Long,
+    val about: ItemAbout,
+    val boxPt: List<Float>,
+    val pageSizePt: List<Float>,
+    val circled: Boolean,
 )
 
 /** Left, top, right and bottom, as the contract has them. */

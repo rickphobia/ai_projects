@@ -113,6 +113,22 @@ internal class ScratchSaves(
         clock.schedule(0, ::sendNow)
     }
 
+    override fun askItem(
+        ask: ItemAsk,
+        liftedMs: Long,
+        complete: (Result<SentItemAsk>) -> Unit,
+    ) {
+        synchronized(unsaved) {
+            val sent = taps.tap(null, null, ScratchSend.ASK, liftedMs, circled = true) ?: return
+            sends.add {
+                publish(sent, complete) {
+                    SentItemAsk(ask, sent.timestamp).also(store::send)
+                }
+            }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
     override fun signal(
         kind: String,
         questionId: Int?,
