@@ -1,6 +1,13 @@
 package com.rickphobia.ricknotes.ink
 
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePlacement
+import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.session.PageRect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LassoMenuSpotTest {
@@ -49,5 +56,53 @@ class LassoMenuSpotTest {
         val box = ScreenBox(-150f, 100f, 50f, 200f)
 
         assertEquals(MenuSpot(0f, 210f), lassoMenuSpot(box, menu, screen, gap = 10f))
+    }
+
+    private fun screenRect(
+        page: PagePlacement,
+        rect: PageRect,
+    ): ScreenBox {
+        val topLeft = page.toScreen(PagePoint(rect.left, rect.top))
+        val bottomRight = page.toScreen(PagePoint(rect.right, rect.bottom))
+        return ScreenBox(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y)
+    }
+
+    private fun overlaps(
+        a: ScreenBox,
+        b: ScreenBox,
+    ): Boolean = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+
+    @Test
+    fun `the menu stays clear of the corner touch area at every scale and in a split`() {
+        val density = 2f
+        val gap = LASSO_MENU_GAP.value * density
+        val fullScale = 2560f / 595f
+        val scales = listOf(0.5f * fullScale, fullScale, 3f * fullScale, fullScale / 2f)
+        val boxes = listOf(PageRect(100f, 100f, 300f, 200f), PageRect(100f, 100f, 102f, 102f))
+        for (scale in scales) {
+            val page = PagePlacement(PageId.ofPdfPage(0), 0f, 0f, scale, widthPt = 595f, heightPt = 842f)
+            for (bounds in boxes) {
+                val selection = LassoSelection(page.pageId, setOf(StrokeId("a")), bounds, bounds)
+                val box = screenRect(page, selection.box)
+                val touch = screenRect(page, selection.cornerTouchArea(page, density))
+                val wideMenu = ScreenSize(maxOf(menu.width, box.right - box.left), menu.height)
+                val tallScreen = ScreenSize(box.right + wideMenu.width, box.bottom + gap + wideMenu.height + 100f)
+                val spot = lassoMenuSpot(box, wideMenu, tallScreen, gap)
+                val placed = ScreenBox(spot.x, spot.y, spot.x + wideMenu.width, spot.y + wideMenu.height)
+                assertTrue("menu should sit below at $scale for $bounds", spot.y > box.bottom)
+                assertFalse("menu overlaps corner at $scale for $bounds", overlaps(placed, touch))
+            }
+        }
+        val page = PagePlacement(PageId.ofPdfPage(0), 0f, 0f, fullScale / 2f, widthPt = 595f, heightPt = 842f)
+        val nearBottom = PageRect(100f, 700f, 300f, 800f)
+        val selection = LassoSelection(page.pageId, setOf(StrokeId("a")), nearBottom, nearBottom)
+        val box = screenRect(page, selection.box)
+        val touch = screenRect(page, selection.cornerTouchArea(page, density))
+        val wideMenu = ScreenSize(maxOf(menu.width, box.right - box.left), menu.height)
+        val bottomScreen = ScreenSize(box.right + wideMenu.width, box.bottom + 20f)
+        val spot = lassoMenuSpot(box, wideMenu, bottomScreen, gap)
+        val placed = ScreenBox(spot.x, spot.y, spot.x + wideMenu.width, spot.y + wideMenu.height)
+        assertTrue("menu should sit above near bottom", placed.bottom < box.top)
+        assertFalse("menu above overlaps corner", overlaps(placed, touch))
     }
 }

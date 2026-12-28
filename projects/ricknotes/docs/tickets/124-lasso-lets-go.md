@@ -9,6 +9,7 @@
 - **The corner's touch area is 24 dp outward** (and at most 24 dp or 30% of the box inward). The drawn square is 12 dp a side (6 dp or at most 30% inward, the rest outward), so the touch area always holds the whole square.
 - **A tap beside a resting palm does not count.** With a palm on the page Compose also sends the page a tap on the Lasso menu, and that must not let go. This check stays apart from `TapTracker.spoil`, so two-finger undo beside a palm keeps working.
 - **With Move on, a finger tap outside also lets go.**
+- **The Lasso menu floats 24 dp from the box** (was 12), so that it never covers the corner's touch area.
 
 **Blocked by:** 73
 

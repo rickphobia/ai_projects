@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.ink
 
+import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.session.PageRect
@@ -9,6 +10,9 @@ private const val GRAB_MARGIN_DP = 12f
 
 // How far from the corner the touch area reaches outward (and at most inward), in dp.
 private const val RESIZE_TOUCH_DP = 24f
+
+// Far enough from the selection's box that the pen reaches the whole corner, not the menu.
+internal val LASSO_MENU_GAP = RESIZE_TOUCH_DP.dp
 
 // The side length of the square drawn on the corner, in dp.
 private const val RESIZE_SQUARE_DP = 12f
