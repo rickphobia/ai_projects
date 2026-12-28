@@ -18,7 +18,10 @@ Pen input and its traps: [Pen and touch](../SKILL.md#pen-and-touch).
    stopping at lift. On a Notebook with two Chapters, tap `Move` in the Lasso menu, turn to the other Chapter
    (confirm the menu stays visible at top centre with the chip and hint), and tap with the pen to place the selection
    there; undo once. After the pen lockout, tap a finger outside the selection to let go.
-4. Repeat what your change touches at 0.5x and 3x, in both Panes of a split, on a scratch Question and in a Notebook.
+4. Cut a stroke from one side and paste it on another, cut that pasted stroke again and paste it elsewhere on the
+   second side (or on a third side), then tap `Undo` on the first side; confirm the stroke is back on the first side
+   only and no copy stays behind.
+5. Repeat what your change touches at 0.5x and 3x, in both Panes of a split, on a scratch Question and in a Notebook.
 
 **Cancelled gestures** (Android can take a touch away). After each, make the same gesture normally: only that one counts.
 
