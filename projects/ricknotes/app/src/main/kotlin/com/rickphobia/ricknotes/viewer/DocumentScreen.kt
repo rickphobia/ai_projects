@@ -130,22 +130,12 @@ internal fun DocumentScreen(
             ToolbarEnd(File(pdf.path), opening.exportSource(), tab.switches.zoomLocked)
         }
         when (val current = opening) {
-            Opening.InProgress -> {
-                Text(stringResource(R.string.opening_document), modifier = Modifier.padding(24.dp))
-            }
+            Opening.InProgress -> Text(stringResource(R.string.opening_document), modifier = Modifier.padding(24.dp))
 
-            is Opening.Failed -> {
-                OpeningFailed(current.error)
-            }
+            is Opening.Failed -> OpeningFailed(current.error)
 
             is Opening.Ready -> {
-                // A Lasso selection only lasts while the Lasso is picked, and lets go when Ask circling turns on.
-                LaunchedEffect(current.ink, kind.value) { if (kind.value != PenKind.LASSO) current.ink.lasso.clear() }
-                LaunchedEffect(current.ink, scratch.circleAsk.isActive) {
-                    if (scratch.circleAsk.isActive) current.ink.lasso.clear()
-                }
-                InkWarnings(current.ink)
-                shared?.Bar(current.ink)
+                ReadyEffects(current.ink, kind.value, scratch.circleAsk.isActive, shared)
                 scratch.Beside(
                     OpenDocument(
                         pages,
@@ -169,6 +159,20 @@ internal fun DocumentScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ReadyEffects(
+    ink: DocumentInk,
+    kind: PenKind,
+    circling: Boolean,
+    shared: SharedPicture?,
+) {
+    // A Lasso selection only lasts while the Lasso is picked, and lets go when Ask circling turns on.
+    LaunchedEffect(ink, kind) { if (kind != PenKind.LASSO) ink.lasso.clear() }
+    LaunchedEffect(ink, circling) { if (circling) ink.lasso.clear() }
+    InkWarnings(ink)
+    shared?.Bar(ink)
 }
 
 @Composable

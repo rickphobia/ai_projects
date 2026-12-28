@@ -7,11 +7,16 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.view.MotionEvent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.graphics.createBitmap
+import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.snip.toPng
+import com.rickphobia.ricknotes.viewer.AskCircling
 import com.rickphobia.ricknotes.viewer.CircleAsk
 import com.rickphobia.ricknotes.viewer.PagePart
 import com.rickphobia.ricknotes.viewer.QuestionPage
@@ -24,7 +29,7 @@ import java.io.File
 /**
  * Ask-by-circling on a real Document page and Question: circling without ink then writing, finger
  * drag scrolling while circling stays on, finger tap turning circling off, Undo leaving no file,
- * and the four-sided picture cut.
+ * updating enabled state after composition, and the four-sided picture cut.
  */
 internal class CircleAskOnDeviceTest : PenPageTest() {
     private var circleAsk = newCircleAsk()
@@ -43,21 +48,13 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
     fun testCircleOnBlankPageThenPenWrites() {
         val pdf = documentFile()
         ink = DocumentInk.open(pdf, pageCount = 1)
-        try {
-            show {
-                InkLayer(
-                    ink,
-                    { listOf(FULL_SIZE) },
-                    scrolled,
-                    { penMode },
-                    gestures,
-                    circleAsk = circleAsk,
-                    onCirclePage = { _, box, _ ->
-                        frozenBox = box
-                        { sentCount++ }
-                    },
-                )
+        val ask =
+            AskCircling<PageId>(circleAsk) { _, box, _ ->
+                frozenBox = box
+                { sentCount++ }
             }
+        try {
+            show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, InkInput({ penMode }, gestures, ask)) }
             instrumentation.runOnMainSync(circleAsk::toggle)
             window.sendFast(ROUND_WRITTEN)
             assertFalse("circling turns off on lift", circleAsk.isActive)
@@ -78,8 +75,9 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
     fun testFingerDragScrollsAndCirclingStaysOnPage() {
         val pdf = documentFile()
         ink = DocumentInk.open(pdf, pageCount = 1)
+        val ask = AskCircling<PageId>(circleAsk)
         try {
-            show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, { penMode }, gestures, circleAsk = circleAsk) }
+            show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, InkInput({ penMode }, gestures, ask)) }
             instrumentation.runOnMainSync(circleAsk::toggle)
             window.send(MotionEvent.ACTION_DOWN, finger(300f, 300f))
             window.send(MotionEvent.ACTION_MOVE, finger(300f, 500f))
@@ -95,8 +93,9 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
     fun testFingerTapTurnsCirclingOffOnPage() {
         val pdf = documentFile()
         ink = DocumentInk.open(pdf, pageCount = 1)
+        val ask = AskCircling<PageId>(circleAsk)
         try {
-            show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, { penMode }, gestures, circleAsk = circleAsk) }
+            show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, InkInput({ penMode }, gestures, ask)) }
             instrumentation.runOnMainSync(circleAsk::toggle)
             val touch = finger(300f, 300f)
             window.send(MotionEvent.ACTION_DOWN, touch)
@@ -108,24 +107,55 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
         }
     }
 
+    fun testPenWritesWhenAskDisabledThenCirclesOnceEnabled() {
+        var enabled by mutableStateOf(false)
+        val pdf = documentFile()
+        ink = DocumentInk.open(pdf, pageCount = 1)
+        try {
+            show {
+                // Captured by value so InkLayer must read the updated AskCircling rather than its factory copy.
+                val canAsk = enabled
+                val ask =
+                    AskCircling<PageId>(circleAsk, enabled = { canAsk }) { _, box, _ ->
+                        frozenBox = box
+                        { sentCount++ }
+                    }
+                InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, InkInput({ penMode }, gestures, ask))
+            }
+            instrumentation.runOnMainSync(circleAsk::toggle)
+            write()
+            waitUntil { ink.snapshot().strokes.size == 1 }
+            assertTrue("circling stays on for the other Pane", circleAsk.isActive)
+
+            val tap = finger(300f, 300f)
+            window.send(MotionEvent.ACTION_DOWN, tap)
+            window.send(MotionEvent.ACTION_UP, tap)
+            assertTrue("finger tap does not turn off the other Pane's circling", circleAsk.isActive)
+
+            instrumentation.runOnMainSync { enabled = true }
+            instrumentation.waitForIdleSync()
+            window.sendFast(ROUND_WRITTEN)
+            assertFalse("circling turns off on lift once enabled", circleAsk.isActive)
+            assertEquals("circle adds no ink", 1, ink.snapshot().strokes.size)
+            assertNotNull("circle captured once enabled", frozenBox)
+        } finally {
+            instrumentation.runOnMainSync(ink::close)
+            waitUntil { !InkSessions.isOpen(pdf) }
+        }
+    }
+
     fun testCircleOnBlankQuestionThenPenWrites() {
         open = openPad()
         question = open.pad.newQuestion()
         scrolls = QuestionScrolls()
+        val ask =
+            AskCircling<Question>(circleAsk) { frozen, box, _ ->
+                frozenQuestion = frozen
+                frozenBox = box
+                { sentCount++ }
+            }
         show {
-            QuestionPage(
-                open,
-                ShownQuestion(question, gestures = gestures),
-                scrolls,
-                { penMode },
-                circleAsk = circleAsk,
-                onCircle = { frozen, box, _ ->
-                    frozenQuestion = frozen
-                    frozenBox = box
-                    { sentCount++ }
-                },
-                switch = {},
-            )
+            QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {}
         }
         instrumentation.runOnMainSync(circleAsk::toggle)
         window.sendFast(ROUND_WRITTEN)
@@ -133,26 +163,36 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
         assertTrue("Undo window opens", circleAsk.isPending)
         assertNotNull("frozen Question captured", frozenQuestion)
         assertNotNull("frozen box captured", frozenBox)
-        assertTrue("circle writes no ink", open.pad.question(question).strokes.isEmpty())
+        assertTrue(
+            "circle writes no ink",
+            open.pad
+                .question(question)
+                .strokes
+                .isEmpty(),
+        )
 
         write()
-        waitUntil { open.pad.question(question).strokes.size == 1 }
-        assertEquals("next pen stroke writes", 1, open.pad.question(question).strokes.size)
+        waitUntil {
+            open.pad
+                .question(question)
+                .strokes.size == 1
+        }
+        assertEquals(
+            "next pen stroke writes",
+            1,
+            open.pad
+                .question(question)
+                .strokes.size,
+        )
     }
 
     fun testFingerDragScrollsAndCirclingStaysOnQuestion() {
         open = openPad()
         question = open.pad.newQuestion()
         scrolls = QuestionScrolls()
+        val ask = AskCircling<Question>(circleAsk)
         show {
-            QuestionPage(
-                open,
-                ShownQuestion(question, gestures = gestures),
-                scrolls,
-                { penMode },
-                circleAsk = circleAsk,
-                switch = {},
-            )
+            QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {}
         }
         instrumentation.runOnMainSync(circleAsk::toggle)
         window.send(MotionEvent.ACTION_DOWN, finger(300f, 500f))
@@ -165,15 +205,9 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
         open = openPad()
         question = open.pad.newQuestion()
         scrolls = QuestionScrolls()
+        val ask = AskCircling<Question>(circleAsk)
         show {
-            QuestionPage(
-                open,
-                ShownQuestion(question, gestures = gestures),
-                scrolls,
-                { penMode },
-                circleAsk = circleAsk,
-                switch = {},
-            )
+            QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {}
         }
         instrumentation.runOnMainSync(circleAsk::toggle)
         val touch = finger(300f, 300f)
@@ -187,16 +221,9 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
         open = openPad()
         question = open.pad.newQuestion()
         scrolls = QuestionScrolls()
+        val ask = AskCircling<Question>(circleAsk) { _, _, _ -> { sentCount++ } }
         show {
-            QuestionPage(
-                open,
-                ShownQuestion(question, gestures = gestures),
-                scrolls,
-                { penMode },
-                circleAsk = circleAsk,
-                onCircle = { _, _, _ -> { sentCount++ } },
-                switch = {},
-            )
+            QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {}
         }
         instrumentation.runOnMainSync(circleAsk::toggle)
         window.sendFast(ROUND_WRITTEN)

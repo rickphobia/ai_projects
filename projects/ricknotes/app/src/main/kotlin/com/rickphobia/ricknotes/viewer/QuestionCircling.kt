@@ -6,7 +6,6 @@ import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.circleBox
-import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.ink.pathOf
 import com.rickphobia.ricknotes.logging.AppLog
 
@@ -18,12 +17,12 @@ internal class QuestionCircling(
     private val pad: ScratchPad,
     private val number: Int,
     private val bands: QuestionBands,
-    private val circleAsk: CircleAsk?,
+    var ask: AskCircling<Question>? = null,
 ) {
-    var onCircle: ((Question, PageRect, Long) -> (() -> Unit)?)? = null
-    private var active = false
+    // Keeps the CircleAsk from pen-down so a state update mid-stroke finishes or cancels cleanly.
+    private var started: CircleAsk? = null
 
-    val isActive: Boolean get() = active
+    val isActive: Boolean get() = started != null
 
     /** Returns true when circling took over this pen-down gesture. */
     fun begin(
@@ -31,14 +30,16 @@ internal class QuestionCircling(
         band: QuestionScroll,
         clearLasso: () -> Unit,
     ): Boolean {
-        val ask = circleAsk?.takeIf { it.isActive } ?: return false
+        val current = ask?.takeIf { it.isActive } ?: return false
         val page = band.pageUnder(at)
         if (page == null) {
             AppLog.d("pen down beside Question $number; Ask circling stays on")
-            return true
+        } else {
+            clearLasso()
+            if (current.state.down(AskTarget.Question(number), page.toPage(at))) {
+                started = current.state
+            }
         }
-        clearLasso()
-        active = ask.down(AskTarget.Question(number), page.toPage(at))
         return true
     }
 
@@ -47,11 +48,11 @@ internal class QuestionCircling(
         pointer: Int,
         band: QuestionScroll,
     ) {
-        if (!active) return
+        val current = started ?: return
         val target = AskTarget.Question(number)
         for (at in event.pathOf(pointer)) {
             val page = band.page ?: continue
-            circleAsk?.moveTo(target, page.toPage(bands.keptIn(band, at)))
+            current.moveTo(target, page.toPage(bands.keptIn(band, at)))
         }
     }
 
@@ -60,26 +61,25 @@ internal class QuestionCircling(
         pointer: Int,
         band: QuestionScroll,
     ) {
-        if (!active) return
+        val current = started ?: return
         sample(event, pointer, band)
         val frozen = pad.question(number)
-        circleAsk?.up { _, points, liftedMs ->
+        current.up { _, points, liftedMs ->
             val box = circleBox(points, Paper.WIDTH_PT.toFloat(), frozen.heightPt) ?: return@up null
-            onCircle?.invoke(frozen, box, liftedMs)
+            ask?.takeIf { it.enabled() }?.freeze?.invoke(frozen, box, liftedMs)
         }
-        active = false
+        started = null
     }
 
     fun cancel() {
-        if (!active) return
-        circleAsk?.cancel()
-        active = false
+        started?.cancel()
+        started = null
     }
 
     /** Turns circling off on a clean finger tap. Returns true if it handled the tap. */
     fun fingerTap(): Boolean {
-        val ask = circleAsk?.takeIf { it.isActive } ?: return false
-        ask.turnOff()
+        val current = ask?.takeIf { it.isActive } ?: return false
+        current.state.turnOff()
         return true
     }
 }

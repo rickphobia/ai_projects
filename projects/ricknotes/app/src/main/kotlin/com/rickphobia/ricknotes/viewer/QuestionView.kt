@@ -9,8 +9,6 @@ import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
-import com.rickphobia.ricknotes.core.ink.StrokeId
-import com.rickphobia.ricknotes.core.session.strokesTouched
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchEvent
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
@@ -40,7 +38,6 @@ internal class QuestionView(
     private val bands: QuestionBands,
     private val lasso: QuestionLasso,
     private val landings: PenLandings,
-    circleAsk: CircleAsk?,
 ) : FrameLayout(context) {
     lateinit var mode: () -> PenMode
     lateinit var switch: (Int) -> Unit
@@ -52,8 +49,9 @@ internal class QuestionView(
     private val held = HeldFingerWatch(this, touch, TouchThresholds()) { onHeld(it) }
     private val wet = InProgressStrokesView(context)
     val ring = EraserRing(context, bands::pageUnder)
-    val circling = QuestionCircling(pad, number, bands, circleAsk)
-    private val drawing = QuestionDrawing(pad, number, lasso, resources.displayMetrics.density, circleAsk)
+    val circling = QuestionCircling(pad, number, bands, shown.ask)
+    val drawing = QuestionDrawing(pad, number, lasso, resources.displayMetrics.density, shown.ask?.state)
+    private val eraser = QuestionEraser(bands)
     private val fingers = QuestionFingers(bands, pixelsPerMm, { shown.zoomLocked() }) { switch(it) }
 
     // Null while the pen that is down came down beside the page: it does nothing.
@@ -65,7 +63,6 @@ internal class QuestionView(
     // Where the page was when the stroke being written began. The wet line stays with that, so its points do too.
     private var writtenOn: PagePlacement? = null
     val stroke = QuestionStroke(pad, number)
-    private val erased = mutableSetOf<StrokeId>()
     private var last: PagePoint? = null
     private var pen: Int? = null
 
@@ -94,7 +91,7 @@ internal class QuestionView(
         invalidate()
     }
 
-    override fun onDraw(canvas: Canvas) = drawing.draw(canvas, bands, shown.head, erased, width.toFloat())
+    override fun onDraw(canvas: Canvas) = drawing.draw(canvas, bands, shown.head, eraser.ids, width.toFloat())
 
     override fun onInterceptTouchEvent(event: MotionEvent) = true
 
@@ -194,39 +191,19 @@ internal class QuestionView(
             }
 
             active != null -> {
-                sampleActive(event, pointer)
+                for (at in event.pathOf(pointer)) {
+                    if (active == PenMode.Erase) {
+                        band = eraser.erase(at, band, drawing.strokes)
+                    } else {
+                        val page = band.page ?: continue
+                        val point = page.toPage(bands.keptIn(band, at))
+                        lasso.follow(page, point, resources.displayMetrics.density, isFirst = last == null)
+                        last = point
+                    }
+                }
+                invalidate()
             }
         }
-    }
-
-    private fun sampleActive(
-        event: MotionEvent,
-        pointer: Int,
-    ) {
-        for (at in event.pathOf(pointer)) {
-            if (active == PenMode.Erase) {
-                erase(at)
-            } else {
-                val page = band.page ?: continue
-                val point = page.toPage(bands.keptIn(band, at))
-                lasso.follow(page, point, resources.displayMetrics.density, isFirst = last == null)
-                last = point
-            }
-        }
-        invalidate()
-    }
-
-    // Takes what shows under it, so over the other band it goes on with what that one shows.
-    private fun erase(at: ScreenPoint) {
-        val under = bands.bandAt(at)
-        if (under !== band && !bands.joined) last = null
-        band = under
-        val point = under.page?.toPage(at) ?: return
-        erased +=
-            strokesTouched(drawing.strokes, QUESTION_PAGE, last ?: point, point)
-                .filter { bands.shows(under, it) }
-                .map { it.id }
-        last = point
     }
 
     // Commit at pen-up so folding immediately can't lose a stroke waiting for Jetpack Ink's handoff.
@@ -246,8 +223,8 @@ internal class QuestionView(
             stroke.keep(tool, current.clock.timeOf(event))
         } else if (active == PenMode.Lasso) {
             lasso.finish()
-        } else if (erased.isNotEmpty()) {
-            pad.erase(number, erased)
+        } else if (eraser.ids.isNotEmpty()) {
+            pad.erase(number, eraser.ids)
         }
         if (active != null) current.revision++
         resetPen()
@@ -255,7 +232,7 @@ internal class QuestionView(
 
     private fun resetPen() {
         circling.cancel()
-        erased.clear()
+        eraser.clear()
         stroke.cancel()
         last = null
         pen = null

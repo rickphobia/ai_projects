@@ -56,7 +56,8 @@ internal fun PageInk(
     val askLoop = circleAsk?.loop?.takeIf { it.target == AskTarget.Page(pageId) }
     // Derived, so a drag doesn't recompose the page: a selected Picture needs its box on a page with no strokes.
     val selectedHere by remember(pageId) { derivedStateOf { ink.lasso.selection?.pageId == pageId } }
-    if (strokes.isEmpty() && loop == null && !selectedHere && askLoop == null) return
+    val nothingToDraw = strokes.isEmpty() && !selectedHere
+    if (nothingToDraw && loop == null && askLoop == null) return
     val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
         // Read while drawing, not composing, so a drag redraws the page without recomposing it.

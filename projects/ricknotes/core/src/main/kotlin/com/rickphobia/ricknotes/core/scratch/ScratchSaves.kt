@@ -136,7 +136,7 @@ internal class ScratchSaves(
                         if (how == GoOn.SENT_FIRST && before.isNotEmpty() && after == null) throw AnswerNotSent()
                         SentSignal(kind, questionId, after, timestamp).also(store::send)
                     }
-                tell(result, complete)
+                tell(clock, result, complete)
             }
         }
         clock.schedule(0, ::sendNow)
@@ -153,28 +153,14 @@ internal class ScratchSaves(
         } else if (sent.choice == ScratchSend.ASK) {
             lastAskMs = sent.timestamp
         }
-        tell(result, complete)
-    }
-
-    @Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
-    private fun <T> tell(
-        result: Result<T>,
-        complete: (Result<T>) -> Unit,
-    ) = try {
-        complete(result)
-    } catch (e: Throwable) {
-        // As a task of its own it reaches the clock's error report without stopping the saves.
-        clock.schedule(0) { throw e }
-        Unit
+        tell(clock, result, complete)
     }
 
     @Synchronized
     private fun sendNow() {
-        val outgoing = synchronized(unsaved) { takeSends() }
+        val outgoing = synchronized(unsaved) { sends.toList().also { sends.clear() } }
         outgoing.forEach { it() }
     }
-
-    private fun takeSends() = sends.toList().also { sends.clear() }
 
     override fun whenSaved(close: () -> Unit) {
         synchronized(unsaved) {
@@ -195,7 +181,7 @@ internal class ScratchSaves(
         val (outgoing, batch) =
             synchronized(unsaved) {
                 schedule.started()
-                takeSends() to unsaved.values.map { it to handOvers.fileOf(it) }
+                sends.toList().also { sends.clear() } to unsaved.values.map { it to handOvers.fileOf(it) }
             }
         outgoing.forEach { it() }
         var failed = false
@@ -228,4 +214,17 @@ internal class ScratchSaves(
         /** A reader waits this long for the Send a Next names, so an older one isn't worth naming. */
         const val SEND_IS_RECENT_MS = 120_000L
     }
+}
+
+@Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
+private fun <T> tell(
+    clock: Clock,
+    result: Result<T>,
+    complete: (Result<T>) -> Unit,
+) = try {
+    complete(result)
+} catch (e: Throwable) {
+    // As a task of its own it reaches the clock's error report without stopping the saves.
+    clock.schedule(0) { throw e }
+    Unit
 }

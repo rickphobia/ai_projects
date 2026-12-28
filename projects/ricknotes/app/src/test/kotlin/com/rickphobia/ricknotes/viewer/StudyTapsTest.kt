@@ -84,10 +84,8 @@ internal class StudyTapsTest : AskedStateSetup() {
             StudyPlace("Week 1.pdf", pdf.path, hasReceiver),
             panel,
             sender(),
-            stopping,
-            breaks,
+            StudyState(stopping, breaks, circleAsk::settle),
             told::add,
-            circleAsk::settle,
         )
 
     private fun markers() = sent.list().orEmpty().sorted()

@@ -8,6 +8,7 @@ import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.SendWay
+import com.rickphobia.ricknotes.core.scratch.askQuestion
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.logging.AppLog

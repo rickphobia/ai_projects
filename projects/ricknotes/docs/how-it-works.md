@@ -458,7 +458,15 @@ The request adds `v` and `document`, as for a Next. **What the receiver takes:**
 
 **Ask** is a switch that lets the student circle what they don't get with the pen (`viewer/CircleAsk`, `viewer/AskSender`). The study chat answers it and never marks it. One `CircleAsk` state belongs to each Document, so both Panes and both writing sides share it.
 
-- **Switch:** tapping **Ask** under the page (AI panel on) or under a Question turns circling on; tapping it again or tapping a finger on the page or Question turns it off. While on, the button is filled with a `selected` accessibility state and the line slot of `WritingRow` says "Circle what you don’t get". It is not grey for want of ink.
+- **Switch:** tapping **Ask** under the page (AI panel on) or under a Question turns circling on; tapping it again or
+  tapping a finger on the page or Question turns it off. It also turns off when a tap closes the last Ask button in
+  this Pane (closing the AI panel with the pad folded, or folding the pad with the AI panel off) and when the Pane
+  stops or leaves the Document (`onStopOrDispose`, after settling). Opening a second Pane doesn't turn it off in the
+  first. While on, the button is filled with a `selected` accessibility state and the line slot of `WritingRow` says
+  "Circle what you don’t get". It is not grey for want of ink.
+- **Unheld pad:** a Pane whose scratch pad isn't held yet (`state.held == null`) can't send an Ask, so the pen writes
+  as always there (and a finger tap leaves circling alone) even while circling is on in the other Pane. `InkLayer`
+  reads the current `AskCircling` through updated state, not a copy captured when the view was made.
 - **Circling:** the pen draws a dashed loop like the Lasso's. It selects nothing, shows no Lasso menu, writes no ink, isn't an undo step, works on a read-only Document and on a blank page or Question, and lets go of any Lasso selection when it turns on. Fingers still scroll, zoom and Finger erase.
 - **Slips:** a loop narrower or shorter than 4 pt (`MIN_CIRCLE_PT`), a pen down beside the page, or a cancelled stroke sends nothing and leaves circling on.
 - **Freeze and Undo:** when the pen lifts, circling turns off so the next stroke writes as before. The page picture

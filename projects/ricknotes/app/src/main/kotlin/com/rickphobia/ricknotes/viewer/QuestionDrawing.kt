@@ -30,7 +30,7 @@ internal class QuestionDrawing(
     private val number: Int,
     private val lasso: QuestionLasso,
     private val density: Float,
-    private val circleAsk: CircleAsk? = null,
+    var circleAsk: CircleAsk? = null,
 ) {
     private val renderer = CanvasStrokeRenderer.create()
     private val pageToView = Matrix()

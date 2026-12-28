@@ -38,9 +38,9 @@ import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.redink.RedMark
 import com.rickphobia.ricknotes.core.scratch.WritingSide
-import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.ink.DocumentInk
+import com.rickphobia.ricknotes.ink.InkInput
 import com.rickphobia.ricknotes.ink.InkLayer
 import com.rickphobia.ricknotes.ink.LassoMenu
 import com.rickphobia.ricknotes.ink.PageInk
@@ -79,8 +79,7 @@ internal data class OpenDocument(
     val redInk: RedInk,
     val switches: TabSwitches,
     val onPaste: (WritingSide) -> Unit,
-    val circleAsk: CircleAsk? = null,
-    val onCirclePage: ((PageId, PageRect, Long) -> (() -> Unit)?)? = null,
+    val ask: AskCircling<PageId>? = null,
     val penMode: () -> PenMode,
 ) {
     val revisionLog: RevisionLogAdder get() = redInk.adder
@@ -109,33 +108,20 @@ internal fun PageColumn(
     val offset by rememberUpdatedState(start)
     val listState = position.list
     val view = position.view
-    var settled by remember { mutableStateOf<SettledView?>(null) }
     val strokeRenderer = remember { CanvasStrokeRenderer.create() }
-
     val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds()
     BoxWithConstraints(modifier = viewport.mouseWheel(listState, taken = false, position::moved)) {
         val screen = ViewportSize(constraints.maxWidth, constraints.maxHeight)
         val gapPx = with(LocalDensity.current) { PAGE_GAP.roundToPx() }
         val pageWidthPx = zoomedListWidth(screen, view.value) - gapPx * 2
+        val settled = rememberSettledView(position, screen, gapPx)
         SideEffect { position.showOn(screen, pages) { zoomedListWidth(it, view.value) - gapPx * 2 } }
         val pageLayout = { page: DocumentPage, number: Int ->
             PageLayout(checkNotNull(page.pdfIndex), number, page.size, screen.width - gapPx * 2, sharpMargin(screen))
         }
-        val current by remember(screen) {
-            derivedStateOf { position.currentPage(pagesState.value, screen.height) }
-        }
-        LaunchedEffect(listState, screen, gapPx) {
-            // Opening the Scratch pad can halve the viewport while the pan is still in old pixels.
-            view.value = view.value.fitTo(screen.width.toFloat())
-            snapshotFlow { listState.layoutInfo to view.value }.collectLatest { (info, stillView) ->
-                delay(SETTLE_MS)
-                settled = settle(info, stillView, screen, gapPx)
-            }
-        }
+        val current by remember(screen) { derivedStateOf { position.currentPage(pagesState.value, screen.height) } }
         // The indicator is local to this Chapter. A Layout always addresses the whole Document.
-        SavePosition(document) {
-            ReadingPosition(offset + current, view.value.zoom)
-        }
+        SavePosition(document) { ReadingPosition(offset + current, view.value.zoom) }
 
         LazyColumn(
             state = listState,
@@ -148,7 +134,7 @@ internal fun PageColumn(
             // Keyed by page ID, so a page keeps its drawn image when one is inserted above it.
             itemsIndexed(pages, key = { _, page -> page.id.value }) { index, page ->
                 val overlay = @Composable {
-                    PageOverlay(ink, document.redInk, page, strokeRenderer, document.circleAsk)
+                    PageOverlay(ink, document.redInk, page, strokeRenderer, document.ask?.state)
                 }
                 val background = page.background
                 if (background != null) {
@@ -229,10 +215,7 @@ private fun TouchLayer(
         ink = document.ink,
         placements = list::placements,
         navigation = navigation,
-        penMode = document.penMode,
-        gestures = document.fingerGestures,
-        circleAsk = document.circleAsk,
-        onCirclePage = document.onCirclePage,
+        input = InkInput(document.penMode, document.fingerGestures, document.ask),
     )
 }
 
@@ -276,6 +259,24 @@ private data class SettledView(
     val visibleParts: Map<Any, PixelRect?>,
 ) {
     fun partOf(id: PageId) = SettledPart(pageWidth, visibleParts[id.value])
+}
+
+@Composable
+private fun rememberSettledView(
+    position: ChapterPosition,
+    screen: ViewportSize,
+    gapPx: Int,
+): SettledView? {
+    var settled by remember { mutableStateOf<SettledView?>(null) }
+    LaunchedEffect(position.list, screen, gapPx) {
+        // Opening the Scratch pad can halve the viewport while the pan is still in old pixels.
+        position.view.value = position.view.value.fitTo(screen.width.toFloat())
+        snapshotFlow { position.list.layoutInfo to position.view.value }.collectLatest { (info, stillView) ->
+            delay(SETTLE_MS)
+            settled = settle(info, stillView, screen, gapPx)
+        }
+    }
+    return settled
 }
 
 private fun settle(

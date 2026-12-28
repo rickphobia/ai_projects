@@ -11,6 +11,7 @@ import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.scratch.Asked
+import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,6 +101,7 @@ internal class ShownQuestion(
     val zoomLocked: () -> Boolean = { false },
     val onPaste: () -> Unit = {},
     private val gestures: FingerGestures = FingerGestures(),
+    val ask: AskCircling<Question>? = null,
 ) {
     /** The [gestures] a Question has. One finger always scrolls it or turns to another, also with Finger erase on. */
     val tapGestures: FingerGestures get() = gestures.copy(fingerErase = false)

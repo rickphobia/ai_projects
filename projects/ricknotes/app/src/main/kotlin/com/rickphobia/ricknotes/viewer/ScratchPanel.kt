@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.WritingSide
@@ -86,11 +88,8 @@ internal class ScratchPanel(
     @Composable
     fun KeepOpen() {
         LifecycleStartEffect(sending.study) {
-            onStopOrDispose {
-                // Ask first so a pending circle sends before a pending Stop.
-                sending.circleAsk.settle()
-                sending.study.stopping.settle()
-            }
+            // Ask first so a pending circle sends before a pending Stop, and circling turns off with this Pane.
+            onStopOrDispose { sending.onStopOrDispose() }
         }
         if (!state.wanted) return
         LaunchedEffect(state) { state.hold() }
@@ -146,23 +145,21 @@ internal class ScratchPanel(
         if (state.aiOpen) {
             SideSwitch(state.side, ai.state.dots) { if (it == WritingSide.PAGE) state.fold() else state.open() }
         }
-        val pageDoc =
-            document.copy(
-                circleAsk = sending.circleAsk,
-                onCirclePage = { pageId, boxPt, liftedMs ->
-                    val pad = state.held?.pad
-                    val frozen = document.freezePageAsk(pageId, boxPt, liftedMs)
-                    if (pad == null || frozen == null) {
-                        null
-                    } else {
-                        {
-                            val wasAiOff = !state.aiOpen
-                            sending.ask.page(pad, frozen)
-                            if (wasAiOff) state.openAiOnPage()
-                        }
+        val pageAsk =
+            AskCircling<PageId>(sending.circleAsk, enabled = { state.held != null }) { pageId, boxPt, liftedMs ->
+                val pad = state.held?.pad
+                val frozen = document.freezePageAsk(pageId, boxPt, liftedMs)
+                if (pad == null || frozen == null) {
+                    null
+                } else {
+                    {
+                        val wasAiOff = !state.aiOpen
+                        sending.ask.page(pad, frozen)
+                        if (wasAiOff) state.openAiOnPage()
                     }
-                },
-            )
+                }
+            }
+        val pageDoc = document.copy(ask = pageAsk)
         val page = @Composable {
             Column {
                 Box(Modifier.weight(1f).noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
@@ -265,6 +262,13 @@ internal class ScratchPanel(
             Box(Modifier.weight(1f).then(asked.penWatch)) {
                 key(id) {
                     val pasted = { document.onPaste(WritingSide.SCRATCH_PAD) }
+                    val questionAsk =
+                        AskCircling<Question>(
+                            sending.circleAsk,
+                            enabled = { state.held != null },
+                        ) { frozen, boxPt, liftedMs ->
+                            { sending.ask.question(current.pad, frozen, boxPt, liftedMs) }
+                        }
                     val shown =
                         ShownQuestion(
                             id,
@@ -272,17 +276,9 @@ internal class ScratchPanel(
                             tab.switches.zoomLocked::value,
                             pasted,
                             document.fingerGestures,
+                            questionAsk,
                         )
-                    QuestionPage(
-                        current,
-                        shown,
-                        state.scrolls,
-                        document.penMode,
-                        circleAsk = sending.circleAsk,
-                        onCircle = { frozen, boxPt, liftedMs ->
-                            { sending.ask.question(current.pad, frozen, boxPt, liftedMs) }
-                        },
-                    ) { step ->
+                    QuestionPage(current, shown, state.scrolls, document.penMode) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
                     }
                 }

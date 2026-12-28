@@ -134,6 +134,17 @@ internal class CircleAskTest {
     }
 
     @Test
+    fun `AskCircling is inactive while its Pane cannot send even when circling is on`() {
+        var held = false
+        val circling = AskCircling<AskTarget>(ask, enabled = { held })
+        ask.toggle()
+        assertTrue(ask.isActive)
+        assertFalse(circling.isActive)
+        held = true
+        assertTrue(circling.isActive)
+    }
+
+    @Test
     fun `circleAskOf shares one state per Document path`() {
         val path = "/tmp/circle-ask-test-${System.nanoTime()}.pdf"
         val first = circleAskOf(path)

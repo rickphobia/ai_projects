@@ -91,4 +91,11 @@ internal class Sending(
     val waiting: WaitingState,
     val study: StudyTaps,
     val circleAsk: CircleAsk,
-)
+) {
+    /** Sends any pending Ask first, turns circling off, then settles a pending Stop. */
+    fun onStopOrDispose() {
+        circleAsk.settle()
+        circleAsk.turnOff()
+        study.stopping.settle()
+    }
+}

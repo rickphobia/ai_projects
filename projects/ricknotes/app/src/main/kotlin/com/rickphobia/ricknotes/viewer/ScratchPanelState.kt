@@ -81,11 +81,11 @@ internal class QuestionScrolls {
  * The pad itself is shared with the Document's other Tabs.
  */
 internal class ScratchPanelState(
-    private val path: String,
-    private val pane: Int,
+    internal val path: String,
+    internal val pane: Int,
     private val pads: SharedSessions<OpenPad>,
     val clock: Clock,
-    private val views: ScratchViews,
+    internal val views: ScratchViews,
     private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.e(text, e) },
 ) {
     private val left = views.load(path, pane)
@@ -109,6 +109,10 @@ internal class ScratchPanelState(
         private set
     var failed by mutableStateOf(false)
         private set
+
+    /** Called when a tap leaves this Pane with neither the AI panel nor the scratch pad open. */
+    var onAllClosed: () -> Unit = {}
+
     private var question by mutableIntStateOf(left?.question ?: 0)
     val scrolls = QuestionScrolls()
 
@@ -133,12 +137,14 @@ internal class ScratchPanelState(
         expanded = false
         // Opening the panel again then tries a pad that failed to load once more.
         if (failed) wanted = false
+        if (!aiOpen) onAllClosed()
     }
 
     fun toggleAi() {
         aiOpen = !aiOpen
         // An asked question needs the pad, also while the page shows.
         if (aiOpen) wanted = true
+        if (!aiOpen && !expanded) onAllClosed()
     }
 
     /** Opens the AI panel with the Document's page showing beside it (for a page Ask's Lesson). */
@@ -156,7 +162,15 @@ internal class ScratchPanelState(
 
         fun close() = pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
         try {
-            openOrClose(Dispatchers.IO, { pads.open(pdf) { OpenPad(pdf, clock, pads) } }, ::show) { close() }
+            openOrClose(
+                Dispatchers.IO,
+                { pads.open(pdf) { OpenPad(pdf, clock, pads) } },
+                { opened ->
+                    selected = opened.pad.reopen(selected)
+                    opened.revision++
+                    held = opened
+                },
+            ) { close() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -171,12 +185,6 @@ internal class ScratchPanelState(
             held = null
             close()
         }
-    }
-
-    private fun show(opened: OpenPad) {
-        selected = opened.pad.reopen(selected)
-        opened.revision++
-        held = opened
     }
 
     /** The asked question the page showing answers, if any. */
@@ -218,9 +226,9 @@ internal class ScratchPanelState(
     }
 
     fun view() = ScratchView(expanded, selected, scrolls.watch(selected), aiOpen)
-
-    fun keepView() = views.save(path, pane, view())
 }
+
+internal fun ScratchPanelState.keepView() = views.save(path, pane, view())
 
 /** Goes on to an empty Question. */
 internal fun ScratchPanelState.startQuestion() {

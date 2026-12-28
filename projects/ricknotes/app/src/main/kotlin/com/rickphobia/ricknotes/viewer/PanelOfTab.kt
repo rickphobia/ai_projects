@@ -36,6 +36,7 @@ internal fun rememberScratchPanel(
         val waiting = waitingOf(context, path)
         val picture = questionPictures(context, asked::find)
         val circleAsk = circleAskOf(path)
+        state.onAllClosed = circleAsk::turnOff
         val tapped = {
             circleAsk.settle()
             tab.turns.sent()
@@ -58,10 +59,8 @@ internal fun rememberScratchPanel(
                 StudyPlace(tab.pdf.treePath, path, receiver != null),
                 state,
                 sender,
-                stopOf(path),
-                breaks,
+                StudyState(stopOf(path), breaks, circleAsk::settle),
                 show,
-                circleAsk::settle,
             )
         val sending = Sending(sender, ask, next, waiting, study, circleAsk)
         ScratchPanel(state, replies, asked, tab, sending, BesideAi(ai, pen))

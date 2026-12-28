@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.logging.AppLog
 
@@ -18,6 +19,19 @@ internal sealed interface AskTarget {
     data class Question(
         val questionId: Int,
     ) : AskTarget
+}
+
+/**
+ * The shared Ask-by-circling [state] and the [freeze] action for one writing side.
+ * [enabled] says whether this Pane can send an Ask right now (for instance, its scratch pad is held).
+ */
+internal class AskCircling<in S>(
+    val state: CircleAsk,
+    val enabled: () -> Boolean = { true },
+    val freeze: (S, PageRect, Long) -> (() -> Unit)? = { _, _, _ -> null },
+) {
+    /** True while circling is on and this Pane can send what is circled. */
+    val isActive: Boolean get() = state.isActive && enabled()
 }
 
 /** A loop being drawn on [target], or held while Undo shows. */
