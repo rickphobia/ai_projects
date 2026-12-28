@@ -265,7 +265,15 @@ In another Document the image is first copied into its `.assets`, off the main t
 
 A Cut changes no file. Its strokes and Pictures are drawn faint until the paste. The paste takes them away in memory at once, but their file keeps them (`HeldBack`, and for Questions `scratch/HandOvers`) until the other side's file is saved. A stop in between leaves the ink on both sides, never on neither. Undo and Redo of it hand the ink over in the same order.
 
-That paste is one step in the histories of both sides, so either side's Undo takes it back whole. If one side is closed or gone, Undo changes nothing and a message says so. `CutOnDiskTest` looks at the files after every save step.
+That paste is one step in both sides' histories, so either side's Undo takes it back whole.
+If later cuts moved that ink again, Undo checks every side and page first, then undoes the newest cut (with any other
+ink in it) before the first.
+Later steps forget the ink that left (`Change.without`), keeping a removed page itself, so undoing an erase or a
+removed page never restores it twice.
+Redo puts one step back at a time. It stays grey until the ink it cuts is back on that side and any later undone step
+using that ink has been redone first.
+If any side involved is closed or gone, Undo changes nothing and a message says so.
+`CutOnDiskTest` and `CarriedCutOnDiskTest` look at the files after every save step.
 
 **Inserted pages** (ticket 36): an Inserted page lives only in the Ink file's page list (format version 3), with an ID of its own (`inserted-<uuid>`) and its background, so inserting renumbers no stroke; the PDF is never changed. A version 1 or 2 Ink file opens unchanged, and an older app refuses a version 3 file rather than saving its Inserted pages back as PDF pages.
 

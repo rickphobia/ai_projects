@@ -1,6 +1,5 @@
 package com.rickphobia.ricknotes.core.session
 
-import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureFrame
@@ -8,10 +7,8 @@ import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.inkfile.Chapter
-import com.rickphobia.ricknotes.core.inkfile.InkFile
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 import com.rickphobia.ricknotes.core.redink.RedMarks
-import java.util.UUID
 
 /**
  * A Document's pages, strokes and Pictures and the changes made to them, to step back and forward
@@ -22,11 +19,11 @@ import java.util.UUID
  */
 @Suppress("TooManyFunctions")
 internal class InkHistory(
-    private val content: InkContent,
+    internal val content: InkContent,
 ) {
     private val strokeList = content.strokes
-    private val undoSteps = ArrayDeque<Change>()
-    private val redoSteps = ArrayDeque<Change>()
+    internal val undoSteps = ArrayDeque<Change>()
+    internal val redoSteps = ArrayDeque<Change>()
 
     val chapters: List<Chapter> get() = content.chapters
     val pages: List<InkPage> get() = content.pages.toList()
@@ -192,37 +189,7 @@ internal class InkHistory(
         )
 
     // Ink on a page that isn't here would make the whole Ink file unreadable.
-    private fun havePagesOf(piece: InkPiece): Boolean = content.pages.map { it.id }.containsAll(piece.pageIds)
-
-    fun canTakeBack(cut: PastedCut): Boolean = undoSteps.halfOf(cut)?.let { havePagesOf(it.piece) } == true
-
-    fun canMakeAgain(cut: PastedCut): Boolean = redoSteps.halfOf(cut)?.let { havePagesOf(it.piece) } == true
-
-    /** What this side's half of [cut] took away or put here. */
-    fun idsOf(cut: PastedCut): InkIds =
-        (undoSteps.halfOf(cut) ?: redoSteps.halfOf(cut))?.piece?.ids ?: InkIds(emptySet())
-
-    /**
-     * Takes this side's half of [cut] back, also when more was done here since. Steps after it that only
-     * changed what it put here go too: they would do nothing.
-     */
-    fun takeBack(cut: PastedCut): Boolean {
-        val half = undoSteps.halfOf(cut) ?: return false
-        val later = undoSteps.drop(undoSteps.indexOf(half) + 1)
-        half.undo(content)
-        undoSteps.remove(half)
-        if (half.change is Change.Pasted) undoSteps.removeAll(later.filter { it.changesOnly(half.piece.ids) })
-        redoSteps.add(half)
-        return true
-    }
-
-    fun makeAgain(cut: PastedCut): Boolean {
-        val half = redoSteps.halfOf(cut) ?: return false
-        half.apply(content)
-        redoSteps.remove(half)
-        undoSteps.add(half)
-        return true
-    }
+    internal fun havePagesOf(piece: InkPiece): Boolean = content.pages.map { it.id }.containsAll(piece.pageIds)
 
     /** Not an undo step. False if [ids] are all hidden already. */
     fun hide(ids: Set<StrokeId>): Boolean {
@@ -252,40 +219,3 @@ internal class InkHistory(
         return true
     }
 }
-
-private fun Collection<Change>.halfOf(cut: PastedCut) = filterIsInstance<Change.Half>().lastOrNull { it.cut === cut }
-
-/** An Inserted page's ID starts with "inserted-", so it never clashes with a PDF page's `pdf-<number>`. */
-internal fun newInkPage(background: PageBackground) = InkPage(PageId("inserted-${UUID.randomUUID()}"), background)
-
-// What a Notebook's one Chapter is called until it is renamed.
-private const val ONLY_CHAPTER = "Chapter 1"
-
-/** Include new PDF pages on reopen. A Notebook written before Chapters starts as one run. */
-internal fun InkFile.history(pageCount: Int): InkHistory {
-    val all = pages + InkFile.pdfPages(pageCount).filter { it !in pages }
-    val unsplit = notebook != null && all.isNotEmpty() && chapters.isEmpty()
-    val starts = if (unsplit) listOf(Chapter(ONLY_CHAPTER, all.first().id)) else chapters
-    return InkHistory(InkContent(all, strokes, pictures, starts, hiddenStrokes))
-}
-
-private val InkHistory.isUnsplit get() = chapters.singleOrNull()?.name == ONLY_CHAPTER
-
-/**
- * Leave the field absent on a Notebook that has none and is still one unnamed Chapter, also after
- * undoing its first split or a new name.
- */
-internal fun InkHistory.saved(
-    original: InkFile,
-    pageCount: Int,
-    held: HeldInk = HeldInk(),
-): InkFile =
-    original.copy(
-        pdfPageCount = pageCount,
-        pages = pages,
-        // A page removed since can't hold any.
-        strokes = pages.map { it.id }.let { here -> held.strokes.with(strokes).filter { it.pageId in here } },
-        pictures = pages.map { it.id }.let { here -> held.pictures.with(pictures).filter { it.pageId in here } },
-        hiddenStrokes = hiddenStrokes,
-        chapters = if (original.chapters.isEmpty() && isUnsplit) emptyList() else chapters,
-    )

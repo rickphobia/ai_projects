@@ -119,12 +119,37 @@ internal class PastedCut(
     }
 
     fun undo(): Boolean {
-        if (!both { it.canTakeBack(this) }) return false
+        if (!canUndo(mutableSetOf())) return false
+        takeBackNow()
+        return true
+    }
+
+    private fun canUndo(seen: MutableSet<PastedCut>): Boolean {
+        if (!seen.add(this)) return true
+        return both { it.canTakeBack(this) } &&
+            to.ink.read { it.carriersAfter(this) }.all { carrier ->
+                when (carrier) {
+                    is Change.Half -> carrier.cut.canUndo(seen)
+                    is Change.Moved -> to.ink.read { it.havePagesOf(carrier.cut.piece) }
+                    else -> false
+                }
+            }
+    }
+
+    // Takes back the newest carrier on [to] first (looking again after each), so redo stacks end in order.
+    private fun takeBackNow() {
+        while (true) {
+            val carrier = to.ink.read { it.carriersAfter(this).lastOrNull() } ?: break
+            when (carrier) {
+                is Change.Half -> carrier.cut.takeBackNow()
+                is Change.Moved -> if (to.ink.edit { it.takeBackMoved(carrier) }) to.changed()
+                else -> error("unexpected carrier $carrier")
+            }
+        }
         val pasted = to.ink.read { it.idsOf(this) }
         from.ink.edit { it.takeBack(this) }
         to.ink.giveUp(pasted) { it.takeBack(this) }
         handOver(pasted, to, from)
-        return true
     }
 
     fun redo(): Boolean {

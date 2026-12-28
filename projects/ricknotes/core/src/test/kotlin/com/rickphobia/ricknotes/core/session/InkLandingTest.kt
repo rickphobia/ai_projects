@@ -97,6 +97,24 @@ class InkLandingTest {
         assertEquals(25f, movedPicture.heightPt, TOLERANCE)
     }
 
+    @Test
+    fun `fitScale shrinks only when too big and scales the grab offset so the grabbed spot stays under the pen`() {
+        val wide = PageRect(0f, 0f, 600f, 200f)
+        val scale = InkLanding.fitScale(wide, widthPt = 300f, heightPt = 400f)
+        assertEquals(0.5f, scale, TOLERANCE)
+        assertEquals(1f, InkLanding.fitScale(wide, widthPt = 600f, heightPt = 200f), TOLERANCE)
+        assertEquals(1f, InkLanding.fitScale(wide, widthPt = 600f, heightPt = null), TOLERANCE)
+
+        // Grabbed at (300, 180): 80 pt below centre (300, 100), i.e. 90% down the box.
+        val grabOffset = PageOffset(0f, 80f)
+        val pen = PagePoint(150f, 200f)
+        val middle = PagePoint(pen.x - grabOffset.dx * scale, pen.y - grabOffset.dy * scale)
+        val landing = InkLanding.of(target, wide, middle, widthPt = 300f, heightPt = 400f)
+        val landed = landing.applyTo(wide)
+        val grabbedSpotY = landed.top + (landed.bottom - landed.top) * 0.9f
+        assertEquals(pen.y, grabbedSpotY, TOLERANCE)
+    }
+
     private fun assertRectEquals(
         expected: PageRect,
         actual: PageRect,

@@ -137,6 +137,16 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
   only top and bottom at full width. Why: the owner asked "the ask should be like a lasso when i press the ask button,
   then i can circle the part i dont get it, i wanna it work in learning, in doing questions, in the ai panel too".
 
+### Copy, cut and paste ink
+
+- **2026-12-29 (ticket 129): Undo of a pasted Cut takes back later cuts of its ink first, strips leaving IDs from
+  later steps, and Redo waits for its ink.** Was "`takeBack` removes only the IDs the first paste put on B" and
+  dropped only later steps where `changesOnly` was true, while `canMakeAgain` checked only `havePagesOf`. Why:
+  cutting pasted ink again gave it new IDs so Undo on the first side left a duplicate, mixed erasures or removed
+  pages could bring leaving ink back a second time, and Redo on a later side before the earlier one could double ink.
+  Also in ticket 129, `LassoTool.moveTo` now scales `grabOffset` by `InkLanding.fitScale` so a grabbed spot stays
+  under the pen when shrinking onto a smaller page.
+
 ### Lasso
 
 - **2026-12-28 (ticket 128): Lasso moves use `InkLanding` and `Change.Relocated` across pages, with edge scrolling and

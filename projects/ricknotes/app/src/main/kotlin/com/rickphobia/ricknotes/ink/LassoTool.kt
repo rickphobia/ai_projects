@@ -133,7 +133,8 @@ internal class LassoTool(
                 }
 
                 page.pageId != selected.pageId || wasPlacing -> {
-                    val middle = PagePoint(point.x - grabOffset.dx, point.y - grabOffset.dy)
+                    val scale = InkLanding.fitScale(grabbedBox, page.widthPt, page.heightPt)
+                    val middle = PagePoint(point.x - grabOffset.dx * scale, point.y - grabOffset.dy * scale)
                     val landing = InkLanding.of(page.pageId, grabbedBox, middle, page.widthPt, page.heightPt)
                     selected.copy(drag = NOT_MOVED, landing = landing)
                 }

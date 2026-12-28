@@ -21,6 +21,16 @@ data class InkLanding(
     fun applyTo(picture: Picture): Picture = picture.filling(applyTo(picture.box)).copy(pageId = pageId)
 
     companion object {
+        /** The scale that fits [box] onto a [widthPt] x [heightPt] page (null height grows), at most 1. */
+        fun fitScale(
+            box: PageRect,
+            widthPt: Float,
+            heightPt: Float?,
+        ): Float {
+            val height = heightPt ?: Float.MAX_VALUE
+            return minOf(1f, widthPt / (box.right - box.left), height / (box.bottom - box.top))
+        }
+
         /**
          * Works out where [box] lands on [pageId] of [widthPt] x [heightPt] (a null [heightPt] grows
          * downwards, like a Question), with its middle at [at], wholly on the page. Only content too
@@ -34,7 +44,7 @@ data class InkLanding(
             heightPt: Float?,
         ): InkLanding {
             val height = heightPt ?: Float.MAX_VALUE
-            val scale = minOf(1f, widthPt / (box.right - box.left), height / (box.bottom - box.top))
+            val scale = fitScale(box, widthPt, heightPt)
             val fitting = StrokeEdit.Resize(PagePoint(box.left, box.top), scale).takeIf { scale < 1f }
             val size = fitting?.applyTo(box) ?: box
             // From the page's own corner, where it fits, it can only move to where it fits too.

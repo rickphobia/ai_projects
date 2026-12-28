@@ -6,6 +6,8 @@ import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 
+internal val EMPTY_IDS = InkIds(emptySet())
+
 /** Strokes and Pictures that are copied, cut and pasted together, each kind in drawing order. */
 internal data class InkPiece(
     val strokes: List<Stroke>,
@@ -24,6 +26,13 @@ internal data class InkPiece(
 
     /** The smallest rectangle round all of it, or null if it is empty. */
     fun bounds(): PageRect? = (listOfNotNull(boundsOf(strokes)) + pictures.map { it.box }).reduceOrNull(PageRect::union)
+
+    /** This piece without the strokes and Pictures named in [ids]. */
+    fun without(ids: InkIds): InkPiece =
+        InkPiece(
+            strokes.filterNot { it.id in ids.strokes },
+            pictures.filterNot { it.id in ids.pictures },
+        )
 }
 
 /** Which strokes and Pictures: the IDs of an [InkPiece]. */
@@ -32,6 +41,16 @@ internal data class InkIds(
     val pictures: Set<PictureId> = emptySet(),
 ) {
     val isEmpty: Boolean get() = strokes.isEmpty() && pictures.isEmpty()
+
+    fun intersects(other: InkIds): Boolean =
+        strokes.any { it in other.strokes } || pictures.any { it in other.pictures }
+
+    operator fun plus(other: InkIds): InkIds =
+        when {
+            isEmpty -> other
+            other.isEmpty -> this
+            else -> InkIds(strokes + other.strokes, pictures + other.pictures)
+        }
 }
 
 /** Those of [ids] that are here, as they are now. */
