@@ -278,4 +278,55 @@ class NotificationsTest {
         assertTrue(restoredUnsure.buttons.isEmpty())
         assertTrue(restoredUnsure.showOpenButton)
     }
+
+    @Test
+    fun sleepWithRingFalseKeepsShownOpenNotificationUntilSending() {
+        val open = need("sleep1", ring = true, state = "")
+        val shown = diffNotifications(Answer(asleep = false, rows = listOf(open)), NotifyState(enabled = true))
+        assertEquals(listOf("sleep1"), shown.show.map { it.id })
+        assertTrue(shown.cancel.isEmpty())
+
+        val asleep =
+            diffNotifications(
+                Answer(asleep = true, rows = listOf(open.copy(ring = false))),
+                shown.state,
+            )
+        assertTrue(asleep.cancel.isEmpty())
+        assertTrue(asleep.show.isEmpty())
+        assertEquals(setOf("sleep1"), asleep.state.activeNeeds)
+
+        val awake =
+            diffNotifications(
+                Answer(asleep = false, rows = listOf(open)),
+                asleep.state,
+            )
+        assertTrue(awake.cancel.isEmpty())
+        assertTrue(awake.show.isEmpty())
+        assertEquals(setOf("sleep1"), awake.state.activeNeeds)
+
+        val sending =
+            diffNotifications(
+                Answer(asleep = false, rows = listOf(open.copy(state = "sending", ring = false))),
+                awake.state,
+            )
+        assertEquals(listOf("sleep1"), sending.cancel.map { it.id })
+        assertTrue(sending.show.isEmpty())
+        assertTrue(sending.state.activeNeeds.isEmpty())
+    }
+
+    @Test
+    fun awakeRowWithRingFalseShowsOnceWhenRingTurnsTrue() {
+        val quiet = need("ring1", ring = false, state = "")
+        val first = diffNotifications(Answer(asleep = false, rows = listOf(quiet)), NotifyState(enabled = true))
+        assertTrue(first.show.isEmpty())
+        assertTrue(first.cancel.isEmpty())
+
+        val ringing = diffNotifications(Answer(asleep = false, rows = listOf(quiet.copy(ring = true))), first.state)
+        assertEquals(listOf("ring1"), ringing.show.map { it.id })
+        assertTrue(ringing.cancel.isEmpty())
+
+        val again = diffNotifications(Answer(asleep = false, rows = listOf(quiet.copy(ring = true))), ringing.state)
+        assertTrue(again.show.isEmpty())
+        assertTrue(again.cancel.isEmpty())
+    }
 }

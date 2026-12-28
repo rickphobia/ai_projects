@@ -202,7 +202,9 @@ private fun Line(
     val color =
         when {
             armed -> warm
-            pick.on || pick.sure != null -> lit
+            pick.on -> lit
+            pick.tap == null -> quiet
+            pick.sure != null -> lit
             else -> Color.White
         }
     Row(

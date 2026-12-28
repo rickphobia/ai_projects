@@ -6,6 +6,8 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,11 +18,17 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import org.unifiedpush.android.connector.UnifiedPush
 
 private const val NTFY_PACKAGE = "io.heckel.ntfy"
@@ -43,25 +51,44 @@ fun Context.wakeStatus(state: NotifyState): String {
     return wakeStatusLabel(pkg != null, label, state)
 }
 
+private fun Activity.needsNotificationPermission(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
 @Composable
 fun NotificationsSection(
     activity: Activity,
     busy: Boolean,
-    requestPermission: () -> Unit,
+    onMessage: (String) -> Unit,
     onToggle: (Boolean) -> Unit,
     onTest: () -> Unit,
 ) {
     val notifyState by activity.deskApp.notify.states
         .collectAsStateWithLifecycle()
-    val hasPermission = activity.canPostNotifications()
-    val needsPermission =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+    var hasPermission by remember(activity) { mutableStateOf(activity.canPostNotifications()) }
+    var needsPermission by remember(activity) { mutableStateOf(activity.needsNotificationPermission()) }
+    val refresh = {
+        hasPermission = activity.canPostNotifications()
+        needsPermission = activity.needsNotificationPermission()
+    }
+    val permissionAsk =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            refresh()
+            if (granted) {
+                activity.deskApp.background.launch { activity.deskApp.syncNotifications() }
+            } else {
+                onMessage("Allow notifications in phone settings to see alerts.")
+            }
+        }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Notifications", style = MaterialTheme.typography.titleMedium, color = deskColors.primary)
         if (needsPermission) {
-            Button(onClick = requestPermission) { Text("Allow notifications") }
+            Button(onClick = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permissionAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }) { Text("Allow notifications") }
         } else if (!hasPermission) {
             Text("Notifications are turned off in phone settings.", color = deskColors.error)
         }

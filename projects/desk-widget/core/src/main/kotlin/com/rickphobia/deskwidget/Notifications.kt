@@ -75,7 +75,9 @@ fun chooseButtons(question: NeedQuestion): List<NotifyButton> {
 
 private fun Need.isProblem(): Boolean = state == "failed" || state == "unsure"
 
-private fun Need.isAlertable(): Boolean = id.isNotBlank() && ((ring && state.isEmpty()) || isProblem())
+private fun Need.isOpen(): Boolean = id.isNotBlank() && (state.isEmpty() || isProblem())
+
+private fun Need.isAlertable(): Boolean = isOpen() && (ring || isProblem())
 
 private fun Need.needsAlert(
     seenNeeds: Set<String>,
@@ -87,40 +89,38 @@ fun diffNotifications(
     needs: Answer,
     state: NotifyState,
 ): NotifyDiff {
-    val openRows = needs.rows.filter { it.isAlertable() }
-    val openIds = openRows.map { it.id }.toSet()
-    val byId = needs.rows.filter { it.id.isNotBlank() }.associateBy { it.id }
-    val presentNewsIds =
-        needs.news
+    val keepIds =
+        needs.rows
+            .filter { it.isOpen() }
             .map { it.id }
+            .toSet()
+    val alertable = needs.rows.filter { it.isAlertable() }
+    val byId = needs.rows.filter { it.id.isNotBlank() }.associateBy { it.id }
+    val newsIds =
+        needs.news
+            .map(News::id)
             .filter(String::isNotBlank)
             .toSet()
     val asleep = needs.asleep == true
-
     val show = mutableListOf<NotifyCard>()
     val cancel = mutableListOf<NotifyCancel>()
-
-    val nextActiveNeeds = state.activeNeeds.intersect(openIds).toMutableSet()
-    (state.activeNeeds - openIds).forEach { cancel.add(NotifyCancel(it, NEED_TAG)) }
-    val nextActiveNews = state.activeNews.intersect(presentNewsIds).toMutableSet()
-    (state.activeNews - presentNewsIds).forEach { cancel.add(NotifyCancel(it, NEWS_TAG)) }
-
+    val nextActiveNeeds = state.activeNeeds.intersect(keepIds).toMutableSet()
+    (state.activeNeeds - keepIds).forEach { cancel.add(NotifyCancel(it, NEED_TAG)) }
+    val nextActiveNews = state.activeNews.intersect(newsIds).toMutableSet()
+    (state.activeNews - newsIds).forEach { cancel.add(NotifyCancel(it, NEWS_TAG)) }
     val nextSeenNeeds = state.seenNeeds.intersect(byId.keys).toMutableSet()
-    val nextProblemStates = state.seenProblemStates.filter { (id, s) -> byId[id]?.state == s }.toMutableMap()
-    val nextSeenNews = state.seenNews.intersect(presentNewsIds).toMutableSet()
-
-    val rowsToCheck = if (asleep) emptyList() else openRows
-    for (row in rowsToCheck) {
-        if (!row.needsAlert(nextSeenNeeds, nextProblemStates)) continue
+    val nextProblems = state.seenProblemStates.filter { (id, s) -> byId[id]?.state == s }.toMutableMap()
+    val nextSeenNews = state.seenNews.intersect(newsIds).toMutableSet()
+    for (row in if (asleep) emptyList() else alertable) {
+        if (!row.needsAlert(nextSeenNeeds, nextProblems)) continue
         show.add(row.toNotifyCard())
         nextSeenNeeds.add(row.id)
         nextActiveNeeds.add(row.id)
-        if (row.isProblem()) nextProblemStates[row.id] = row.state
+        if (row.isProblem()) nextProblems[row.id] = row.state
     }
-
     if (state.firstLoad) {
         // Old news is silently marked as seen on the first load after enabling notifications.
-        nextSeenNews.addAll(presentNewsIds)
+        nextSeenNews.addAll(newsIds)
     } else if (!asleep) {
         needs.news
             .filter { it.id.isNotBlank() && it.id !in nextSeenNews }
@@ -130,11 +130,10 @@ fun diffNotifications(
                 nextActiveNews.add(item.id)
             }
     }
-
     val nextState =
         state.copy(
             seenNeeds = nextSeenNeeds,
-            seenProblemStates = nextProblemStates,
+            seenProblemStates = nextProblems,
             seenNews = nextSeenNews,
             activeNeeds = nextActiveNeeds,
             activeNews = nextActiveNews,

@@ -64,7 +64,8 @@ when `needs` loaded.
 ## Notifications
 
 - UnifiedPush wakes the phone through an installed distributor (such as ntfy). Settings has allow notifications
-  (`POST_NOTIFICATIONS`, syncing immediately once allowed), wake-up status (`through ntfy` / `waiting for ntfy` /
+  (`POST_NOTIFICATIONS`, updating on the answer and on return from phone settings, and syncing immediately once
+  allowed), wake-up status (`through ntfy` / `waiting for ntfy` /
   `not told to the desk yet` / `ntfy refused, switch off and on` / `no app for it: install ntfy` / `off`), a switch,
   and `Send me a test` (which reports why it cannot send while wake-ups are off or not yet told to the desk).
   Endpoints are never logged and are kept until the door accepts them (including `""` when switching off and retrying
@@ -75,12 +76,13 @@ when `needs` loaded.
   a widget is placed or notifications are switched on, so a lost wake is late, not lost. After an answer is accepted
   with a row still saying `sending`, `needs` is polled after 5, 10, 20 and 20 seconds and notifications are synced.
 - Three private lock-screen channels: **Needs you** (high, sound), **News** (low, silent), and **Now** (high, sound
-  for `ring: true` news). Each ID notifies once across restarts, pruned to what the desk still sends; gone or answered
-  rows cancel their notification. Nothing is marked seen or active while notifications are not allowed. A row notifies
-  when (`ring` and state `""`) or (awake and state `"failed"` or `"unsure"`); an open row notifies once more when it
-  turns `"failed"` or `"unsure"` (with `error` as big text, and `"unsure"` showing only `Open`), and once more again if
-  answered again and failing again. The first load after switching on shows open questions but no old news; while
-  asleep, new alerts wait until awake.
+  for `ring: true` news). Each ID notifies once across restarts, pruned to what the desk still sends; a shown
+  notification stays while its row is still there with state `""` (whatever `ring` says), `"failed"` or `"unsure"`,
+  and rows in `"sending"` or gone cancel it. Nothing is marked seen or active while notifications are not allowed. A
+  row notifies when awake and either (`ring` and state `""`) or (state `"failed"` or `"unsure"`); an open row
+  notifies once more when it turns `"failed"` or `"unsure"` (with `error` as big text, and `"unsure"` showing only
+  `Open`), and once more again if answered again and failing again. The first load after switching on shows open
+  questions but no old news; while asleep, new alerts wait until awake and already shown open notifications stay.
 - A single non-`many` question with 1 to 3 options shows up to two quick-answer buttons (avoiding `Explain simpler`
   while others remain) plus `Open`. A button sends at once with the same worker and rules and updates the notification
   to `Sending…`. If another change is on its way, the answer is refused or unclear, or the app was stopped, the

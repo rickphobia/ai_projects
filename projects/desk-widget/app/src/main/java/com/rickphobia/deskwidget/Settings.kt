@@ -1,14 +1,11 @@
 package com.rickphobia.deskwidget
 
-import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,14 +50,6 @@ val background = Brush.verticalGradient(listOf(Color(0xFF1E2840), Color(0xFF1218
 class Settings : ComponentActivity() {
     private var message by mutableStateOf("")
     private var busy by mutableStateOf(false)
-    private val permissionAsk =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                deskApp.background.launch { deskApp.syncNotifications() }
-            } else {
-                message = "Allow notifications in phone settings to see alerts."
-            }
-        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -204,11 +193,7 @@ class Settings : ComponentActivity() {
         NotificationsSection(
             activity = this@Settings,
             busy = busy,
-            requestPermission = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    permissionAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            },
+            onMessage = { message = it },
             onToggle = ::toggleWake,
             onTest = ::sendTest,
         )
