@@ -1,0 +1,10 @@
+> Task :core:test FAILED
+
+NoteStoreTest > savesInk() FAILED
+    org.opentest4j.AssertionFailedError at NoteStoreTest.java:42
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':core:test'.
+> There were failing tests.

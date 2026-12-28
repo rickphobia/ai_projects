@@ -1,0 +1,79 @@
+<?xml version="1.0" ?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="24dp"
+  android:orientation="horizontal"
+  android:id="@+id/line">
+  <TextView
+    android:id="@+id/plan" style="@style/Line"
+    android:layout_width="54dp"
+    android:textColor="@android:color/white"
+    android:textStyle="bold"/>
+  <TextView
+    android:id="@+id/name" style="@style/Line.Grow"
+    android:textColor="@android:color/white"/>
+  <TextView
+    android:id="@+id/saved" style="@style/Line"
+    android:textColor="@color/teal"/>
+  <ImageView
+    android:id="@+id/run"
+    android:src="@drawable/run"
+    android:layout_width="32dp"
+    android:scaleType="centerInside"
+    android:contentDescription="@string/run"
+    android:layout_height="21dp"
+    android:layout_gravity="center_vertical"
+    android:layout_marginEnd="2dp"
+    android:background="@drawable/job"/>
+  <ImageView
+    android:id="@+id/build"
+    android:src="@drawable/build"
+    android:layout_width="32dp"
+    android:scaleType="centerInside"
+    android:contentDescription="@string/build"
+    android:layout_height="21dp"
+    android:layout_gravity="center_vertical"
+    android:layout_marginEnd="2dp"
+    android:background="@drawable/job"/>
+  <ImageView
+    android:id="@+id/check"
+    android:src="@drawable/check"
+    android:layout_width="32dp"
+    android:scaleType="centerInside"
+    android:contentDescription="@string/check"
+    android:layout_height="21dp"
+    android:layout_gravity="center_vertical"
+    android:layout_marginEnd="2dp"
+    android:background="@drawable/job"/>
+  <TextView
+    android:id="@+id/gap" style="@style/Line.Grow"/>
+  <TextView
+    android:id="@+id/gift"
+    android:drawableStart="@drawable/gift"
+    android:drawablePadding="3dp" style="@style/Line"
+    android:textColor="@color/teal"/>
+  <ImageView
+    android:id="@+id/fivebar"
+    android:layout_width="16dp"
+    android:layout_height="5dp"
+    android:layout_gravity="center_vertical"
+    android:scaleType="fitXY"
+    android:importantForAccessibility="no"/>
+  <TextView
+    android:id="@+id/fivenum" style="@style/Line.Bold"/>
+  <TextView
+    android:id="@+id/fivetime" style="@style/Line"
+    android:gravity="center"/>
+  <ImageView
+    android:id="@+id/weekbar"
+    android:layout_width="16dp"
+    android:layout_height="5dp"
+    android:layout_gravity="center_vertical"
+    android:scaleType="fitXY"
+    android:importantForAccessibility="no"/>
+  <TextView
+    android:id="@+id/weeknum" style="@style/Line.Bold"/>
+  <TextView
+    android:id="@+id/weektime" style="@style/Line"
+    android:gravity="center"/>
+</LinearLayout>
