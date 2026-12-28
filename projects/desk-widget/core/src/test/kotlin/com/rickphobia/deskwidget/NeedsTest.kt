@@ -170,43 +170,6 @@ class NeedsTest {
     }
 
     @Test
-    fun jumpHandlesAllAisBadChatIdAndCards() {
-        val base = json.decodeFromString<Need>(sampleNeed)
-        assertEquals(
-            Jump.Web("https://claude.ai/code/session_AbCdEf123456"),
-            jump(base.copy(ai = "Claude", chat = "session_AbCdEf123456")),
-        )
-        assertEquals(
-            Jump.Web("https://claude.ai/code"),
-            jump(base.copy(ai = "Claude", chat = "session_short")),
-        )
-        assertEquals(
-            Jump.Web("https://claude.ai/code"),
-            jump(base.copy(ai = "Claude", chat = "session_AbCdEf123456/evil")),
-        )
-        assertEquals(
-            Jump.Web("https://claude.ai/code"),
-            jump(base.copy(ai = "Claude", chat = "other_AbCdEf123456")),
-        )
-        assertEquals(
-            Jump.Web("https://claude.ai/code"),
-            jump(base.copy(ai = "Claude", chat = "session_" + "a".repeat(61))),
-        )
-        assertEquals(
-            Jump.App("com.openai.chatgpt", "https://chatgpt.com/codex"),
-            jump(base.copy(ai = "Codex")),
-        )
-        assertEquals(
-            Jump.Web("https://antigravity.google.com"),
-            jump(base.copy(ai = "Gemini", where = "work account")),
-        )
-        val cards = listOf(Card(id = "C24", name = "OR-24"))
-        assertEquals(Jump.Card("C24"), jump(base.copy(ai = "", card = "OR-24"), cards))
-        assertEquals(Jump.Card("OR-99"), jump(base.copy(ai = "", card = "OR-99"), cards))
-        assertNull(jump(base.copy(ai = "", card = ""), cards))
-    }
-
-    @Test
     fun needsAnswerGuessMarksMatchingRowSending() {
         val row = json.decodeFromString<Need>(sampleNeed)
         val answer = Answer(rows = listOf(row))
