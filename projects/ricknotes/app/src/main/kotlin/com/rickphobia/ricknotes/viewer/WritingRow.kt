@@ -2,7 +2,9 @@ package com.rickphobia.ricknotes.viewer
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -10,16 +12,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
@@ -45,13 +51,20 @@ internal fun WritingRow(
     waiting: WaitingState,
     pen: PenNearby,
     next: @Composable () -> Unit,
+    circleAsk: CircleAsk? = null,
     left: @Composable () -> Unit,
 ) = Layout(
     contents =
         listOf(
             { Row(Modifier.horizontalScroll(rememberScrollState())) { left() } },
             { Box { next() } },
-            { WaitingRow(waiting) },
+            {
+                when {
+                    circleAsk?.isPending == true -> CircleAskUndoSlot(circleAsk)
+                    circleAsk?.isActive == true -> CircleAskHintSlot()
+                    else -> WaitingRow(waiting)
+                }
+            },
         ),
     modifier =
         Modifier
@@ -143,3 +156,32 @@ private fun sendFirstLabel(
     val percent = choice.confidence ?: return stringResource(R.string.next_send_plain)
     return stringResource(R.string.next_send_first, stringResource(label, percent))
 }
+
+@Composable
+private fun CircleAskHintSlot() =
+    Row(Modifier.fillMaxSize().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.ask_circle_hint),
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+@Composable
+private fun CircleAskUndoSlot(circleAsk: CircleAsk) =
+    Row(Modifier.fillMaxSize().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.ask_circle_pending),
+            Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        TextButton(
+            onClick = circleAsk::undo,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        ) {
+            Text(stringResource(R.string.ask_undo))
+        }
+    }

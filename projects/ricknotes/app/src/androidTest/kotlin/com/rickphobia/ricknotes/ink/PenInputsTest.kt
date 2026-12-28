@@ -48,7 +48,7 @@ internal class PenInputsTest : PenPageTest() {
     fun testDocumentKeepsWhatInkHandsBack() {
         ink = DocumentInk.open(documentFile(), pageCount = 1)
         val page = pageAt(left = 37.3f, top = -211.7f, pixelsPerPoint = 2.37f)
-        show { InkLayer(ink, { listOf(page) }, scrolled, { penMode }, FingerGestures()) }
+        show { InkLayer(ink, { listOf(page) }, scrolled, InkInput({ penMode }, FingerGestures())) }
         assertKeepsWhatInkHandsBack { ink.snapshot().strokes.map { it.points } }
         instrumentation.runOnMainSync(ink::close)
     }

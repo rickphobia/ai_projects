@@ -25,6 +25,8 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.viewer.AskTarget
+import com.rickphobia.ricknotes.viewer.CircleAsk
 import android.graphics.Canvas as NativeCanvas
 
 // The Lasso's loop and selection box are drawn dashed, so they never look like ink.
@@ -47,20 +49,20 @@ internal fun PageInk(
     pageId: PageId,
     pageWidthPt: Float,
     renderer: CanvasStrokeRenderer,
+    circleAsk: CircleAsk? = null,
 ) {
     val strokes = ink.on(pageId).filterNot { it.isWet }
     val loop = ink.lasso.loop?.takeIf { it.pageId == pageId }
+    val askLoop = circleAsk?.loop?.takeIf { it.target == AskTarget.Page(pageId) }
     // Derived, so a drag doesn't recompose the page: only entering or leaving this page does.
     val selectedHere by remember(pageId) { derivedStateOf { ink.lasso.selection?.shownOn == pageId } }
-    if (strokes.isEmpty() && loop == null && !selectedHere) return
+    val nothingToDraw = strokes.isEmpty() && !selectedHere
+    if (nothingToDraw && loop == null && askLoop == null) return
     val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
         // Read while drawing, not composing, so a drag redraws the page without recomposing it.
-        val active = ink.lasso.selection
-        val selection = active?.takeIf { it.shownOn == pageId }
-        val carriedAway = active?.takeIf { it.pageId == pageId && it.shownOn != pageId }?.ids.orEmpty()
-        val own = if (carriedAway.isEmpty()) strokes else strokes.filterNot { it.stroke.id in carriedAway }
-        val carried = if (selection != null && selection.pageId != pageId) ink.lasso.carried else emptyList()
+        val selection = ink.lasso.selection?.takeIf { it.shownOn == pageId }
+        val shown = ink.lasso.strokesShownOn(pageId, strokes)
         val pixelsPerPoint = size.width / pageWidthPt
         val pageToBox = Matrix().apply { setScale(pixelsPerPoint, pixelsPerPoint) }
         // A selection being dragged is drawn where the pen has it, not yet where it is saved.
@@ -68,7 +70,7 @@ internal fun PageInk(
         val draggedToBox = Matrix(pageToBox).apply { selection?.let(::showDragged) }
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
-            native.withFaint(own + carried, copiedInk.leaving, { it.stroke.id }) {
+            native.withFaint(shown, copiedInk.leaving, { it.stroke.id }) {
                 val transform = if (it.stroke.id in draggedIds) draggedToBox else pageToBox
                 // The renderer uses the transform to pick its detail but leaves applying it to us.
                 native.withMatrix(transform) { renderer.draw(native, it.mesh, transform) }
@@ -77,22 +79,46 @@ internal fun PageInk(
         }
         val line =
             Stroke(width = LASSO_LINE.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_PX, DASH_PX)))
-        selection?.box?.let { box ->
-            val topLeft = Offset(box.left * pixelsPerPoint, box.top * pixelsPerPoint)
-            val boxSize = Size((box.right - box.left) * pixelsPerPoint, (box.bottom - box.top) * pixelsPerPoint)
-            drawRect(accent.copy(alpha = SELECTION_FILL_ALPHA), topLeft, boxSize)
-            drawRect(accent, topLeft, boxSize, style = line)
-            if (selection.holdsSomething) {
-                val square = selection.cornerSquare(pageWidthPt, size.height / pixelsPerPoint, pixelsPerPoint, density)
-                drawRect(
-                    accent,
-                    Offset(square.left * pixelsPerPoint, square.top * pixelsPerPoint),
-                    Size((square.right - square.left) * pixelsPerPoint, (square.bottom - square.top) * pixelsPerPoint),
-                )
-            }
-        }
+        selection?.let { drawSelection(it, pageWidthPt, pixelsPerPoint, accent, line) }
         loop?.let { drawLoop(it.points.toList(), pixelsPerPoint, accent, line) }
+        askLoop?.let { drawLoop(it.points.toList(), pixelsPerPoint, accent, line) }
     }
+}
+
+/** What to draw on page [pageId]: its [own] strokes less any dragged to another page, plus any dragged here. */
+private fun LassoTool.strokesShownOn(
+    pageId: PageId,
+    own: List<DrawnStroke>,
+): List<DrawnStroke> {
+    val active = selection
+    return when {
+        active == null || active.pageId == active.shownOn -> own
+        active.pageId == pageId -> own.filterNot { it.stroke.id in active.ids }
+        active.shownOn == pageId -> own + carried
+        else -> own
+    }
+}
+
+/** Draws the dashed box round [selection], with its corner square unless it is empty. */
+private fun DrawScope.drawSelection(
+    selection: LassoSelection,
+    pageWidthPt: Float,
+    pixelsPerPoint: Float,
+    accent: Color,
+    line: Stroke,
+) {
+    val box = selection.box
+    val topLeft = Offset(box.left * pixelsPerPoint, box.top * pixelsPerPoint)
+    val boxSize = Size((box.right - box.left) * pixelsPerPoint, (box.bottom - box.top) * pixelsPerPoint)
+    drawRect(accent.copy(alpha = SELECTION_FILL_ALPHA), topLeft, boxSize)
+    drawRect(accent, topLeft, boxSize, style = line)
+    if (!selection.holdsSomething) return
+    val square = selection.cornerSquare(pageWidthPt, size.height / pixelsPerPoint, pixelsPerPoint, density)
+    drawRect(
+        accent,
+        Offset(square.left * pixelsPerPoint, square.top * pixelsPerPoint),
+        Size((square.right - square.left) * pixelsPerPoint, (square.bottom - square.top) * pixelsPerPoint),
+    )
 }
 
 /** Draws each of [strokes] with [draw]: those [leaving], cut and not pasted yet, faint and on top. */

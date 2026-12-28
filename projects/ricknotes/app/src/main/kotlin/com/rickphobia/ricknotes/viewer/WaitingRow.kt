@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.BACK
+import com.rickphobia.ricknotes.core.scratch.ItemAbout
 import com.rickphobia.ricknotes.core.scratch.NEXT
 import com.rickphobia.ricknotes.core.scratch.START
 import com.rickphobia.ricknotes.core.scratch.STOP
@@ -107,13 +108,19 @@ internal fun WaitingLine.words(text: (Int, Array<Any>) -> String): String {
 private fun WaitingLine.name(text: (Int, Array<Any>) -> String): String {
     signalNames[tap.kind]?.let { return text(it, emptyArray()) }
     val question = questionId
+    val item = about
     val place =
-        if (question == null) {
-            text(R.string.ask_page, arrayOf(pageNumber ?: 0))
-        } else {
-            text(R.string.scratch_question, arrayOf(question))
+        when {
+            question != null -> text(R.string.scratch_question, arrayOf(question))
+            item != null -> item.labelText(text)
+            else -> text(R.string.ask_page, arrayOf(pageNumber ?: 0))
         }
     return if (tap.kind == ScratchSend.ASK.kind) text(R.string.waiting_ask, arrayOf(place)) else place
+}
+
+private fun ItemAbout.labelText(text: (Int, Array<Any>) -> String): String {
+    val (id, arg) = labelResource()
+    return text(id, if (arg == null) emptyArray() else arrayOf(arg))
 }
 
 private val Waiting.hasTime: Boolean

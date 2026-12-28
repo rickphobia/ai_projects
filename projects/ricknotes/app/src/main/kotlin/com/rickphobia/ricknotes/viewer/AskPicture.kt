@@ -1,31 +1,52 @@
 package com.rickphobia.ricknotes.viewer
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Rect
+import androidx.core.graphics.createBitmap
 import com.rickphobia.ricknotes.snip.toPng
 import java.nio.ByteBuffer
-import kotlin.math.ceil
 
 /**
- * Only [part] of the page in [png], at its full width so the writing keeps its size in the AI panel. A
- * whole page there would push the answer out of view. Slow.
+ * Only [part] of the page in [png], placed at its horizontal position on a white strip as wide as
+ * the page so a small circle isn't blown up to the AI panel's width. Slow.
  */
 internal fun cutPicture(
     png: ByteArray,
     part: PagePart,
 ): ByteArray {
-    if (part == PagePart(0f, 1f)) return png
-    val picture =
+    if (part == PagePart.WHOLE) return png
+    var pageWidth = 0
+    var crop = PixelCrop(0, 0, 1, 1)
+    val cropped =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(png))) { decoder, info, _ ->
-            val height = info.size.height
-            val top = (part.top * height).toInt().coerceAtMost(height - 1)
-            val bottom = ceil(part.bottom * height).toInt().coerceIn(top + 1, height)
-            decoder.crop = Rect(0, top, info.size.width, bottom)
+            pageWidth = info.size.width
+            crop = cropBounds(info.size.width, info.size.height, part)
+            decoder.crop = Rect(crop.left, crop.top, crop.right, crop.bottom)
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
-    try {
-        return picture.toPng()
+    return try {
+        if (crop.left == 0 && crop.right == pageWidth) cropped.toPng() else onWhiteStrip(cropped, pageWidth, crop)
     } finally {
-        picture.recycle()
+        cropped.recycle()
+    }
+}
+
+private fun onWhiteStrip(
+    cropped: Bitmap,
+    pageWidth: Int,
+    crop: PixelCrop,
+): ByteArray {
+    val strip = createBitmap(pageWidth, crop.bottom - crop.top)
+    return try {
+        Canvas(strip).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(cropped, crop.left.toFloat(), 0f, null)
+        }
+        strip.toPng()
+    } finally {
+        strip.recycle()
     }
 }

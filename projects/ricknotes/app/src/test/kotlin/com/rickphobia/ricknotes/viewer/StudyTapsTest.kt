@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
@@ -9,6 +10,7 @@ import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.SendPost
 import com.rickphobia.ricknotes.core.scratch.Waiting
 import com.rickphobia.ricknotes.core.scratch.hasUnsentWriting
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.rest.ChatTeller
@@ -70,8 +72,21 @@ internal class StudyTapsTest : AskedStateSetup() {
         return AskSender("Week 1.pdf", null, shelf, line) { breaks.end() }
     }
 
+    private val circleAsk =
+        CircleAsk(
+            log = {},
+            later = { _, _ -> Scheduled {} },
+            nowMs = { NOW },
+        )
+
     private fun Opened.taps(hasReceiver: Boolean = true) =
-        StudyTaps(StudyPlace("Week 1.pdf", pdf.path, hasReceiver), panel, sender(), stopping, breaks, told::add)
+        StudyTaps(
+            StudyPlace("Week 1.pdf", pdf.path, hasReceiver),
+            panel,
+            sender(),
+            StudyState(stopping, breaks, circleAsk::settle),
+            told::add,
+        )
 
     private fun markers() = sent.list().orEmpty().sorted()
 
@@ -174,7 +189,7 @@ internal class StudyTapsTest : AskedStateSetup() {
             listOf<Pair<String, Opened.() -> Unit>>(
                 "Done" to { sender().send(pad, 1, ScratchSend.SURE) },
                 "Stuck" to { sender().send(pad, 1, ScratchSend.STUCK) },
-                "Ask" to { asker().question(pad, 1) },
+                "Ask" to { asker().question(pad, pad.question(1), PageRect(10f, 10f, 80f, 80f), NOW) },
                 "Next" to { sender().next(pad, null, GoOn.DIRECTLY) {} },
                 "Stop" to { sender().stop(pad, null) },
             )
@@ -227,6 +242,31 @@ internal class StudyTapsTest : AskedStateSetup() {
             assertEquals(listOf("rest", "back", "next"), posted)
             assertTrue(back.isDone)
             assertEquals("the Rest waits for nothing", 1, line.line?.more)
+        }
+
+    @Test
+    fun `Stop and Rest settle a pending circled Ask first`() =
+        open {
+            panel.open()
+            pad.write(1)
+            val frozen = pad.question(1)
+            val box = PageRect(10f, 20f, 80f, 80f)
+            circleAsk.toggle()
+            circleAsk.down(AskTarget.Question(1), PagePoint(10f, 20f))
+            circleAsk.up { _, _, _ -> { asker().question(pad, frozen, box, NOW - 100L) } }
+            assertTrue(circleAsk.isPending)
+            taps().stop()
+            assertFalse("Stop settles Ask", circleAsk.isPending)
+            assertEquals(listOf("1-${NOW - 100L}.json"), markers())
+            stopping.undo()
+
+            circleAsk.toggle()
+            circleAsk.down(AskTarget.Question(1), PagePoint(10f, 20f))
+            circleAsk.up { _, _, _ -> { asker().question(pad, frozen, box, NOW - 50L) } }
+            taps().rest(5)
+            assertFalse("Rest settles Ask", circleAsk.isPending)
+            assertEquals(listOf("1-${NOW - 100L}.json", "1-${NOW - 50L}.json"), markers())
+            assertEquals("new break stays running", 5, breaks.rest?.minutes)
         }
 
     @Test

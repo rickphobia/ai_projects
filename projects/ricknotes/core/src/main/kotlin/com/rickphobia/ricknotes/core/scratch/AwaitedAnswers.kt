@@ -107,7 +107,7 @@ class AwaitedAnswers(
         val now = nowMs()
         val ageMs = (now - tap.timestamp).coerceAtLeast(0)
         val says = tap.says(states[tap.key], ageMs, silentSinceMs?.let { now - it } ?: 0)
-        return WaitingLine(tap.key, tap.questionId, tap.pageNumber, says, ageMs / MINUTE_MS, shown.size - 1)
+        return WaitingLine(tap.key, tap.questionId, tap.pageNumber, says, ageMs / MINUTE_MS, shown.size - 1, tap.about)
     }
 
     /** What is known of the Start of [timestamp], or null when it no longer waits. [look] first. */

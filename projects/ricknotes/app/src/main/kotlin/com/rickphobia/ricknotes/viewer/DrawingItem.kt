@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -64,6 +65,9 @@ internal fun Drawing(
     key(page, loads) {
         var shown by remember { mutableStateOf(false) }
         var loaded by remember { mutableStateOf<DrawingView?>(null) }
+        val media = LocalItemMedia.current
+        LaunchedEffect(media, shown) { media?.drawingShown = shown }
+        DisposableEffect(media) { onDispose { media?.drawingShown = false } }
         val html by produceState<ByteArray?>(null) {
             val page = read(drawing)
             activity.awaitPenAway()

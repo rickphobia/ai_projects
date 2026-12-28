@@ -1,7 +1,9 @@
 package com.rickphobia.ricknotes.core.scratch
 
+import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.inkfile.InkFileDamaged
 import com.rickphobia.ricknotes.core.session.FileReading
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
 import com.rickphobia.ricknotes.core.session.writeSafely
 import kotlinx.serialization.Serializable
@@ -24,11 +26,26 @@ internal class SendMarkers(
         question: Question,
         nowMs: Long,
         choice: ScratchSend,
+        boxPt: PageRect? = null,
     ) {
         val askedId = question.asked?.askedId
         val unfinished = choice.isUnfinished.orNull()
+        val circled = (boxPt != null).orNull()
+        val box = boxPt?.toNumbers()
+        val pageSize = boxPt?.let { listOf(Paper.WIDTH_PT.toFloat(), question.heightPt) }
         val record =
-            SendMarker(question.id, question.heightPt, nowMs, choice.kind, choice.confidence, askedId, unfinished)
+            SendMarker(
+                question.id,
+                question.heightPt,
+                nowMs,
+                choice.kind,
+                choice.confidence,
+                askedId,
+                unfinished,
+                circled,
+                box,
+                pageSize,
+            )
         write(sendFile(question.id, nowMs), markerJson.encodeToString(record))
     }
 
@@ -43,7 +60,30 @@ internal class SendMarkers(
     fun write(sent: SentAsk) {
         val ask = sent.ask
         val record =
-            AskMarker(ASK_KIND, sent.timestamp, ask.pageId.value, ask.pageNumber, ask.boxNumbers(), ask.sizeNumbers())
+            AskMarker(
+                ASK_KIND,
+                sent.timestamp,
+                ask.pageId.value,
+                ask.pageNumber,
+                ask.boxNumbers(),
+                ask.sizeNumbers(),
+                ask.circled.orNull(),
+            )
+        write(file("$ASK_KIND-${sent.timestamp}"), markerJson.encodeToString(record))
+    }
+
+    // Passed over in the same way; leaves out questionId, pageId and pageNumber.
+    fun write(sent: SentItemAsk) {
+        val ask = sent.ask
+        val record =
+            ItemAskMarker(
+                ASK_KIND,
+                sent.timestamp,
+                ask.about,
+                ask.boxPt.toNumbers(),
+                listOf(ask.widthPt, ask.heightPt),
+                circled = true,
+            )
         write(file("$ASK_KIND-${sent.timestamp}"), markerJson.encodeToString(record))
     }
 
@@ -113,6 +153,9 @@ private data class SendMarker(
     val confidence: Int? = null,
     val askedId: Long? = null,
     val unfinished: Boolean? = null,
+    val circled: Boolean? = null,
+    val boxPt: List<Float>? = null,
+    val pageSizePt: List<Float>? = null,
 )
 
 /** Only a true one is written: an answer that is finished doesn't say so. */
@@ -135,10 +178,23 @@ private data class AskMarker(
     val pageNumber: Int,
     val boxPt: List<Float>?,
     val pageSizePt: List<Float>,
+    val circled: Boolean? = null,
+)
+
+@Serializable
+private data class ItemAskMarker(
+    val kind: String,
+    val timestamp: Long,
+    val about: ItemAbout,
+    val boxPt: List<Float>,
+    val pageSizePt: List<Float>,
+    val circled: Boolean,
 )
 
 /** Left, top, right and bottom, as the contract has them. */
-internal fun PageAsk.boxNumbers(): List<Float>? = boxPt?.run { listOf(left, top, right, bottom) }
+internal fun PageRect.toNumbers(): List<Float> = listOf(left, top, right, bottom)
+
+internal fun PageAsk.boxNumbers(): List<Float>? = boxPt?.toNumbers()
 
 internal fun PageAsk.sizeNumbers(): List<Float> = listOf(widthPt, heightPt)
 

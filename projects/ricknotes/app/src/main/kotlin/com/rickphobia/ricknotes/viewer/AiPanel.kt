@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -25,6 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,25 +51,57 @@ import kotlinx.coroutines.launch
 internal fun AiPanel(
     state: AiState,
     panel: ScratchPanelState,
-) = Box(Modifier.fillMaxSize()) {
-    val seen = state.seen ?: return@Box
-    if (seen.items.isEmpty()) {
-        Text(stringResource(R.string.ai_empty), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
-        return@Box
-    }
-    // An effect runs once the list below has the items of this look.
-    LaunchedEffect(state, seen) { state.bringNew() }
-    LaunchedEffect(state) { snapshotFlow { state.list.layoutInfo.ended() }.collect(state::passed) }
-    LazyColumn(Modifier.fillMaxSize().mouseWheel(state.list), state.list) {
-        items(seen.items, key = AiItem::key) { item ->
-            when (val content = item.content) {
-                is Reply -> ReplyWithQuestion(content, state, panel)
-                is Ask -> ArrivedItem(content.title(), content, R.string.you_asked_no_picture)
-                is Lesson -> LessonItem(content)
+    env: AiCircleEnv? = null,
+) {
+    val activity = LocalActivity.current
+    val view = LocalView.current
+    val circling =
+        env?.let {
+            remember(it, state.list, view, activity) {
+                AiPanelCircling(it, state.list, { state.seen?.items.orEmpty() }, activity, view)
             }
         }
+    val boxModifier =
+        Modifier
+            .fillMaxSize()
+            .then(
+                if (env != null && circling != null) {
+                    Modifier.onGloballyPositioned { circling.panelCoords = it }.aiPanelCircling(env, circling)
+                } else {
+                    Modifier
+                },
+            )
+    Box(boxModifier) {
+        val seen = state.seen ?: return@Box
+        if (seen.items.isEmpty()) {
+            Text(
+                stringResource(R.string.ai_empty),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            return@Box
+        }
+        // An effect runs once the list below has the items of this look.
+        LaunchedEffect(state, seen) { state.bringNew() }
+        LaunchedEffect(state) { snapshotFlow { state.list.layoutInfo.ended() }.collect(state::passed) }
+        LazyColumn(Modifier.fillMaxSize().mouseWheel(state.list), state.list) {
+            items(seen.items, key = AiItem::key) { item ->
+                val itemMedia = circling?.mediaOf(item.key)
+                if (circling != null) {
+                    DisposableEffect(circling, item.key) { onDispose { circling.removeMedia(item.key) } }
+                }
+                CompositionLocalProvider(LocalItemMedia provides itemMedia) {
+                    when (val content = item.content) {
+                        is Reply -> ReplyWithQuestion(content, state, panel)
+                        is Ask -> ArrivedItem(content.title(), content, R.string.you_asked_no_picture)
+                        is Lesson -> LessonItem(content)
+                    }
+                }
+            }
+        }
+        if (env != null && circling != null) AiLoopOverlay(env, circling, state.list)
+        NewButton(state, seen, Modifier.align(Alignment.BottomCenter))
     }
-    NewButton(state, seen, Modifier.align(Alignment.BottomCenter))
 }
 
 @Composable
@@ -79,9 +116,13 @@ private fun LessonItem(lesson: Lesson) {
 
 @Composable
 private fun Ask.title(): String {
+    val aboutLabel =
+        about?.labelResource()?.let { (id, arg) ->
+            if (arg == null) stringResource(id) else stringResource(id, arg)
+        }
     val page = pageNumber?.let { stringResource(R.string.ask_page, it) }
     val question = questionId?.let { stringResource(R.string.scratch_question, it) }
-    return stringResource(R.string.you_asked, page ?: question.orEmpty())
+    return stringResource(R.string.you_asked, aboutLabel ?: page ?: question.orEmpty())
 }
 
 @Composable

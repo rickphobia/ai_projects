@@ -164,7 +164,10 @@ A break of 5, 15 or 25 minutes, and the button that begins it. It ends with **I'
 _Avoid_: pause, timer, snooze
 
 **Ask**:
-The button that sends the student's own handwritten question, from a Question or from the Document's page. The study chat answers it and never marks it: an Ask is no answer. The AI panel lists it as **You asked**.
+The button under a Question or, with the AI panel on, under a page that turns circling on so the student can draw a
+loop around what they don't get, on the page, on a Question or on an item in the AI panel (a Lesson, a Reply or an
+earlier **You asked**). When the pen lifts it waits 3 seconds with **Undo**, then sends the circled part. The study
+chat answers it and never marks it: an Ask is no answer. The AI panel lists it as **You asked**.
 _Avoid_: query, help, asked question (that one is the study chat's)
 
 **Waiting line**:

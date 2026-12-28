@@ -129,7 +129,7 @@ internal class EraserRingTest : PenPageTest() {
     fun testUnderAStillPenItFollowsTheZoom() {
         var page by mutableStateOf(FULL_SIZE)
         ink = DocumentInk.open(documentFile(), pageCount = 1)
-        show { InkLayer(ink, { listOf(page) }, scrolled, { penMode }, FingerGestures()) }
+        show { InkLayer(ink, { listOf(page) }, scrolled, InkInput({ penMode }, FingerGestures())) }
         hover(900f, 700f)
         val before = ring().width
         page = pageAt(0f, 0f, pixelsPerPoint = 3f)
@@ -190,7 +190,7 @@ internal class EraserRingTest : PenPageTest() {
         java.io.File(pdf.path + ".ink.json").writeText("not ink")
         ink = DocumentInk.open(pdf, pageCount = 1)
         assertTrue(ink.readOnly)
-        show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, { penMode }, FingerGestures()) }
+        show { InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, InkInput({ penMode }, FingerGestures())) }
         hover(900f, 700f)
         assertNoRing()
         instrumentation.runOnMainSync(ink::close)

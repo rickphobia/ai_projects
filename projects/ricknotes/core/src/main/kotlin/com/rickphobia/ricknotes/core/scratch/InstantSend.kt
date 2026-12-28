@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.scratch
 
+import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -71,6 +72,33 @@ class InstantSend(
                         pageNumber = ask.pageNumber,
                         boxPt = ask.boxNumbers(),
                         pageSizePt = ask.sizeNumbers(),
+                        circled = ask.circled.orNull(),
+                        png = Base64.getEncoder().encodeToString(png),
+                    )
+                messageJson.encodeToString(message).encodeToByteArray()
+            }
+        }
+
+    /** Slow as well. [picture] returns the frozen picture bytes of the AI panel item. */
+    fun deliver(
+        address: ReceiverAddress,
+        document: String,
+        sent: SentItemAsk,
+        picture: () -> ByteArray?,
+    ): Delivery =
+        deliver(address, "instant Ask on ${sent.ask.about.kind}") {
+            picture()?.let { png ->
+                val ask = sent.ask
+                val message =
+                    ItemAskMessage(
+                        v = 1,
+                        document = document,
+                        kind = ASK_KIND,
+                        timestamp = sent.timestamp,
+                        about = ask.about,
+                        boxPt = ask.boxPt.toNumbers(),
+                        pageSizePt = listOf(ask.widthPt, ask.heightPt),
+                        circled = true,
                         png = Base64.getEncoder().encodeToString(png),
                     )
                 messageJson.encodeToString(message).encodeToByteArray()
@@ -116,6 +144,9 @@ class InstantSend(
                 timestamp = sent.timestamp,
                 askedId = sent.question.asked?.askedId,
                 unfinished = sent.choice.isUnfinished.orNull(),
+                circled = sent.circled.orNull(),
+                boxPt = sent.boxPt?.toNumbers(),
+                pageSizePt = sent.boxPt?.let { listOf(Paper.WIDTH_PT.toFloat(), sent.question.heightPt) },
                 png = Base64.getEncoder().encodeToString(png),
             )
         return messageJson.encodeToString(message).encodeToByteArray()
@@ -140,6 +171,9 @@ private data class SendMessage(
     val timestamp: Long,
     val askedId: Long?,
     val unfinished: Boolean?,
+    val circled: Boolean? = null,
+    val boxPt: List<Float>? = null,
+    val pageSizePt: List<Float>? = null,
     val png: String,
 )
 
@@ -164,6 +198,20 @@ private data class AskMessage(
     val pageNumber: Int,
     val boxPt: List<Float>?,
     val pageSizePt: List<Float>,
+    val circled: Boolean? = null,
+    val png: String,
+)
+
+@Serializable
+private data class ItemAskMessage(
+    val v: Int,
+    val document: String,
+    val kind: String,
+    val timestamp: Long,
+    val about: ItemAbout,
+    val boxPt: List<Float>,
+    val pageSizePt: List<Float>,
+    val circled: Boolean,
     val png: String,
 )
 

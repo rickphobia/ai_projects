@@ -53,7 +53,11 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
     **Learning** shows your page and **Doing questions** the scratch pad. Tap an answer to see its Question. Some lessons have a machine you can move with your finger (ticket 119): drag on it to move it, and beside it to scroll. It works offline.
     A new lesson or question turns the right side by itself, unless you have written since your last **Done**, **Stuck** or **Next**: then a dot shows on the switch. Tap **AI** again for the screen as it was.
   - **Next** (ticket 88) — Tap **Next** under your writing to tell your study chat to go on. If your answer isn't sent yet it asks first: **Send it** or **Skip it**. A double tap counts once.
-  - **Ask** (ticket 91) — Write a question of your own and tap **Ask**, under a Question or, with **AI** on, under your page. It shows in the AI panel as **You asked**, and the answer comes below it. It is never marked, and **Next** still asks about an answer you haven't sent.
+  - **Ask** (tickets 91 and 125) — Tap **Ask**, under a Question or, with **AI** on, under your page, then circle
+    what you don't get with the pen on the page, on a Question or on a Lesson, Reply or **You asked** in the AI panel.
+    Lift to send, or tap **Undo** within 3 seconds. It shows in the AI panel as **You asked** (just the circled part on
+    a white strip), and the answer comes below it. Circling in the AI panel needs a receiver that reports `circle`. It
+    is never marked, and **Next** still asks about an answer you haven't sent.
   - **The waiting line** (ticket 103) — After **Done**, **Stuck**, **Next**, **Ask** or **Start** a line by the buttons says what became of it, until the answer comes: sent, your study chat is working on it, no study chat is open, or your computer can't be reached. Tap **×** to take it away.
     It needs a receiver that tells how a Send stands to know that a chat is working. Without one it says only what the app knows itself.
   - **Start** (tickets 92, 105 and 123) — Tap **Start** on the home screen or in the Document toolbar, then **Carry on**, something suggested, something from your queue, your own words, or a folder or PDF you want to be taught.

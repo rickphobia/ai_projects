@@ -9,8 +9,9 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 
 /**
- * One question of the student's own, asked at [timestamp] from the pad's Question [questionId] or else
- * from the Document's page [pageNumber]. Its [picture] is missing on a tablet it wasn't asked on.
+ * One question of the student's own, asked at [timestamp] from the pad's Question [questionId],
+ * from the Document's page [pageNumber], or about an AI panel item [about]. Its [picture] is
+ * missing on a tablet it wasn't asked on.
  */
 data class Ask(
     val timestamp: Long,
@@ -18,6 +19,7 @@ data class Ask(
     val pageNumber: Int?,
     override val picture: ReplyFile?,
     override val size: PngSize?,
+    val about: ItemAbout? = null,
 ) : Arrived {
     override val words: String? get() = null
 }
@@ -46,7 +48,7 @@ class Asks(
         val files = found.associateWith { arrivedFile(pictureFile(it.timestamp)) }
         sizes = files.values.filterNotNull().associateWith { if (it in sizes) sizes[it] else size(it) }
         return found
-            .map { Ask(it.timestamp, it.questionId, it.pageNumber, files[it], sizes[files[it]]) }
+            .map { Ask(it.timestamp, it.questionId, it.pageNumber, files[it], sizes[files[it]], it.about) }
             .sortedBy { it.timestamp }
     }
 
@@ -114,6 +116,7 @@ internal data class MarkerKind(
     val timestamp: Long = 0,
     val questionId: Int? = null,
     val pageNumber: Int? = null,
+    val about: ItemAbout? = null,
     val unfinished: Boolean = false,
 )
 

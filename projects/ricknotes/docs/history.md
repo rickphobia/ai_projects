@@ -80,6 +80,18 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ### Scratch pad
 
+- **2026-12-28 (ticket 125, round 2): Ask circling also works on AI panel items when the receiver lists `circle`.**
+  `GLOSSARY.md` and `README.md` noted only the page and Question; `docs/how-it-works.md` had only the page and Question
+  columns. Added the item Ask contract (`about`, pixel `boxPt`/`pageSizePt`, no `questionId`/`pageId`/`pageNumber`),
+  the `circle` capability check, `PointerEventPass.Initial` pen capture with `PixelCopy` for words-only items and live
+  drawings, and the new "You asked" titles.
+
+- **2026-12-28 (ticket 125): Ask turns circling on with a 3-second Undo.** Was "The button that sends the student's own
+  handwritten question, from a Question or from the Document's page." (and in `README.md`: "Write a question of your own
+  and tap **Ask**, under a Question or, with **AI** on, under your page."). Why: the owner asked "the ask should be like
+  a lasso when i press the ask button, then i can circle the part i dont get it, i wanna it work in learning, in doing
+  questions, in the ai panel too".
+
 - **2026-12-22: a Question grows when a stroke ends near its bottom, and is saved from its first stroke on.** Was "grows downward as the pen nears its bottom".
   Why: growing under a moving pen left the page taller after a cancelled stroke, and opening the panel saved an empty Question (ticket 61).
 
@@ -116,6 +128,14 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-22 (ticket 77): the pen's stroke is whole when a palm that landed first lifts.** Was "Compose also sends
   one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps
   what was written up to there." Why: Compose no longer cancels there (decision 0012), so nothing has to be guessed.
+
+### Ask
+
+- **2026-12-28 (ticket 125): Ask circles a region and sends on pen lift with 3 s Undo.** Was a single tap sending the
+  page written on since the last Lesson, Reply, asked question or Ask (`askBox`, `pageToAsk(inView, …)`, `newSinceMs`),
+  with Ask grey without ink, a double-tap rule suppressing a second tap within 1 s, and `PagePart`/`cutPicture` cropping
+  only top and bottom at full width. Why: the owner asked "the ask should be like a lasso when i press the ask button,
+  then i can circle the part i dont get it, i wanna it work in learning, in doing questions, in the ai panel too".
 
 ### Lasso
 

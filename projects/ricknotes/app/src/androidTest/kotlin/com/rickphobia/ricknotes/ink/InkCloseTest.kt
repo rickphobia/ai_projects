@@ -80,7 +80,7 @@ internal class InkCloseTest : PenPageTest() {
     }
 
     @Composable
-    private fun DocumentPage() = InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, { penMode }, FingerGestures())
+    private fun DocumentPage() = InkLayer(ink, { listOf(FULL_SIZE) }, scrolled, InkInput({ penMode }, FingerGestures()))
 
     /** With each of the [pages] that [content] shows busy in turn: a task on its Ink thread stands in for a slow draw. */
     private fun closesAfterTheDraw(

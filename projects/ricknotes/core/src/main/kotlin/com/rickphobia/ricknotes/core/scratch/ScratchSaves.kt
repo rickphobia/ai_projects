@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.scratch
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveSchedule
 import com.rickphobia.ricknotes.core.session.SaveStatus
@@ -63,18 +64,59 @@ internal class ScratchSaves(
         clock.schedule(0, ::sendNow)
     }
 
+    /**
+     * Publishes a circled Ask using [frozen] and [boxPt] at [liftedMs], saving [current] as it was
+     * when queued (through [handOvers]); strokes written later stay in [unsaved] for their own save.
+     */
+    fun askQuestion(
+        frozen: Question,
+        current: Question,
+        boxPt: PageRect,
+        liftedMs: Long,
+        complete: (Result<SentQuestion>) -> Unit,
+    ) {
+        synchronized(unsaved) {
+            val sent = taps.tap(frozen, null, ScratchSend.ASK, liftedMs, circled = true) ?: return
+            if (frozen.id in handOvers) changed(current)
+            sends.add {
+                publish(sent, complete) {
+                    store.askQuestion(frozen, handOvers.fileOf(current), boxPt, sent.timestamp)
+                    SentQuestion(frozen, ScratchSend.ASK, sent.timestamp, boxPt)
+                }
+            }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
     override fun askPage(
         ask: PageAsk,
         saveInk: () -> Boolean,
         complete: (Result<SentAsk>) -> Unit,
+        liftedMs: Long?,
     ) {
-        val now = clock.nowMs()
+        val now = liftedMs ?: clock.nowMs()
         synchronized(unsaved) {
-            val sent = taps.tap(null, ask.pageId, ScratchSend.ASK, now) ?: return
+            val sent = taps.tap(null, ask.pageId, ScratchSend.ASK, now, circled = ask.circled) ?: return
             sends.add {
                 publish(sent, complete) {
                     if (!saveInk()) throw PageNotSaved()
                     SentAsk(ask, sent.timestamp).also(store::send)
+                }
+            }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
+    override fun askItem(
+        ask: ItemAsk,
+        liftedMs: Long,
+        complete: (Result<SentItemAsk>) -> Unit,
+    ) {
+        synchronized(unsaved) {
+            val sent = taps.tap(null, null, ScratchSend.ASK, liftedMs, circled = true) ?: return
+            sends.add {
+                publish(sent, complete) {
+                    SentItemAsk(ask, sent.timestamp).also(store::send)
                 }
             }
         }
@@ -104,7 +146,7 @@ internal class ScratchSaves(
                         if (how == GoOn.SENT_FIRST && before.isNotEmpty() && after == null) throw AnswerNotSent()
                         SentSignal(kind, questionId, after, timestamp).also(store::send)
                     }
-                tell(result, complete)
+                tell(clock, result, complete)
             }
         }
         clock.schedule(0, ::sendNow)
@@ -121,28 +163,14 @@ internal class ScratchSaves(
         } else if (sent.choice == ScratchSend.ASK) {
             lastAskMs = sent.timestamp
         }
-        tell(result, complete)
-    }
-
-    @Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
-    private fun <T> tell(
-        result: Result<T>,
-        complete: (Result<T>) -> Unit,
-    ) = try {
-        complete(result)
-    } catch (e: Throwable) {
-        // As a task of its own it reaches the clock's error report without stopping the saves.
-        clock.schedule(0) { throw e }
-        Unit
+        tell(clock, result, complete)
     }
 
     @Synchronized
     private fun sendNow() {
-        val outgoing = synchronized(unsaved) { takeSends() }
+        val outgoing = synchronized(unsaved) { sends.toList().also { sends.clear() } }
         outgoing.forEach { it() }
     }
-
-    private fun takeSends() = sends.toList().also { sends.clear() }
 
     override fun whenSaved(close: () -> Unit) {
         synchronized(unsaved) {
@@ -158,13 +186,15 @@ internal class ScratchSaves(
     @Synchronized
     @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
     override fun saveNow() {
-        // Even a previously queued fold save must publish tap-time snapshots before newer ink.
         // Take both lists together and retry only edits, never sends.
         val (outgoing, batch) =
             synchronized(unsaved) {
                 schedule.started()
-                takeSends() to unsaved.values.map { it to handOvers.fileOf(it) }
+                val taken = sends.toList()
+                sends.clear()
+                taken to unsaved.values.map { it to handOvers.fileOf(it) }
             }
+        // Each queued send writes its queue-time snapshot in order, so none goes back and batch is at least as new.
         outgoing.forEach { it() }
         var failed = false
         for ((question, onDisk) in batch) {
@@ -187,7 +217,9 @@ internal class ScratchSaves(
                     return
                 }
                 status = SaveStatus.SAVED
-                waiting.toList().also { waiting.clear() }
+                val listeners = waiting.toList()
+                waiting.clear()
+                listeners
             }
         ready.forEach { it() }
     }
@@ -196,4 +228,17 @@ internal class ScratchSaves(
         /** A reader waits this long for the Send a Next names, so an older one isn't worth naming. */
         const val SEND_IS_RECENT_MS = 120_000L
     }
+}
+
+@Suppress("TooGenericExceptionCaught") // Whatever the note throws, the saves behind it must run.
+private fun <T> tell(
+    clock: Clock,
+    result: Result<T>,
+    complete: (Result<T>) -> Unit,
+) = try {
+    complete(result)
+} catch (e: Throwable) {
+    // As a task of its own it reaches the clock's error report without stopping the saves.
+    clock.schedule(0) { throw e }
+    Unit
 }

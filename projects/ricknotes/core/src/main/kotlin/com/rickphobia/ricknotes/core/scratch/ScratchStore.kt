@@ -2,6 +2,7 @@ package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.FileReading
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SeenFile
 import com.rickphobia.ricknotes.core.session.VersionStore
 import com.rickphobia.ricknotes.core.session.temporaryFileFor
@@ -85,6 +86,24 @@ class ScratchStore internal constructor(
         }
     }
 
+    /**
+     * Publishes a circled Ask for [frozen] at [liftedMs] while saving [current], so writing added after
+     * the pen lifted is never overwritten on disk.
+     */
+    fun askQuestion(
+        frozen: Question,
+        current: Question,
+        boxPt: PageRect,
+        liftedMs: Long,
+    ) {
+        save(current, liftedMs)
+        try {
+            markers.write(frozen, liftedMs, ScratchSend.ASK, boxPt)
+        } catch (e: IOException) {
+            throw SendMarkerFailed(frozen.id, e)
+        }
+    }
+
     /** Tells the study chat to go on, to stop or of a break. No Question needs to exist yet. */
     fun send(signal: SentSignal) {
         checkDocument()
@@ -93,6 +112,12 @@ class ScratchStore internal constructor(
 
     /** Tells the study chat of a question on a page of the Document, whose ink is on disk already. */
     fun send(ask: SentAsk) {
+        checkDocument()
+        markers.write(ask)
+    }
+
+    /** Tells the study chat of a circled question on an item in the AI panel. */
+    fun send(ask: SentItemAsk) {
         checkDocument()
         markers.write(ask)
     }

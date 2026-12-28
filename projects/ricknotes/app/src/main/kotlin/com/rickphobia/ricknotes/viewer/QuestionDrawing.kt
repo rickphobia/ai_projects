@@ -2,8 +2,10 @@ package com.rickphobia.ricknotes.viewer
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withMatrix
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
@@ -19,13 +21,16 @@ import androidx.ink.strokes.Stroke as InkStroke
 
 private const val EDGE_DP = 2f
 private const val BAR_DP = 4f
+private const val ASK_DASH_PT = 5f
+private const val ASK_LINE_PT = 2f
 
-/** Draws Question [number] of [pad] as its view shows it, with what [lasso] has selected. */
+/** Draws Question [number] of [pad] as its view shows it, with what [lasso] has selected and any [circleAsk] loop. */
 internal class QuestionDrawing(
     private val pad: ScratchPad,
     private val number: Int,
     private val lasso: QuestionLasso,
     private val density: Float,
+    var circleAsk: CircleAsk? = null,
 ) {
     private val renderer = CanvasStrokeRenderer.create()
     private val pageToView = Matrix()
@@ -33,6 +38,12 @@ internal class QuestionDrawing(
     private val draggedToView = Matrix()
     private val meshes = mutableMapOf<StrokeId, InkStroke?>()
     private val edge = Paint().apply { color = Color.GRAY }
+    private val askPath = Path()
+    private val askLine =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.BLUE
+        }
 
     var strokes = emptyList<Stroke>()
         private set
@@ -87,10 +98,27 @@ internal class QuestionDrawing(
         canvas.withClip(page.left, band.topPx, page.left + page.widthPx, band.bottomPx) {
             drawColor(Color.WHITE)
             withMatrix(pageToView) {
+                val zoom = page.widthPx / width
                 content(this)
-                lasso.draw(this, page, zoom = page.widthPx / width, density = this@QuestionDrawing.density)
+                lasso.draw(this, page, zoom = zoom, density = this@QuestionDrawing.density)
+                drawAskLoop(this, zoom)
             }
         }
+    }
+
+    private fun drawAskLoop(
+        canvas: Canvas,
+        zoom: Float,
+    ) {
+        val loop = circleAsk?.loop?.takeIf { it.target == AskTarget.Question(number) } ?: return
+        val points = loop.points
+        if (points.isEmpty()) return
+        askPath.rewind()
+        askPath.moveTo(points.first().x, points.first().y)
+        for (i in 1 until points.size) askPath.lineTo(points[i].x, points[i].y)
+        askLine.strokeWidth = ASK_LINE_PT / zoom
+        askLine.pathEffect = DashPathEffect(floatArrayOf(ASK_DASH_PT / zoom, ASK_DASH_PT / zoom), 0f)
+        canvas.drawPath(askPath, askLine)
     }
 
     private fun drawInk(

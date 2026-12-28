@@ -33,6 +33,23 @@ internal interface DrawingEvents {
     fun lost()
 }
 
+/** Target that receives a single finger from [fingersOf] and answers whether the panel may scroll. */
+internal interface DrawingPointerTarget {
+    fun finger(
+        action: Int,
+        downMs: Long,
+        atMs: Long,
+        x: Float,
+        y: Float,
+    )
+
+    fun askMayScroll(
+        x: Float,
+        y: Float,
+        answer: (Boolean) -> Unit,
+    )
+}
+
 /**
  * A Lesson's moving drawing. The page [html] was written by an AI, so it is shut in: its scripts run,
  * but it reaches no network, no file, no storage and nothing of the app. The app only asks it, at
@@ -43,7 +60,8 @@ internal class DrawingView(
     context: Context,
     html: ByteArray,
     private val events: DrawingEvents,
-) : WebView(context) {
+) : WebView(context),
+    DrawingPointerTarget {
     init {
         shutIn()
         visibility = INVISIBLE
@@ -114,7 +132,7 @@ internal class DrawingView(
     override fun onTouchEvent(event: MotionEvent) = false
 
     /** The finger on the page did [action] at ([x], [y]). [downMs] is when it landed. */
-    fun finger(
+    override fun finger(
         action: Int,
         downMs: Long,
         atMs: Long,
@@ -128,7 +146,7 @@ internal class DrawingView(
     }
 
     /** Asks the page whether the panel may scroll from ([x], [y]). The [answer] comes on the main thread. */
-    fun askMayScroll(
+    override fun askMayScroll(
         x: Float,
         y: Float,
         answer: (Boolean) -> Unit,

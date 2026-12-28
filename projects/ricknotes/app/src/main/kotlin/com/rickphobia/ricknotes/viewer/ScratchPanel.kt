@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.adapters.settings.SharedPreferencesSettingsSource
+import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.scratch.Question
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.WritingSide
@@ -68,6 +70,8 @@ internal class ScratchPanel(
     /** Whether the Document's page is on the screen, and not only the AI panel and the scratch pad. */
     val showsPage: Boolean get() = state.showsPage
 
+    val circleAsk: CircleAsk get() = sending.circleAsk
+
     /** Something wants to show on the Document's page. */
     fun showPage() {
         if (!showsPage) state.fold()
@@ -83,7 +87,10 @@ internal class ScratchPanel(
 
     @Composable
     fun KeepOpen() {
-        LifecycleStartEffect(sending.study) { onStopOrDispose { sending.study.stopping.settle() } }
+        LifecycleStartEffect(sending.study) {
+            // Ask first so a pending circle sends before a pending Stop, and circling turns off with this Pane.
+            onStopOrDispose { sending.onStopOrDispose() }
+        }
         if (!state.wanted) return
         LaunchedEffect(state) { state.hold() }
         LaunchedEffect(state) {
@@ -104,22 +111,35 @@ internal class ScratchPanel(
 
     @Composable
     fun Beside(document: OpenDocument) {
+        // Hidden Tabs keep DocumentScreen and its panel alive; drop any pending AI open when Beside leaves.
+        DisposableEffect(state) { onDispose { state.pendingAiOpen.cancel() } }
         val current = state.held
         val aiOpen = state.aiOpen
         if (state.expanded || aiOpen) {
             asked.Watch(sending.waiting) { askedMs ->
+                state.pendingAiOpen.openIfReady(ai.pen.keepsWhatShows())
                 val taught = ai.state.look(askedMs)
                 if (taught || askedMs != null) sending.next.taps.arrived()
                 sending.waiting.look()
             }
         }
         LaunchedEffect(aiOpen, state.side) { if (aiOpen) ai.state.shown(state.side) }
+        val circleEnv =
+            remember(sending, state) {
+                AiCircleEnv(
+                    sending.circleAsk,
+                    sending.study.hasReceiver,
+                    { state.held?.pad },
+                    sending.ask::item,
+                    sending.study.tell,
+                )
+            }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 // The same place in the layout with the AI panel on or off, so what shows isn't made anew.
                 SideBySide(
                     sideShare("ai", LocalContext.current),
-                    left = if (aiOpen) ({ AiWithStudyRow(ai, state, sending.study) }) else null,
+                    left = if (aiOpen) ({ AiWithStudyRow(ai, state, sending.study, circleEnv) }) else null,
                     right = { WritingSides(document, current) },
                 )
             }
@@ -138,16 +158,35 @@ internal class ScratchPanel(
         if (state.aiOpen) {
             SideSwitch(state.side, ai.state.dots) { if (it == WritingSide.PAGE) state.fold() else state.open() }
         }
+        val pageAsk =
+            AskCircling<PageId>(sending.circleAsk, enabled = { state.held != null }) { pageId, boxPt, liftedMs ->
+                val pad = state.held?.pad
+                val frozen = document.freezePageAsk(pageId, boxPt, liftedMs)
+                if (pad == null || frozen == null) {
+                    null
+                } else {
+                    if (state.aiOpen) state.pendingAiOpen.disarm() else state.pendingAiOpen.arm()
+                    val send: () -> Unit = {
+                        sending.ask.page(pad, frozen)
+                        state.pendingAiOpen.request(ai.pen.keepsWhatShows())
+                    }
+                    send
+                }
+            }
+        val pageDoc = document.copy(ask = pageAsk)
         val page = @Composable {
             Column {
                 Box(Modifier.weight(1f).noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
-                    document.chapters.Pages(document)
+                    document.chapters.Pages(pageDoc)
                 }
                 if (state.aiOpen) {
-                    WritingRow(sending.waiting, ai.palms, { NextButton(sending.next, shown = null) }) {
-                        AskPageButton(document, current != null, { newSinceMs }) { page ->
-                            state.held?.let { sending.ask.page(it.pad, page) }
-                        }
+                    WritingRow(
+                        sending.waiting,
+                        ai.palms,
+                        { NextButton(sending.next, shown = null) },
+                        sending.circleAsk,
+                    ) {
+                        AskButton(current != null, sending.circleAsk.isActive, sending.circleAsk::toggle)
                     }
                 }
             }
@@ -158,10 +197,6 @@ internal class ScratchPanel(
             right = if (state.expanded) ({ Panel(document, current) }) else null,
         )
     }
-
-    /** Ink drawn after this is what an Ask is about: since the study chat last sent something, or the last Ask. */
-    private val newSinceMs: Long
-        get() = maxOf(ai.state.seen?.latestMs ?: 0, asked.latestMs, state.held?.pad?.lastAskMs ?: 0)
 
     @Composable
     private fun Panel(
@@ -183,11 +218,10 @@ internal class ScratchPanel(
                 scope.launch { asked.skip() }
             }
         }
-        WritingRow(sending.waiting, ai.palms, next) {
+        WritingRow(sending.waiting, ai.palms, next, sending.circleAsk) {
             if (current != null) {
                 ScratchSendButtons(current.pad, state.selected, sending.sender)
-                val isWritten = current.revision.let { !state.hasNoInk }
-                AskButton(isWritten) { sending.ask.question(current.pad, state.selected) }
+                AskButton(true, sending.circleAsk.isActive, sending.circleAsk::toggle)
             }
         }
     }
@@ -234,6 +268,13 @@ internal class ScratchPanel(
             Box(Modifier.weight(1f).then(asked.penWatch)) {
                 key(id) {
                     val pasted = { document.onPaste(WritingSide.SCRATCH_PAD) }
+                    val questionAsk =
+                        AskCircling<Question>(
+                            sending.circleAsk,
+                            enabled = { state.held != null },
+                        ) { frozen, boxPt, liftedMs ->
+                            { sending.ask.question(current.pad, frozen, boxPt, liftedMs) }
+                        }
                     val shown =
                         ShownQuestion(
                             id,
@@ -241,6 +282,7 @@ internal class ScratchPanel(
                             tab.switches.zoomLocked::value,
                             pasted,
                             document.fingerGestures,
+                            questionAsk,
                         )
                     QuestionPage(current, shown, state.scrolls, document.penMode) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }

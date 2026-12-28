@@ -16,7 +16,6 @@ import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
-import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
@@ -32,12 +31,12 @@ internal fun InkLayer(
     ink: DocumentInk,
     placements: () -> List<PagePlacement>,
     navigation: TouchNavigation,
-    penMode: () -> PenMode,
-    gestures: FingerGestures,
+    input: InkInput,
 ) {
     val currentPlacements = rememberUpdatedState(placements)
     val currentNavigation = rememberUpdatedState(navigation)
-    val mode = rememberUpdatedState(penMode)
+    val mode = rememberUpdatedState(input.penMode)
+    val currentAsk = rememberUpdatedState(input.ask)
     val landings = remember { PenLandings() }
     val ringOn = LocalEraserRing.current
     val scribbleErases = rememberUpdatedState(LocalScribbleErase.current)
@@ -50,15 +49,15 @@ internal fun InkLayer(
                 val thresholds = TouchThresholds()
                 // The Document screen is made again on the way back from Settings, so the
                 // gestures it was made with are always the current ones.
-                val interpreter = TouchInterpreter(gestures, thresholds, pixelsPerMm(context))
+                val interpreter = TouchInterpreter(input.gestures, thresholds, pixelsPerMm(context))
+                val pen = PagePen({ mode.value() }, { scribbleErases.value }, { currentAsk.value })
                 val touch =
                     DocumentTouch(
                         inProgress = layer.inProgress,
                         ink = ink,
                         placements = { currentPlacements.value() },
                         navigation = DelegatingNavigation { currentNavigation.value },
-                        penMode = { mode.value() },
-                        scribbleErases = { scribbleErases.value },
+                        pen = pen,
                     )
                 val held =
                     HeldFingerWatch(layer, interpreter, thresholds) { at ->
@@ -76,7 +75,7 @@ internal fun InkLayer(
             }
         },
         update = { layer ->
-            layer.ring.show(penMode(), ringOn)
+            layer.ring.show(input.penMode(), ringOn)
             // Read only so Compose runs this again when the pages scroll or zoom.
             placements().let { layer.ring.place() }
         },

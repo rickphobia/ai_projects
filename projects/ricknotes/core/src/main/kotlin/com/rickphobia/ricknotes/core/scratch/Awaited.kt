@@ -30,8 +30,8 @@ enum class SendWay {
 }
 
 /**
- * One Done, Stuck, Next, Ask, Start, Stop or Back whose answer the student waits for. A page's Ask has a [pageNumber]
- * instead of a Question.
+ * One Done, Stuck, Next, Ask, Start, Stop or Back whose answer the student waits for. A page's Ask
+ * has a [pageNumber] instead of a Question; an AI panel item's Ask has [about].
  */
 @Serializable
 data class Awaited(
@@ -46,6 +46,7 @@ data class Awaited(
     val itemBefore: Long = 0,
     /** The student tapped its line away. It still counts when an item comes that answers only one. */
     val isHidden: Boolean = false,
+    val about: ItemAbout? = null,
 ) {
     val key: TapKey get() = TapKey(kind, timestamp)
     val isAsk: Boolean get() = kind == ASK_KIND
@@ -63,7 +64,10 @@ data class Awaited(
     val waits: Boolean get() = way != SendWay.FAILED
 
     internal fun isLike(other: Awaited) =
-        signal == other.signal && questionId == other.questionId && pageNumber == other.pageNumber
+        signal == other.signal &&
+            questionId == other.questionId &&
+            pageNumber == other.pageNumber &&
+            about == other.about
 
     private val signal: String? get() = kind.takeIf { it in setOf(NEXT, STOP, BACK) }
 
@@ -79,6 +83,11 @@ data class Awaited(
             sent: SentAsk,
             way: SendWay,
         ) = Awaited(ASK_KIND, sent.timestamp, null, sent.ask.pageNumber, way)
+
+        fun of(
+            sent: SentItemAsk,
+            way: SendWay,
+        ) = Awaited(ASK_KIND, sent.timestamp, null, null, way, about = sent.ask.about)
 
         fun of(
             signal: SentSignal,

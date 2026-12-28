@@ -180,7 +180,7 @@ internal class LassoMoveTest : PenPageTest() {
         ink = DocumentInk.open(pdf, pageCount = 2)
         var shown = listOf(FIRST, SECOND)
         val nav = MovingNavigation { dy -> shown = shown.map { it.copy(top = it.top - dy) } }
-        show { InkLayer(ink, { shown }, nav, { penMode }, gestures) }
+        show { InkLayer(ink, { shown }, nav, InkInput({ penMode }, gestures)) }
         check(nav) { shown = it }
         instrumentation.runOnMainSync(ink::close)
         waitUntil { !InkSessions.isOpen(pdf) }

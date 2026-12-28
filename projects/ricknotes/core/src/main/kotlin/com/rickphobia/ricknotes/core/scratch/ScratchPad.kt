@@ -12,6 +12,7 @@ import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
 import com.rickphobia.ricknotes.core.session.InkIds
 import com.rickphobia.ricknotes.core.session.InkSide
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.SideInk
@@ -29,9 +30,9 @@ import kotlin.math.ceil
  */
 class ScratchPad private constructor(
     store: ScratchStore,
-    private val saves: ScratchSaves,
+    internal val saves: ScratchSaves,
 ) : ScratchSavingSession by saves {
-    private inner class OpenQuestion(
+    internal inner class OpenQuestion(
         var question: Question,
         /** On disk, or about to be: only then is its number taken for good. */
         var kept: Boolean,
@@ -71,7 +72,7 @@ class ScratchPad private constructor(
         override fun saveSoon() = saves.handOvers.saveSoon()
     }
 
-    private val open =
+    internal val open =
         store.sentAsSaved().let { sent ->
             store.questions().associateTo(sortedMapOf()) {
                 it.id to OpenQuestion(it, kept = true, sent = it.takeIf { it.id in sent })
@@ -152,8 +153,6 @@ class ScratchPad private constructor(
         edit: StrokeEdit,
     ) = open.getValue(id).edit { it.edit(strokeIds, edit) }
 
-    internal fun ink(id: Int): SideInk = open.getValue(id)
-
     /** False if there is nothing to take back, or it is a Cut whose other side is closed now or lost its page. */
     fun undo(id: Int) = open.getValue(id).undoLast()
 
@@ -190,15 +189,31 @@ class ScratchPad private constructor(
     }
 }
 
+/**
+ * Sends a circled Ask for [frozen] (captured when the pen lifted at [liftedMs] with [boxPt]).
+ * Saves the current Question on disk so writing added during the Undo window is never overwritten,
+ * while the marker and result keep [frozen]. Never counts as an answer.
+ */
+fun ScratchPad.askQuestion(
+    frozen: Question,
+    boxPt: PageRect,
+    liftedMs: Long,
+    complete: (Result<SentQuestion>) -> Unit,
+) {
+    val entry = open.getValue(frozen.id)
+    entry.kept = true
+    saves.askQuestion(frozen, entry.question, boxPt, liftedMs, complete)
+}
+
 /** Question [id] as a side to cut from and paste on, as long as [isShown]. */
 fun ScratchPad.side(
     id: Int,
     isShown: () -> Boolean,
     changed: () -> Unit,
-) = InkSide(ink(id), isShown, changed)
+) = InkSide(open.getValue(id), isShown, changed)
 
 fun ScratchPad.historyState(id: Int): QuestionHistoryState =
-    ink(id).run { QuestionHistoryState(read { it.canUndo }, hasRedo) }
+    open.getValue(id).run { QuestionHistoryState(read { it.canUndo }, hasRedo) }
 
 /** Whether Question [id] is a page with nothing on it, not even an asked question. */
 fun ScratchPad.isBlank(id: Int): Boolean = question(id).run { strokes.isEmpty() && asked == null }
@@ -257,5 +272,16 @@ interface ScratchSavingSession : SavingSession {
         ask: PageAsk,
         saveInk: () -> Boolean,
         complete: (Result<SentAsk>) -> Unit,
+        liftedMs: Long? = null,
+    )
+
+    /**
+     * Asks about a circled item in the AI panel. [complete] runs on the save thread once the marker
+     * is on disk.
+     */
+    fun askItem(
+        ask: ItemAsk,
+        liftedMs: Long,
+        complete: (Result<SentItemAsk>) -> Unit,
     )
 }
