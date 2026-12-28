@@ -132,6 +132,7 @@ Call every helper with `bash .agents/skills/verify-ricknotes/helpers/<name>.sh` 
 | [`inserted-pages.md`](features/inserted-pages.md) | Emulator | Insert and remove paper pages inside a Document |
 | [`zoom-jump-resume.md`](features/zoom-jump-resume.md) | Emulator | Page indicator, Go to page, resume position, pinch-zoom |
 | [`split-view-and-tabs.md`](features/split-view-and-tabs.md) | Emulator | Multiple Tabs, Split button, two Panes, tree drawer, restore |
+| [`ask-by-circling.md`](features/ask-by-circling.md) | Emulator | Circle page, Question, or AI panel item; Undo and settle |
 | [`settings-and-share-log.md`](features/settings-and-share-log.md) | Emulator | Study folder setting, Favourite pens, Finger gestures, Share log |
 | [`orphaned-ink.md`](features/orphaned-ink.md) | Emulator | Greyed Orphaned ink row and Link to PDF… |
 | [`conflict-copies.md`](features/conflict-copies.md) | Emulator | Conflict copy banner with Keep mine and Keep the other |
