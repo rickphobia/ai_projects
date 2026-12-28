@@ -114,7 +114,22 @@ lifts, so its corners aren't cut; dragging a selection only follows the newest.
 
 The Lasso (`ink/LassoTool`, `ink/LassoMenu`) changes the strokes it holds with one `core` `session/StrokeEdit`: move, recolour or resize, each one undo step that keeps the strokes' IDs. A recolour leaves the alpha as it was, so the highlighter stays see-through.
 
-A resize scales points and width from the box's top-left corner. `session/StrokeResize` keeps it on the page, its longer side at least 10 pt and every width between 0.3 and 48 pt.
+A one-finger tap outside the selection lets go with `lasso.clear()`, never an undo step, on both a page
+(`DocumentTouch.tap`) and a Question (`QuestionView`). `TouchInterpreter.tapAt` reports a clean one-finger tap (also
+with Finger erase on), never a scroll, pinch, hold, palm, pen lockout, multi-finger tap, cancel, or a tap while a
+rejected touch is down. With Move on in a Question, a tap outside lets go too. A tap inside a selection holds it, even
+when the loop holds no strokes.
+
+The selection's corner and grab margin (`ink/LassoCorner`) are measured in dp on the screen, so they stay the same size
+at any zoom and in a split. The grab margin is 12 dp. The resize corner's touch area reaches 24 dp outward and up to
+24 dp (at most 30% of the on-page box) inward; the drawn 12 dp square reaches 6 dp (at most 30% of the box) inward and
+shifts outward on a tiny box, so the touch area always contains it and the box's middle still moves. Pictures follow
+the same rule.
+
+A resize scales points and width from the box's top-left corner. `session/StrokeResize` keeps it on the page, its longer
+side at least 10 pt and every width between 0.3 and 48 pt. On a Question, `viewer/QuestionLasso` resizes with
+`StrokeResize` as one undo step and keeps the strokes selected; Move wins over the corner when Move is on, and
+`viewer/QuestionDrawing` shares `PageInk`'s `Matrix.showDragged` to draw resized strokes while dragging.
 A loop never selects only Pictures, and moving, recolouring, resizing and deleting what it selects is for the strokes, so none of them touches one; a tapped Picture has its own corner (`core`'s `resizedPicture`) and no colours.
 
 Ink is saved by `core`'s Document session (`session/DocumentSession`), which `ink/DocumentInk` gets from `ink/InkSessions` (one session per PDF) (decision [0003](decisions/0003-ink-beside-the-pdf.md)). `Week 1.pdf` gets `Week 1.pdf.ink.json`: readable JSON (`inkfile/InkFileCodec`) with a format version, the PDF's page count, the page list (`pdf-1`, `pdf-2`, ...) and the strokes, whose points are packed as difference-encoded whole numbers in text (`inkfile/PointPacking`, positions to 1/100 PDF point). A Notebook's `chapters` list is optional: without it there is one, "Chapter 1", and it is written once another is added or that one is renamed. A bad one (an unknown page, out of order, not starting at the first page) never makes the file damaged: the Notebook opens as one Chapter with a warning, its ink stays editable, and the next save leaves the bad list out. The Version taken on opening still has it.

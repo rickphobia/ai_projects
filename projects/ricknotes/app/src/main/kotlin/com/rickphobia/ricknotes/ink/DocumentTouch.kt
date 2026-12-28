@@ -75,6 +75,15 @@ internal class DocumentTouch(
     /** Puts back what a finger erased so far, for one that turned out to be held. */
     fun callOff(erase: TouchAction.CancelErase) = eraser.cancel(erase.pointerId)
 
+    /** A finger tapped at [at]: let go of the Lasso selection when the tap is outside it. */
+    fun tap(at: ScreenPoint) {
+        val selected = ink.lasso.selection ?: return
+        val page = pageAt(placements(), at)
+        val density = inProgress.resources.displayMetrics.density
+        val inside = page != null && selected.hitByTap(page, page.toPage(at), density)
+        if (!inside) ink.lasso.clear()
+    }
+
     private fun start(
         view: View,
         event: MotionEvent,
@@ -103,7 +112,8 @@ internal class DocumentTouch(
             PenMode.Lasso -> {
                 if (lassos.isEmpty()) {
                     lassos[action.pointerId] = page.pageId
-                    ink.lasso.down(page, page.toPage(ScreenPoint(action.x, action.y)))
+                    val density = inProgress.resources.displayMetrics.density
+                    ink.lasso.down(page, page.toPage(ScreenPoint(action.x, action.y)), density)
                     if (ink.lasso.loop != null) view.askUnbuffered(event)
                 }
             }

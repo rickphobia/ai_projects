@@ -1,5 +1,7 @@
 package com.rickphobia.ricknotes.core.touch
 
+import com.rickphobia.ricknotes.core.ink.ScreenPoint
+
 private const val UNDO_TAP_FINGERS = 2
 private const val REDO_TAP_FINGERS = 3
 
@@ -35,12 +37,21 @@ class TouchInterpreter(
     // The finger erasing with Finger erase on, if one is.
     private var eraser: Int? = null
 
-    fun handle(event: TouchEvent): TouchAction =
-        when {
+    // Kept apart from TapTracker.spoil so a two-finger undo beside a palm behaves as before.
+    private var tapBesidePalm = false
+
+    /** Where one finger just tapped on the event just handled, or null. */
+    var tapAt: ScreenPoint? = null
+        private set
+
+    fun handle(event: TouchEvent): TouchAction {
+        tapAt = null
+        return when {
             event.phase == TouchPhase.CANCEL_ALL -> cancelAll(event)
             event.kind == PointerKind.PEN -> handlePen(event)
             else -> handleFinger(event)
         }
+    }
 
     // The pen and a finger's erase are never both going: whichever is, is dropped.
     private fun cancelAll(event: TouchEvent): TouchAction {
@@ -49,6 +60,7 @@ class TouchInterpreter(
         fingers.clear()
         pinch.restart()
         tap.spoil()
+        tapBesidePalm = false
         hand.allCancelled(event)
         val erased = callOffErase()
         return drawing?.let(TouchAction::CancelStroke) ?: erased ?: TouchAction.Ignore
@@ -118,6 +130,7 @@ class TouchInterpreter(
         fingers.remove(id)
         pinch.restart()
         tap.spoil()
+        tapBesidePalm = true
         if (eraser == id) eraser = null
         return TouchAction.Reject(id, reason)
     }
@@ -128,6 +141,7 @@ class TouchInterpreter(
         when (event.phase) {
             TouchPhase.DOWN -> {
                 fingers[event.pointerId] = Position(event.x, event.y)
+                if (fingers.size == 1) tapBesidePalm = hand.hasRejected
                 pinch.restart()
                 tap.down(event, fingers.size)
             }
@@ -204,6 +218,7 @@ class TouchInterpreter(
 
     private fun up(event: TouchEvent): TouchAction {
         val tapped = if (fingers.isEmpty()) tap.fingersTapped(event.timeMs) else 0
+        if (tapped == 1 && !tapBesidePalm) tapAt = ScreenPoint(event.x, event.y)
         return when {
             eraser == event.pointerId -> {
                 eraser = null

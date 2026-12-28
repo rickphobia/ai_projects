@@ -198,7 +198,8 @@ class CopyPasteTest : AndroidTestCase() {
         bottom: Float,
     ) = onMain {
         val at = placements.single()
-        ink.lasso.down(at, PagePoint(left, top))
+        val density = context.resources.displayMetrics.density
+        ink.lasso.down(at, PagePoint(left, top), density)
         listOf(PagePoint(right, top), PagePoint(right, bottom), PagePoint(left, bottom)).forEach {
             ink.lasso.moveTo(at, it)
         }

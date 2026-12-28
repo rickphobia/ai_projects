@@ -34,6 +34,7 @@ import com.rickphobia.ricknotes.ink.SteadyTouch
 import com.rickphobia.ricknotes.ink.askUnbuffered
 import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.ink.follow
+import com.rickphobia.ricknotes.ink.hitByTap
 import com.rickphobia.ricknotes.ink.initSafely
 import com.rickphobia.ricknotes.ink.inkBrush
 import com.rickphobia.ricknotes.ink.pathOf
@@ -180,6 +181,9 @@ private class QuestionView(
                         current.tapped(number, action, context)
                     }
                 }
+                touch.tapAt?.let { at ->
+                    if (tapOutsideLasso(lasso, bands, at, resources.displayMetrics.density)) invalidate()
+                }
             }
         }
         return true
@@ -220,10 +224,10 @@ private class QuestionView(
             if (active == PenMode.Erase) {
                 erase(at)
             } else {
-                band.page?.toPage(bands.keptIn(band, at))?.let {
-                    lasso.follow(it, isFirst = last == null)
-                    last = it
-                }
+                val page = band.page ?: continue
+                val point = page.toPage(bands.keptIn(band, at))
+                lasso.follow(page, point, resources.displayMetrics.density, isFirst = last == null)
+                last = point
             }
         }
         invalidate()
@@ -271,10 +275,25 @@ private class QuestionView(
     }
 }
 
+private fun tapOutsideLasso(
+    lasso: QuestionLasso,
+    bands: QuestionBands,
+    at: ScreenPoint,
+    density: Float,
+): Boolean {
+    val selected = lasso.selection ?: return false
+    val page = bands.bandAt(at).page
+    val outside = page == null || !selected.hitByTap(page, page.toPage(at), density)
+    if (outside) lasso.clear()
+    return outside
+}
+
 private fun QuestionLasso.follow(
+    page: PagePlacement,
     point: PagePoint,
+    density: Float,
     isFirst: Boolean,
 ) {
-    if (isFirst) down(point)
+    if (isFirst) down(page, point, density)
     sample(point)
 }

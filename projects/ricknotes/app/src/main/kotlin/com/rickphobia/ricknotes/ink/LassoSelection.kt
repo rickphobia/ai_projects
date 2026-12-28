@@ -2,7 +2,6 @@ package com.rickphobia.ricknotes.ink
 
 import androidx.compose.runtime.mutableStateListOf
 import com.rickphobia.ricknotes.core.ink.PageId
-import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureFrame
@@ -19,12 +18,6 @@ import com.rickphobia.ricknotes.core.session.boundsOf
  * one thin stroke is still easy to grab with the pen.
  */
 internal const val SELECTION_MARGIN_PT = 6f
-
-/** How far from a selection's corner a pen down grabs the corner to resize it, in PDF points. */
-internal const val RESIZE_HANDLE_PT = 14f
-
-// How far into the box of selected strokes the corner reaches at most, as a share of the box.
-private const val STROKES_CORNER_SHARE = 0.3f
 
 internal val NOT_MOVED = PageOffset(0f, 0f)
 
@@ -75,31 +68,11 @@ internal data class LassoSelection(
     /** Whether there is anything to move or delete: one of no strokes and no Picture has nothing. */
     val holdsSomething: Boolean get() = ids.isNotEmpty() || picture != null
 
-    /** Whether a pen down at [point] on [onPage] grabs this selection. */
-    fun grabbedAt(
-        onPage: PageId,
-        point: PagePoint,
-    ): Boolean = holdsSomething && onPage == pageId && point in box.grownBy(RESIZE_HANDLE_PT / 2)
-
     /** The corner that resizes the selection: on the page, even when the [box] reaches past its edge. */
     fun corner(
         pageWidthPt: Float,
         pageHeightPt: Float,
     ) = PagePoint(minOf(box.right, pageWidthPt), minOf(box.bottom, pageHeightPt))
-
-    /** Whether a pen down at [point] on [page] grabs the selection's bottom-right corner. */
-    fun cornerAt(
-        page: PagePlacement,
-        point: PagePoint,
-    ): Boolean {
-        if (!holdsSomething || page.pageId != pageId) return false
-        val corner = corner(page.widthPt, page.heightPt)
-        // A small box of strokes can still be moved by its middle.
-        val most = if (picture != null) 1f else STROKES_CORNER_SHARE
-        val across = minOf(RESIZE_HANDLE_PT, (corner.x - box.left) * most)
-        val down = minOf(RESIZE_HANDLE_PT, (corner.y - box.top) * most)
-        return point.x - corner.x in -across..RESIZE_HANDLE_PT && point.y - corner.y in -down..RESIZE_HANDLE_PT
-    }
 }
 
 internal fun Picture.rect() = PageRect(left, top, left + widthPt, top + heightPt)

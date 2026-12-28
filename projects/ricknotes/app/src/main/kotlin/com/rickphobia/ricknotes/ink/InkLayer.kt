@@ -69,6 +69,7 @@ internal fun InkLayer(
                         if (pointer.kind == PointerKind.PEN) currentNavigation.value.penSeen()
                         val action = interpreter.handle(pointer)
                         touch.carryOut(view, event, action)
+                        interpreter.tapAt?.let(touch::tap)
                         held.after(action)
                     }
                 }
