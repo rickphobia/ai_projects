@@ -22,6 +22,8 @@ set -euo pipefail
 lock_helpers="$(CDPATH='' cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd -P)"
 # shellcheck source=/dev/null
 source "$lock_helpers/../../../../scripts/emulator-vm.sh"
+# shellcheck source=/dev/null
+source "$lock_helpers/github-tablet.sh"
 
 emulator_lock_name() {
   local root
@@ -132,6 +134,7 @@ try_lock() {
 acquire_lock() {
   local name=$1 wait_s=$2 dir place end tablet
   if tablet=$(in_turn keep_lock "$name"); then echo "already yours: $tablet"; return 0; fi
+  if tablets_on_github; then exec python3 "$lock_helpers/drive-on-github.py" acquire "$name" "$wait_s"; fi
   dir=$(emulator_lock_dir)
   end=$(($(date +%s) + wait_s))
   # A place is a file named by arrival time, touched at every look, so one that stopped looking
@@ -176,6 +179,7 @@ list_holders() {
 show_lock() {
   list_holders
   emulator_waiting | sed 's/^[0-9]*\./in line: /'
+  if github_any_session; then github_drive_cmd who; fi
 }
 
 # Per day: how many turns, and how long chats waited for one and held it.
@@ -209,6 +213,11 @@ require_emulator_lock() {
   local name tablet
   name=$(emulator_lock_name)
   if tablet=$(in_turn keep_lock "$name"); then use_tablet "$tablet"; return 0; fi
+  if tablets_on_github; then
+    printf 'error: no Cloud machine may start. Put the steps in one script and send it with:\n  bash %s run bash my-drive.sh\nThe helpers work inside that script.\n' \
+      "$lock_helpers/emulator-lock.sh" >&2
+    return 1
+  fi
   printf 'error: %s has no turn on the shared emulator (%s). Get in line first:\n  bash %s acquire %s\n' \
     "$name" "$(list_holders)" "$lock_helpers/emulator-lock.sh" "$name" >&2
   return 1
@@ -222,14 +231,22 @@ use_held_tablet() {
 
 # The machine of the tablet this chat got won't start: back in line, for another tablet.
 give_back_tablet() {
-  several_tablets || return 0
+  [[ ${1:-} == force ]] || several_tablets || return 0
   in_turn release_lock "$(emulator_lock_name)" >&2
   echo "Your turn on it is over. Run acquire again for another tablet." >&2
 }
 
 run_on_tablet() {
   (($# > 0)) || usage
-  require_emulator_lock
+  local name tablet
+  name=$(emulator_lock_name)
+  if vm_configured && tablet=$(in_turn keep_lock "$name"); then
+    use_tablet "$tablet"
+  elif tablets_on_github; then
+    exec python3 "$lock_helpers/drive-on-github.py" run "$name" "$@"
+  else
+    require_emulator_lock
+  fi
   if [[ -n $tablet_serial ]] && vm_configured; then export ANDROID_SERIAL=$tablet_serial; fi
   # The helpers' adb first: an older one on PATH lacks options that scripts use.
   # shellcheck source=/dev/null
@@ -251,7 +268,14 @@ main() {
   [[ $name =~ ^[A-Za-z0-9_-]+$ && $wait_s =~ ^[0-9]+$ ]] || usage
   case $command in
     acquire) (($# <= 3)) || usage; acquire_lock "$name" "$wait_s" ;;
-    release) (($# <= 2)) || usage; in_turn release_lock "$name" ;;
+    release)
+      (($# <= 2)) || usage
+      if github_has_session "$name"; then
+        in_turn release_lock "$name" 2>/dev/null || true
+        github_drive_cmd release "$name"
+      else
+        in_turn release_lock "$name"
+      fi ;;
     who) (($# == 1)) || usage; in_turn show_lock ;;
     waits) (($# == 1)) || usage; show_waits ;;
     *) usage ;;

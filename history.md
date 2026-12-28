@@ -386,6 +386,15 @@ These entries describe the file before the split above; the sections they name n
 
 ## .agents/skills/verify-ricknotes/
 
+### Drives on GitHub when no Cloud VM may start
+
+- **2026-12-28: `emulator-lock.sh run` falls back to GitHub Actions when every tablet's start check says no.**
+  - Previously, failing start checks left builders without a test tablet unless they used a local emulator.
+  - Why: the Cloud credit ends between late January and early March 2027. The owner's words, 28 Dec 2026: "after March, the Cloud VM's usage can expire".
+  - GitHub Actions is free for this public repo and provides KVM; Colab has none.
+  - There is no remote control or live screen because GitHub's terms ban remote desktops, headless too. A script goes in through a non-branch ref and files come back as artifacts.
+  - The owner said yes to the words in `SKILL.md`, `emulator-vm.md` and `docs/workflow.md` the same day: "Yes, add them".
+
 ### emulator-vm.md: when the VMs stop
 
 - **2026-12-25: the page tells one switch-off rule for every tablet.** Was "The timer stops a further tablet's VM once nobody has held it" and "The timer keeps the first VM on only for registered builders, ticket sessions and the chat that holds it."

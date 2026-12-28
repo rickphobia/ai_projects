@@ -17,6 +17,8 @@ All helper paths below are relative to `.agents/skills/verify-ricknotes/` and ca
 
 Your own `adb` commands, and those in the feature files, go through `emulator-lock.sh run COMMAND`: it points them at the tablet you hold, and with [several tablets](emulator-vm.md#a-second-tablet) plain `adb` finds none.
 
+When every Cloud VM's start check says no, the same `emulator-lock.sh run` command runs a drive script on GitHub Actions. Put the steps in one script; the helpers work inside it. See [When no Cloud machine may start](emulator-vm.md#when-no-cloud-machine-may-start).
+
 1. Build the debug APK first, then stop the Gradle daemon to free RAM:
    ```bash
    bash .agents/skills/verify-ricknotes/helpers/build-debug.sh
