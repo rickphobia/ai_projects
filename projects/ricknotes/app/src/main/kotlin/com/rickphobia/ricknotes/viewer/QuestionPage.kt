@@ -283,9 +283,9 @@ private fun tapOutsideLasso(
 ): Boolean {
     val selected = lasso.selection ?: return false
     val page = bands.bandAt(at).page
-    if (page != null && selected.hitByTap(page, page.toPage(at), density)) return false
-    lasso.clear()
-    return true
+    val outside = page == null || !selected.hitByTap(page, page.toPage(at), density)
+    if (outside) lasso.clear()
+    return outside
 }
 
 private fun QuestionLasso.follow(
