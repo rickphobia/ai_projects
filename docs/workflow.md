@@ -200,6 +200,7 @@ Builders and the timer must share the same OS user, default tmux socket and `$AF
 - A chat's name is its worktree folder's name, unless `EMULATOR_LOCK_NAME` says otherwise.
 - A holder whose chat has closed loses the lock to the next in line. An open chat never does, however quiet. A person in a terminal has no chat to watch, so a forgotten lock needs `release NAME`, and until then it keeps the VM running, up to the 12-hour limit.
 - The lock lives in `$AFTER_MERGE_STATE/emulator-lock`, with every turn in its `emulator.log`. `EMU_LOCK_STATE` moves it: chats and the timer must all see the same folder.
+- When every tablet's start check says no (or `RICKNOTES_TABLET=github`), `emulator-lock.sh run` sends the script to a GitHub Actions tablet instead. See `.agents/skills/verify-ricknotes/emulator-vm.md#when-no-cloud-machine-may-start`.
 
 ## Previews
 

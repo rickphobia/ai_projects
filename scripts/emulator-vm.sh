@@ -85,11 +85,12 @@ load_emulator_vm() {
 
 # Fails, and prints why on one line, when the tablet's own start check says no.
 vm_may_start() {
-  local why
+  local why rc=0
   [[ -n $vm_start_check ]] || return 0
-  if why=$(timeout "${EMULATOR_VM_CHECK_TIMEOUT:-5}" bash -c "$vm_start_check" 2>&1); then return 0; fi
+  why=$(timeout "${EMULATOR_VM_CHECK_TIMEOUT:-5}" bash -c "$vm_start_check" 2>&1) || rc=$?
+  ((rc != 0)) || return 0
   echo "its start check says no (${why##*$'\n'})"
-  return 1
+  return "$rc"
 }
 
 tunnel_running() {
@@ -199,6 +200,7 @@ refuse_tablet() { # WHY
 }
 
 vm_not_started=3 # exit code: this tablet has no machine, so its holder should give it back
+vm_check_refused=0 # 1 when boot_emulator_vm stopped because the start check said no (not timeout/gcloud)
 
 _boot_emulator_vm_locked() {
   local adb=$1 seconds=$2
@@ -208,9 +210,11 @@ _boot_emulator_vm_locked() {
     echo "Cannot use VM with a local emulator or unclear adb state ($current)." >&2
     return 1
   fi
-  if ! why=$(vm_may_start); then
+  if why=$(vm_may_start); then :; else
+    rc=$?
     refuse_tablet "$why"
-    return "$vm_not_started"
+    ((rc != 124)) || return "$vm_not_started"
+    return 4
   fi
   if ! timeout "${EMULATOR_VM_GCLOUD_TIMEOUT:-120}" "${vm_login[@]}" gcloud compute instances start "${vm_args[@]}"; then
     refuse_tablet "its machine did not start at $(date +%H:%M)"
@@ -274,13 +278,17 @@ boot_emulator_vm() {
   mkdir -p "$state"
   # Before the lock: an adb server started inside it would keep it held.
   "$adb" start-server || return 1
+  local rc=0
   (
     flock -w "${EMULATOR_VM_LOCK_WAIT:-330}" -x 8 || {
       echo "Timed out waiting for $tablet_vm_lock." >&2
       exit 1
     }
     _boot_emulator_vm_locked "$adb" "$seconds"
-  ) 8>"$state/$tablet_vm_lock"
+  ) 8>"$state/$tablet_vm_lock" || rc=$?
+  vm_check_refused=0
+  if ((rc == 4)); then vm_check_refused=1; return "$vm_not_started"; fi
+  return "$rc"
 }
 
 stop_emulator_vm() {

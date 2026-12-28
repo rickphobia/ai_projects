@@ -56,7 +56,9 @@ if vm_configured; then
   rc=0
   boot_emulator_vm "$adb_bin" "$boot_timeout" || rc=$?
   # shellcheck disable=SC2154 # set in emulator-vm.sh
-  if ((rc == vm_not_started)); then give_back_tablet; fi
+  if ((rc == vm_not_started)); then
+    if [[ ${vm_check_refused:-0} == 1 ]]; then give_back_tablet force; else give_back_tablet; fi
+  fi
   exit "$rc"
 fi
 

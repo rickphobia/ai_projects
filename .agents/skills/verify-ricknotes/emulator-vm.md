@@ -86,6 +86,32 @@ adb -s "$ANDROID_SERIAL" shell input tap 100 200
 
 **It stops by itself.** The timer stops each tablet's VM once nobody has held it, or waited for it, for 10 minutes, even while RickNotes sessions work. It looks every five minutes, so the VM is off 10 to 20 minutes after the last turn. `emulator-lock.sh waits` shows per day how long chats waited and held, to judge whether another tablet is worth its cost.
 
+## When no Cloud machine may start
+
+When every tablet's start check says no (or `RICKNOTES_TABLET=github` is set), drives run on a GitHub Actions job instead. A chat that already holds a VM tablet stays on it. Keep the same command:
+
+```bash
+bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh run bash my-drive.sh
+```
+
+The first `acquire` or `run` dispatches `.github/workflows/ricknotes-drive.yml` on the branch. The job builds the branch's pushed commit, boots `ricknotes-tablet`, and waits for turns. Further `run` calls reuse the same booted tablet, so app data stays between turns. `release` stops the job. `who` lists active GitHub sessions.
+
+The repo is public. Every sent file, command, output, returned file, screenshot, UI dump and logcat can be read by anyone.
+Before each turn, `drive-on-github.py` prints one line naming every sent file and warning about this.
+It refuses dotenv files (`.env*`), files under `~/.ssh`, `~/.config` and `~/keys`, symlinks, sends over 30 MB, and variables whose names contain `TOKEN`, `KEY`, `SECRET` or `PASSWORD`.
+It also refuses a detached HEAD, unpushed commits, changes under `projects/ricknotes/`, and a branch without `ricknotes-drive.yml`.
+
+Arguments that are existing regular files are sent automatically, except unchanged git-tracked files in the worktree.
+Add extra files with `DRIVE_FILES` (colon-separated regular files; folders are refused).
+Pass extra environment variables with `DRIVE_ENV` (comma-separated names).
+`EVIDENCE` and `CLAUDE_JOB_DIR` are sent when set.
+Changed files under the cwd, `EVIDENCE`, `CLAUDE_JOB_DIR` and each sent file's folder come back at the same paths.
+Final `screen.png`, `screen.xml` and `logcat.txt` land in `${EVIDENCE:-${TMPDIR:-/tmp}/ricknotes-drive-NAME}/github-turn-N/`.
+
+Limits: 30 turns per session, 15 idle minutes, 20 minutes per turn, and 150 minutes per session. The job builds the pushed commit only. When HEAD moves, or the previous session ends, the next `run` starts a new tablet with empty app data and says so.
+
+After the Cloud VMs are deleted, keep the tablets' settings files with a failing `EMULATOR_VM_START_CHECK`. Without those files, the helpers look for a local emulator instead of GitHub.
+
 ## Operation
 
 Follow [Launch](SKILL.md#launch). With one tablet, reserve the tmux session `emu-tunnel` and local ports 5554 and 5555 for its VM. The helper retries dropped SSH forwards. Check `tmux capture-pane -pt emu-tunnel` locally for connection failures and `/tmp/emu.log` on the VM for boot failures. Keep identifying output private.

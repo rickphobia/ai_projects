@@ -75,9 +75,9 @@ night "1 2"
 assert_eq "a machine that never reported: exit 1" "1" "$st"
 assert_has "a machine that never reported: its tests are missing" "MISSING" "$out"
 
-python3 - "$root/.github/workflows/ricknotes-device-tests.yml" "$work/tablet.sh" <<'PY'
+python3 - "$root/.github/actions/ricknotes-test-tablet/action.yml" "$work/tablet.sh" <<'PY'
 import sys, yaml
-steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["tests"]["steps"]
+steps = yaml.safe_load(open(sys.argv[1]))["runs"]["steps"]
 open(sys.argv[2], "w").write(next(step["run"] for step in steps if step.get("name") == "Make the tablet"))
 PY
 tablet() { # FAILURES: runs that step with an installer that fails so often first; sets st and tries
