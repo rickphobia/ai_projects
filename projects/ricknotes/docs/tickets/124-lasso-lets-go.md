@@ -13,16 +13,16 @@
 
 **Blocked by:** 73
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** core-touch, app-ink, app-viewer
 
 **Effort:** medium
 
-- [ ] A one-finger tap outside the Lasso selection lets go on a page and on a Question, without an undo step
-- [ ] A tap inside (including a selection holding no strokes), a scroll, a pinch, a hold, a palm, the pen's lockout, a finger tap beside a resting palm, and two- or three-finger taps keep the selection
-- [ ] On a Question, dragging the bottom-right corner resizes the strokes as one undo step, keeps them selected, draws them resized while dragging, and Move wins over the corner
-- [ ] The corner's touch area, drawn square and grab margin scale in dp at 0.5x, 1x, 3x and in a split, and a tiny selection or Picture moves by its middle
-- [ ] Device tests `LassoFingerTapTest` and `LassoResizeTest` pass on the emulator
+- [x] A one-finger tap outside the Lasso selection lets go on a page and on a Question, without an undo step
+- [x] A tap inside (including a selection holding no strokes), a scroll, a pinch, a hold, a palm, the pen's lockout, a finger tap beside a resting palm, and two- or three-finger taps keep the selection
+- [x] On a Question, dragging the bottom-right corner resizes the strokes as one undo step, keeps them selected, draws them resized while dragging, and Move wins over the corner
+- [x] The corner's touch area, drawn square and grab margin scale in dp at 0.5x, 1x, 3x and in a split, and a tiny selection or Picture moves by its middle
+- [x] Device tests `LassoFingerTapTest` and `LassoResizeTest` pass on the emulator
 
 **Owner steps:** none: covered on the emulator.
