@@ -17,18 +17,18 @@ A Question (`QuestionLasso`) keeps working as before; moving to another Document
 
 **Blocked by:** 73, 89, 117, 124
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** core-ink, core-session, app-ink, app-viewer
 
 **Effort:** high
 
-- [ ] Dragging a selection moves it onto another page (and back to its own), shrinking only if too big for the target page, with one Undo and one Redo
-- [ ] Holding a dragged selection in the top or bottom 48 dp band scrolls the pages while the pen is still, stops at lift/cancel/clear/detach, and does not start just because it was grabbed in the band
-- [ ] **Move** keeps the selection across finger scrolling, zooming, jumps and Chapter turns (showing only the chip and hint, at top centre when out of sight), and places it on the next pen down on any page
-- [ ] Pictures enclosed in a Lasso loop move along with the strokes on the same page and across pages, as one undo step and one save
-- [ ] Moved strokes and Pictures keep their IDs, times, drawing order and `hiddenStrokes` so Red marks stay right
-- [ ] Device tests `LassoMoveTest` pass on the emulator
-- [ ] On the emulator: drag a selection with ink and a Picture to the next page, edge-scroll across pages, and use Move to carry a selection to another Chapter
+- [x] Dragging a selection moves it onto another page (and back to its own), shrinking only if too big for the target page, with one Undo and one Redo
+- [x] Holding a dragged selection in the top or bottom 48 dp band scrolls the pages while the pen is still, stops at lift/cancel/clear/detach, and does not start just because it was grabbed in the band
+- [x] **Move** keeps the selection across finger scrolling, zooming, jumps and Chapter turns (showing only the chip and hint, at top centre when out of sight), and places it on the next pen down on any page
+- [x] Pictures enclosed in a Lasso loop move along with the strokes on the same page and across pages, as one undo step and one save
+- [x] Moved strokes and Pictures keep their IDs, times, drawing order and `hiddenStrokes` so Red marks stay right
+- [x] Device tests `LassoMoveTest` pass on the emulator
+- [x] On the emulator: drag a selection with ink and a Picture to the next page, edge-scroll across pages, and use Move to carry a selection to another Chapter
 
 **Owner steps:** none: covered on the emulator.
