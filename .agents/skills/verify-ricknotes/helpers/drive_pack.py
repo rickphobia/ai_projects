@@ -45,6 +45,34 @@ def is_inside(child: Path, parent: Path) -> bool:
     return child == parent or parent in child.parents
 
 
+def capture_base_dir(name: str, environ: dict[str, str]) -> Path:
+    return Path(os.path.normpath(environ.get("EVIDENCE") or str(Path(environ.get("TMPDIR") or "/tmp") / f"ricknotes-drive-{name}")))
+
+
+def check_no_symlink_components(dest: Path, root: Path) -> None:
+    cur = root
+    for part in dest.relative_to(root).parts:
+        cur = cur / part
+        if os.path.islink(cur):
+            raise PackError(f"refusing symlink in result path: {cur}")
+
+
+def check_result_roots_no_links(roots: list[Path], capture_base: Path | None = None) -> None:
+    for root in roots:
+        if os.path.islink(root):
+            raise PackError(f"refusing symlink result folder: {root}")
+    for inner in roots:
+        for outer in roots:
+            if inner != outer and is_inside(inner, outer):
+                check_no_symlink_components(inner, outer)
+    if capture_base is not None:
+        if os.path.islink(capture_base):
+            raise PackError(f"refusing symlink capture folder: {capture_base}")
+        for outer in roots:
+            if capture_base != outer and is_inside(capture_base, outer):
+                check_no_symlink_components(capture_base, outer)
+
+
 def is_dotenv_name(name: str) -> bool:
     return name.lower().startswith(".env")
 
@@ -80,26 +108,15 @@ def is_secret_path(path: Path, home: Path) -> bool:
 
 def git_tracked_and_unchanged(worktree: Path, abs_path: Path) -> bool:
     try:
-        rel = abs_path.relative_to(worktree)
+        rel = str(abs_path.relative_to(worktree))
     except ValueError:
         return False
-    tracked = subprocess.run(
-        ["git", "-C", str(worktree), "ls-files", "--error-unmatch", "--", str(rel)],
-        capture_output=True,
-        check=False,
-    )
+    wt = str(worktree)
+    tracked = subprocess.run(["git", "-C", wt, "ls-files", "--error-unmatch", "--", rel], capture_output=True, check=False)
     if tracked.returncode != 0:
         return False
-    d1 = subprocess.run(
-        ["git", "-C", str(worktree), "diff", "--quiet", "--", str(rel)],
-        capture_output=True,
-        check=False,
-    )
-    d2 = subprocess.run(
-        ["git", "-C", str(worktree), "diff", "--cached", "--quiet", "--", str(rel)],
-        capture_output=True,
-        check=False,
-    )
+    d1 = subprocess.run(["git", "-C", wt, "diff", "--quiet", "--", rel], capture_output=True, check=False)
+    d2 = subprocess.run(["git", "-C", wt, "diff", "--cached", "--quiet", "--", rel], capture_output=True, check=False)
     return d1.returncode == 0 and d2.returncode == 0
 
 
@@ -200,12 +217,14 @@ def allowed_result_roots(
 
 
 def prepare_run_request(
-    cmd: list[str], cwd: Path, worktree: Path, environ: dict[str, str]
+    cmd: list[str], cwd: Path, worktree: Path, environ: dict[str, str], name: str = ""
 ) -> PreparedRequest:
     """Validate and read all sent env vars and files before starting a GitHub session."""
     home = Path(environ.get("HOME") or str(Path.home()))
     sent_env = collect_sent_env(environ)
     sent_files = collect_sent_files(cmd, cwd, worktree, environ)
+    result_roots = allowed_result_roots(cwd, sent_files, sent_env, home)
+    check_result_roots_no_links(result_roots, capture_base_dir(name, environ) if name else None)
     total = 0
     file_metas: list[dict[str, object]] = []
     file_blobs: list[tuple[str, bytes, int]] = []
@@ -218,7 +237,6 @@ def prepare_run_request(
         mode = stat.S_IMODE(os.lstat(fpath).st_mode)
         file_metas.append({"path": str(fpath), "arcname": arcname, "mode": mode, "sha256": sha256_bytes(data)})
         file_blobs.append((arcname, data, mode))
-    result_roots = allowed_result_roots(cwd, sent_files, sent_env, home)
     wide_warnings = [
         f"warning: {fpath} is in {Path(os.path.normpath(str(fpath.parent)))}; "
         "leaving that folder out of results, only EVIDENCE comes back."

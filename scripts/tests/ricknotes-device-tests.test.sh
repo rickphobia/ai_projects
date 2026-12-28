@@ -102,6 +102,17 @@ assert_eq "the tablet's download fails twice: the third try makes the tablet" "0
 tablet 9
 assert_eq "the tablet's download keeps failing: red after three tries" "1 after 3" "$st after $tries"
 
+python3 - "$root/.github/workflows/ricknotes-device-tests.yml" "$root/.github/workflows/ricknotes-drive.yml" <<'PY'
+import sys, yaml
+wanted = "./.github/actions/ricknotes-test-tablet"
+for wf_path in sys.argv[1:]:
+    data = yaml.safe_load(open(wf_path))
+    uses = [step.get("uses") for job in data["jobs"].values() for step in job.get("steps", [])]
+    if wanted not in uses:
+        raise SystemExit(f"{wf_path} does not use {wanted}")
+PY
+ok "both workflows use ./.github/actions/ricknotes-test-tablet"
+
 if ((failures > 0)); then
   printf '%d check(s) failed\n' "$failures"
   exit 1

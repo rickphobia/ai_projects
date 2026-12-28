@@ -18,6 +18,8 @@ ALIVE_STATES = frozenset({"queued", "in_progress", "waiting", "pending", "reques
 TURN_WAIT_S = 1500
 FIND_RUN_WAIT_S = 60
 STATUS_RETRY_WAIT_S = 60
+GH_TIMEOUT_S = 120
+GH_DOWNLOAD_TIMEOUT_S = 300
 
 
 class DriveApiError(Exception):
@@ -28,19 +30,32 @@ def poll_interval() -> float:
     return float(os.environ.get("DRIVE_POLL", "5"))
 
 
+def gh_timeout() -> float:
+    return float(os.environ.get("DRIVE_GH_TIMEOUT", str(GH_TIMEOUT_S)))
+
+
+def gh_download_timeout() -> float:
+    return float(os.environ.get("DRIVE_GH_DOWNLOAD_TIMEOUT", str(GH_DOWNLOAD_TIMEOUT_S)))
+
+
 def gh_api(
     endpoint: str,
     *,
     method: str = "GET",
     body: dict[str, Any] | None = None,
     raw: bool = False,
+    timeout: float | None = None,
 ) -> Any:
     cmd = ["gh", "api", "-X", method, endpoint]
     input_bytes: bytes | None = None
     if body is not None:
         cmd.extend(["--input", "-"])
         input_bytes = json.dumps(body).encode("utf-8")
-    proc = subprocess.run(cmd, input=input_bytes, capture_output=True, check=False)
+    eff_timeout = gh_timeout() if timeout is None else timeout
+    try:
+        proc = subprocess.run(cmd, input=input_bytes, capture_output=True, timeout=eff_timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise DriveApiError(f"gh api {method} {endpoint} timed out after {eff_timeout} s") from exc
     if proc.returncode != 0:
         err = (
             proc.stderr.decode("utf-8", errors="replace").strip()
@@ -218,12 +233,12 @@ def wait_for_turn_artifact(slug: str, state: dict[str, Any], turn: int) -> bytes
         try:
             art_id = find_artifact(slug, run_id, f"turn-{turn}")
             if art_id is not None:
-                return gh_api(f"repos/{slug}/actions/artifacts/{art_id}/zip", raw=True)
+                return gh_api(f"repos/{slug}/actions/artifacts/{art_id}/zip", raw=True, timeout=gh_download_timeout())
             info = run_status(slug, run_id)
             if info.get("status") == "completed":
                 art_id = find_artifact(slug, run_id, f"turn-{turn}")
                 if art_id is not None:
-                    return gh_api(f"repos/{slug}/actions/artifacts/{art_id}/zip", raw=True)
+                    return gh_api(f"repos/{slug}/actions/artifacts/{art_id}/zip", raw=True, timeout=gh_download_timeout())
                 conclusion = info.get("conclusion") or "ended"
                 raise DriveApiError(f"no result from turn {turn} (run {conclusion}): {info.get('html_url') or url}")
         except DriveApiError as exc:

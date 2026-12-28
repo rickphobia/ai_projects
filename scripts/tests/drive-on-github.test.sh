@@ -23,10 +23,10 @@ mkdir -p "$work/bin" "$config" "$TMPDIR" "$work/gh" "$work/sdk/platform-tools"
 
 real_git="$(command -v git)"
 printf '#!/usr/bin/env bash\nexec python3 -S "%s" "$@"\n' "$fake_gh_py" >"$work/bin/gh"
-cat >"$work/bin/adb" <<'STUB'
+cat >"$work/bin/adb" <<STUB
 #!/usr/bin/env bash
-[[ -z ${FAKE_ADB_FAIL:-} ]] || exit 1
-case "$*" in
+[[ ! -f "$work/adb-fail" ]] || exit 1
+case "\$*" in
   devices) echo "List of devices attached" ;;
   start-server) exit 0 ;;
   *"exec-out screencap -p") printf '\x89PNG\r\n\x1a\nfake-png' ;;
@@ -145,15 +145,17 @@ run_split env EVIDENCE="$ev_dir" DRIVE_ENV=TURN_NUM,TURN_EXIT TURN_NUM=1 TURN_EX
 assert_eq "turn 1 exit 0" "0" "$st"
 assert_has "turn 1 output and spaces and stripped GITHUB_TOKEN" "arg1=[hello world] turn=1 gh=unset serial=emulator-5554" "$out"
 assert_has "turn 1 public warning names file" "Public repo: sending $drive_dir/drive.sh" "$errs"
-assert_has "turn 1 stderr summary" "github-turn-1:" "$errs"
+assert_has "turn 1 stderr summary" "github-100-turn-1:" "$errs"
 assert_eq "sibling file came back" "changed" "$(cat "$drive_dir/sibling.txt")"
 assert_eq "evidence file came back" "shot-1" "$(cat "$ev_dir/shot-1.txt")"
-assert_eq "screen.png captured" $'\x89PNG\r\n\x1a\nfake-png' "$(cat "$ev_dir/github-turn-1/screen.png")"
-assert_has "screen.xml captured" "OK" "$(cat "$ev_dir/github-turn-1/screen.xml")"
-assert_has "logcat.txt captured" "hello from fake tablet" "$(cat "$ev_dir/github-turn-1/logcat.txt")"
+assert_eq "screen.png captured" $'\x89PNG\r\n\x1a\nfake-png' "$(cat "$ev_dir/github-100-turn-1/screen.png")"
+assert_has "screen.xml captured" "OK" "$(cat "$ev_dir/github-100-turn-1/screen.xml")"
+assert_has "logcat.txt captured" "hello from fake tablet" "$(cat "$ev_dir/github-100-turn-1/logcat.txt")"
 
-run_split env EVIDENCE="$ev_dir" DRIVE_ENV=TURN_NUM,TURN_EXIT TURN_NUM=2 TURN_EXIT=7 FAKE_ADB_FAIL=1 \
+touch "$work/adb-fail"
+run_split env EVIDENCE="$ev_dir" DRIVE_ENV=TURN_NUM,TURN_EXIT TURN_NUM=2 TURN_EXIT=7 \
   bash "$lock" run bash "$drive_dir/drive.sh" "second arg"
+rm -f "$work/adb-fail"
 assert_eq "turn 2 exit code passes through" "7" "$st"
 assert_has "turn 2 output says tablet capture failed" "tablet capture" "$out"
 assert_eq "turn 2 evidence came back" "shot-2" "$(cat "$ev_dir/shot-2.txt")"
@@ -161,7 +163,7 @@ assert_eq "turn 2 evidence came back" "shot-2" "$(cat "$ev_dir/shot-2.txt")"
 run_split env EVIDENCE="$ev_dir" DRIVE_ENV=TURN_NUM,TURN_EXIT TURN_NUM=3 TURN_EXIT=0 \
   bash "$lock" run bash "$drive_dir/drive.sh" "third"
 assert_eq "turn 3 exit 0" "0" "$st"
-assert_has "turn 3 stderr summary" "github-turn-3:" "$errs"
+assert_has "turn 3 stderr summary" "github-100-turn-3:" "$errs"
 run_split env EVIDENCE="$ev_dir" bash "$lock" run echo "$wt/README.md"
 assert_eq "tracked unchanged arg: exit 0" "0" "$st"
 assert_has "tracked unchanged arg: not sent" "sending (none);" "$errs"

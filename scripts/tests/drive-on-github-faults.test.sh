@@ -195,8 +195,9 @@ run_split env EVIDENCE="$ev_dir" FAKE_GH_HOSTILE_TAR="$hostile_tar" bash "$lock"
 assert_eq "hostile tar preserves non-zero exit code" "7" "$st"
 assert_has "hostile tar prints drive output" "drive-stdout-before-refusal" "$out"
 assert_has "hostile tar prints refusal message" "refusing unsafe path component" "$errs"
+last_run_id="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["run_id"])' "$state_file")"
 last_turn="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["last_turn"])' "$state_file")"
-assert_eq "hostile tar keeps screen.png capture" "1" "$([[ -f "$ev_dir/github-turn-$last_turn/screen.png" ]] && echo 1 || echo 0)"
+assert_eq "hostile tar keeps screen.png capture" "1" "$([[ -f "$ev_dir/github-$last_run_id-turn-$last_turn/screen.png" ]] && echo 1 || echo 0)"
 
 # --- Item 7: Artifact list pagination (31 artifacts) ---
 page_check="$(python3 - "$helpers" "$FAKE_GH_STATE" <<'PY'

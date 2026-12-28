@@ -50,6 +50,8 @@ INTERNAL_ENV_KEYS = (
     "DRIVE_OUT_ROOT",
 )
 CAPTURE_TIMEOUT_S = 30
+GIT_TIMEOUT_S = 120
+DRIVE_DUMP_FILE = "/sdcard/ricknotes-drive.xml"
 
 
 def write_kv(env_path: str | None, key: str, value: str) -> None:
@@ -80,8 +82,12 @@ def capture_tablet(adb_path: str, out_dir: Path, drive_env: dict[str, str], note
     elif shot is not None:
         notes.append(f"tablet capture screen.png failed (exit {shot.returncode})")
 
-    xml = run_adb(["shell", "uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml"])
-    if xml is not None and xml.returncode == 0 and xml.stdout:
+    xml = run_adb([
+        "shell",
+        f"rm -f /sdcard/ui.xml {DRIVE_DUMP_FILE} && uiautomator dump {DRIVE_DUMP_FILE} >/dev/null 2>&1 "
+        f"&& test -s {DRIVE_DUMP_FILE} && cat {DRIVE_DUMP_FILE}",
+    ])
+    if xml is not None and xml.returncode == 0 and xml.stdout.strip():
         (out_dir / "screen.xml").write_bytes(xml.stdout)
     elif xml is not None:
         notes.append(f"tablet capture screen.xml failed (exit {xml.returncode})")
@@ -126,25 +132,36 @@ def fetch_next_request(
     poll_s: float,
 ) -> tuple[dict[str, Any], bytes, str] | None:
     deadline = time.monotonic() + idle_timeout_s
+    git_timeout_s = float(os.environ.get("DRIVE_GIT_TIMEOUT", str(GIT_TIMEOUT_S)))
     git_env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     seen_sha = last_sha
     while time.monotonic() < deadline:
-        listed = subprocess.run(
-            ["git", "-C", str(checkout), "ls-remote", repo_url, ref],
-            env=git_env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        remote_sha = listed.stdout.split()[0] if listed.returncode == 0 and listed.stdout.strip() else ""
-        if remote_sha and remote_sha != seen_sha:
-            fetched = subprocess.run(
-                ["git", "-C", str(checkout), "fetch", "--no-tags", "--depth=1", repo_url, ref],
+        listed = None
+        try:
+            listed = subprocess.run(
+                ["git", "-C", str(checkout), "ls-remote", repo_url, ref],
                 env=git_env,
                 capture_output=True,
+                text=True,
+                timeout=git_timeout_s,
                 check=False,
             )
-            if fetched.returncode == 0:
+        except subprocess.TimeoutExpired:
+            print(f"warning: git ls-remote timed out after {git_timeout_s} s", file=sys.stderr)
+        remote_sha = listed.stdout.split()[0] if listed is not None and listed.returncode == 0 and listed.stdout.strip() else ""
+        if remote_sha and remote_sha != seen_sha:
+            fetched = None
+            try:
+                fetched = subprocess.run(
+                    ["git", "-C", str(checkout), "fetch", "--no-tags", "--depth=1", repo_url, ref],
+                    env=git_env,
+                    capture_output=True,
+                    timeout=git_timeout_s,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                print(f"warning: git fetch timed out after {git_timeout_s} s", file=sys.stderr)
+            if fetched is not None and fetched.returncode == 0:
                 seen_sha = remote_sha
                 shown = subprocess.run(
                     ["git", "-C", str(checkout), "show", "FETCH_HEAD:request.tar.gz"],

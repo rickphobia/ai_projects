@@ -7,7 +7,6 @@ import io
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -16,111 +15,47 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
-def load_db(path: Path) -> dict[str, Any]:
-    if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
-    return {"next_run": 100, "next_art": 1, "runs": {}, "artifacts": []}
-
-
-def save_db(path: Path, db: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(db), encoding="utf-8")
-
-
-def parse_kv(path: Path) -> dict[str, str]:
-    out: dict[str, str] = {}
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if "=" in line:
-                k, v = line.split("=", 1)
-                out[k] = v
-    return out
-
-
-def zip_dir(folder: Path) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for item in sorted(folder.rglob("*")):
-            if item.is_file():
-                zf.write(item, arcname=item.relative_to(folder).as_posix())
-    return buf.getvalue()
-
-
-def isolate_home_paths(runner_temp: Path) -> list[tuple[Path, Path, bool]]:
-    moved: list[tuple[Path, Path, bool]] = []
-    targets: list[tuple[Path, bool, bool]] = []
-    for env_key, persist in (("FAKE_GH_HOME_WT", False), ("FAKE_GH_DRIVE_DIR", True), ("FAKE_GH_EV_DIR", True)):
-        raw = os.environ.get(env_key)
-        if raw and (src := Path(raw)).exists():
-            targets.append((src, persist, env_key == "FAKE_GH_DRIVE_DIR"))
-    for raw in (os.environ.get("FAKE_GH_ISOLATE_DIRS") or "").split(":"):
-        if raw and (src := Path(raw)).exists():
-            targets.append((src, True, True))
-    for src, persist, seed in targets:
-        bak = src.with_name(src.name + ".home-bak")
-        if bak.exists():
-            shutil.rmtree(bak)
-        src.rename(bak)
-        if persist:
-            runner_copy = runner_temp / f"runner-{src.name}"
-            if not runner_copy.exists() and seed:
-                shutil.copytree(bak, runner_copy)
-            if runner_copy.exists():
-                shutil.copytree(runner_copy, src)
-        moved.append((src, bak, persist))
-    return moved
-
-
-def restore_home_paths(moved: list[tuple[Path, Path, bool]], runner_temp: Path) -> None:
-    for src, bak, persist in moved:
-        if persist and src.exists():
-            runner_copy = runner_temp / f"runner-{src.name}"
-            if runner_copy.exists():
-                shutil.rmtree(runner_copy)
-            shutil.copytree(src, runner_copy)
-        if src.is_symlink() or src.is_file():
-            src.unlink()
-        elif src.is_dir():
-            shutil.rmtree(src)
-        bak.rename(src)
+from drive_on_github_fake_env import (  # noqa: E402
+    ensure_run_checkout,
+    isolate_home_paths,
+    load_db,
+    minimal_runner_env,
+    parse_kv,
+    req_is_drive_turn,
+    restore_home_paths,
+    save_db,
+    zip_dir,
+)
 
 
 def run_real_turn(
-    run_id: int, db: dict[str, Any], bare: Path, checkout: Path, art_dir: Path, runner: Path, runner_temp: Path
+    run_id: int, db: dict[str, Any], bare: Path, art_dir: Path, runner: Path, runner_temp: Path
 ) -> None:
     run_info = db["runs"][str(run_id)]
     if os.environ.get("FAKE_GH_KILL_JOB") == "1":
         run_info["status"], run_info["conclusion"] = "completed", "cancelled"
         return
-    env_file, out_file = runner_temp / f"gh-env-{run_id}", runner_temp / f"gh-out-{run_id}"
+    if req_is_drive_turn(bare, f"refs/ricknotes-drive/{run_id}"):
+        run_info["turn_count"] = int(run_info.get("turn_count", 0)) + 1
+    run_root = runner_temp / f"run-{run_id}"
+    run_fs = run_root / "fs"
+    runner_home = run_root / "home"
+    runner_home.mkdir(parents=True, exist_ok=True)
+    checkout = ensure_run_checkout(bare, run_root, str(run_info.get("branch") or "feature"), run_info)
+    env_file, out_file = run_root / "gh-env", run_root / "gh-out"
     out_file.unlink(missing_ok=True)
-    child_env = {
-        **os.environ,
-        "DRIVE_REPO_URL": str(bare),
-        "DRIVE_RUN_ID": str(run_id),
-        "DRIVE_CHECKOUT": str(checkout),
-        "DRIVE_OUT_ROOT": str(runner_temp),
-        "DRIVE_LAST_TURN": parse_kv(env_file).get("DRIVE_LAST_TURN", "0"),
-        "DRIVE_LAST_SHA": parse_kv(env_file).get("DRIVE_LAST_SHA", ""),
-        "DRIVE_IDLE_TIMEOUT_S": os.environ.get("FAKE_RUNNER_IDLE_S", "5"),
-        "DRIVE_TURN_TIMEOUT_S": os.environ.get("FAKE_RUNNER_TIMEOUT_S", "10"),
-        "DRIVE_POLL_S": "0.05",
-        "GITHUB_ENV": str(env_file),
-        "GITHUB_OUTPUT": str(out_file),
-        "GITHUB_TOKEN": "super-secret-gh-token",
-        "ACTIONS_RUNTIME_TOKEN": "super-secret-actions-token",
-        "RUNNER_NAME": "fake-runner",
-        "GH_TOKEN": "super-secret-gh-cli-token",
-        "RUNNER_TEMP": str(runner_temp),
-    }
+    child_env = minimal_runner_env(bare, run_id, checkout, run_root, runner_home, env_file, out_file)
     saved_cwd = Path.cwd()
     os.chdir("/")
-    moved = isolate_home_paths(runner_temp)
+    moved = isolate_home_paths(run_fs)
     try:
         proc = subprocess.run([sys.executable, str(runner)], env=child_env, check=False)
     finally:
-        restore_home_paths(moved, runner_temp)
+        restore_home_paths(moved, run_fs)
         os.chdir(saved_cwd)
     if proc.returncode != 0:
         run_info["status"], run_info["conclusion"] = "completed", "failure"
@@ -135,19 +70,31 @@ def run_real_turn(
         run_info.update({"status": "completed", "conclusion": "success", "drives_over": True})
 
 
-def handle_dispatch(body: dict[str, Any], db: dict[str, Any], art_dir: Path, state_file: Path) -> int:
+def handle_dispatch(
+    body: dict[str, Any], db: dict[str, Any], bare: Path, art_dir: Path, runner_temp: Path, state_file: Path
+) -> int:
     run_id = db["next_run"]
     db["next_run"] += 1
+    branch = str(body.get("ref") or "feature")
     session = body.get("inputs", {}).get("session", "")
     failed = os.environ.get("FAKE_GH_FAIL_RUN") == "1"
-    db["runs"][str(run_id)] = {
+    real_sha = git_out(bare, "rev-parse", f"refs/heads/{branch}", check=False)
+    head_sha = os.environ.get("FAKE_GH_RUN_HEAD_SHA") or real_sha
+    run_info: dict[str, Any] = {
         "id": run_id,
         "name": f"ricknotes-drive {session}",
         "display_title": f"ricknotes-drive {session}",
+        "branch": branch,
+        "checkout_sha": real_sha,
+        "head_sha": head_sha,
+        "turn_count": 0,
         "status": "completed" if failed else "in_progress",
         "conclusion": "failure" if failed else None,
         "html_url": f"https://github.com/owner/repo/actions/runs/{run_id}",
     }
+    db["runs"][str(run_id)] = run_info
+    if not failed:
+        ensure_run_checkout(bare, runner_temp / f"run-{run_id}", branch, run_info)
     if not failed and os.environ.get("FAKE_GH_NOT_READY") != "1":
         art_id = db["next_art"]
         db["next_art"] += 1
@@ -201,14 +148,14 @@ def main() -> int:
         return 2
     method, path, query, body = parse_args(sys.argv[2:])
     state_file, bare = Path(os.environ["FAKE_GH_STATE"]), Path(os.environ["FAKE_GH_BARE"])
-    checkout, art_dir = Path(os.environ["FAKE_GH_CHECKOUT"]), Path(os.environ["FAKE_GH_ARTIFACTS"])
-    runner, runner_temp = Path(os.environ["FAKE_GH_RUNNER"]), Path(os.environ["FAKE_GH_RUNNER_TEMP"])
+    art_dir, runner = Path(os.environ["FAKE_GH_ARTIFACTS"]), Path(os.environ["FAKE_GH_RUNNER"])
+    runner_temp = Path(os.environ["FAKE_GH_RUNNER_TEMP"])
     art_dir.mkdir(parents=True, exist_ok=True)
     runner_temp.mkdir(parents=True, exist_ok=True)
     db = load_db(state_file)
 
     if method == "POST" and path.endswith("/actions/workflows/ricknotes-drive.yml/dispatches"):
-        return handle_dispatch(body, db, art_dir, state_file)
+        return handle_dispatch(body, db, bare, art_dir, runner_temp, state_file)
     if method == "GET" and path.endswith("/actions/workflows/ricknotes-drive.yml/runs"):
         print(json.dumps({"workflow_runs": list(db["runs"].values())}))
         return 0
@@ -218,15 +165,17 @@ def main() -> int:
         if (rid := m.group(1)) not in db["runs"]:
             print("404 not found", file=sys.stderr)
             return 1
-        print(json.dumps(db["runs"][rid]))
+        run_out = dict(db["runs"][rid])
+        if override := os.environ.get("FAKE_GH_RUN_HEAD_SHA"):
+            run_out["head_sha"] = override
+        print(json.dumps(run_out))
         return 0
     if m := re.match(r"repos/[^/]+/[^/]+/actions/runs/(\d+)/artifacts$", path):
         rid = int(m.group(1))
         arts = [a for a in db["artifacts"] if a["run_id"] == rid]
         if name_filter := query.get("name"):
             arts = [a for a in arts if a["name"] == name_filter[0]]
-        per_page = int(query["per_page"][0]) if "per_page" in query else 30
-        per_page = max(1, min(per_page, 100))
+        per_page = max(1, min(int(query["per_page"][0]) if "per_page" in query else 30, 100))
         print(json.dumps({"total_count": len(arts), "artifacts": arts[:per_page]}))
         return 0
     if m := re.match(r"repos/[^/]+/[^/]+/actions/artifacts/(\d+)/zip$", path):
@@ -243,8 +192,7 @@ def main() -> int:
         sys.stdout.buffer.write(data)
         return 0
     if method == "POST" and path.endswith("/git/blobs"):
-        sha = git_out(bare, "hash-object", "-w", "--stdin", data=base64.b64decode(body["content"]))
-        print(json.dumps({"sha": sha}))
+        print(json.dumps({"sha": git_out(bare, "hash-object", "-w", "--stdin", data=base64.b64decode(body["content"]))}))
         return 0
     if method == "POST" and path.endswith("/git/trees"):
         lines = "".join(f"{e['mode']} {e['type']} {e['sha']}\t{e['path']}\n" for e in body["tree"])
@@ -255,8 +203,7 @@ def main() -> int:
         return 0
     if method == "GET" and path.endswith("/git/matching-refs/ricknotes-drive/"):
         out = git_out(bare, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ricknotes-drive/", check=False)
-        items = [{"ref": r, "object": {"sha": s}} for r, s in (line.split() for line in out.splitlines())]
-        print(json.dumps(items))
+        print(json.dumps([{"ref": r, "object": {"sha": s}} for r, s in (line.split() for line in out.splitlines())]))
         return 0
     if method == "DELETE" and (m := re.match(r"repos/[^/]+/[^/]+/git/refs/(ricknotes-drive/\d+)$", path)):
         subprocess.run(["git", "-C", str(bare), "update-ref", "-d", f"refs/{m.group(1)}"], check=False)
@@ -275,7 +222,7 @@ def main() -> int:
             print("ref conflict", file=sys.stderr)
             return 1
         subprocess.run(["git", "-C", str(bare), "update-ref", ref, body["sha"]], check=True)
-        run_real_turn(int(ref.rsplit("/", 1)[-1]), db, bare, checkout, art_dir, runner, runner_temp)
+        run_real_turn(int(ref.rsplit("/", 1)[-1]), db, bare, art_dir, runner, runner_temp)
         save_db(state_file, db)
         if os.environ.get("FAKE_GH_KILL_PARENT_AFTER_PUSH") == "1":
             os.kill(os.getppid(), signal.SIGKILL)

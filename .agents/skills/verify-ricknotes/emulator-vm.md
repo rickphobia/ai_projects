@@ -112,7 +112,7 @@ Pass extra environment variables with `DRIVE_ENV` (comma-separated names).
 `EVIDENCE` and `CLAUDE_JOB_DIR` are sent when set.
 Changed files under the cwd, `EVIDENCE`, `CLAUDE_JOB_DIR` and each sent file's folder come back at the same paths, except that `/`, `/tmp`, the home folder and its parents are never result folders and are left out on both sides (home sends the allowed list; the runner uses it and home checks against its own).
 For a script straight in one of those folders, stderr says that only `EVIDENCE` comes back.
-Final `screen.png`, `screen.xml` and `logcat.txt` land in `${EVIDENCE:-${TMPDIR:-/tmp}/ricknotes-drive-NAME}/github-turn-N/`.
+Final `screen.png`, `screen.xml` and `logcat.txt` land in `${EVIDENCE:-${TMPDIR:-/tmp}/ricknotes-drive-NAME}/github-<run id>-turn-N/`.
 Output is printed and those three captures are kept before result files are unpacked.
 If a result tar is refused, nothing in it is written and the command exits 1 with its message (or the drive's own exit code if non-zero).
 A git-tracked file changed by the drive is skipped with a warning on stderr while the other files come back.

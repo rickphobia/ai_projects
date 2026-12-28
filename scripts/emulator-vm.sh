@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Sourced by RickNotes helpers/timer. Owner supplies this file and emulator-vm-2..9.env beside it.
+# Sourced by the RickNotes helpers and timer. The owner supplies the settings: this file for the
+# first tablet, emulator-vm-2.env (to -9) beside it for each further one.
 vm_config="$HOME/.config/ai-projects/emulator-vm.env"
 
 # Every tablet, the first one first. Each has its own settings file and its own lock.
@@ -21,9 +22,10 @@ several_tablets() {
   ((${#emulator_tablets[@]} > 1))
 }
 
-# Points helpers and adb at one tablet; a lone tablet keeps adb's usual server and ports. With
-# several, each has its own adb server and non-default port so an untargeted adb finds nothing.
-# adb's auto-scan of ports 5555-5585 (ADB_LOCAL_TRANSPORT_MAX_PORT) is turned off too.
+# Points everything below, and adb in this shell, at one tablet. A lone tablet keeps adb's usual
+# server and ports. With several, each has its own adb server that knows no other tablet, and none
+# is on the usual port: an adb command that names no tablet then finds nothing, instead of
+# somebody else's. adb looks for emulators on ports 5555 to 5585 by itself, so that is off.
 use_tablet() { # TABLET
   local number=1 suffix=""
   if [[ $1 =~ -([2-9])$ ]]; then number=${BASH_REMATCH[1]} suffix="-$number"; fi
@@ -41,7 +43,8 @@ use_tablet() { # TABLET
   tablet_serial="emulator-$tablet_console_port"
 }
 
-# For local-emulator checks: with several tablets, `run` may have pointed adb at one of them.
+# For what only asks about an emulator on this machine: with several tablets, `run` may have
+# pointed this shell's adb at one of them.
 use_local_adb() {
   if several_tablets; then unset ANDROID_ADB_SERVER_PORT ADB_LOCAL_TRANSPORT_MAX_PORT ANDROID_SERIAL; fi
 }
@@ -82,12 +85,11 @@ load_emulator_vm() {
 
 # Fails, and prints why on one line, when the tablet's own start check says no.
 vm_may_start() {
-  local why rc=0
+  local why
   [[ -n $vm_start_check ]] || return 0
-  why=$(timeout "${EMULATOR_VM_CHECK_TIMEOUT:-5}" bash -c "$vm_start_check" 2>&1) || rc=$?
-  ((rc != 0)) || return 0
+  if why=$(timeout "${EMULATOR_VM_CHECK_TIMEOUT:-5}" bash -c "$vm_start_check" 2>&1); then return 0; fi
   echo "its start check says no (${why##*$'\n'})"
-  return "$rc"
+  return 1
 }
 
 tunnel_running() {
@@ -109,8 +111,9 @@ emulator_vm_state_dir() {
 }
 
 # --- whose turn it is on a shared emulator ---
-# First tablet's lock sits beside the shared queue/log. emulator.lock/owner holds one name;
-# emulator.holder records its chat's process for that file. Unrecorded locks count as held.
+# The first tablet's lock is in the folder itself, beside the line and the log all tablets share.
+# emulator.lock/owner holds one name. emulator.holder beside it records that chat's process, for
+# exactly that owner file. A lock without a matching record counts as held.
 emulator_lock_dir() { # [TABLET]
   local dir=${EMU_LOCK_STATE:-$(emulator_vm_state_dir)/emulator-lock}
   [[ ${1:-${emulator_tablets[0]}} == "${emulator_tablets[0]}" ]] || dir+="/$1"
@@ -196,8 +199,6 @@ refuse_tablet() { # WHY
 }
 
 vm_not_started=3 # exit code: this tablet has no machine, so its holder should give it back
-# shellcheck disable=SC2034 # read by .agents/skills/verify-ricknotes/helpers/boot-emulator.sh
-vm_check_refused=0 # 1 when boot_emulator_vm stopped because the start check said no (not timeout/gcloud)
 
 _boot_emulator_vm_locked() {
   local adb=$1 seconds=$2
@@ -207,11 +208,9 @@ _boot_emulator_vm_locked() {
     echo "Cannot use VM with a local emulator or unclear adb state ($current)." >&2
     return 1
   fi
-  if why=$(vm_may_start); then :; else
-    rc=$?
+  if ! why=$(vm_may_start); then
     refuse_tablet "$why"
-    ((rc != 124)) || return "$vm_not_started"
-    return 4
+    return "$vm_not_started"
   fi
   if ! timeout "${EMULATOR_VM_GCLOUD_TIMEOUT:-120}" "${vm_login[@]}" gcloud compute instances start "${vm_args[@]}"; then
     refuse_tablet "its machine did not start at $(date +%H:%M)"
@@ -275,25 +274,18 @@ boot_emulator_vm() {
   mkdir -p "$state"
   # Before the lock: an adb server started inside it would keep it held.
   "$adb" start-server || return 1
-  local rc=0
   (
     flock -w "${EMULATOR_VM_LOCK_WAIT:-330}" -x 8 || {
       echo "Timed out waiting for $tablet_vm_lock." >&2
       exit 1
     }
     _boot_emulator_vm_locked "$adb" "$seconds"
-  ) 8>"$state/$tablet_vm_lock" || rc=$?
-  vm_check_refused=0
-  if ((rc == 4)); then
-    # shellcheck disable=SC2034 # read by helpers/boot-emulator.sh
-    vm_check_refused=1
-    return "$vm_not_started"
-  fi
-  return "$rc"
+  ) 8>"$state/$tablet_vm_lock"
 }
 
 stop_emulator_vm() {
-  # Google has taken 140 s. A boot waits longer for the lock, so it never meets a stopping machine.
+  # Google has taken 140 s. A boot waits longer than this for the lock, so it never meets a machine
+  # that is still stopping, which can't be started.
   timeout "${EMULATOR_VM_STOP_TIMEOUT:-300}" "${vm_login[@]}" gcloud compute instances stop "${vm_args[@]}" || return 1
   close_emulator_tunnel
   echo "Stopped the VM of $tablet_name and closed $tablet_tunnel."
