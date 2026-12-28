@@ -5,16 +5,34 @@ private const val ORDER_LENGTH = 6
 private const val ALL = "all"
 
 internal fun cpuBox(facts: Facts): Sheet {
-    val texts = facts.desk.load.texts
-    // The others are this same line, shorter.
-    val machine = load(texts.firstOrNull())
+    val machine = load(facts.desk.load)
+    val title =
+        when (machine.busy) {
+            true -> "The server is busy"
+            false -> "All calm"
+            null -> "Server"
+        }
     val lines =
         listOf(
             "Builders ${machine.builders ?: UNKNOWN}",
             "CPU ${machine.cpu?.let { "$it%" } ?: UNKNOWN}",
             "Memory ${machine.memory ?: UNKNOWN}",
         )
-    return Sheet("Server", lines.map { Words(it) })
+    val items =
+        buildList {
+            lines.forEach { add(Words(it)) }
+            if (machine.top.isNotEmpty()) {
+                add(Header("Most of it:"))
+                machine.top.forEach { proc ->
+                    val name = proc.name?.takeIf(String::isNotBlank) ?: UNKNOWN
+                    add(Words(line(name, formatCores(proc.cores))))
+                }
+            }
+            if (machine.busy == true) {
+                add(Pick("Calm it down", Tap.Send(Change.Calm)))
+            }
+        }
+    return Sheet(title, items)
 }
 
 internal fun usageBox(facts: Facts): Sheet {

@@ -125,6 +125,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.work)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.unifiedpush.connector)
 
     testImplementation(libs.junit)
 }

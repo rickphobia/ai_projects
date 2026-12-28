@@ -83,7 +83,7 @@ fun desk(
                 }
             }
         Desk(
-            load(load.texts.firstOrNull()),
+            load(load),
             usage.presets.firstOrNull { it.on == true }?.name ?: UNKNOWN,
             chatCount(chats),
             rows,

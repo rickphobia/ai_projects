@@ -39,14 +39,15 @@ fun Context.settings(): PendingIntent =
  * Opens [box] beside the tapped place. The launcher adds that place, and the card of a row, when it sends the intent,
  * and Android drops both from an immutable one. The intent names its activity, so nobody can point it elsewhere.
  */
-fun Context.box(box: Box): PendingIntent {
+fun Context.box(box: Box?): PendingIntent {
+    val id = box?.let { "${it.kind}/${it.of}" } ?: "list"
     val intent =
         Intent(this, BoxActivity::class.java)
-            .setIdentifier("${box.kind}/${box.of}")
-            .putExtra(KIND, box.kind.name)
+            .setIdentifier(id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    if (box != null) intent.putExtra(KIND, box.kind.name)
     // Left out for the rows of the list: each row brings its own.
-    if (box.of.isNotEmpty()) intent.putExtra(OF, box.of)
+    if (box != null && box.of.isNotEmpty()) intent.putExtra(OF, box.of)
     return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 

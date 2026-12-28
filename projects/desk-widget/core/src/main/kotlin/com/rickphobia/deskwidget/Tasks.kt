@@ -11,9 +11,20 @@ data class Task(
     val card: Card,
 ) : Row {
     val detail =
-        listOfNotNull(card.meta, card.due, card.busy?.takeUnless { it == "a chat is on it" })
+        listOfNotNull(card.meta, card.due, card.status())
             .filter(String::isNotBlank)
             .joinToString(" · ")
+}
+
+private fun Card.status(): String? {
+    val owner = who?.takeIf(String::isNotBlank)
+    val state = busy?.takeIf(String::isNotBlank)
+    return when {
+        state == "a chat is on it" -> owner
+        state != null -> state
+        part == 0 -> owner
+        else -> null
+    }
 }
 
 data class Tasks(
@@ -32,17 +43,19 @@ private val leadingNumber = Regex("""^\d+\b""")
 fun tasks(
     answer: Answer,
     done: Boolean,
+    needs: Answer? = null,
 ): Tasks =
     with(answer) {
         val count = leadingNumber.find(auto.words.orEmpty())?.value
+        val filtered = filter.on == true || sort.on == true
         Tasks(
             leadingNumber.find(total.orEmpty())?.value ?: UNKNOWN,
             Regex("""\d+""").find(finished.text.orEmpty())?.value ?: UNKNOWN,
             auto.levelName(),
             count?.let { "Waiting $it" } ?: "Waiting",
             sleep.on == true,
-            filter.on == true || sort.on == true,
-            if (done) finished.cards.map(::Task) else openRows(),
+            filtered,
+            if (done) finished.cards.map(::Task) else openRows(if (filtered) null else needs),
             (if (done) finished.text else empty) ?: UNKNOWN,
         )
     }
@@ -55,11 +68,16 @@ private fun Auto.levelName(): String {
     return selected?.name ?: UNKNOWN
 }
 
-private fun Answer.openRows(): List<Row> =
+private fun Answer.openRows(needs: Answer?): List<Row> =
     buildList {
+        val waiting = needs?.rows.orEmpty()
+        if (waiting.isNotEmpty()) {
+            add(Heading("Needs you", waiting.size.toString()))
+            addAll(waiting.map(::NeedRow))
+        }
         val (working, next) = cards.partition { it.part == 0 }
         if (working.isNotEmpty()) {
-            add(Heading("Working", load(load.texts.firstOrNull()).builders ?: UNKNOWN))
+            add(Heading("Working", load(load).builders ?: UNKNOWN))
             addAll(working.map(::Task))
         }
         if (next.isNotEmpty()) {

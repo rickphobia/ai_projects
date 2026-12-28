@@ -19,8 +19,8 @@ fun RemoteViews.accounts(
 ) {
     val machine = model.machine
     val cpu = machine.cpu?.let { "$it%" } ?: UNKNOWN
-    setTextViewText(R.id.cpu, accent(cpu, cpu, if (machine.hot) orange else teal))
-    setInt(R.id.cpu, "setBackgroundResource", if (machine.hot) R.drawable.hot else R.drawable.cool)
+    setTextViewText(R.id.cpu, accent(cpu, cpu, if (machine.hot) orange else soft))
+    setInt(R.id.cpu, "setBackgroundResource", if (machine.hot) R.drawable.hot else R.drawable.quiet)
     setTextViewText(R.id.usage, accent("Usage ${model.usage}", model.usage))
     setTextViewText(R.id.chats, accent("Chats ${model.chats}", model.chats))
     listOf(R.id.cpu, R.id.usage, R.id.chats).forEach { textDp(it, header) }

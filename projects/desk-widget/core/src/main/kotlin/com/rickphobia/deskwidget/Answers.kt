@@ -63,11 +63,30 @@ data class Answer(
     val about: String? = null,
     @SerialName("about_files") val files: String? = null,
     val text: String? = null,
+    @Serializable(with = Epoch::class) val at: Long? = null,
+    val stale: Boolean = false,
+    val asleep: Boolean? = null,
+    val rows: List<Need> = emptyList(),
+    val news: List<News> = emptyList(),
+    val outcome: String? = null,
 )
 
 @Serializable
 data class Load(
     val texts: List<String> = emptyList(),
+    val cpu: Double? = null,
+    val used: Double? = null,
+    val total: Double? = null,
+    val builders: Int? = null,
+    val most: Int? = null,
+    val busy: Boolean? = null,
+    val top: List<TopProcess>? = null,
+)
+
+@Serializable
+data class TopProcess(
+    val name: String? = null,
+    val cores: Double? = null,
 )
 
 @Serializable
@@ -155,6 +174,7 @@ data class Card(
     @SerialName("due_text") val due: String? = null,
     val late: Boolean = false,
     val busy: String? = null,
+    val who: String? = null,
 )
 
 @Serializable
