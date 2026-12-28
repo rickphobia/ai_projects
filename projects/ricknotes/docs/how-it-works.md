@@ -615,10 +615,10 @@ A question asked over a day ago waits behind the badge. One passed with **Next**
 | `v` | 1 |
 | `next` | a whole number, sent back as `since` next time |
 | `sends` | optional: what became of the student's taps, see [the waiting line](#the-waiting-line) |
-| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), `questionId` for a Reply, and `html` for a Lesson with a [moving drawing](#a-moving-drawing) |
+| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), `questionId` for a Reply, and `html` (a [moving drawing](#a-moving-drawing)) or `topic` (`{"number","at","of"}`) for a Lesson |
 
 Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
-The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, a drawing that ends in `</html>`, or a text at least as long.
+The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, a drawing that ends in `</html>`, a topic JSON that reads as valid, or a text at least as long.
 Anything but a 200 with such an answer doubles the wait, up to a minute, and the synced files come as usual. The log never has the address or an item's contents.
 
 | Doing this | Asked questions and links |
@@ -639,6 +639,9 @@ With the AI panel on, the study chat's Lessons and Replies, and what the student
 |---|---|---|
 | `lessons/<id>.png`, `lessons/<id>.md` | the study chat only | the Lesson as a picture, as text, or both. `id` is when it was made, in ms |
 | `lessons/<id>.html` | the study chat only | its moving drawing, if it has one: one web page, at most 2 MB, that ends in `</html>` |
+| `lessons/<id>.json` | the study chat only | its topic, if it has one: `{"topic":{"number":"7.1","at":1,"of":6}}`, at most 10,000 bytes |
+
+A valid topic has `number` matching `[0-9A-Za-z]+(\.[0-9A-Za-z]+)*` (at most 12 characters, JSON string) and JSON whole numbers `1 ≤ at ≤ of ≤ 999`; unknown keys are ignored. Anything else, or a file over 10,000 bytes, half-written or not UTF-8 JSON, counts as no topic and logs nothing passed over. A topic alone waits for its picture or text.
 
 Names, links, broken and huge pictures, renames and exports are treated as in `replies/`, and both ways to the tablet are those of asked questions.
 
