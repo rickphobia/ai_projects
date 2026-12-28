@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit
 
 private const val PERIOD = 15L
 private const val PERIODIC = "desk-periodic"
+private const val WAKE_WORK = "wake"
 private const val TARGET = "feed"
 private const val FRESH = "fresh"
 
@@ -64,6 +65,16 @@ fun DeskApp.refresh(
     WorkManager.getInstance(this).enqueueUniqueWork(feed.name, policy, job)
 }
 
+/** Starts one expedited unique worker for a UnifiedPush wake (content is ignored). */
+fun DeskApp.wakeRefresh() {
+    val job =
+        OneTimeWorkRequestBuilder<Refresh>()
+            .setInputData(workDataOf(TARGET to WAKE_WORK, FRESH to false))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+    WorkManager.getInstance(this).enqueueUniqueWork(WAKE_WORK, ExistingWorkPolicy.KEEP, job)
+}
+
 class Refresh(
     context: Context,
     params: WorkerParameters,
@@ -72,12 +83,20 @@ class Refresh(
 
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
-            val target = inputData.getString(TARGET)?.let(Feed::valueOf)
+            val rawTarget = inputData.getString(TARGET)
             try {
-                val feeds = if (target == null) app.widgets.placed() else listOf(target)
+                val feeds =
+                    when (rawTarget) {
+                        null -> (app.widgets.placed() + Feed.NEEDS).distinct()
+                        WAKE_WORK -> listOf(Feed.NEEDS, Feed.TASKS)
+                        Feed.TASKS.name -> listOf(Feed.TASKS, Feed.NEEDS)
+                        else -> listOf(Feed.valueOf(rawTarget))
+                    }
                 for (feed in feeds) {
-                    locks.getValue(feed).withLock { loadFeed(feed, inputData.getBoolean(FRESH, false)) }
+                    val fresh = inputData.getBoolean(FRESH, false) && feed == Feed.DESK
+                    locks.getValue(feed).withLock { loadFeed(feed, fresh) }
                 }
+                if (Feed.NEEDS in feeds) app.syncNotifications()
                 Result.success()
             } catch (error: IOException) {
                 Log.e(TAG, "Refresh storage failed: ${error.javaClass.simpleName}")
@@ -116,7 +135,12 @@ fun DeskApp.load(
     while (true) {
         val before = store.state
         if (before.phone != phone) return Reply(error = Failure.KEY)
-        val call = if (feed == Feed.DESK) deskCall(fresh) else queueCall(before.choices)
+        val call =
+            when (feed) {
+                Feed.DESK -> deskCall(fresh)
+                Feed.TASKS -> queueCall(before.choices)
+                Feed.NEEDS -> needsCall()
+            }
         val reply = door.ask(call, phone)
         var kept = false
         store.update { state ->

@@ -16,3 +16,7 @@
 | **Box** | The small window beside a tapped place |
 | **Guess** | A change shown before the desk has answered |
 | **Press** | One tap that uses a saved refill. It has a random ID, so that sending it twice uses one refill |
+| **Needs you** | Questions or cards waiting on the owner, shown at the top of Tasks and in notifications |
+| **Wake** | An empty or untrusted push hint from UnifiedPush that makes the phone fetch `needs` and `tasks` |
+| **Distributor** | The installed UnifiedPush app (such as ntfy) that holds the push connection and delivers wakes |
+| **Calm it down** | A button in the CPU box that asks the desk to reduce server load |

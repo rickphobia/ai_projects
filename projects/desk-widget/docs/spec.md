@@ -16,13 +16,17 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 
 - **Top:** `52 to do` and `19 done` as two tabs, then new idea, search, order and filters, and the age with refresh.
 - **Line below:** `Auto` with its level, `Waiting` (with a count only when the desk's words give one), `Sleep`, or `Asleep` on a filled chip while it is on.
-- **List:** groups `Working` (cards a chat is on, with `6 of 6` builders) and `Next` (the rest, with their count). A row is a dot in the label's colour (a hollow ring: no label), the title in at most two lines, and `OR-26 · due Sat 26 Dec · first OR-24`; a late date is red. The rows are joined by a thin line, as stops on a route.
+- **List:** groups `Needs you` (only on the to-do tab with no order or filter on; orange dot, title in at most two
+  lines, `HL-604 · Codex waits`, `waits for you`, `sending your answer`, or orange `failed`/`unsure`, and a jump
+  button of at least 40 dp where there is something to open), `Working` (cards a chat is on, with `6 of 6` builders
+  and who works on each card: `Claude`, `Codex` or `Gemini`) and `Next` (the rest, with their count). Card rows are
+  joined by a thin line, as stops on a route.
 - With an order or filter on, the first row says `Filtered · clear`.
 - `done` shows the finished cards the desk still watches.
 
 ## Desk widget (the small one: three rows between apps, about 340 x 280 dp)
 
-- **Top:** a chip with the CPU (orange when a new builder would wait), `Usage` with the running preset, `Chats` as on/total, and the age with refresh.
+- **Top:** a chip with the CPU (orange when busy, else grey), `Usage` with the running preset, `Chats` as on/total, and the age with refresh.
 - **One line per account:** the desk's short name (its full name in the boxes) in a column as wide as the longest one, 5-hour bar, number, reset time, week bar, number, reset day. A white mark in a bar is what is kept for the owner. Under 20 is orange. An old reading is pale. `↺ 1` beside a name is a saved refill.
 - **A plan's head line:** its name, the icons of the jobs it does now (runs, builds, checks), and a gift with a time when a free refill is announced. Every plan has one, so no icon or gift takes room from the bars.
 
@@ -37,7 +41,8 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 | New idea | text, importance, date. What was typed stays on an error |
 | Search | words; also finished cards. A result opens its card |
 | A card | plain words, its files in words, importance, date (none, today, tomorrow, in a week, another), top, up and down in the owner's own order, open on the desk's page (it says that this needs the owner's private network) |
-| CPU | builders, CPU and memory |
+| A Needs you row | error on top, where it waits, questions and options (`many`: tick several), `Type an answer` (1 to 2,000 chars, kept on error), `Send` when needed (single pick taps straight through), 5 s Undo, `Open the chat` (or card). `can: open`: words and `Open the chat` only |
+| CPU | `The server is busy` or `All calm`, builders, CPU, memory, `Most of it:` top processes, and `Calm it down` when busy (no Undo, shows the desk's text) |
 | Usage | the presets; "Use it all" with the plans ticked, its end (also a typed time) and what may stop, then a second confirmation; what is kept of each plan |
 | Chats | one switch per chat server, in groups Claude, Codex and Gemini |
 | A job icon | who does this job, in order; up, tap to put first, effort, back to the defaults |
@@ -46,9 +51,23 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 ## Data
 
 - The door's calls and errors, and what a phone signs, are described in the server's own README, outside this repo. `core` has them as code, with the test vector.
-- `queue` fills Tasks, `desk` fills Desk. Both are kept on the phone. They are asked for every 15 minutes, on refresh, and when a box opens on data older than a minute. The age turns orange when the last request failed; a follow-up that only asks for newer numbers doesn't count when it is lost.
+- `queue` fills Tasks, `desk` fills Desk, `needs` fills Needs you and notifications. All three are kept on the phone.
+  `needs` loads with every tasks load, on a wake, and when its box opens. An older door answering 404 for `needs`
+  hides the group without turning the age orange. The age turns orange when the last request failed; a follow-up that
+  only asks for newer numbers doesn't count when it is lost.
 - Refresh on Desk asks for a new reading (`fresh=1`), then reads again until the desk has it, at most a minute.
 
-## Later
+## Notifications
 
-A list "Needs you" with answers, who works on a card, the app's own notifications, and a button that calms the server down. The desk doesn't send these yet.
+- UnifiedPush wakes the phone through an installed distributor (such as ntfy). Settings has allow notifications
+  (`POST_NOTIFICATIONS`), wake-up status (`through ntfy` / `no app for it: install ntfy` / `off`), a switch, and
+  `Send me a test`. Endpoints are never logged; turning off or forgetting the phone sends an empty endpoint and
+  unregisters.
+- A wake's content is ignored (also when undecrypted): it runs one expedited unique worker that loads `needs` and
+  `tasks`, draws the widgets, and brings notifications in line. The 15-minute job does the same so a lost wake is
+  late, not lost.
+- Three private lock-screen channels: **Needs you** (high, sound), **News** (low, silent), and **Now** (high, sound
+  for `ring: true` news). Each ID notifies once across restarts, pruned to what the desk still sends; gone or answered
+  rows cancel their notification. The first load after switching on shows open questions but no old news; while
+  asleep, new alerts wait until awake.
+- A single non-`many` question with 1 to 3 options shows up to two quick-answer buttons (avoiding `Explain simpler` while others remain) plus `Open`. A button sends at once with the same worker and rules and updates the notification to `Sending…`.

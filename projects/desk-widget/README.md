@@ -4,7 +4,10 @@ Tasks and Desk are two Android home-screen widgets for the owner of a control de
 
 ## Status
 
-**In progress.** Tickets 01 and 02 are built: pairing, both widgets, and a box for every control in the [spec](docs/spec.md), with every change it can make. Still open: each change once against a real door on the emulator, and each button once on the owner's phone.
+**In progress.** Tickets 01 and 02 are built. Ticket 03 (Needs you, UnifiedPush notifications, who works on a card,
+and `Calm it down`) is written in code. Still open: regenerating locks and checksums for
+`org.unifiedpush.android:connector:3.2.0`, running Gradle/lint/tests on a build machine, trying each change against a
+real door on the emulator, and trying each button and notification once on the owner's phone.
 
 ## Requirements
 
@@ -93,11 +96,18 @@ Each phone creates a separate non-exportable request key on pairing.
 
 ## How it works
 
-WorkManager schedules one network-constrained 15-minute job while widgets are placed. Manual loads run as unique jobs per feed, and a box that opens on data older than a minute asks for it again. Refresh on Desk requests a fresh reading and polls while it is pending.
+WorkManager schedules one network-constrained 15-minute job while widgets are placed; it refreshes placed widgets,
+loads `needs`, and syncs notifications. Manual loads run as unique jobs per feed (tasks loads also fetch `needs`),
+and a box that opens on data older than a minute (or any `Needs you` box) asks for it again. A UnifiedPush wake
+ignores its payload and runs one expedited unique worker to fetch `needs` and `tasks`. Refresh on Desk requests a
+fresh reading and polls while it is pending.
 
-Failed loads preserve the last answer and turn the age orange. The task collection is bounded to 100 rows including headings to limit launcher transactions.
+Failed loads preserve the last answer and turn the age orange. A 404 for `needs` from an older door leaves the group hidden without turning Tasks orange. The task collection is bounded to 100 rows including headings to limit launcher transactions.
 
-**A change** is written to `guess.json`, apart from the desk's last answer in `state.json`. Widgets and boxes draw the answer with that guess on top. A worker marks the change as sent, sends it once, and ends it in one of three ways:
+**A change** is written to `guess.json`, apart from the desk's last answer in `state.json`. Widgets and boxes draw
+the answer with that guess on top. An answer tapped in a `Needs you` box waits 5 seconds with an `Undo` button before
+leaving; stopping the app during those seconds cancels it and sends nothing. Notification quick-answer buttons send
+immediately. A worker marks the change as sent, sends it once, and ends it in one of three ways:
 
 | What came back | What happens |
 |---|---|
@@ -117,8 +127,11 @@ One change is on its way at a time. A saved refill carries a random `press`, whi
 
 ## Debugging
 
-Use `adb logcat -s DeskWidget` for call outcomes and elapsed milliseconds. For a clock error enable automatic date and time. If refused, check the door and paired phones. Forgetting deletes local data and the key. Remove the old phone on the desk before pairing again.
+Use `adb logcat -s DeskWidget` for call outcomes and elapsed milliseconds. Titles, questions, typed words, answers
+and push endpoints are never logged. For a clock error enable automatic date and time. If refused, check the door and
+paired phones. Forgetting deletes local data, unregisters wake-ups, and removes the key. Remove the old phone on the
+desk before pairing again.
 
 ## Decisions
 
-See [the decision records](docs/decisions/) for RemoteViews and local release signing.
+See [the decision records](docs/decisions/) for RemoteViews, local release signing and UnifiedPush.

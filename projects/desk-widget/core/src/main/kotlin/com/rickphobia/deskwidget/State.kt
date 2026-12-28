@@ -2,7 +2,7 @@ package com.rickphobia.deskwidget
 
 import kotlinx.serialization.Serializable
 
-enum class Feed { TASKS, DESK }
+enum class Feed { TASKS, DESK, NEEDS }
 
 private const val FRESH_FOR = 60_000L
 
@@ -35,14 +35,25 @@ data class State(
     val choices: Choices = Choices(),
     val tasks: Snapshot = Snapshot(),
     val desk: Snapshot = Snapshot(),
+    val needs: Snapshot = Snapshot(),
     val edits: Int = 0,
 ) {
-    operator fun get(feed: Feed): Snapshot = if (feed == Feed.TASKS) tasks else desk
+    operator fun get(feed: Feed): Snapshot =
+        when (feed) {
+            Feed.TASKS -> tasks
+            Feed.DESK -> desk
+            Feed.NEEDS -> needs
+        }
 
     fun updated(
         feed: Feed,
         snapshot: Snapshot,
-    ): State = if (feed == Feed.TASKS) copy(tasks = snapshot) else copy(desk = snapshot)
+    ): State =
+        when (feed) {
+            Feed.TASKS -> copy(tasks = snapshot)
+            Feed.DESK -> copy(desk = snapshot)
+            Feed.NEEDS -> copy(needs = snapshot)
+        }
 
     /**
      * The state after a load that began at [before], or null when that load must be done again: a change ended or the
@@ -58,6 +69,7 @@ data class State(
     ): State? =
         when {
             phone != before.phone || (again && reply.error == Failure.NETWORK) -> this
+            feed == Feed.NEEDS && reply.status == NOT_FOUND -> this
             edits != before.edits || (feed == Feed.TASKS && choices.args() != before.choices.args()) -> null
             else -> updated(feed, this[feed].result(reply.answer, reply.error, now))
         }
@@ -69,7 +81,8 @@ data class State(
         now: Long,
     ): State {
         val next = copy(edits = edits + 1)
-        if (change is Change.Reset) return next
+        if (change is Change.Reset || change is Change.Calm) return next
+        if (change is Change.Answer) return next.copy(needs = needs.result(answer, null, now))
         val old = desk.answer ?: Answer()
         // The answer about usage lacks the accounts, so they keep the guess until they are read again.
         val seen =
@@ -86,3 +99,5 @@ data class State(
         return next.copy(desk = desk, tasks = if (listed) tasks.result(answer, null, now) else tasks)
     }
 }
+
+private const val NOT_FOUND = 404

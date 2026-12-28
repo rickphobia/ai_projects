@@ -11,6 +11,7 @@ data class Reply(
     val error: Failure? = null,
     val words: String? = null,
     val clear: Boolean = true,
+    val status: Int? = null,
 )
 
 private const val OK = 200
@@ -29,9 +30,9 @@ fun reply(
         }
     val error = if (status == OK) Failure.UNCLEAR else failure(status, envelope?.time, now)
     return when {
-        envelope == null -> Reply(error = error, clear = false)
-        status == OK && envelope.answer != null -> Reply(envelope.answer)
-        else -> Reply(error = error, words = envelope.error?.takeIf(String::isNotBlank))
+        envelope == null -> Reply(error = error, clear = false, status = status)
+        status == OK && envelope.answer != null -> Reply(envelope.answer, status = status)
+        else -> Reply(error = error, words = envelope.error?.takeIf(String::isNotBlank), status = status)
     }
 }
 

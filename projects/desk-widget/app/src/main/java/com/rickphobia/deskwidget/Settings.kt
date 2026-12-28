@@ -1,11 +1,14 @@
 package com.rickphobia.deskwidget
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +52,10 @@ val background = Brush.verticalGradient(listOf(Color(0xFF1E2840), Color(0xFF1218
 class Settings : ComponentActivity() {
     private var message by mutableStateOf("")
     private var busy by mutableStateOf(false)
+    private val permissionAsk =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) message = "Allow notifications in phone settings to see alerts."
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,11 +129,32 @@ class Settings : ComponentActivity() {
 
     private fun forget() =
         perform {
+            deskApp.disableWake()
             Keys.forget()
             deskApp.store.forget()
             deskApp.guesses.forget()
-            Feed.entries.forEach { deskApp.widgets.draw(it) }
+            deskApp.notify.forget()
+            widgetFeeds.forEach { deskApp.widgets.draw(it) }
             ""
+        }
+
+    private fun toggleWake(on: Boolean) {
+        message = ""
+        if (on) {
+            startWakeSetup(deskApp) { message = it }
+        } else {
+            perform {
+                deskApp.disableWake()
+                ""
+            }
+        }
+    }
+
+    private fun sendTest() =
+        perform {
+            val phone = deskApp.store.state.phone ?: return@perform "Pair this phone first."
+            val reply = deskApp.door.ask(testCall(), phone)
+            if (reply.error == null) "Test sent." else reply.words ?: reply.error.words
         }
 
     private fun pin(feed: Feed) {
@@ -140,7 +168,7 @@ class Settings : ComponentActivity() {
     private fun Paired(state: State) {
         var confirm by remember { mutableStateOf(false) }
         Text("Paired since ${stamp(state.paired)}", color = Color.White)
-        Feed.entries.forEach { feed ->
+        widgetFeeds.forEach { feed ->
             val snapshot = state[feed]
             Text("${feed.label} · last good load ${stamp(snapshot.loaded)}", color = Color.White)
             snapshot.error?.let {
@@ -156,9 +184,21 @@ class Settings : ComponentActivity() {
             val feeds = deskApp.widgets.placed().ifEmpty { listOf(Feed.TASKS) }
             feeds.forEach { deskApp.refresh(it) }
         }) { Text("Try now") }
-        Feed.entries.forEach { feed ->
+        widgetFeeds.forEach { feed ->
             Button(onClick = { pin(feed) }) { Text("Add ${feed.label} widget") }
         }
+        NotificationsSection(
+            activity = this@Settings,
+            app = deskApp,
+            busy = busy,
+            requestPermission = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permissionAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            onToggle = ::toggleWake,
+            onTest = ::sendTest,
+        )
         TextButton(enabled = !busy, onClick = { if (confirm) forget() else confirm = true }) {
             Text(
                 if (confirm) "Tap again to remove the key and saved data" else "Forget this phone",

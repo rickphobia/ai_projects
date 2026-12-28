@@ -79,6 +79,14 @@ private const val QUICK = 50
 
 fun deskCall(fresh: Boolean): Call = Call("desk", if (fresh) mapOf("fresh" to "1") else emptyMap())
 
+fun needsCall(): Call = Call("needs", emptyMap())
+
+fun calmCall(): Call = Call("calm", emptyMap())
+
+fun wakeCall(endpoint: String): Call = Call("wake", mapOf("endpoint" to endpoint))
+
+fun testCall(): Call = Call("test", emptyMap())
+
 const val CODE_LENGTH = 10
 
 fun cleanCode(code: String): String = code.filterNot(Char::isWhitespace).uppercase()

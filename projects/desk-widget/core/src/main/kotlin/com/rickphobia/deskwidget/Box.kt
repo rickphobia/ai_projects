@@ -3,7 +3,7 @@ package com.rickphobia.deskwidget
 import kotlinx.serialization.Serializable
 import java.time.ZonedDateTime
 
-enum class Kind { AUTO, WAITING, SLEEP, ORDER, IDEA, SEARCH, CARD, CPU, USAGE, ALL, CHATS, JOB, ACCOUNT, REFILL }
+enum class Kind { AUTO, WAITING, SLEEP, ORDER, IDEA, SEARCH, CARD, NEEDS, CPU, USAGE, ALL, CHATS, JOB, ACCOUNT, REFILL }
 
 /** Which box: [of] is the card, the job, the account or the plan it is about. */
 @Serializable
@@ -15,6 +15,7 @@ data class Box(
     val feed: Feed
         get() =
             when (kind) {
+                Kind.NEEDS -> Feed.NEEDS
                 Kind.CPU, Kind.USAGE, Kind.ALL, Kind.CHATS, Kind.ACCOUNT, Kind.REFILL -> Feed.DESK
                 else -> Feed.TASKS
             }
@@ -34,6 +35,7 @@ data class Draft(
     val end: String? = null,
     val time: String = "",
     val pause: Boolean? = null,
+    val answers: Map<String, NeedDraft> = emptyMap(),
 ) {
     /** After [change] was made, only what was sent with it is gone: not an idea he went on typing. */
     fun sent(change: Change): Draft =
@@ -41,6 +43,7 @@ data class Draft(
             is Change.Idea -> if (ideaText(text) == change.text) Draft(query = query, finished = finished) else this
             is Change.Due -> copy(date = "", dating = false)
             is Change.UseAll -> copy(plans = null, end = null, time = "")
+            is Change.Answer -> copy(answers = answers - change.id)
             else -> this
         }
 }
@@ -71,6 +74,11 @@ sealed interface Tap {
 
     /** The desk's own page, on the owner's private network. */
     data object Page : Tap
+
+    /** Opens a chat app, web page or card box from Needs you. */
+    data class Jump(
+        val target: com.rickphobia.deskwidget.Jump,
+    ) : Tap
 }
 
 enum class Tone { PLAIN, SOFT, WARN }
@@ -130,6 +138,7 @@ data class Sheet(
 data class Facts(
     val tasks: Answer = Answer(),
     val desk: Answer = Answer(),
+    val needs: Answer? = null,
     val choices: Choices = Choices(),
     val draft: Draft = Draft(),
     val card: Answer? = null,
@@ -149,6 +158,7 @@ fun sheet(
         Kind.IDEA -> ideaBox(facts)
         Kind.SEARCH -> searchBox(facts)
         Kind.CARD -> cardBox(box.of, facts)
+        Kind.NEEDS -> needsBox(box.of, facts)
         else -> deskSheet(box, facts)
     }
 

@@ -49,6 +49,8 @@ class Mood(
     val asking: Boolean,
     val words: String?,
     val armed: (Tap?) -> Boolean,
+    val undoLabel: String? = null,
+    val undo: (() -> Unit)? = null,
 ) {
     fun lets(tap: Tap?) = tap != null && !(busy && tap is Tap.Send)
 }
@@ -91,8 +93,44 @@ fun BoxCard(
             )
             if (mood.busy || mood.asking) Text("…", color = quiet, fontSize = 16.sp)
         }
+        if (mood.undoLabel != null) {
+            UndoRow(mood.undoLabel, mood.undo)
+        }
         if (mood.words != null) Text(mood.words, color = warm, fontSize = 13.sp)
         sheet.items.forEach { Part(it, mood, tap) }
+    }
+}
+
+@Composable
+private fun UndoRow(
+    label: String,
+    undo: (() -> Unit)?,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(chip)
+            .background(warm.copy(alpha = FILL))
+            .border(1.dp, warm.copy(alpha = EDGE), chip)
+            .heightIn(min = touch)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), color = warm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        if (undo != null) {
+            Text(
+                "Undo",
+                Modifier
+                    .clip(chip)
+                    .clickable(role = Role.Button, onClick = undo)
+                    .heightIn(min = touch)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                color = lit,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 

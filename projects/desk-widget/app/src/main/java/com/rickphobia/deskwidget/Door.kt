@@ -12,7 +12,7 @@ import java.time.Instant
 const val TAG = "DeskWidget"
 private const val CONNECT = 10_000
 private const val SECOND = 1000
-private const val MAX_BODY = 8192
+private const val MAX_BODY = 16_384
 
 object Config {
     val door =
