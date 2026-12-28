@@ -19,9 +19,14 @@ import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.StrokeEdit
+import com.rickphobia.ricknotes.core.session.StrokeResize
 import com.rickphobia.ricknotes.core.session.strokesInLoop
 import com.rickphobia.ricknotes.ink.InkCopier
 import com.rickphobia.ricknotes.ink.LassoSelection
+import com.rickphobia.ricknotes.ink.NOT_MOVED
+import com.rickphobia.ricknotes.ink.cornerAt
+import com.rickphobia.ricknotes.ink.cornerSquare
+import com.rickphobia.ricknotes.ink.grabbedAt
 import com.rickphobia.ricknotes.ink.selection
 import com.rickphobia.ricknotes.ink.tell
 import com.rickphobia.ricknotes.logging.AppLog
@@ -31,20 +36,33 @@ private const val DASH_PT = 5f
 private const val LINE_PT = 2f
 private val PAGE = PageId.ofPdfPage(0)
 
+internal enum class LassoGrabKind { MOVE, RESIZE }
+
+internal data class LassoDragStart(
+    val kind: LassoGrabKind,
+    val from: PagePoint,
+)
+
 /**
- * The point a pen down at [point] drags [selected] from, or null when it starts a new loop. With Move
- * on ([placing]) that is the selection's centre, even for a pen down inside it, so the centre lands on
- * the pen.
+ * What a pen down at [point] on [page] does with [selected], or null when it starts a new loop. With
+ * Move on ([placing]) that drags from the selection's centre, even on the corner or inside, so the
+ * centre lands on the pen.
  */
 internal fun lassoDragStart(
     selected: LassoSelection?,
     placing: Boolean,
+    page: PagePlacement,
     point: PagePoint,
-): PagePoint? =
+    density: Float,
+): LassoDragStart? =
     when {
         selected == null -> null
-        placing -> selected.bounds.run { PagePoint((left + right) / 2, (top + bottom) / 2) }
-        selected.grabbedAt(PAGE, point) -> point
+        placing -> {
+            val centre = selected.bounds.run { PagePoint((left + right) / 2, (top + bottom) / 2) }
+            LassoDragStart(LassoGrabKind.MOVE, centre)
+        }
+        selected.cornerAt(page, point, density) -> LassoDragStart(LassoGrabKind.RESIZE, point)
+        selected.grabbedAt(page, point, density) -> LassoDragStart(LassoGrabKind.MOVE, point)
         else -> null
     }
 
@@ -75,7 +93,13 @@ internal class QuestionLasso(
             style = Paint.Style.STROKE
             color = Color.BLUE
         }
-    private var anchor: PagePoint? = null
+    private val corner =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.BLUE
+        }
+    private var drag: LassoDragStart? = null
+    private var strokeResize: StrokeResize? = null
 
     /** Move is on: the next pen down puts the selection there. */
     var placing by mutableStateOf(false)
@@ -111,59 +135,93 @@ internal class QuestionLasso(
     fun cancel() {
         loop.clear()
         path.rewind()
-        anchor = null
+        drag = null
+        strokeResize = null
         placing = false
-        selection = selection?.copy(drag = PageOffset(0f, 0f))
+        selection = selection?.copy(drag = NOT_MOVED, resize = null)
     }
 
-    fun down(point: PagePoint) {
-        anchor = lassoDragStart(selection, placing, point)
+    fun down(
+        page: PagePlacement,
+        point: PagePoint,
+        density: Float,
+    ) {
+        val started = lassoDragStart(selection, placing, page, point, density)
+        drag = started
         placing = false
-        if (anchor == null) {
+        if (started == null) {
+            strokeResize = null
             selection = null
             path.moveTo(point.x, point.y)
+            return
         }
+        strokeResize =
+            if (started.kind == LassoGrabKind.RESIZE) {
+                val selected = checkNotNull(selection)
+                val strokes = snapshot.strokes.filter { it.id in selected.ids }
+                if (strokes.isEmpty()) null else StrokeResize(strokes, Paper.WIDTH_PT.toFloat(), snapshot.heightPt)
+            } else {
+                null
+            }
     }
 
     fun sample(point: PagePoint) {
-        val from = anchor
+        val from = drag?.from
         if (from == null) {
             loop.add(point)
             path.lineTo(point.x, point.y)
-        } else {
-            val selected = selection ?: return
-            val offset = PageOffset(point.x - from.x, point.y - from.y)
-            val drag = selected.bounds.keepOnPage(offset, Paper.WIDTH_PT.toFloat(), snapshot.heightPt)
-            selection = selected.copy(drag = drag)
+            return
         }
+        val selected = selection ?: return
+        val offset = PageOffset(point.x - from.x, point.y - from.y)
+        val resizing = strokeResize
+        selection =
+            if (resizing != null) {
+                selected.copy(resize = resizing.draggedBy(offset))
+            } else {
+                selected.copy(drag = selected.bounds.keepOnPage(offset, Paper.WIDTH_PT.toFloat(), snapshot.heightPt))
+            }
     }
 
     fun finish() {
-        if (anchor == null) {
+        if (drag == null) {
             val inside = strokesInLoop(snapshot.strokes, PAGE, loop)
             selection = inside.selection()
             AppLog.d("Q$number Lasso selected ${inside.size} strokes")
         } else {
             val selected = checkNotNull(selection)
-            if (pad.edit(number, selected.ids, StrokeEdit.Move(selected.drag))) {
-                snapshot = pad.question(number)
-                selection = selected.copy(bounds = selected.shown)
-                AppLog.d("Q$number Lasso moved ${selected.ids.size} strokes by ${selected.drag}")
+            val edit = selected.strokeEdit
+            if (edit != null && !pad.edit(number, selected.ids, edit)) {
+                AppLog.w("Q$number Lasso drag dropped but none of its ${selected.ids.size} strokes are here any more")
+                selection = null
+            } else {
+                if (edit != null) {
+                    snapshot = pad.question(number)
+                    AppLog.d("Q$number Lasso changed ${selected.ids.size} strokes: $edit")
+                }
+                selection = selected.settled()
             }
         }
         cancel()
     }
 
-    /** Draws the loop and the selection's box in page points, on a page zoomed to [zoom]. */
+    /** Draws the loop and the selection's box and corner in page points, on [page] zoomed to [zoom]. */
     fun draw(
         canvas: Canvas,
+        page: PagePlacement,
         zoom: Float,
+        density: Float,
     ) {
         if (loop.isEmpty() && selection == null) return
         line.strokeWidth = LINE_PT / zoom
         line.pathEffect = DashPathEffect(floatArrayOf(DASH_PT / zoom, DASH_PT / zoom), 0f)
         canvas.drawPath(path, line)
-        selection?.box?.let { canvas.drawRect(it.left, it.top, it.right, it.bottom, line) }
+        val selected = selection ?: return
+        selected.box.let { canvas.drawRect(it.left, it.top, it.right, it.bottom, line) }
+        if (selected.holdsSomething) {
+            val square = selected.cornerSquare(page.widthPt, snapshot.heightPt, page.pixelsPerPoint, density)
+            canvas.drawRect(square.left, square.top, square.right, square.bottom, corner)
+        }
     }
 
     fun recolour(colour: PenColour) {

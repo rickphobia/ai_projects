@@ -14,6 +14,7 @@ internal data class Touch(
     val toolType: Int,
     val x: Float,
     val y: Float,
+    val touchMajor: Float = 0f,
 )
 
 internal val PALM = Touch(0, MotionEvent.TOOL_TYPE_FINGER, 1200f, 1000f)
@@ -134,4 +135,5 @@ private fun Touch.coordinates() =
         it.x = x
         it.y = y
         it.pressure = 1f
+        it.touchMajor = touchMajor
     }

@@ -214,7 +214,7 @@ class InkPasteTest : AndroidTestCase() {
                 160f to 190f,
                 100f to 190f,
             ).map { PagePoint(it.first, it.second) }
-        ink.lasso.down(placement, corners.first())
+        ink.lasso.down(placement, corners.first(), context.resources.displayMetrics.density)
         corners.drop(1).forEach { ink.lasso.moveTo(placement, it) }
         ink.lasso.up()
     }
