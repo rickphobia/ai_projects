@@ -90,7 +90,11 @@ fun diffNotifications(
     val openRows = needs.rows.filter { it.isAlertable() }
     val openIds = openRows.map { it.id }.toSet()
     val byId = needs.rows.filter { it.id.isNotBlank() }.associateBy { it.id }
-    val presentNewsIds = needs.news.map { it.id }.filter(String::isNotBlank).toSet()
+    val presentNewsIds =
+        needs.news
+            .map { it.id }
+            .filter(String::isNotBlank)
+            .toSet()
     val asleep = needs.asleep == true
 
     val show = mutableListOf<NotifyCard>()
@@ -105,15 +109,13 @@ fun diffNotifications(
     val nextProblemStates = state.seenProblemStates.filter { (id, s) -> byId[id]?.state == s }.toMutableMap()
     val nextSeenNews = state.seenNews.intersect(presentNewsIds).toMutableSet()
 
-    if (!asleep) {
-        for (row in openRows) {
-            if (row.needsAlert(nextSeenNeeds, nextProblemStates)) {
-                show.add(row.toNotifyCard())
-                nextSeenNeeds.add(row.id)
-                nextActiveNeeds.add(row.id)
-                if (row.isProblem()) nextProblemStates[row.id] = row.state
-            }
-        }
+    val rowsToCheck = if (asleep) emptyList() else openRows
+    for (row in rowsToCheck) {
+        if (!row.needsAlert(nextSeenNeeds, nextProblemStates)) continue
+        show.add(row.toNotifyCard())
+        nextSeenNeeds.add(row.id)
+        nextActiveNeeds.add(row.id)
+        if (row.isProblem()) nextProblemStates[row.id] = row.state
     }
 
     if (state.firstLoad) {
@@ -140,6 +142,12 @@ fun diffNotifications(
         )
     return NotifyDiff(show, cancel, nextState)
 }
+
+/** True when a failed quick-answer tap should restore or cancel its notification right away. */
+fun shouldRestoreNotification(
+    row: Need?,
+    afterRead: Boolean,
+): Boolean = !afterRead || row == null || row.state != "sending"
 
 /** Notification card restored after a failed quick-answer tap, keeping buttons only when not unsure. */
 fun restoredNotification(

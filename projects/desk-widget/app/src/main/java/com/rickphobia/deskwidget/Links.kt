@@ -7,8 +7,19 @@ import androidx.core.net.toUri
 
 fun DeskApp.jumpNeed(needId: String): Boolean {
     val state = store.state
-    val need = state.needs.answer?.rows?.firstOrNull { it.id == needId }
-    val target = need?.let { jump(it, state.tasks.answer?.cards.orEmpty()) }
+    val need =
+        state.needs.answer
+            ?.rows
+            ?.firstOrNull { it.id == needId }
+    val target =
+        need?.let {
+            jump(
+                it,
+                state.tasks.answer
+                    ?.cards
+                    .orEmpty(),
+            )
+        }
     return target != null && target !is Jump.Card && openJump(target)
 }
 

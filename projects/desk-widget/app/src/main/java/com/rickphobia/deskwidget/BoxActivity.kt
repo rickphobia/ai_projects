@@ -220,7 +220,10 @@ class BoxActivity : ComponentActivity() {
         val sendAt = if (delayed) System.currentTimeMillis() + UNDO_FOR else null
         val label =
             if (change is Change.Answer && delayed) {
-                val need = deskApp.store.state.needs.answer?.rows?.firstOrNull { it.id == change.id }
+                val need =
+                    deskApp.store.state.needs.answer
+                        ?.rows
+                        ?.firstOrNull { it.id == change.id }
                 undoLabel(need ?: Need(ai = change.who), change.answer)
             } else {
                 null

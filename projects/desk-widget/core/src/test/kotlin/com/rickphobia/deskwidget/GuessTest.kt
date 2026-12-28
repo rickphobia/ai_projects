@@ -211,8 +211,8 @@ class GuessTest {
     @Test
     fun whatIsReadAgain() {
         assertEquals(listOf(Feed.TASKS), Change.Label("C1", "open").feeds)
-        assertEquals(Feed.entries, Change.Preset("week").feeds)
-        assertEquals(Feed.entries, Change.Defaults.feeds)
+        assertEquals(listOf(Feed.TASKS, Feed.DESK), Change.Preset("week").feeds)
+        assertEquals(listOf(Feed.TASKS, Feed.DESK), Change.Defaults.feeds)
         assertEquals(listOf(Feed.DESK), Change.Switch("a", true).feeds)
         assertEquals(listOf(Feed.DESK), Change.Reset("one").feeds)
     }

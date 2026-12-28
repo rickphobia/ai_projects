@@ -65,26 +65,43 @@ private fun answerItems(
             sending = sending,
             singleOnePick = need.questions.size == 1 && !need.questions.single().many,
         )
-    val blocks =
-        need.questions.mapIndexed { qIndex, question ->
-            questionBlock(scope, qIndex, question)
-        }
+    val blocks = need.questions.mapIndexed { qIndex, question -> questionBlock(scope, qIndex, question) }
+    return blocks.flatMap { it.items } + answerWarningsAndSend(scope, blocks)
+}
+
+private fun answerWarningsAndSend(
+    scope: AnswerScope,
+    blocks: List<QuestionBlock>,
+): List<Item> {
     val tooLong = blocks.any { it.tooLong }
-    val hasTyped = blocks.any { it.hasTyped }
     val replies = blocks.mapNotNull { it.reply }
-    val complete = !tooLong && replies.size == need.questions.size
-    val candidate = if (complete) buildAnswer(need, replies) else null
+    val candidate =
+        if (!tooLong && replies.size == scope.need.questions.size) buildAnswer(scope.need, replies) else null
     val overSize = candidate != null && !answerFits(candidate)
-    val showSend = !scope.singleOnePick || hasTyped || tooLong
-    return buildList {
-        blocks.forEach { addAll(it.items) }
-        if (tooLong) add(Words("Too long: at most $MAX_ANSWER_LENGTH characters.", Tone.WARN))
-        if (overSize) add(Words("Too long: shorten your answer.", Tone.WARN))
-        if (showSend || overSize) {
-            val send = candidate?.takeIf { !sending && !overSize }?.let { Tap.Send(it) }
-            add(Pick("Send", send))
-        }
-    }
+    val warnings =
+        listOfNotNull(
+            Words("Too long: at most $MAX_ANSWER_LENGTH characters.", Tone.WARN).takeIf { tooLong },
+            Words("Too long: shorten your answer.", Tone.WARN).takeIf { overSize },
+        )
+    val send =
+        sendItem(
+            scope = scope,
+            hasTyped = blocks.any { it.hasTyped },
+            hasWarning = warnings.isNotEmpty(),
+            candidate = if (overSize) null else candidate,
+        )
+    return warnings + listOfNotNull(send)
+}
+
+private fun sendItem(
+    scope: AnswerScope,
+    hasTyped: Boolean,
+    hasWarning: Boolean,
+    candidate: Change.Answer?,
+): Pick? {
+    val showSend = !scope.singleOnePick || hasTyped || hasWarning
+    val ready = if (scope.sending) null else candidate
+    return if (showSend) Pick("Send", ready?.let(Tap::Send)) else null
 }
 
 private fun questionBlock(
@@ -134,8 +151,7 @@ private fun questionBlock(
     return QuestionBlock(items, reply, tooLong, cleanTyped.isNotEmpty())
 }
 
-private fun cleanAnswer(text: String): String =
-    text.filterNot { it.isISOControl() && it !in "\n\r\t" }.trim()
+private fun cleanAnswer(text: String): String = text.filterNot { it.isISOControl() && it !in "\n\r\t" }.trim()
 
 private fun answerFits(change: Change.Answer): Boolean =
     change.answer.length <= MAX_ANSWER_JSON_CHARS && change.with(Choices()).body().size <= MAX_CALL_BYTES

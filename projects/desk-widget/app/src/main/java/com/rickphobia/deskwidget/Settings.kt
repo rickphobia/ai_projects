@@ -167,7 +167,8 @@ class Settings : ComponentActivity() {
             val phone = deskApp.store.state.phone ?: return@perform "Pair this phone first."
             wakeTestBlocker(deskApp.notify.state)?.let { return@perform it }
             val reply = deskApp.door.ask(testCall(), phone)
-            if (reply.error == null) "Test sent." else reply.words ?: reply.error.words
+            val error = reply.error
+            if (error == null) "Test sent." else reply.words ?: error.words
         }
 
     private fun pin(feed: Feed) {

@@ -21,7 +21,13 @@ class NeedsTest {
         val oldQueue = json.decodeFromString<Answer>(oldQueueJson)
         val view = tasks(oldQueue, done = false, needs = null)
         assertEquals(listOf("Working"), view.rows.filterIsInstance<Heading>().map { it.name })
-        assertEquals("", view.rows.filterIsInstance<Task>().single().detail)
+        assertEquals(
+            "",
+            view.rows
+                .filterIsInstance<Task>()
+                .single()
+                .detail,
+        )
         val oldDesk =
             json.decodeFromString<Answer>(
                 """{"load":{"texts":["2 of 4 builders · CPU 23% · memory 2.4 of 8.0 GB"]}}""",

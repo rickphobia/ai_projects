@@ -88,9 +88,20 @@ fun needAnswerJson(replies: List<NeedReply>): String =
                 buildJsonObject {
                     when (entry) {
                         is NeedReply.Picks -> {
-                            put("pick", buildJsonArray { entry.indices.sorted().distinct().forEach(::add) })
+                            put(
+                                "pick",
+                                buildJsonArray {
+                                    entry.indices
+                                        .sorted()
+                                        .distinct()
+                                        .forEach(::add)
+                                },
+                            )
                         }
-                        is NeedReply.Text -> put("text", entry.value)
+
+                        is NeedReply.Text -> {
+                            put("text", entry.value)
+                        }
                     }
                 },
             )
@@ -162,7 +173,11 @@ fun undoLabel(
                 }
 
                 is NeedReply.Picks -> {
-                    val options = need.questions.getOrNull(qIndex)?.options.orEmpty()
+                    val options =
+                        need.questions
+                            .getOrNull(qIndex)
+                            ?.options
+                            .orEmpty()
                     reply.indices.sorted().distinct().map { index ->
                         options.getOrNull(index)?.label?.ifBlank { UNKNOWN } ?: UNKNOWN
                     }

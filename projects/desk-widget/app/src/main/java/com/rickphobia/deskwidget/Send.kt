@@ -113,7 +113,11 @@ class Send(
     ) {
         val change = pending.change
         val leaves = leaves(pending.number)
-        if (!leaves && app.guesses.state.pending?.number != pending.number) return
+        if (!leaves && app.guesses.state.pending
+                ?.number != pending.number
+        ) {
+            return
+        }
         val result =
             if (leaves) {
                 outcome(app.door.ask(change.with(app.store.state.choices), phone))
@@ -134,7 +138,10 @@ class Send(
                 val read = readAgain(pending, phone)
                 val words = "${result.words} ${if (read) READ_AGAIN else NOT_READ}"
                 end(pending, settled = false, Ending(pending.number, change, false, words))
-                if (change is Change.Answer) app.settleFailedAnswer(change.id, change.undoable, words, true)
+                if (change is Change.Answer) {
+                    app.settleFailedAnswer(change.id, change.undoable, words, true)
+                    if (read) pollIfSending(app.store.state.needs.answer)
+                }
             }
         }
     }
@@ -154,11 +161,15 @@ class Send(
         if (change is Change.Idea && answer.total == null) app.refresh(Feed.TASKS, after = true)
         if (change is Change.Answer) {
             app.syncNotifications()
-            if (answer.rows.any { it.state == "sending" }) {
-                app.refresh(Feed.NEEDS, after = true, fresh = false, poll = true)
-            }
+            pollIfSending(answer)
         }
         if (change.altersDesk) app.refresh(Feed.DESK, after = true, fresh = change is Change.Reset)
+    }
+
+    private fun pollIfSending(answer: Answer?) {
+        if (answer?.rows?.any { it.state == "sending" } == true) {
+            app.refresh(Feed.NEEDS, after = true, fresh = false, poll = true)
+        }
     }
 
     /** Writes down that the change leaves now. False when it was undone or may have left before. */

@@ -30,10 +30,15 @@ fun DeskApp.syncNotifications() {
     val manager = getSystemService(NotificationManager::class.java) ?: return
     val needs = store.state.needs.answer ?: return
     if (notify.state.enabled && canPostNotifications()) {
-        val diff = diffNotifications(needs, notify.state)
-        notify.update { diff.state }
-        diff.cancel.forEach { manager.cancel(it.tag, notificationId(it.id)) }
-        diff.show.forEach { postSafely(manager, it.tag, notificationId(it.id), buildNotification(it)) }
+        var diff: NotifyDiff? = null
+        notify.update { current ->
+            if (current.enabled) diffNotifications(needs, current).also { diff = it }.state else current
+        }
+        val applied = diff
+        if (applied != null) {
+            applied.cancel.forEach { manager.cancel(it.tag, notificationId(it.id)) }
+            applied.show.forEach { postSafely(manager, it.tag, notificationId(it.id), buildNotification(it)) }
+        }
     }
 }
 
@@ -95,8 +100,11 @@ fun DeskApp.settleFailedAnswer(
     afterRead: Boolean,
 ) {
     if (!undoable) {
-        val row = store.state.needs.answer?.rows?.firstOrNull { it.id == needId }
-        if (!afterRead || row == null || row.state.isEmpty()) restoreNotification(needId, reason)
+        val row =
+            store.state.needs.answer
+                ?.rows
+                ?.firstOrNull { it.id == needId }
+        if (shouldRestoreNotification(row, afterRead)) restoreNotification(needId, reason)
     }
     if (afterRead) syncNotifications() else refresh(Feed.NEEDS, after = true)
 }

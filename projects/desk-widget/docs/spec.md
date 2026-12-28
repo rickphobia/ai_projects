@@ -41,12 +41,16 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 | New idea | text, importance, date. What was typed stays on an error |
 | Search | words; also finished cards. A result opens its card |
 | A card | plain words, its files in words, importance, date (none, today, tomorrow, in a week, another), top, up and down in the owner's own order, open on the desk's page (it says that this needs the owner's private network) |
-| A Needs you row | error on top, where it waits, questions and options (`many`: tick several), `Type an answer` (1 to 2,000 chars per question; answers over 6,000 JSON chars or 8,000 UTF-8 call bytes say `Too long: shorten your answer.`, kept on error), `Send` when needed (single pick taps straight through), 5 s Undo showing the answer (cut at 40 chars with `…`), `Open the chat` (or card). `can: open`: words and `Open the chat` only. A gone row says `Nothing waits here any more.` when `needs` loaded |
+| A Needs you row | error on top, where it waits, questions and options (`many`: tick several), `Type an answer`, `Send` when needed (single pick taps straight through), 5 s Undo showing the answer (cut at 40 chars with `…`), `Open the chat` (or card). `can: open`: words and `Open the chat` only |
 | CPU | `The server is busy` or `All calm`, builders, CPU, memory, `Most of it:` top processes, and `Calm it down` when busy (no Undo, shows the desk's text) |
 | Usage | the presets; "Use it all" with the plans ticked, its end (also a typed time) and what may stop, then a second confirmation; what is kept of each plan |
 | Chats | one switch per chat server, in groups Claude, Codex and Gemini |
 | A job icon | who does this job, in order; up, tap to put first, effort, back to the defaults |
 | An account | both windows with their long times; kept for the owner − / +; helpers may use it; use it up; a saved refill, after a second tap. Shared settings say with whom they are shared |
+
+For a Needs you row, `Type an answer` takes 1 to 2,000 chars per question; answers over 6,000 JSON chars or 8,000
+UTF-8 call bytes say `Too long: shorten your answer.`, kept on error. A gone row says `Nothing waits here any more.`
+when `needs` loaded.
 
 ## Data
 
@@ -77,4 +81,8 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
   turns `"failed"` or `"unsure"` (with `error` as big text, and `"unsure"` showing only `Open`), and once more again if
   answered again and failing again. The first load after switching on shows open questions but no old news; while
   asleep, new alerts wait until awake.
-- A single non-`many` question with 1 to 3 options shows up to two quick-answer buttons (avoiding `Explain simpler` while others remain) plus `Open`. A button sends at once with the same worker and rules and updates the notification to `Sending…`. If another change is on its way, the answer is refused or unclear, or the app was stopped, the notification returns at once with the reason (and its buttons while still open); if the row is gone, it is cancelled and a toast shows.
+- A single non-`many` question with 1 to 3 options shows up to two quick-answer buttons (avoiding `Explain simpler`
+  while others remain) plus `Open`. A button sends at once with the same worker and rules and updates the notification
+  to `Sending…`. If another change is on its way, the answer is refused or unclear, or the app was stopped, the
+  notification returns at once with the reason (and its buttons while still open); if the row is gone, it is
+  cancelled and a toast shows.

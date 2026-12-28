@@ -51,7 +51,8 @@ fun NotificationsSection(
     onToggle: (Boolean) -> Unit,
     onTest: () -> Unit,
 ) {
-    val notifyState by activity.deskApp.notify.states.collectAsStateWithLifecycle()
+    val notifyState by activity.deskApp.notify.states
+        .collectAsStateWithLifecycle()
     val hasPermission = activity.canPostNotifications()
     val needsPermission =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

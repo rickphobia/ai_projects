@@ -1,6 +1,7 @@
 package com.rickphobia.deskwidget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -143,11 +144,16 @@ class NotificationsTest {
     }
 
     @Test
-    fun failedAndUnsureNotifyOnceMoreEvenWithoutRingAndRetryRenotifies() {
+    fun failedNotifiesOnceMoreEvenWithoutRingAndRetryRenotifies() {
         val open = need("ccc1", ring = true, state = "")
         val first = diffNotifications(Answer(asleep = false, rows = listOf(open)), NotifyState(enabled = true))
         assertEquals(listOf("ccc1"), first.show.map { it.id })
-        assertEquals(2, first.show.single().buttons.size)
+        assertEquals(
+            2,
+            first.show
+                .single()
+                .buttons.size,
+        )
 
         // Delivery in progress cancels open notification.
         val sending = open.copy(state = "sending", ring = false)
@@ -160,7 +166,12 @@ class NotificationsTest {
         assertEquals(listOf("ccc1"), fail1.show.map { it.id })
         assertEquals("OR-1 · failed", fail1.show.single().text)
         assertEquals("Chat closed.", fail1.show.single().bigText)
-        assertEquals(2, fail1.show.single().buttons.size)
+        assertEquals(
+            2,
+            fail1.show
+                .single()
+                .buttons.size,
+        )
         assertTrue(fail1.show.single().showOpenButton)
 
         // Same failed row on next load does not notify again.
@@ -184,14 +195,29 @@ class NotificationsTest {
             )
         assertEquals(listOf("ccc1"), fail2.show.map { it.id })
         assertEquals("Still closed.", fail2.show.single().bigText)
+    }
 
+    @Test
+    fun unsureNotifiesWithOpenOnlyAndWaitsWhileAsleep() {
+        val failedState =
+            NotifyState(
+                enabled = true,
+                seenNeeds = setOf("ccc1"),
+                seenProblemStates = mapOf("ccc1" to "failed"),
+                activeNeeds = setOf("ccc1"),
+            )
         // Unsure row notifies with no answer buttons and only Open.
-        val unsure = open.copy(state = "unsure", ring = false, error = "Unclear delivery.")
-        val unsureDiff = diffNotifications(Answer(asleep = false, rows = listOf(unsure)), fail2.state)
+        val unsure = need("ccc1", ring = false, state = "unsure", error = "Unclear delivery.")
+        val unsureDiff = diffNotifications(Answer(asleep = false, rows = listOf(unsure)), failedState)
         assertEquals(listOf("ccc1"), unsureDiff.show.map { it.id })
         assertEquals("OR-1 · unsure", unsureDiff.show.single().text)
         assertEquals("Unclear delivery.", unsureDiff.show.single().bigText)
-        assertTrue(unsureDiff.show.single().buttons.isEmpty())
+        assertTrue(
+            unsureDiff.show
+                .single()
+                .buttons
+                .isEmpty(),
+        )
         assertTrue(unsureDiff.show.single().showOpenButton)
 
         // New unsure row arriving while asleep waits until awake.
@@ -200,8 +226,42 @@ class NotificationsTest {
         assertTrue(u2Asleep.show.isEmpty())
         val u2Awake = diffNotifications(Answer(asleep = false, rows = listOf(u2)), u2Asleep.state)
         assertEquals(listOf("ccc2"), u2Awake.show.map { it.id })
-        assertTrue(u2Awake.show.single().buttons.isEmpty())
+        assertTrue(
+            u2Awake.show
+                .single()
+                .buttons
+                .isEmpty(),
+        )
         assertTrue(u2Awake.show.single().showOpenButton)
+    }
+
+    @Test
+    fun shouldRestoreNotificationCoversEveryRowState() {
+        val empty = need("r1", state = "")
+        val failedSeen = need("r2", state = "failed", error = "Old error.")
+        val failedNew = need("r3", state = "failed", error = "New error.")
+        val unsure = need("r4", state = "unsure", error = "Unclear.")
+        val sending = need("r5", state = "sending")
+
+        assertTrue(shouldRestoreNotification(null, afterRead = true))
+        assertTrue(shouldRestoreNotification(empty, afterRead = true))
+        assertTrue(shouldRestoreNotification(failedSeen, afterRead = true))
+        assertTrue(shouldRestoreNotification(failedNew, afterRead = true))
+        assertTrue(shouldRestoreNotification(unsure, afterRead = true))
+        assertFalse(shouldRestoreNotification(sending, afterRead = true))
+        assertTrue(shouldRestoreNotification(sending, afterRead = false))
+
+        // After restoring, sync still announces a NEW problem while keeping a seen one quiet.
+        val before =
+            NotifyState(
+                enabled = true,
+                seenNeeds = setOf("r2", "r3"),
+                seenProblemStates = mapOf("r2" to "failed"),
+                activeNeeds = setOf("r2", "r3"),
+            )
+        val after = diffNotifications(Answer(asleep = false, rows = listOf(failedSeen, failedNew)), before)
+        assertEquals(listOf("r3"), after.show.map { it.id })
+        assertEquals("New error.", after.show.single().bigText)
     }
 
     @Test
