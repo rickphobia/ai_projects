@@ -5,6 +5,7 @@ import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.session.InkLanding
 import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.StrokeEdit
@@ -183,5 +184,19 @@ class LassoCornerTest {
         assertTrue(printedText.hitByTap(page, PagePoint(200f, 150f), density))
         assertFalse(printedText.hitByTap(page, PagePoint(500f, 500f), density))
         assertFalse(printedText.hitByTap(page.copy(pageId = PageId.ofPdfPage(1)), PagePoint(200f, 150f), density))
+    }
+
+    @Test
+    fun `grabbedAt, cornerAt and hitByTap follow shownOn while landing on another page`() {
+        val other = PageId.ofPdfPage(1)
+        val landing = InkLanding(other, resize = null, offset = PageOffset(50f, 40f))
+        val selection = selected(PageRect(100f, 100f, 200f, 160f)).copy(landing = landing)
+        val otherPage = page.copy(pageId = other)
+
+        assertFalse(selection.grabbedAt(page, PagePoint(150f, 130f), density))
+        assertFalse(selection.hitByTap(page, PagePoint(150f, 130f), density))
+        assertTrue(selection.grabbedAt(otherPage, PagePoint(200f, 170f), density))
+        assertTrue(selection.hitByTap(otherPage, PagePoint(200f, 170f), density))
+        assertTrue(selection.cornerAt(otherPage, PagePoint(256f, 206f), density))
     }
 }

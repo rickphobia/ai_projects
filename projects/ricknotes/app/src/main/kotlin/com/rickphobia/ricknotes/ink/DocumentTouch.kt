@@ -6,7 +6,6 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.ink.authoring.InProgressStrokesView
 import com.rickphobia.ricknotes.core.ink.InkTool
-import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
@@ -30,6 +29,9 @@ internal interface TouchNavigation {
 
     /** The pen touches or hovers here. */
     fun penSeen() = Unit
+
+    /** Scrolls the list by [dy] pixels without feeding fling velocity or sideways swipe. */
+    fun nudge(dy: Float) = Unit
 }
 
 /**
@@ -53,9 +55,7 @@ internal class DocumentTouch(
     private val strokes = PenStrokes(inProgress, kept, System::currentTimeMillis)
     private val eraser = StrokeEraser(ink, placements)
     private val fingers = FingerTouch(ink, placements, navigation, eraser)
-
-    // The page each Lasso gesture went down on, by pointer: a loop or drag stays on that page.
-    private val lassos = mutableMapOf<Int, PageId>()
+    private val lasso = LassoTouch(ink, placements, navigation)
 
     /** Does what [action] says; [event] is the Android event it came from. */
     fun carryOut(
@@ -110,12 +110,7 @@ internal class DocumentTouch(
 
             // The Lasso follows one pointer at a time: a second would tangle its loop or drag.
             PenMode.Lasso -> {
-                if (lassos.isEmpty()) {
-                    lassos[action.pointerId] = page.pageId
-                    val density = inProgress.resources.displayMetrics.density
-                    ink.lasso.down(page, page.toPage(ScreenPoint(action.x, action.y)), density)
-                    if (ink.lasso.loop != null) view.askUnbuffered(event)
-                }
+                lasso.start(view, event, action.pointerId, page, ScreenPoint(action.x, action.y))
             }
 
             is PenMode.Draw -> {
@@ -144,20 +139,10 @@ internal class DocumentTouch(
         pointerId: Int,
     ) {
         // Dragging a selection needs no more than its newest point each frame.
-        if (pointerId !in lassos || ink.lasso.loop != null) view.askUnbuffered(event)
+        if (!lasso.isDragging(pointerId)) view.askUnbuffered(event)
         strokes.extend(event, pointerId)
-        moveLasso(event, pointerId)
+        lasso.move(view, event, pointerId)
         eraser.extend(pointerId, event.pathOf(pointerId))
-    }
-
-    private fun moveLasso(
-        event: MotionEvent,
-        pointerId: Int,
-    ) {
-        val pageId = lassos[pointerId] ?: return
-        val page = placements().firstOrNull { it.pageId == pageId } ?: return
-        val path = event.pathOf(pointerId).map(page::toPage)
-        ink.lasso.moveTo(page, path.last(), passed = path.dropLast(1))
     }
 
     private fun end(
@@ -166,8 +151,7 @@ internal class DocumentTouch(
     ) {
         strokes.finish(event, pointerId)
         eraser.end(pointerId, event.pathOf(pointerId))
-        moveLasso(event, pointerId)
-        if (lassos.remove(pointerId) != null) ink.lasso.up()
+        lasso.end(event, pointerId)
     }
 
     private fun cancel(
@@ -175,7 +159,7 @@ internal class DocumentTouch(
         pointerId: Int,
     ) {
         eraser.cancel(pointerId)
-        if (lassos.remove(pointerId) != null) ink.lasso.cancel()
+        lasso.cancel(pointerId)
         strokes.cancel(event, pointerId)
     }
 }

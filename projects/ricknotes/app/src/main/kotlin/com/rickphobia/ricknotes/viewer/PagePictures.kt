@@ -8,8 +8,11 @@ import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
@@ -22,6 +25,7 @@ import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.FAINT_ALPHA
+import com.rickphobia.ricknotes.ink.LassoSelection
 import com.rickphobia.ricknotes.ink.PageInk
 import com.rickphobia.ricknotes.ink.copiedInk
 import com.rickphobia.ricknotes.ink.rect
@@ -58,56 +62,96 @@ internal fun PageOverlay(
     strokeRenderer: CanvasStrokeRenderer,
 ) {
     val pageWidthPt = page.size.widthPt.toFloat()
-    PagePictures(ink, ink.picturesOn(page.id), pageWidthPt)
+    PagePictures(ink, page.id, ink.picturesOn(page.id), pageWidthPt)
     PageInk(ink, page.id, pageWidthPt, strokeRenderer)
     RedMarkBox(redInk, page.id, pageWidthPt)
 }
 
 /**
- * Draws [pictures] of [ink] on a page [pageWidthPt] points wide, over the page and under its ink,
- * with one the Lasso is dragging or resizing where the pen has it, and one cut and not pasted yet faint.
- * Their images are in the `.assets` folder; one that can't be read is left out and logged, and stays in the
- * Ink file.
+ * Draws [pictures] of [ink] on page [pageId] ([pageWidthPt] points wide), over the page and under
+ * its ink, with any carried onto another page hidden here and shown there. Images are in `.assets`;
+ * one that can't be read is left out and logged, and stays in the Ink file.
  */
 @Composable
 private fun PagePictures(
     ink: DocumentInk,
+    pageId: PageId,
     pictures: List<Picture>,
     pageWidthPt: Float,
 ) {
-    val assetsFolder = ink.assetsFolder
-    pictures.forEach { picture ->
-        val image by produceState(loadedImages.get(picture.imageFile), picture.imageFile) {
-            if (value == null) value = withContext(Dispatchers.IO) { load(File(assetsFolder, picture.imageFile)) }
-        }
-        image?.let { bitmap ->
-            Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
-                val scale = size.width / pageWidthPt
-                // Read while drawing, not composing, so a drag redraws the page without recomposing it.
-                val at =
-                    ink.lasso.selection
-                        ?.takeIf { it.picture == picture.id }
-                        ?.shown
-                        ?: PageRect(
-                            picture.left,
-                            picture.top,
-                            picture.left + picture.widthPt,
-                            picture.top + picture.heightPt,
-                        )
-                drawImage(
-                    image = bitmap,
-                    dstOffset = IntOffset((at.left * scale).roundToInt(), (at.top * scale).roundToInt()),
-                    dstSize =
-                        IntSize(
-                            ((at.right - at.left) * scale).roundToInt(),
-                            ((at.bottom - at.top) * scale).roundToInt(),
-                        ),
-                    alpha = if (picture.id in copiedInk.leavingPictures) FAINT_ALPHA / OPAQUE else 1f,
-                )
+    // Derived, so a drag only recomposes this page when carried Pictures enter or leave it.
+    val carried by remember(pageId) {
+        derivedStateOf {
+            val active = ink.lasso.selection
+            if (active != null && active.shownOn == pageId && active.pageId != pageId) {
+                ink.lasso.carriedPictures
+            } else {
+                emptyList()
             }
         }
     }
+    (pictures + carried).forEach { picture ->
+        key(picture.id.value) { PagePicture(ink, pageId, picture, pageWidthPt) }
+    }
 }
+
+@Composable
+private fun PagePicture(
+    ink: DocumentInk,
+    pageId: PageId,
+    picture: Picture,
+    pageWidthPt: Float,
+) {
+    val assetsFolder = ink.assetsFolder
+    val image by produceState(loadedImages.get(picture.imageFile), picture.imageFile) {
+        if (value == null) value = withContext(Dispatchers.IO) { load(File(assetsFolder, picture.imageFile)) }
+    }
+    image?.let { bitmap ->
+        Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
+            val scale = size.width / pageWidthPt
+            // Read while drawing, not composing, so a drag redraws the page without recomposing it.
+            val at = pictureSpot(ink.lasso.selection, pageId, picture) ?: return@Canvas
+            drawImage(
+                image = bitmap,
+                dstOffset = IntOffset((at.left * scale).roundToInt(), (at.top * scale).roundToInt()),
+                dstSize =
+                    IntSize(
+                        ((at.right - at.left) * scale).roundToInt(),
+                        ((at.bottom - at.top) * scale).roundToInt(),
+                    ),
+                alpha = if (picture.id in copiedInk.leavingPictures) FAINT_ALPHA / OPAQUE else 1f,
+            )
+        }
+    }
+}
+
+// Null while this Picture is carried away onto another page.
+private fun pictureSpot(
+    active: LassoSelection?,
+    pageId: PageId,
+    picture: Picture,
+): PageRect? =
+    when {
+        active == null -> {
+            picture.rect()
+        }
+
+        active.picture == picture.id && active.shownOn == pageId -> {
+            active.shown
+        }
+
+        picture.id in active.movedPictures && active.shownOn == pageId -> {
+            active.landing?.applyTo(picture.rect()) ?: picture.rect().movedBy(active.drag)
+        }
+
+        picture.id in active.movedPictures && active.pageId == pageId -> {
+            null
+        }
+
+        else -> {
+            picture.rect()
+        }
+    }
 
 private fun load(file: File): ImageBitmap? =
     decodePicture(file, MAX_IMAGE_PX)?.asImageBitmap()?.also { loadedImages.put(file.name, it) }

@@ -110,13 +110,13 @@ internal class DocumentInk private constructor(
         changed()
     }
 
-    /** Moves, recolours or resizes the strokes with these IDs, as one undo step; false if nothing changed. */
+    /** Recolours or resizes the strokes with these IDs, as one undo step; false if nothing changed. */
     fun edit(
         ids: Set<StrokeId>,
         edit: StrokeEdit,
     ): Boolean = session.editStrokes(ids, edit).also { changed -> if (changed) followSession() }
 
-    /** Moves or resizes the Picture [id] to [frame], as one undo step; false if nothing changed. */
+    /** Resizes the Picture [id] to [frame], as one undo step; false if nothing changed. */
     fun reframe(
         id: PictureId,
         frame: PictureFrame,

@@ -67,6 +67,11 @@ internal class PageNavigation(
 
     override fun held(at: ScreenPoint) = onHeld(at)
 
+    override fun nudge(dy: Float) {
+        position.moved()
+        listState.dispatchRawDelta(dy)
+    }
+
     override fun scrollEnd() {
         val fingerVelocity = velocity.calculateVelocity().y
         velocity.resetTracking()

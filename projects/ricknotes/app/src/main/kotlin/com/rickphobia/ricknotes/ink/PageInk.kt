@@ -50,13 +50,17 @@ internal fun PageInk(
 ) {
     val strokes = ink.on(pageId).filterNot { it.isWet }
     val loop = ink.lasso.loop?.takeIf { it.pageId == pageId }
-    // Derived, so a drag doesn't recompose the page: a selected Picture needs its box on a page with no strokes.
-    val selectedHere by remember(pageId) { derivedStateOf { ink.lasso.selection?.pageId == pageId } }
+    // Derived, so a drag doesn't recompose the page: only entering or leaving this page does.
+    val selectedHere by remember(pageId) { derivedStateOf { ink.lasso.selection?.shownOn == pageId } }
     if (strokes.isEmpty() && loop == null && !selectedHere) return
     val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
         // Read while drawing, not composing, so a drag redraws the page without recomposing it.
-        val selection = ink.lasso.selection?.takeIf { it.pageId == pageId }
+        val active = ink.lasso.selection
+        val selection = active?.takeIf { it.shownOn == pageId }
+        val carriedAway = active?.takeIf { it.pageId == pageId && it.shownOn != pageId }?.ids.orEmpty()
+        val own = if (carriedAway.isEmpty()) strokes else strokes.filterNot { it.stroke.id in carriedAway }
+        val carried = if (selection != null && selection.pageId != pageId) ink.lasso.carried else emptyList()
         val pixelsPerPoint = size.width / pageWidthPt
         val pageToBox = Matrix().apply { setScale(pixelsPerPoint, pixelsPerPoint) }
         // A selection being dragged is drawn where the pen has it, not yet where it is saved.
@@ -64,7 +68,7 @@ internal fun PageInk(
         val draggedToBox = Matrix(pageToBox).apply { selection?.let(::showDragged) }
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
-            native.withFaint(strokes, copiedInk.leaving, { it.stroke.id }) {
+            native.withFaint(own + carried, copiedInk.leaving, { it.stroke.id }) {
                 val transform = if (it.stroke.id in draggedIds) draggedToBox else pageToBox
                 // The renderer uses the transform to pick its detail but leaves applying it to us.
                 native.withMatrix(transform) { renderer.draw(native, it.mesh, transform) }
@@ -107,8 +111,14 @@ internal fun <T> NativeCanvas.withFaint(
 }
 
 internal fun Matrix.showDragged(selection: LassoSelection) {
-    preTranslate(selection.drag.dx, selection.drag.dy)
-    selection.resize?.let { preScale(it.scale, it.scale, it.corner.x, it.corner.y) }
+    val landing = selection.landing
+    if (landing != null) {
+        preTranslate(landing.offset.dx, landing.offset.dy)
+        landing.resize?.let { preScale(it.scale, it.scale, it.corner.x, it.corner.y) }
+    } else {
+        preTranslate(selection.drag.dx, selection.drag.dy)
+        selection.resize?.let { preScale(it.scale, it.scale, it.corner.x, it.corner.y) }
+    }
 }
 
 private fun DrawScope.drawLoop(

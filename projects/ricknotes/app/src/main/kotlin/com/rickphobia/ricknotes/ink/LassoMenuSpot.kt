@@ -45,3 +45,20 @@ internal fun lassoMenuSpot(
         y = y.coerceIn(0f, (screen.height - menu.height).coerceAtLeast(0f)),
     )
 }
+
+/** Whether any part of [box] overlaps [screen]. */
+internal fun inSight(
+    box: ScreenBox,
+    screen: ScreenSize,
+): Boolean = box.right > 0f && box.left < screen.width && box.bottom > 0f && box.top < screen.height
+
+/** Top-centre of [screen], [margin] down from the top, kept inside the view. */
+internal fun topCentreSpot(
+    menu: ScreenSize,
+    screen: ScreenSize,
+    margin: Float,
+): MenuSpot =
+    MenuSpot(
+        x = ((screen.width - menu.width) / 2f).coerceAtLeast(0f),
+        y = margin.coerceIn(0f, (screen.height - menu.height).coerceAtLeast(0f)),
+    )
