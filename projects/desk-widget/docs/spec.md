@@ -42,7 +42,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 | Search | words; also finished cards. A result opens its card |
 | A card | plain words, its files in words, importance, date (none, today, tomorrow, in a week, another), top, up and down in the owner's own order, open on the desk's page (it says that this needs the owner's private network) |
 | A Needs you row | error on top, where it waits, questions and options (`many`: tick several), `Type an answer`, `Send` when needed (single pick taps straight through), 5 s Undo showing the answer (cut at 40 chars with `…`), `Open the chat` (or card). `can: open`: words and `Open the chat` only |
-| CPU | `The server is busy` or `All calm`, builders, CPU, memory, `Most of it:` top processes, and `Calm it down` when busy (no Undo, shows the desk's text, and reads the desk again after it succeeds) |
+| CPU | `The server is busy`, `All calm` or `Server`, builders, CPU, memory, `Most of it:` top processes, and `Calm it down` when busy or hot from the fallback text, else `Look into it anyway` (no Undo, shows the desk's text, and reads the desk again after it succeeds) |
 | Usage | the presets; "Use it all" with the plans ticked, its end (also a typed time) and what may stop, then a second confirmation; what is kept of each plan |
 | Chats | one switch per chat server, in groups Claude, Codex and Gemini |
 | A job icon | who does this job, in order; up, tap to put first, effort, back to the defaults |

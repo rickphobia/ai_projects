@@ -28,9 +28,7 @@ internal fun cpuBox(facts: Facts): Sheet {
                     add(Words(line(name, formatCores(proc.cores))))
                 }
             }
-            if (machine.busy == true) {
-                add(Pick("Calm it down", Tap.Send(Change.Calm)))
-            }
+            add(Pick(if (machine.hot) "Calm it down" else "Look into it anyway", Tap.Send(Change.Calm)))
         }
     return Sheet(title, items)
 }
