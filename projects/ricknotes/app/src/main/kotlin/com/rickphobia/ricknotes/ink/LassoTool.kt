@@ -43,17 +43,18 @@ internal class LassoTool(
     private var grab = Grab.MOVE
     private var strokeResize: StrokeResize? = null
 
-    /** The pen went down at [point] on [page]. */
+    /** The pen went down at [point] on [page], on a screen of [density] pixels per dp. */
     fun down(
         page: PagePlacement,
         point: PagePoint,
+        density: Float,
     ) {
         val selected = selection
         val how =
             when {
                 selected == null -> null
-                selected.cornerAt(page, point) -> Grab.RESIZE
-                selected.grabbedAt(page.pageId, point) -> Grab.MOVE
+                selected.cornerAt(page, point, density) -> Grab.RESIZE
+                selected.grabbedAt(page, point, density) -> Grab.MOVE
                 else -> null
             }
         if (how != null) {

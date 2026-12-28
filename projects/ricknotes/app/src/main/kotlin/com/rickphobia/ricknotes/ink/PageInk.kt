@@ -35,9 +35,6 @@ private const val SELECTION_FILL_ALPHA = 0.08f
 // Of 255: still readable, and plainly not like the ink that stays.
 internal const val FAINT_ALPHA = 80
 
-// The square drawn on a selection's corner, to show it can be dragged to resize.
-private val RESIZE_HANDLE = 12.dp
-
 /**
  * Draws the finished strokes of [ink] on page [pageId] over it, with the Lasso's loop or selection
  * if they are on this page. Strokes are in PDF points, so scaling them by the page's drawn width
@@ -82,10 +79,12 @@ internal fun PageInk(
             drawRect(accent.copy(alpha = SELECTION_FILL_ALPHA), topLeft, boxSize)
             drawRect(accent, topLeft, boxSize, style = line)
             if (selection.holdsSomething) {
-                val handle = RESIZE_HANDLE.toPx()
-                val at = selection.corner(pageWidthPt, size.height / pixelsPerPoint)
-                val corner = Offset(at.x * pixelsPerPoint, at.y * pixelsPerPoint)
-                drawRect(accent, corner - Offset(handle / 2, handle / 2), Size(handle, handle))
+                val square = selection.cornerSquare(pageWidthPt, size.height / pixelsPerPoint, pixelsPerPoint, density)
+                drawRect(
+                    accent,
+                    Offset(square.left * pixelsPerPoint, square.top * pixelsPerPoint),
+                    Size((square.right - square.left) * pixelsPerPoint, (square.bottom - square.top) * pixelsPerPoint),
+                )
             }
         }
         loop?.let { drawLoop(it.points.toList(), pixelsPerPoint, accent, line) }
@@ -107,7 +106,7 @@ internal fun <T> NativeCanvas.withFaint(
     restoreToCount(layer)
 }
 
-private fun Matrix.showDragged(selection: LassoSelection) {
+internal fun Matrix.showDragged(selection: LassoSelection) {
     preTranslate(selection.drag.dx, selection.drag.dy)
     selection.resize?.let { preScale(it.scale, it.scale, it.corner.x, it.corner.y) }
 }

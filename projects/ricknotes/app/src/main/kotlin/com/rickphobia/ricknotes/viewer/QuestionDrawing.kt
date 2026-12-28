@@ -6,13 +6,13 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withMatrix
-import androidx.core.graphics.withTranslation
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.ink.copiedInk
+import com.rickphobia.ricknotes.ink.showDragged
 import com.rickphobia.ricknotes.ink.toMesh
 import com.rickphobia.ricknotes.ink.withFaint
 import androidx.ink.strokes.Stroke as InkStroke
@@ -29,6 +29,8 @@ internal class QuestionDrawing(
 ) {
     private val renderer = CanvasStrokeRenderer.create()
     private val pageToView = Matrix()
+    private val dragMatrix = Matrix()
+    private val draggedToView = Matrix()
     private val meshes = mutableMapOf<StrokeId, InkStroke?>()
     private val edge = Paint().apply { color = Color.GRAY }
 
@@ -86,7 +88,7 @@ internal class QuestionDrawing(
             drawColor(Color.WHITE)
             withMatrix(pageToView) {
                 content(this)
-                lasso.draw(this, zoom = page.widthPx / width)
+                lasso.draw(this, page, zoom = page.widthPx / width, density = this@QuestionDrawing.density)
             }
         }
     }
@@ -97,11 +99,17 @@ internal class QuestionDrawing(
         erased: Set<StrokeId>,
     ) {
         val selected = lasso.selection
+        if (selected != null) {
+            dragMatrix.reset()
+            dragMatrix.showDragged(selected)
+            draggedToView.set(pageToView)
+            draggedToView.showDragged(selected)
+        }
         canvas.withFaint(strokes, copiedInk.leaving, { it.id }) { stroke ->
             val mesh = meshes[stroke.id]?.takeUnless { stroke.id in erased } ?: return@withFaint
             if (selected != null && stroke.id in selected.ids) {
-                canvas.withTranslation(selected.drag.dx, selected.drag.dy) {
-                    renderer.draw(canvas, mesh, pageToView)
+                canvas.withMatrix(dragMatrix) {
+                    renderer.draw(canvas, mesh, draggedToView)
                 }
             } else {
                 renderer.draw(canvas, mesh, pageToView)
