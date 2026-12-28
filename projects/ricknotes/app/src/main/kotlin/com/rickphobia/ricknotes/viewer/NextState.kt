@@ -90,4 +90,5 @@ internal class Sending(
     val next: NextState,
     val waiting: WaitingState,
     val study: StudyTaps,
+    val circleAsk: CircleAsk,
 )

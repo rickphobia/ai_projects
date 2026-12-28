@@ -68,6 +68,8 @@ internal class ScratchPanel(
     /** Whether the Document's page is on the screen, and not only the AI panel and the scratch pad. */
     val showsPage: Boolean get() = state.showsPage
 
+    val circleAsk: CircleAsk get() = sending.circleAsk
+
     /** Something wants to show on the Document's page. */
     fun showPage() {
         if (!showsPage) state.fold()
@@ -83,7 +85,13 @@ internal class ScratchPanel(
 
     @Composable
     fun KeepOpen() {
-        LifecycleStartEffect(sending.study) { onStopOrDispose { sending.study.stopping.settle() } }
+        LifecycleStartEffect(sending.study) {
+            onStopOrDispose {
+                // Ask first so a pending circle sends before a pending Stop.
+                sending.circleAsk.settle()
+                sending.study.stopping.settle()
+            }
+        }
         if (!state.wanted) return
         LaunchedEffect(state) { state.hold() }
         LaunchedEffect(state) {
@@ -138,16 +146,40 @@ internal class ScratchPanel(
         if (state.aiOpen) {
             SideSwitch(state.side, ai.state.dots) { if (it == WritingSide.PAGE) state.fold() else state.open() }
         }
+        val pageDoc =
+            document.copy(
+                circleAsk = sending.circleAsk,
+                onCirclePage = { pageId, boxPt, liftedMs ->
+                    val pad = state.held?.pad
+                    val frozen = document.freezePageAsk(pageId, boxPt, liftedMs)
+                    if (pad == null || frozen == null) {
+                        null
+                    } else {
+                        {
+                            val wasAiOff = !state.aiOpen
+                            sending.ask.page(pad, frozen)
+                            if (wasAiOff) state.openAiOnPage()
+                        }
+                    }
+                },
+            )
         val page = @Composable {
             Column {
                 Box(Modifier.weight(1f).noteUse(tab.undoSides, WritingSide.PAGE) { document.ink.revision }) {
-                    document.chapters.Pages(document)
+                    document.chapters.Pages(pageDoc)
                 }
                 if (state.aiOpen) {
-                    WritingRow(sending.waiting, ai.palms, { NextButton(sending.next, shown = null) }) {
-                        AskPageButton(document, current != null, { newSinceMs }) { page ->
-                            state.held?.let { sending.ask.page(it.pad, page) }
-                        }
+                    WritingRow(
+                        sending.waiting,
+                        ai.palms,
+                        { NextButton(sending.next, shown = null) },
+                        sending.circleAsk,
+                    ) {
+                        AskButton(
+                            enabled = current != null,
+                            active = sending.circleAsk.isActive,
+                            onClick = sending.circleAsk::toggle,
+                        )
                     }
                 }
             }
@@ -158,10 +190,6 @@ internal class ScratchPanel(
             right = if (state.expanded) ({ Panel(document, current) }) else null,
         )
     }
-
-    /** Ink drawn after this is what an Ask is about: since the study chat last sent something, or the last Ask. */
-    private val newSinceMs: Long
-        get() = maxOf(ai.state.seen?.latestMs ?: 0, asked.latestMs, state.held?.pad?.lastAskMs ?: 0)
 
     @Composable
     private fun Panel(
@@ -183,11 +211,14 @@ internal class ScratchPanel(
                 scope.launch { asked.skip() }
             }
         }
-        WritingRow(sending.waiting, ai.palms, next) {
+        WritingRow(sending.waiting, ai.palms, next, sending.circleAsk) {
             if (current != null) {
                 ScratchSendButtons(current.pad, state.selected, sending.sender)
-                val isWritten = current.revision.let { !state.hasNoInk }
-                AskButton(isWritten) { sending.ask.question(current.pad, state.selected) }
+                AskButton(
+                    enabled = true,
+                    active = sending.circleAsk.isActive,
+                    onClick = sending.circleAsk::toggle,
+                )
             }
         }
     }
@@ -242,7 +273,16 @@ internal class ScratchPanel(
                             pasted,
                             document.fingerGestures,
                         )
-                    QuestionPage(current, shown, state.scrolls, document.penMode) { step ->
+                    QuestionPage(
+                        current,
+                        shown,
+                        state.scrolls,
+                        document.penMode,
+                        circleAsk = sending.circleAsk,
+                        onCircle = { frozen, boxPt, liftedMs ->
+                            { sending.ask.question(current.pad, frozen, boxPt, liftedMs) }
+                        },
+                    ) { step ->
                         ids.getOrNull(ids.indexOf(id) + step)?.let { state.selected = it }
                     }
                 }

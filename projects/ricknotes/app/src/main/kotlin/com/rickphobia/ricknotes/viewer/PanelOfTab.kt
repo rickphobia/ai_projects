@@ -35,7 +35,9 @@ internal fun rememberScratchPanel(
         val asked = AskedPanel.of(context, tab, state, receiver, received)
         val waiting = waitingOf(context, path)
         val picture = questionPictures(context, asked::find)
+        val circleAsk = circleAskOf(path)
         val tapped = {
+            circleAsk.settle()
             tab.turns.sent()
             breaks.end()
             Unit
@@ -52,8 +54,17 @@ internal fun rememberScratchPanel(
         val ai = AiState(state, replies, aiSource(path, received, asks), tab.turns, isHeld)
         val show = { note: Int -> Toast.makeText(context, note, Toast.LENGTH_LONG).show() }
         val study =
-            StudyTaps(StudyPlace(tab.pdf.treePath, path, receiver != null), state, sender, stopOf(path), breaks, show)
-        ScratchPanel(state, replies, asked, tab, Sending(sender, ask, next, waiting, study), BesideAi(ai, pen))
+            StudyTaps(
+                StudyPlace(tab.pdf.treePath, path, receiver != null),
+                state,
+                sender,
+                stopOf(path),
+                breaks,
+                show,
+                circleAsk::settle,
+            )
+        val sending = Sending(sender, ask, next, waiting, study, circleAsk)
+        ScratchPanel(state, replies, asked, tab, sending, BesideAi(ai, pen))
     }
 }
 

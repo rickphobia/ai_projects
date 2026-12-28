@@ -11,8 +11,12 @@ import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
+import com.rickphobia.ricknotes.core.scratch.circleBox
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.viewer.AskTarget
+import com.rickphobia.ricknotes.viewer.CircleAsk
 
 /** What the touch layer asks of the page list when fingers move it. */
 internal interface TouchNavigation {
@@ -48,6 +52,8 @@ internal class DocumentTouch(
     private val navigation: TouchNavigation,
     private val penMode: () -> PenMode,
     scribbleErases: () -> Boolean,
+    private val circleAsk: CircleAsk? = null,
+    private val onCirclePage: ((PageId, PageRect, Long) -> (() -> Unit)?)? = null,
 ) {
     private val kept = ScribblesErase(ink, placements, pixelsPerMm(inProgress.context), scribbleErases)
     private val strokes = PenStrokes(inProgress, kept, System::currentTimeMillis)
@@ -56,6 +62,9 @@ internal class DocumentTouch(
 
     // The page each Lasso gesture went down on, by pointer: a loop or drag stays on that page.
     private val lassos = mutableMapOf<Int, PageId>()
+
+    // The page each Ask circle went down on, keeping its size even if it scrolls out before lift.
+    private val askPointers = mutableMapOf<Int, PagePlacement>()
 
     /** Does what [action] says; [event] is the Android event it came from. */
     fun carryOut(
@@ -75,8 +84,12 @@ internal class DocumentTouch(
     /** Puts back what a finger erased so far, for one that turned out to be held. */
     fun callOff(erase: TouchAction.CancelErase) = eraser.cancel(erase.pointerId)
 
-    /** A finger tapped at [at]: let go of the Lasso selection when the tap is outside it. */
+    /** A finger tapped at [at]: turn Ask circling off, or let go of the Lasso selection outside it. */
     fun tap(at: ScreenPoint) {
+        if (circleAsk?.isActive == true) {
+            circleAsk.turnOff()
+            return
+        }
         val selected = ink.lasso.selection ?: return
         val page = pageAt(placements(), at)
         val density = inProgress.resources.displayMetrics.density
@@ -91,17 +104,54 @@ internal class DocumentTouch(
     ) {
         navigation.stop()
         eraser.cancelAll()
-        if (ink.readOnly) {
-            AppLog.d("pen down on a read-only Document; no stroke")
-            return
-        }
         val page = pageAt(placements(), ScreenPoint(action.x, action.y))
+        when {
+            circleAsk?.isActive == true -> {
+                startCircleAsk(view, event, action, page)
+            }
+
+            ink.readOnly -> {
+                AppLog.d("pen down on a read-only Document; no stroke")
+            }
+
+            page == null -> {
+                AppLog.d("pen down outside any page; no stroke")
+                // A tap beside the pages is outside any Lasso selection too.
+                ink.lasso.clear()
+            }
+
+            else -> {
+                startOnPage(view, event, action, page)
+            }
+        }
+    }
+
+    private fun startCircleAsk(
+        view: View,
+        event: MotionEvent,
+        action: TouchAction.StartStroke,
+        page: PagePlacement?,
+    ) {
+        // Circling works on a read-only Document and on a page with no ink.
         if (page == null) {
-            AppLog.d("pen down outside any page; no stroke")
-            // A tap beside the pages is outside any Lasso selection too.
-            ink.lasso.clear()
+            AppLog.d("pen down outside any page; Ask circling stays on")
             return
         }
+        ink.lasso.clear()
+        if (askPointers.isEmpty() &&
+            circleAsk?.down(AskTarget.Page(page.pageId), page.toPage(ScreenPoint(action.x, action.y))) == true
+        ) {
+            askPointers[action.pointerId] = page
+            view.askUnbuffered(event)
+        }
+    }
+
+    private fun startOnPage(
+        view: View,
+        event: MotionEvent,
+        action: TouchAction.StartStroke,
+        page: PagePlacement,
+    ) {
         when (val mode = penMode()) {
             PenMode.Erase -> {
                 view.askUnbuffered(event)
@@ -143,11 +193,26 @@ internal class DocumentTouch(
         event: MotionEvent,
         pointerId: Int,
     ) {
+        if (pointerId in askPointers) {
+            view.askUnbuffered(event)
+            moveCircleAsk(event, pointerId)
+            return
+        }
         // Dragging a selection needs no more than its newest point each frame.
         if (pointerId !in lassos || ink.lasso.loop != null) view.askUnbuffered(event)
         strokes.extend(event, pointerId)
         moveLasso(event, pointerId)
         eraser.extend(pointerId, event.pathOf(pointerId))
+    }
+
+    private fun moveCircleAsk(
+        event: MotionEvent,
+        pointerId: Int,
+    ) {
+        val started = askPointers[pointerId] ?: return
+        val page = placements().firstOrNull { it.pageId == started.pageId } ?: started
+        val path = event.pathOf(pointerId).map(page::toPage)
+        circleAsk?.moveTo(AskTarget.Page(started.pageId), path.last(), passed = path.dropLast(1))
     }
 
     private fun moveLasso(
@@ -164,6 +229,15 @@ internal class DocumentTouch(
         event: MotionEvent,
         pointerId: Int,
     ) {
+        if (pointerId in askPointers) {
+            moveCircleAsk(event, pointerId)
+            val started = askPointers.remove(pointerId) ?: return
+            circleAsk?.up { _, points, liftedMs ->
+                val box = circleBox(points, started.widthPt, started.heightPt) ?: return@up null
+                onCirclePage?.invoke(started.pageId, box, liftedMs)
+            }
+            return
+        }
         strokes.finish(event, pointerId)
         eraser.end(pointerId, event.pathOf(pointerId))
         moveLasso(event, pointerId)
@@ -174,6 +248,10 @@ internal class DocumentTouch(
         event: MotionEvent,
         pointerId: Int,
     ) {
+        if (askPointers.remove(pointerId) != null) {
+            circleAsk?.cancel()
+            return
+        }
         eraser.cancel(pointerId)
         if (lassos.remove(pointerId) != null) ink.lasso.cancel()
         strokes.cancel(event, pointerId)

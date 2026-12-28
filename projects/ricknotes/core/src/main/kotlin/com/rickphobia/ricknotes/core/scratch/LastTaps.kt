@@ -9,11 +9,14 @@ internal class Tap(
     val choice: ScratchSend,
     val tappedMs: Long,
     val timestamp: Long,
+    val circled: Boolean = false,
 ) {
     var failed = false
 
     fun isDoubleTap(next: Tap): Boolean =
-        !failed && next.question === question && next.pageId == pageId && next.choice == choice &&
+        // Two circles within a second are two separate Asks, never a double tap.
+        !circled && !next.circled && !failed &&
+            next.question === question && next.pageId == pageId && next.choice == choice &&
             next.tappedMs - tappedMs in 0 until ScratchPad.DOUBLE_TAP_MS
 }
 
@@ -37,9 +40,10 @@ internal class LastTaps {
         pageId: PageId?,
         choice: ScratchSend,
         nowMs: Long,
+        circled: Boolean = false,
     ): Tap? {
         val isAsk = choice == ScratchSend.ASK
-        val tap = Tap(question, pageId, choice, nowMs, maxOf(nowMs, timestamp + 1))
+        val tap = Tap(question, pageId, choice, nowMs, maxOf(nowMs, timestamp + 1), circled)
         if ((if (isAsk) ask else answer)?.isDoubleTap(tap) == true) return null
         if (isAsk) ask = tap else answer = tap
         timestamp = tap.timestamp

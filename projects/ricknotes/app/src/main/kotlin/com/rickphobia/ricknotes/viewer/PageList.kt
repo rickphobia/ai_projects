@@ -38,6 +38,7 @@ import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.redink.RedMark
 import com.rickphobia.ricknotes.core.scratch.WritingSide
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.InkLayer
@@ -78,6 +79,8 @@ internal data class OpenDocument(
     val redInk: RedInk,
     val switches: TabSwitches,
     val onPaste: (WritingSide) -> Unit,
+    val circleAsk: CircleAsk? = null,
+    val onCirclePage: ((PageId, PageRect, Long) -> (() -> Unit)?)? = null,
     val penMode: () -> PenMode,
 ) {
     val revisionLog: RevisionLogAdder get() = redInk.adder
@@ -144,7 +147,9 @@ internal fun PageColumn(
         ) {
             // Keyed by page ID, so a page keeps its drawn image when one is inserted above it.
             itemsIndexed(pages, key = { _, page -> page.id.value }) { index, page ->
-                val overlay = @Composable { PageOverlay(ink, document.redInk, page, strokeRenderer) }
+                val overlay = @Composable {
+                    PageOverlay(ink, document.redInk, page, strokeRenderer, document.circleAsk)
+                }
                 val background = page.background
                 if (background != null) {
                     InsertedPageView(background, page.size, number = index + 1, overlay)
@@ -226,6 +231,8 @@ private fun TouchLayer(
         navigation = navigation,
         penMode = document.penMode,
         gestures = document.fingerGestures,
+        circleAsk = document.circleAsk,
+        onCirclePage = document.onCirclePage,
     )
 }
 

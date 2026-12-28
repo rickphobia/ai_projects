@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
@@ -29,8 +30,9 @@ class PageAskTest {
 
     private fun ScratchPad.ask(
         page: PageAsk = this@PageAskTest.page,
+        liftedMs: Long? = null,
         saveInk: () -> Boolean = { true },
-    ) = askPage(page, saveInk) { results.add(it) }
+    ) = askPage(page, saveInk, { results.add(it) }, liftedMs = liftedMs)
 
     private fun open() = ScratchPad.open(pdf, clock)
 
@@ -49,10 +51,63 @@ class PageAskTest {
     }
 
     @Test
-    fun `without new ink there is no box`() {
+    fun `without new ink there is no box and circled is left out`() {
         open().ask(page.copy(boxPt = null))
         clock.advance(0)
-        assertFalse("boxPt" in File(sent, "ask-1000.json").readText())
+        val text = File(sent, "ask-1000.json").readText()
+        assertFalse("boxPt" in text)
+        assertFalse("circled" in text)
+    }
+
+    @Test
+    fun `a circled page Ask writes circled in both marker and request`() {
+        val circledPage = page.copy(circled = true)
+        open().ask(circledPage, liftedMs = 950L)
+        clock.advance(0)
+        assertEquals(listOf("ask-950.json"), names())
+        val marker =
+            """{"kind":"ask","timestamp":950,"pageId":"page-7","pageNumber":3,""" +
+                """"boxPt":[10.0,20.5,110.0,80.0],"pageSizePt":[842.0,595.0],"circled":true}"""
+        assertEquals(marker, File(sent, "ask-950.json").readText())
+        assertEquals(950L, Asks(pdf, pictures).look().single().timestamp)
+
+        val bodies = mutableListOf<String>()
+        val sends =
+            InstantSend({ _, body ->
+                bodies.add(body.decodeToString())
+                200
+            }) {}
+        val address = checkNotNull(ReceiverAddress.parse("https://example.test"))
+        assertEquals(
+            Delivery.DELIVERED,
+            sends.deliver(address, "Notes.pdf", SentAsk(circledPage, 950L)) { byteArrayOf(1, 2, 3) },
+        )
+        val body =
+            """{"v":1,"document":"Notes.pdf","kind":"ask","timestamp":950,"pageId":"page-7",""" +
+                """"pageNumber":3,"boxPt":[10.0,20.5,110.0,80.0],"pageSizePt":[842.0,595.0],""" +
+                """"circled":true,"png":"AQID"}"""
+        assertEquals(body, bodies.single())
+    }
+
+    @Test
+    fun `two circled page Asks within a second are both sent, with unique timestamps`() {
+        val circledPage = page.copy(circled = true)
+        val pad = open()
+        pad.ask(circledPage, liftedMs = 1000L)
+        pad.ask(circledPage, liftedMs = 1200L)
+        pad.ask(circledPage, liftedMs = 1200L)
+        clock.advance(0)
+        assertEquals(listOf("ask-1000.json", "ask-1200.json", "ask-1201.json"), names())
+    }
+
+    @Test
+    fun `an older page marker without circled is still read`() {
+        sent.mkdirs()
+        File(sent, "ask-1000.json").writeText(
+            """{"kind":"ask","timestamp":1000,"pageId":"page-7","pageNumber":3,""" +
+                """"boxPt":[10.0,20.5,110.0,80.0],"pageSizePt":[842.0,595.0]}""",
+        )
+        assertEquals(listOf(Ask(1000, null, 3, null, null)), Asks(pdf, pictures).look())
     }
 
     @Test
@@ -80,12 +135,12 @@ class PageAskTest {
     @Test
     fun `the ink is saved before the marker, and without it there is none`() {
         val pad = open()
-        pad.ask {
+        pad.ask(saveInk = {
             assertEquals("no marker yet", emptyList<String>(), names())
             true
-        }
+        })
         clock.advance(2_000)
-        pad.ask { false }
+        pad.ask(saveInk = { false })
         clock.advance(0)
         assertEquals(listOf("ask-1000.json"), names())
         assertTrue(results.last().exceptionOrNull() is PageNotSaved)
@@ -123,13 +178,17 @@ class PageAskTest {
     }
 
     @Test
-    fun `the box holds the ink drawn since, cut to the page`() {
-        val old = stroke("old", 100, 50f)
-        val strokes = listOf(old, stroke("new", 101, 200f), stroke("over the edge", 300, 599f))
-        assertEquals(PageRect(199f, 19f, 595f, 21f), askBox(strokes, 100, 595f, 842f))
-        assertEquals(PageRect(49f, 19f, 51f, 21f), askBox(listOf(old), 0, 595f, 842f))
-        assertNull(askBox(strokes, 300, 595f, 842f))
-        assertNull(askBox(emptyList(), 0, 595f, 842f))
+    fun `the circle box is cut to the page and ignores slips under 4 pt`() {
+        val loop = listOf(PagePoint(-10f, 20f), PagePoint(120f, 20f), PagePoint(120f, 650f), PagePoint(-10f, 650f))
+        assertEquals(PageRect(0f, 20f, 120f, 595f), circleBox(loop, 842f, 595f))
+        assertNull(circleBox(emptyList(), 842f, 595f))
+        assertNull(circleBox(listOf(PagePoint(10f, 10f), PagePoint(13.9f, 30f)), 842f, 595f))
+        assertNull(circleBox(listOf(PagePoint(10f, 10f), PagePoint(30f, 13.9f)), 842f, 595f))
+        assertNull(circleBox(listOf(PagePoint(-20f, 10f), PagePoint(2f, 30f)), 842f, 595f))
+        assertEquals(
+            PageRect(10f, 10f, 14f, 14f),
+            circleBox(listOf(PagePoint(10f, 10f), PagePoint(14f, 14f)), 842f, 595f),
+        )
     }
 
     @Test

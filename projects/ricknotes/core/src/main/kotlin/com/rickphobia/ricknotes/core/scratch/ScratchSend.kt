@@ -1,5 +1,7 @@
 package com.rickphobia.ricknotes.core.scratch
 
+import com.rickphobia.ricknotes.core.session.PageRect
+
 /** Each choice is a complete send. Only Done can carry Confidence. */
 enum class ScratchSend(
     val confidence: Int? = null,
@@ -35,12 +37,18 @@ enum class ScratchSend(
             }
 }
 
-/** A Send whose marker is on disk: the Question as it was at the tap, and the marker's [timestamp]. */
+/**
+ * A Send whose marker is on disk: the Question as it was at the tap (or pen lift), the marker's
+ * [timestamp], and for a circled Ask its [boxPt] on that frozen page.
+ */
 class SentQuestion(
     val question: Question,
     val choice: ScratchSend,
     val timestamp: Long,
-)
+    val boxPt: PageRect? = null,
+) {
+    val circled: Boolean get() = boxPt != null
+}
 
 internal const val ASK_KIND = "ask"
 

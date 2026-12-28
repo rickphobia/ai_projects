@@ -452,30 +452,40 @@ The request adds `v` and `document`, as for a Next. **What the receiver takes:**
 
 ## Ask
 
-**Ask** sends the student's own handwritten question (`viewer/AskSender`). The study chat answers it and never marks it.
+**Ask** is a switch that lets the student circle what they don't get with the pen (`viewer/CircleAsk`, `viewer/AskSender`). The study chat answers it and never marks it. One `CircleAsk` state belongs to each Document, so both Panes and both writing sides share it.
 
-**On a Question** it is a Send of kind `ask`: the same marker and request, without Confidence. The answer is a Reply to that Question.
+- **Switch:** tapping **Ask** under the page (AI panel on) or under a Question turns circling on; tapping it again or tapping a finger on the page or Question turns it off. While on, the button is filled with a `selected` accessibility state and the line slot of `WritingRow` says "Circle what you don’t get". It is not grey for want of ink.
+- **Circling:** the pen draws a dashed loop like the Lasso's. It selects nothing, shows no Lasso menu, writes no ink, isn't an undo step, works on a read-only Document and on a blank page or Question, and lets go of any Lasso selection when it turns on. Fingers still scroll, zoom and Finger erase.
+- **Slips:** a loop narrower or shorter than 4 pt (`MIN_CIRCLE_PT`), a pen down beside the page, or a cancelled stroke sends nothing and leaves circling on.
+- **Freeze and Undo:** when the pen lifts, circling turns off so the next stroke writes as before. The page picture
+  inputs (or the `Question` object), `boxPt` (cut to the page), and lift timestamp are frozen right then. For 3 seconds
+  the loop stays drawn and the line slot says "Asking about this" with **Undo** (leaving no marker, no request and no
+  "You asked"). Writing made during those 3 seconds never enters the request and is never overwritten on disk:
+  `ScratchPad.askQuestion` saves the current Question while writing the marker and POST from the frozen one.
+- **Settling:** **Done**, **Stuck**, **Next**, **Stop**, **Rest**, **I’m back**, **Start**, another tap on **Ask**, and leaving the app (`ON_STOP`) send a pending Ask first, at once, so markers and posts keep their order.
+- **AI panel off:** a circle drawn on the page beside a Question still works and opens the AI panel with the page side showing when it goes out, since its answer is a Lesson there.
+- **Timestamps and double taps:** the marker and request timestamp is when the pen lifted (made unique through `LastTaps`). Two circles within a second on one page or Question are two Asks.
 
-**On the Document's page** (Learning) there is no Question, so it has a marker and a request of its own. The answer is a Lesson:
+**On a Question** it is a Send of kind `ask`, without Confidence. **On the Document's page** it has its own marker and request. Both add `"circled": true` (never written when false); older markers without `circled`, `boxPt` or `pageSizePt` are still read everywhere markers are read. Other kinds (Done, Stuck, Unfinished) stay byte for byte as before.
 
-| Field | Marker `sent/ask-<timestamp>.json` | Request |
-|---|---|---|
-| `v` | – | 1 |
-| `document` | – | the PDF's path inside the Study folder |
-| `kind` | `ask` | `ask` |
-| `timestamp` | when it was tapped, in ms | the same |
-| `pageId` | the page's `id` in the Ink file | the same |
-| `pageNumber` | from 1 through the whole Document, for showing only | the same |
-| `boxPt` | `[left, top, right, bottom]` round the new ink, in PDF points; left out when there is none | the same |
-| `pageSizePt` | `[width, height]` of the page as it shows, after rotation and cropping | the same |
-| `png` | – | the whole page with its Pictures and ink, in base64 |
+| Field | Page marker `sent/ask-<timestamp>.json` | Page request | Question marker `sent/<id>-<timestamp>.json` | Question request |
+|---|---|---|---|---|
+| `v` | – | 1 | – | 1 |
+| `document` | – | PDF path inside Study folder | – | PDF path inside Study folder |
+| `questionId`, `questionNumber` | – | – | `questionId` only | both |
+| `kind` | `ask` | `ask` | `ask` | `ask` |
+| `timestamp` | when the pen lifted, in ms | the same | when the pen lifted, in ms | the same |
+| `pageId` | page's `id` in Ink file | the same | – | – |
+| `pageNumber` | from 1 through Document | the same | – | – |
+| `heightPt` | – | – | frozen Question height in pt | the same |
+| `boxPt` | `[left, top, right, bottom]` cut to page | the same | `[left, top, right, bottom]` cut to frozen Question | the same |
+| `pageSizePt` | `[width, height]` as shown | the same | `[page width, heightPt]` | the same |
+| `circled` | `true` | `true` | `true` | `true` |
+| `png` | – | whole page with Pictures and ink, base64 | – | frozen Question with asked head, base64 |
 
-- **The box** counts from the top left corner of the page as it shows, so a place on the picture is `boxPt` × (picture width ÷ `width`). New is the ink drawn since the last Lesson, Reply or asked question, or since the last Ask if that is later. Pasted and moved ink keeps its old time.
-- **Which page:** the one on the screen last written on since then, or else the first with ink, the current page before the others (`viewer/PageToAsk`). With no ink on any of them Ask is grey.
 - **The ink is saved first,** on the save thread, and only then the marker. If the save fails there is no marker, and the waiting line says so.
 - **It is no answer.** Next still asks about the writing, and the page doesn't give way to a new question. A request for a Next still waits until that of an Ask before it has ended.
-- **A double tap** on the same page or Question within a second counts once.
-- **"You asked"** in the AI panel comes from the markers (`core`'s `scratch/Asks`). Its picture is only the part asked about, kept in the app's private folder for the Document (`you-asked/`), the newest 100.
+- **"You asked"** in the AI panel comes from the markers (`core`'s `scratch/Asks`). Its picture cuts all four sides (`PagePart`/`cutPicture`, box plus `RED_MARK_MARGIN_PT`) and puts the crop at its horizontal place on a white strip as wide as the page, so a small circle isn't blown up to the panel's width. Kept in `you-asked/`, the newest 100.
 
 An older receiver refuses the kind, and the waiting line says it goes by sync. An older RickNotes passes over `ask-` markers, but takes a Question's Ask for an answer after a restart.
 

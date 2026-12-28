@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.scratch
 import com.rickphobia.ricknotes.core.session.AutoSave
 import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.InkSaveFailed
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SaveSchedule
 import com.rickphobia.ricknotes.core.session.SaveStatus
@@ -63,14 +64,45 @@ internal class ScratchSaves(
         clock.schedule(0, ::sendNow)
     }
 
+    /**
+     * Publishes a circled Ask using [frozen] and [boxPt] at [liftedMs], while saving the newest Question
+     * snapshot so writing made after the pen lifted is never lost or overwritten on disk.
+     */
+    fun askQuestion(
+        frozen: Question,
+        current: Question,
+        boxPt: PageRect,
+        liftedMs: Long,
+        complete: (Result<SentQuestion>) -> Unit,
+    ) {
+        synchronized(unsaved) {
+            val sent = taps.tap(frozen, null, ScratchSend.ASK, liftedMs, circled = true) ?: return
+            if (frozen.id in handOvers) changed(current)
+            sends.add {
+                publish(sent, complete) {
+                    // Read the newest snapshot inside the send so edits queued while waiting are kept too.
+                    val latest = synchronized(unsaved) { unsaved[frozen.id] ?: current }
+                    val onDisk = handOvers.fileOf(latest)
+                    store.askQuestion(frozen, onDisk, boxPt, sent.timestamp)
+                    synchronized(unsaved) {
+                        if (unsaved[latest.id] === latest) unsaved.remove(latest.id)
+                    }
+                    SentQuestion(frozen, ScratchSend.ASK, sent.timestamp, boxPt)
+                }
+            }
+        }
+        clock.schedule(0, ::sendNow)
+    }
+
     override fun askPage(
         ask: PageAsk,
         saveInk: () -> Boolean,
         complete: (Result<SentAsk>) -> Unit,
+        liftedMs: Long?,
     ) {
-        val now = clock.nowMs()
+        val now = liftedMs ?: clock.nowMs()
         synchronized(unsaved) {
-            val sent = taps.tap(null, ask.pageId, ScratchSend.ASK, now) ?: return
+            val sent = taps.tap(null, ask.pageId, ScratchSend.ASK, now, circled = ask.circled) ?: return
             sends.add {
                 publish(sent, complete) {
                     if (!saveInk()) throw PageNotSaved()

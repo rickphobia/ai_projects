@@ -1,10 +1,7 @@
 package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.ink.PageId
-import com.rickphobia.ricknotes.core.ink.Stroke
-import com.rickphobia.ricknotes.core.ink.StrokeId
-import com.rickphobia.ricknotes.core.ink.StrokePoint
-import com.rickphobia.ricknotes.core.ink.Tool
+import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.GoOn
 import com.rickphobia.ricknotes.core.scratch.InstantSend
@@ -31,7 +28,14 @@ internal class AskSenderTest : AskedStateSetup() {
     // The send threads: each runs when the test says so.
     private val threads = ArrayDeque<Runnable>()
     private val page =
-        PageAsk(PageId.ofPdfPage(2), 3, PageRect(10f, 124f, 90f, 176f), widthPt = 400f, heightPt = 1_000f)
+        PageAsk(
+            PageId.ofPdfPage(2),
+            3,
+            PageRect(10f, 124f, 90f, 176f),
+            widthPt = 400f,
+            heightPt = 1_000f,
+            circled = true,
+        )
 
     private fun route(answer: () -> Int): InstantRoute {
         val post =
@@ -54,8 +58,9 @@ internal class AskSenderTest : AskedStateSetup() {
 
     private fun toAsk(
         saveInk: () -> Boolean = { true },
+        timestampMs: Long? = null,
         draw: () -> ByteArray? = { byteArrayOf(1) },
-    ) = PageToAsk(page, saveInk, draw)
+    ) = PageToAsk(page, saveInk, draw, timestampMs)
 
     @Test
     fun `a page goes marker first, then its picture to the panel, then one request`() =
@@ -73,25 +78,49 @@ internal class AskSenderTest : AskedStateSetup() {
                         )
                     }
                 },
-            ).page(pad, toAsk())
-            assertEquals(listOf("ask-$NOW.json"), sent.list()?.toList())
+            ).page(pad, toAsk(timestampMs = NOW - 500L))
+            val ts = NOW - 500L
+            assertEquals(listOf("ask-$ts.json"), sent.list()?.toList())
             assertTrue(posted.isEmpty())
             assertEquals(Waiting.SENDING, line.says)
             threads.removeFirst().run()
-            assertTrue("\"kind\":\"ask\"" in posted.single() && "\"png\":\"AQ==\"" in posted.single())
+            assertTrue(
+                "\"kind\":\"ask\"" in posted.single() &&
+                    "\"circled\":true" in posted.single() &&
+                    "\"png\":\"AQ==\"" in posted.single(),
+            )
             assertEquals(Waiting.SENT, line.says)
-            assertEquals("the box with its margin", listOf(PagePart(0.1f, 0.2f)), cuts)
+            assertEquals(
+                "all four sides with margin",
+                listOf(PagePart(0f, 0.1f, 0.285f, 0.2f)),
+                cuts,
+            )
             assertEquals(1, tapped)
         }
 
     @Test
-    fun `a Question goes the same way, and Next still asks about its writing`() =
+    fun `a Question goes the same way with its frozen box and time, and Next still asks about its writing`() =
         open {
             pad.write(1)
-            sender(route { 200 }).question(pad, 1)
-            assertEquals(listOf("1-$NOW.json"), sent.list()?.toList())
+            val frozen = pad.question(1)
+            val box = PageRect(40f, 100f, 200f, 220f)
+            sender(route { 200 }).question(pad, frozen, box, liftedMs = NOW - 300L)
+            val ts = NOW - 300L
+            assertEquals(listOf("1-$ts.json"), sent.list()?.toList())
             threads.removeFirst().run()
-            assertTrue("\"questionId\":1" in posted.single() && "\"kind\":\"ask\"" in posted.single())
+            val body = posted.single()
+            assertTrue("\"questionId\":1" in body && "\"kind\":\"ask\"" in body && "\"circled\":true" in body)
+            assertEquals(
+                listOf(
+                    PagePart(
+                        (40f - RED_MARK_MARGIN_PT) / Paper.WIDTH_PT,
+                        (100f - RED_MARK_MARGIN_PT) / frozen.heightPt,
+                        (200f + RED_MARK_MARGIN_PT) / Paper.WIDTH_PT,
+                        (220f + RED_MARK_MARGIN_PT) / frozen.heightPt,
+                    ),
+                ),
+                cuts,
+            )
             assertEquals(1, asks.look().single().questionId)
             assertEquals(Waiting.SENT, line.says)
         }
@@ -149,26 +178,11 @@ internal class AskSenderTest : AskedStateSetup() {
         }
 
     @Test
-    fun `it is about the page in view written on last, or else the first with ink`() {
-        fun stroke(ms: Long) =
-            Stroke(StrokeId("$ms"), PageId("a"), Tool.PEN, -1, 2f, ms, listOf(StrokePoint(1f, 1f, 1f, 0)))
-        val (a, b, c) = listOf(PageId("a"), PageId("b"), PageId("c"))
-        val ink = mapOf(a to listOf(stroke(10)), b to listOf(stroke(5), stroke(20)), c to emptyList())
-
-        fun about(
-            sinceMs: Long,
-            inView: List<PageId>,
-        ) = pageToAsk(inView, sinceMs, ink::getValue)
-        assertEquals(b, about(0, listOf(a, b, c)))
-        assertEquals("nothing new", a, about(20, listOf(a, b, c)))
-        assertEquals("the current one is blank", b, about(20, listOf(c, b)))
-        assertEquals(null, about(0, listOf(c)))
-        assertEquals(null, about(0, emptyList()))
-    }
-
-    @Test
-    fun `the part to show stays on the page`() {
-        assertEquals(PagePart(0f, 1f), PagePart.of(null, 842f))
-        assertEquals(PagePart(0f, 1f), PagePart.of(PageRect(0f, 5f, 9f, 840f), 842f))
+    fun `the four-sided part stays on the page and computes pixel crop bounds`() {
+        assertEquals(PagePart.WHOLE, PagePart.of(null, 595f, 842f))
+        assertEquals(PagePart.WHOLE, PagePart.of(PageRect(5f, 5f, 590f, 840f), 595f, 842f))
+        val small = PagePart.of(PageRect(100f, 200f, 200f, 300f), 400f, 1_000f)
+        assertEquals(PagePart(0.19f, 0.176f, 0.56f, 0.324f), small)
+        assertEquals(PixelCrop(76, 176, 224, 324), cropBounds(400, 1_000, small))
     }
 }

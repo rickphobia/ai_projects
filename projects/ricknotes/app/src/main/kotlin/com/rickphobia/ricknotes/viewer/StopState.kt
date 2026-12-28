@@ -11,7 +11,7 @@ import com.rickphobia.ricknotes.logging.AppLog
 /** Runs a task on the main thread after some ms, unless it is cancelled before. */
 internal typealias Later = (Long, () -> Unit) -> Scheduled
 
-private val onMainThread: Later = { delayMs, task ->
+internal val onMainThread: Later = { delayMs, task ->
     val handler = Handler(Looper.getMainLooper())
     // One object for both calls: a lambda passed twice is two Runnables, and the first would stay.
     val runnable = Runnable(task)

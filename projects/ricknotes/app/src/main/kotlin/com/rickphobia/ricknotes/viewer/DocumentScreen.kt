@@ -141,8 +141,11 @@ internal fun DocumentScreen(
             }
 
             is Opening.Ready -> {
-                // A Lasso selection only lasts while the Lasso is picked.
+                // A Lasso selection only lasts while the Lasso is picked, and lets go when Ask circling turns on.
                 LaunchedEffect(current.ink, kind.value) { if (kind.value != PenKind.LASSO) current.ink.lasso.clear() }
+                LaunchedEffect(current.ink, scratch.circleAsk.isActive) {
+                    if (scratch.circleAsk.isActive) current.ink.lasso.clear()
+                }
                 InkWarnings(current.ink)
                 shared?.Bar(current.ink)
                 scratch.Beside(

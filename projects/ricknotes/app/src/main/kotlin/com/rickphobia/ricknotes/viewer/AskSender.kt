@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.viewer
 
+import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.scratch.Asks
 import com.rickphobia.ricknotes.core.scratch.Awaited
 import com.rickphobia.ricknotes.core.scratch.Delivery
@@ -8,7 +9,6 @@ import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.scratch.ScratchSend
 import com.rickphobia.ricknotes.core.scratch.SendWay
 import com.rickphobia.ricknotes.core.session.PageRect
-import com.rickphobia.ricknotes.core.session.boundsOf
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import com.rickphobia.ricknotes.logging.AppLog
 import java.util.concurrent.Executor
@@ -43,16 +43,18 @@ internal class AskSender(
         val deliver: (InstantRoute, () -> ByteArray?) -> Delivery,
     )
 
-    /** Asks about Question [id]. */
+    /** Asks about a circled part [boxPt] of the [frozen] Question snapshot captured at [liftedMs]. */
     fun question(
         pad: ScratchPad,
-        id: Int,
+        frozen: Question,
+        boxPt: PageRect,
+        liftedMs: Long,
     ) {
         tapped()
-        pad.send(id, ScratchSend.ASK) { result ->
-            finish(result, { waiting.notSent(ScratchSend.ASK.kind, questionId = id) }) { sent ->
+        pad.askQuestion(frozen, boxPt, liftedMs) { result ->
+            finish(result, { waiting.notSent(ScratchSend.ASK.kind, questionId = frozen.id) }) { sent ->
                 val question = sent.question
-                val part = PagePart.of(boundsOf(question.strokes), question.heightPt)
+                val part = PagePart.of(sent.boxPt, Paper.WIDTH_PT.toFloat(), question.heightPt)
                 Asked({ Awaited.of(sent, it) }, part, { shelf.question(question) }) { to, picture ->
                     to.sends.deliver(to.receiver, document, sent) { picture() }
                 }
@@ -66,14 +68,19 @@ internal class AskSender(
         page: PageToAsk,
     ) {
         tapped()
-        pad.askPage(page.ask, page.saveInk) { result ->
-            finish(result, { waiting.notSent(ScratchSend.ASK.kind, pageNumber = page.ask.pageNumber) }) { sent ->
-                val part = PagePart.of(sent.ask.boxPt, sent.ask.heightPt)
-                Asked({ Awaited.of(sent, it) }, part, page.draw) { to, picture ->
-                    to.sends.deliver(to.receiver, document, sent, picture)
+        pad.askPage(
+            page.ask,
+            page.saveInk,
+            { result ->
+                finish(result, { waiting.notSent(ScratchSend.ASK.kind, pageNumber = page.ask.pageNumber) }) { sent ->
+                    val part = PagePart.of(sent.ask.boxPt, sent.ask.widthPt, sent.ask.heightPt)
+                    Asked({ Awaited.of(sent, it) }, part, page.draw) { to, picture ->
+                        to.sends.deliver(to.receiver, document, sent, picture)
+                    }
                 }
-            }
-        }
+            },
+            liftedMs = page.timestampMs,
+        )
     }
 
     private fun <T> finish(
@@ -127,20 +134,33 @@ internal class AskSender(
     }
 }
 
-/** From [top] to [bottom] of a page, each as a share of its height. */
+/**
+ * The part of a page to show in "You asked", each side as a share of the page's width or height.
+ * Cutting all four sides keeps a small circle at its place on a white strip as wide as the page.
+ */
 internal data class PagePart(
+    val left: Float,
     val top: Float,
+    val right: Float,
     val bottom: Float,
 ) {
     companion object {
-        /** What is round [box] on a page [heightPt] high, or all of it without a box. */
+        val WHOLE = PagePart(0f, 0f, 1f, 1f)
+
+        /** What is round [box] on a page [widthPt] by [heightPt], or all of it without a box. */
         fun of(
             box: PageRect?,
+            widthPt: Float,
             heightPt: Float,
         ): PagePart {
-            if (box == null) return PagePart(0f, 1f)
+            if (box == null) return WHOLE
             val around = box.grownBy(RED_MARK_MARGIN_PT)
-            return PagePart((around.top / heightPt).coerceIn(0f, 1f), (around.bottom / heightPt).coerceIn(0f, 1f))
+            return PagePart(
+                left = (around.left / widthPt).coerceIn(0f, 1f),
+                top = (around.top / heightPt).coerceIn(0f, 1f),
+                right = (around.right / widthPt).coerceIn(0f, 1f),
+                bottom = (around.bottom / heightPt).coerceIn(0f, 1f),
+            )
         }
     }
 }

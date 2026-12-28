@@ -141,6 +141,13 @@ internal class ScratchPanelState(
         if (aiOpen) wanted = true
     }
 
+    /** Opens the AI panel with the Document's page showing beside it (for a page Ask's Lesson). */
+    fun openAiOnPage() {
+        aiOpen = true
+        wanted = true
+        expanded = false
+    }
+
     /** Opens the pad and holds it until cancelled. */
     @Suppress("TooGenericExceptionCaught") // A damaged Question or storage failure must leave the Document usable.
     suspend fun hold() {

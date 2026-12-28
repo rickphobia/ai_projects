@@ -25,6 +25,8 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.viewer.AskTarget
+import com.rickphobia.ricknotes.viewer.CircleAsk
 import android.graphics.Canvas as NativeCanvas
 
 // The Lasso's loop and selection box are drawn dashed, so they never look like ink.
@@ -47,12 +49,14 @@ internal fun PageInk(
     pageId: PageId,
     pageWidthPt: Float,
     renderer: CanvasStrokeRenderer,
+    circleAsk: CircleAsk? = null,
 ) {
     val strokes = ink.on(pageId).filterNot { it.isWet }
     val loop = ink.lasso.loop?.takeIf { it.pageId == pageId }
+    val askLoop = circleAsk?.loop?.takeIf { it.target == AskTarget.Page(pageId) }
     // Derived, so a drag doesn't recompose the page: a selected Picture needs its box on a page with no strokes.
     val selectedHere by remember(pageId) { derivedStateOf { ink.lasso.selection?.pageId == pageId } }
-    if (strokes.isEmpty() && loop == null && !selectedHere) return
+    if (strokes.isEmpty() && loop == null && !selectedHere && askLoop == null) return
     val accent = MaterialTheme.colorScheme.primary
     Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
         // Read while drawing, not composing, so a drag redraws the page without recomposing it.
@@ -88,6 +92,7 @@ internal fun PageInk(
             }
         }
         loop?.let { drawLoop(it.points.toList(), pixelsPerPoint, accent, line) }
+        askLoop?.let { drawLoop(it.points.toList(), pixelsPerPoint, accent, line) }
     }
 }
 

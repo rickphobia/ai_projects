@@ -1,5 +1,6 @@
 package com.rickphobia.ricknotes.core.scratch
 
+import com.rickphobia.ricknotes.core.ink.Paper
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -71,6 +72,7 @@ class InstantSend(
                         pageNumber = ask.pageNumber,
                         boxPt = ask.boxNumbers(),
                         pageSizePt = ask.sizeNumbers(),
+                        circled = ask.circled.orNull(),
                         png = Base64.getEncoder().encodeToString(png),
                     )
                 messageJson.encodeToString(message).encodeToByteArray()
@@ -116,6 +118,9 @@ class InstantSend(
                 timestamp = sent.timestamp,
                 askedId = sent.question.asked?.askedId,
                 unfinished = sent.choice.isUnfinished.orNull(),
+                circled = sent.circled.orNull(),
+                boxPt = sent.boxPt?.toNumbers(),
+                pageSizePt = sent.boxPt?.let { listOf(Paper.WIDTH_PT.toFloat(), sent.question.heightPt) },
                 png = Base64.getEncoder().encodeToString(png),
             )
         return messageJson.encodeToString(message).encodeToByteArray()
@@ -140,6 +145,9 @@ private data class SendMessage(
     val timestamp: Long,
     val askedId: Long?,
     val unfinished: Boolean?,
+    val circled: Boolean? = null,
+    val boxPt: List<Float>? = null,
+    val pageSizePt: List<Float>? = null,
     val png: String,
 )
 
@@ -164,6 +172,7 @@ private data class AskMessage(
     val pageNumber: Int,
     val boxPt: List<Float>?,
     val pageSizePt: List<Float>,
+    val circled: Boolean? = null,
     val png: String,
 )
 

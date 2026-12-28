@@ -24,6 +24,7 @@ internal class StudyTaps(
     val stopping: StopState,
     val breaks: Breaks<*>,
     private val tell: (Int) -> Unit,
+    private val settleAsk: () -> Unit = {},
 ) {
     val isReady: Boolean get() = panel.held != null
 
@@ -35,12 +36,15 @@ internal class StudyTaps(
         val pad = panel.held?.pad ?: return
         val problem = problem(STOP, R.string.stop_unknown, R.string.stop_no_answer, R.string.stop_no_receiver)
         if (problem != null) return tell(problem)
+        settleAsk()
         val id = panel.selected.takeIf { panel.expanded }
         stopping.tap { sender.stop(pad, id?.takeIf { it in pad.kept }) }
     }
 
     /** Begins a break. It counts and rings whether or not the study chat can be told. */
     fun rest(minutes: Int) {
+        // Settle before beginning the new break so the Ask's tap hook doesn't end it right away.
+        settleAsk()
         breaks.begin(place.document, place.pdf, minutes)
         problem(REST, R.string.rest_unknown, R.string.rest_no_answer, null)?.let(tell)
     }

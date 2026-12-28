@@ -12,6 +12,7 @@ import com.rickphobia.ricknotes.core.session.InkContent
 import com.rickphobia.ricknotes.core.session.InkHistory
 import com.rickphobia.ricknotes.core.session.InkIds
 import com.rickphobia.ricknotes.core.session.InkSide
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.SaveListener
 import com.rickphobia.ricknotes.core.session.SavingSession
 import com.rickphobia.ricknotes.core.session.SideInk
@@ -111,6 +112,22 @@ class ScratchPad private constructor(
             if (isAnswer && result.isFailure && sent.sent === question) sent.sent = before.takeIf { it !== question }
             complete(result)
         }
+    }
+
+    /**
+     * Sends a circled Ask for [frozen] (captured when the pen lifted at [liftedMs] with [boxPt]).
+     * Saves the current Question on disk so writing added during the Undo window is never overwritten,
+     * while the marker and result keep [frozen]. Never counts as an answer.
+     */
+    fun askQuestion(
+        frozen: Question,
+        boxPt: PageRect,
+        liftedMs: Long,
+        complete: (Result<SentQuestion>) -> Unit,
+    ) {
+        val entry = open.getValue(frozen.id)
+        entry.kept = true
+        saves.askQuestion(frozen, entry.question, boxPt, liftedMs, complete)
     }
 
     /** Kept only in memory until its first stroke or send. */
@@ -257,5 +274,6 @@ interface ScratchSavingSession : SavingSession {
         ask: PageAsk,
         saveInk: () -> Boolean,
         complete: (Result<SentAsk>) -> Unit,
+        liftedMs: Long? = null,
     )
 }

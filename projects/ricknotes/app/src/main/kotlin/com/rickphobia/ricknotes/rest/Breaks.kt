@@ -12,6 +12,7 @@ import com.rickphobia.ricknotes.core.settings.SettingsSource
 import com.rickphobia.ricknotes.core.settings.SettingsStore
 import com.rickphobia.ricknotes.logging.AppLog
 import com.rickphobia.ricknotes.settings.ReceiverSetting
+import com.rickphobia.ricknotes.viewer.settleCircleAsk
 import java.util.concurrent.CompletableFuture
 
 /** Rings at the end of a break, whether or not the app is open then. */
@@ -60,6 +61,8 @@ internal class Breaks<S>(
     /** "I'm back". What this returns ends once the study chat was told, or at once if it isn't to be. */
     fun back(): CompletableFuture<*> {
         val ended = end()
+        // End the break first so settling a pending Ask can't clear it before Back is queued.
+        ended?.let { settleCircleAsk(it.pdf) }
         // Told of the Rest, it takes a Back too, also when this app was started since and hasn't heard so.
         return ended?.takeIf { it.isTold || teller.can(BACK) }?.let { teller.back(it, nowMs()) }
             ?: CompletableFuture.completedFuture(Unit)

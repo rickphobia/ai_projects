@@ -13,14 +13,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.ink.authoring.InProgressStrokesView
+import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.ScreenPoint
 import com.rickphobia.ricknotes.core.ink.pageAt
+import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.touch.FingerGestures
 import com.rickphobia.ricknotes.core.touch.PointerKind
 import com.rickphobia.ricknotes.core.touch.TouchAction
 import com.rickphobia.ricknotes.core.touch.TouchInterpreter
 import com.rickphobia.ricknotes.core.touch.TouchThresholds
+import com.rickphobia.ricknotes.viewer.CircleAsk
 
 /**
  * The layer over an open Document's pages that takes every touch on them: the pen draws in it with
@@ -34,10 +37,13 @@ internal fun InkLayer(
     navigation: TouchNavigation,
     penMode: () -> PenMode,
     gestures: FingerGestures,
+    circleAsk: CircleAsk? = null,
+    onCirclePage: ((PageId, PageRect, Long) -> (() -> Unit)?)? = null,
 ) {
     val currentPlacements = rememberUpdatedState(placements)
     val currentNavigation = rememberUpdatedState(navigation)
     val mode = rememberUpdatedState(penMode)
+    val currentOnCircle = rememberUpdatedState(onCirclePage)
     val landings = remember { PenLandings() }
     val ringOn = LocalEraserRing.current
     val scribbleErases = rememberUpdatedState(LocalScribbleErase.current)
@@ -59,6 +65,10 @@ internal fun InkLayer(
                         navigation = DelegatingNavigation { currentNavigation.value },
                         penMode = { mode.value() },
                         scribbleErases = { scribbleErases.value },
+                        circleAsk = circleAsk,
+                        onCirclePage = { pageId, boxPt, liftedMs ->
+                            currentOnCircle.value?.invoke(pageId, boxPt, liftedMs)
+                        },
                     )
                 val held =
                     HeldFingerWatch(layer, interpreter, thresholds) { at ->

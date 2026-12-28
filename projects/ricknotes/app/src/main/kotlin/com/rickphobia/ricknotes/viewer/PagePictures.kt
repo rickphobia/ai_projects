@@ -56,10 +56,11 @@ internal fun PageOverlay(
     redInk: RedInk,
     page: DocumentPage,
     strokeRenderer: CanvasStrokeRenderer,
+    circleAsk: CircleAsk? = null,
 ) {
     val pageWidthPt = page.size.widthPt.toFloat()
     PagePictures(ink, ink.picturesOn(page.id), pageWidthPt)
-    PageInk(ink, page.id, pageWidthPt, strokeRenderer)
+    PageInk(ink, page.id, pageWidthPt, strokeRenderer, circleAsk)
     RedMarkBox(redInk, page.id, pageWidthPt)
 }
 

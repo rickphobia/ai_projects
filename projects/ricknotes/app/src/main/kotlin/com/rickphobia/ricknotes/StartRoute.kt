@@ -47,6 +47,7 @@ import com.rickphobia.ricknotes.start.rememberBreakEnd
 import com.rickphobia.ricknotes.viewer.SendToasts
 import com.rickphobia.ricknotes.viewer.StudyTurn
 import com.rickphobia.ricknotes.viewer.sendThreads
+import com.rickphobia.ricknotes.viewer.settleAllCircleAsks
 import com.rickphobia.ricknotes.viewer.waitingOf
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
@@ -80,7 +81,10 @@ internal fun <S> WithStart(
     val actions =
         remember(session) {
             StartActions(
-                start = { if (session.isReady()) window.open() },
+                start = {
+                    settleAllCircleAsks()
+                    if (session.isReady()) window.open()
+                },
                 used = storage.studyNotebooks::opened,
                 queue = { node ->
                     node.queueWish(courses.folders)?.takeIf { wiring.hasQueue() }?.let { { window.choose(it) } }
@@ -93,6 +97,7 @@ internal fun <S> WithStart(
     DisposableEffect(window) { onDispose { window.close() } }
     val begin =
         rememberBreakEnd(Breaks.of(context)) { wish, target, told ->
+            settleAllCircleAsks()
             wiring.breakTold = told
             session.start(wish, target)
         }

@@ -1,20 +1,23 @@
 package com.rickphobia.ricknotes.core.scratch
 
 import com.rickphobia.ricknotes.core.ink.PageId
-import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.session.PageRect
-import com.rickphobia.ricknotes.core.session.boundsOf
 import java.io.IOException
+
+/** Smallest width or height, in PDF points, for a circle not to count as a slip of the pen. */
+const val MIN_CIRCLE_PT = 4f
 
 /** The student's own question on a page of the Document, which is no Question of the pad. */
 data class PageAsk(
     val pageId: PageId,
     /** From 1 through the whole Document. Only for showing: it moves when a page is added. */
     val pageNumber: Int,
-    /** Where the new ink is, from the top left corner of the page as it shows. Null when there is none. */
+    /** Where the circle is, from the top left corner of the page as it shows. Null when there is none. */
     val boxPt: PageRect?,
     val widthPt: Float,
     val heightPt: Float,
+    val circled: Boolean = false,
 )
 
 /** An Ask about a page whose marker is on disk under [timestamp]. */
@@ -27,20 +30,18 @@ class SentAsk(
 class PageNotSaved : IOException("the page's ink isn't saved")
 
 /**
- * The box round those of [strokes] drawn after [sinceMs], cut to a page of [widthPt] by [heightPt], or
- * null if there are none. Pasted or moved ink keeps the time it was drawn, so it counts by that.
+ * The box round [loop] cut to a page of [widthPt] by [heightPt], or null if empty or narrower/shorter
+ * than [MIN_CIRCLE_PT] (a slip of the pen).
  */
-fun askBox(
-    strokes: List<Stroke>,
-    sinceMs: Long,
+fun circleBox(
+    loop: List<PagePoint>,
     widthPt: Float,
     heightPt: Float,
-): PageRect? =
-    boundsOf(strokes.filter { it.drawnAtMs > sinceMs })?.run {
-        PageRect(
-            left.coerceIn(0f, widthPt),
-            top.coerceIn(0f, heightPt),
-            right.coerceIn(0f, widthPt),
-            bottom.coerceIn(0f, heightPt),
-        )
-    }
+): PageRect? {
+    if (loop.isEmpty()) return null
+    val left = loop.minOf { it.x }.coerceIn(0f, widthPt)
+    val top = loop.minOf { it.y }.coerceIn(0f, heightPt)
+    val right = loop.maxOf { it.x }.coerceIn(0f, widthPt)
+    val bottom = loop.maxOf { it.y }.coerceIn(0f, heightPt)
+    return PageRect(left, top, right, bottom).takeIf { right - left >= MIN_CIRCLE_PT && bottom - top >= MIN_CIRCLE_PT }
+}

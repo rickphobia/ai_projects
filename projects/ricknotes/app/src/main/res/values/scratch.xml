@@ -20,6 +20,9 @@
   <string name="next_send_plain">Send it, no percentage</string>
   <string name="next_skip">Skip it</string>
   <string name="ask">Ask</string>
+  <string name="ask_circle_hint">Circle what you don’t get</string>
+  <string name="ask_circle_pending">Asking about this</string>
+  <string name="ask_undo">Undo</string>
   <string name="ask_page">page %1$d</string>
   <string name="start">Start</string>
   <string name="start_in">Start · %1$s</string>
