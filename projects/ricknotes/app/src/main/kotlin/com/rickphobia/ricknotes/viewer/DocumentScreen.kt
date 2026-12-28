@@ -31,7 +31,6 @@ import com.rickphobia.ricknotes.sendto.ExportSource
 import com.rickphobia.ricknotes.sendto.SendToButton
 import com.rickphobia.ricknotes.toolbar.PenKind
 import com.rickphobia.ricknotes.toolbar.PenToolbar
-import com.rickphobia.ricknotes.toolbar.ZoomLockButton
 import com.rickphobia.ricknotes.toolbar.eraserKeys
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -128,8 +127,7 @@ internal fun DocumentScreen(
             if (opening is Opening.Ready) scratch.Buttons()
             PenToolbar(tool, kind, settings.favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk, scratch.shownHistory(it.ink)) }
-            // Last, so on a narrow screen it is this that needs a swipe to reach, not undo.
-            ZoomLockButton(tab.switches.zoomLocked)
+            ToolbarEnd(File(pdf.path), opening.exportSource(), tab.switches.zoomLocked)
         }
         when (val current = opening) {
             Opening.InProgress -> {

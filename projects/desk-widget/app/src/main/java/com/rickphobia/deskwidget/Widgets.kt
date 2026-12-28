@@ -56,13 +56,15 @@ fun accent(
         }
     }
 
+val widgetFeeds = listOf(Feed.TASKS, Feed.DESK)
+
 class Widgets(
     private val app: DeskApp,
 ) {
     private val manager = AppWidgetManager.getInstance(app)
     private val loading = mutableSetOf<Feed>()
 
-    fun placed() = Feed.entries.filter { manager.getAppWidgetIds(app.component(it)).isNotEmpty() }
+    fun placed() = widgetFeeds.filter { manager.getAppWidgetIds(app.component(it)).isNotEmpty() }
 
     @Synchronized
     fun draw(
@@ -71,6 +73,7 @@ class Widgets(
     ) {
         if (busy == true) loading.add(feed)
         if (busy == false) loading.remove(feed)
+        if (feed == Feed.NEEDS) return draw(Feed.TASKS)
         for (id in manager.getAppWidgetIds(app.component(feed))) {
             val options = manager.getAppWidgetOptions(id)
             val sizes = sizes(options)
@@ -136,9 +139,11 @@ class Widgets(
         }
         val width = bounds.width.toInt().coerceAtLeast(300)
         view.age(feed, snapshot, header)
-        val answer = (snapshot.answer ?: Answer()).guess(app.guesses.state.shown)
+        val shown = app.guesses.state.shown
+        val answer = (snapshot.answer ?: Answer()).guess(shown)
         if (feed == Feed.TASKS) {
-            view.taskList(app, tasks(answer, state.choices.done), state.choices.done, header)
+            val needs = state.needs.answer?.guess(shown)
+            view.taskList(app, tasks(answer, state.choices.done, needs), state.choices.done, header, answer.cards)
         } else {
             val model = desk(answer, System.currentTimeMillis() / 1000)
             val size = dimensions(width, bounds.height.toInt(), font, model.rows.size, model.letters)

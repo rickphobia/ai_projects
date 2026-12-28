@@ -10,12 +10,14 @@ import androidx.core.graphics.toColorInt
 
 private const val ITEM_LIMIT = 100
 private const val TEXT_LIMIT = 240
+private const val ROW_VIEW_TYPES = 3
 
 fun RemoteViews.taskList(
     app: DeskApp,
     data: Tasks,
     done: Boolean,
     header: Float,
+    cards: List<Card> = emptyList(),
 ) {
     tab(app, WidgetTap.TODO, data.total, !done)
     tab(app, WidgetTap.DONE, data.done, done)
@@ -35,8 +37,9 @@ fun RemoteViews.taskList(
     show(R.id.clear, data.filtered)
     control(R.id.clear, "Clear order and filters", app.action(Feed.TASKS, WidgetTap.CLEAR))
     val rows = data.rows.ifEmpty { listOf(Heading(data.empty, "")) }
-    setPendingIntentTemplate(R.id.cards, app.box(Box(Kind.CARD)))
-    setRemoteAdapter(R.id.cards, app.collection(rows, header))
+    // No KIND extra on the template so each row can open either a card or a Needs you box.
+    setPendingIntentTemplate(R.id.cards, app.box(null))
+    setRemoteAdapter(R.id.cards, app.collection(rows, header, cards))
 }
 
 private fun RemoteViews.tab(
@@ -59,8 +62,9 @@ private fun RemoteViews.tab(
 private fun Context.collection(
     rows: List<Row>,
     header: Float,
+    cards: List<Card>,
 ): RemoteViews.RemoteCollectionItems {
-    val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(2)
+    val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(ROW_VIEW_TYPES)
     val shown =
         if (rows.size <= ITEM_LIMIT) {
             rows
@@ -82,6 +86,10 @@ private fun Context.collection(
 
                 is Task -> {
                     taskView(row, header)
+                }
+
+                is NeedRow -> {
+                    needView(row, header, cards)
                 }
             }
         items.addItem(index.toLong(), item)
@@ -112,5 +120,40 @@ private fun Context.taskView(
         val line = if (card.late) accent(detail, card.due.orEmpty(), red) else SpannableString(detail)
         setTextViewText(R.id.detail, line)
         setContentDescription(R.id.item, "$title $detail")
-        setOnClickFillInIntent(R.id.item, Intent().putExtra(OF, card.id))
+        setOnClickFillInIntent(R.id.item, Intent().putExtra(KIND, Kind.CARD.name).putExtra(OF, card.id))
+    }
+
+private fun Context.needView(
+    row: NeedRow,
+    header: Float,
+    cards: List<Card>,
+): RemoteViews =
+    RemoteViews(packageName, R.layout.need).apply {
+        val need = row.need
+        textDp(R.id.dot, header * DOT)
+        textDp(R.id.title, header * TITLE)
+        textDp(R.id.detail, header * DETAIL)
+        setTextViewText(R.id.dot, "●")
+        setTextColor(R.id.dot, orange)
+        val title = need.title.ifBlank { need.card.ifBlank { "Needs you" } }.take(TEXT_LIMIT)
+        setTextViewText(R.id.title, title)
+        val detail = row.detail.take(TEXT_LIMIT)
+        val word = row.highlight
+        val text = if (word != null) accent(detail, word, orange) else SpannableString(detail)
+        setTextViewText(R.id.detail, text)
+        setContentDescription(R.id.body, "$title $detail")
+        setOnClickFillInIntent(R.id.body, Intent().putExtra(KIND, Kind.NEEDS.name).putExtra(OF, need.id))
+        val target = jump(need, cards)
+        show(R.id.jump, target != null)
+        if (target != null) {
+            val fill =
+                if (target is Jump.Card) {
+                    Intent().putExtra(KIND, Kind.CARD.name).putExtra(OF, target.id)
+                } else {
+                    Intent().putExtra(KIND, Kind.NEEDS.name).putExtra(OF, need.id).putExtra(JUMP, true)
+                }
+            val label = if (target is Jump.Card) "Open card" else "Open the chat"
+            setContentDescription(R.id.jump, label)
+            setOnClickFillInIntent(R.id.jump, fill)
+        }
     }

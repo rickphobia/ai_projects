@@ -1,7 +1,5 @@
 package com.rickphobia.deskwidget
 
-import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -17,7 +15,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +27,7 @@ import java.time.ZonedDateTime
 
 const val KIND = "kind"
 const val OF = "of"
+const val JUMP = "jump"
 private const val VISIT = "visit"
 
 /** The boxes he went through, the last one on top, and what he typed: kept when Android makes the activity anew. */
@@ -66,8 +64,14 @@ class BoxActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
         since = deskApp.guesses.state.run { if (pending == null) count else count - 1 }
         val left = savedInstanceState?.getString(VISIT)?.let { json.decodeFromString<Visit>(it) }
+        val of = intent.getStringExtra(OF).orEmpty()
+        val wantJump = intent.getBooleanExtra(JUMP, false) && kind == Kind.NEEDS
+        if (left == null && wantJump && deskApp.jumpNeed(of)) {
+            finish()
+            return
+        }
         if (left == null) {
-            open(Tap.Open(Box(kind, intent.getStringExtra(OF).orEmpty())))
+            open(Tap.Open(Box(kind, of)))
         } else {
             visit = left
             load(left.trail.last())
@@ -96,21 +100,38 @@ class BoxActivity : ComponentActivity() {
             Facts(
                 tasks = (state.tasks.answer ?: Answer()).guess(shown),
                 desk = (state.desk.answer ?: Answer()).guess(shown),
+                needs = state.needs.answer?.guess(shown),
                 choices = state.choices,
                 draft = visit.draft,
                 card = card?.guess(shown),
                 found = found,
                 now = ZonedDateTime.now(),
             )
-        val failed = state[box.feed].error?.let { "The last load failed. ${it.words}" }
+        val pending = guesses.pending
+        val undoNumber = pending?.takeIf { it.waiting }?.number
+        val failed =
+            if (box.feed == Feed.NEEDS) {
+                state.needs.error
+                    ?.takeIf { state.needs.answer != null }
+                    ?.let { "The last load failed. ${it.words}" }
+            } else {
+                state[box.feed].error?.let { "The last load failed. ${it.words}" }
+            }
         Frame(intent.sourceBounds, ::finish) {
             BoxCard(
                 sheet(box, facts),
                 Mood(
-                    busy = guesses.pending != null,
+                    busy = pending != null,
                     asking = asking,
                     words = words ?: failed,
                     armed = { it is Tap.Send && sure.armed(it.change, SystemClock.elapsedRealtime()) },
+                    undoLabel = pending?.label?.takeIf { undoNumber != null },
+                    undo =
+                        undoNumber?.let { number ->
+                            {
+                                store { words = if (deskApp.undo(number)) null else "Too late to undo." }
+                            }
+                        },
                 ),
                 back =
                     {
@@ -158,6 +179,17 @@ class BoxActivity : ComponentActivity() {
             is Tap.Page -> {
                 if (openPage()) finish() else words = "This phone has no browser for the desk's page."
             }
+
+            is Tap.Jump -> {
+                val target = tap.target
+                if (target is Jump.Card) {
+                    open(Tap.Open(Box(Kind.CARD, target.id)))
+                } else if (openJump(target)) {
+                    finish()
+                } else {
+                    words = "No app or browser can open this link."
+                }
+            }
         }
     }
 
@@ -173,7 +205,9 @@ class BoxActivity : ComponentActivity() {
         words = null
         card = null
         asking = false
-        if (deskApp.store.state[box.feed].old(System.currentTimeMillis())) deskApp.refresh(box.feed, fresh = false)
+        if (box.kind == Kind.NEEDS || deskApp.store.state[box.feed].old(System.currentTimeMillis())) {
+            deskApp.refresh(box.feed, fresh = false)
+        }
         if (box.kind == Kind.CARD && box.of.isNotEmpty()) ask(cardCall(box.of)) { card = it }
     }
 
@@ -182,7 +216,19 @@ class BoxActivity : ComponentActivity() {
         sure = next
         if (!now) return
         words = null
-        store { if (!deskApp.change(change)) words = "Another change is still on its way." }
+        val delayed = change is Change.Answer && change.undoable
+        val sendAt = if (delayed) System.currentTimeMillis() + UNDO_FOR else null
+        val label =
+            if (change is Change.Answer && delayed) {
+                val need =
+                    deskApp.store.state.needs.answer
+                        ?.rows
+                        ?.firstOrNull { it.id == change.id }
+                undoLabel(need ?: Need(ai = change.who), change.answer)
+            } else {
+                null
+            }
+        store { if (!deskApp.change(change, sendAt, label)) words = "Another change is still on its way." }
     }
 
     private fun store(work: () -> Unit) {
@@ -214,11 +260,3 @@ class BoxActivity : ComponentActivity() {
         }
     }
 }
-
-fun Context.openPage(): Boolean =
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, Config.page.toString().toUri()))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }

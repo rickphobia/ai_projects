@@ -337,9 +337,13 @@ An Entry that doesn't fit on what is left of a page starts the next one, so none
 
 In `app`, `revisionlog/ExportPdfButton` runs `logpdf/exportLogPdf` off the main thread with a spinner: it reads each back Snip's size, lays out the pages, draws them with Android's `PdfDocument` (`logpdf/LogPdfDrawing`, one Snip decoded at a time) and then opens the Share sheet through the `FileProvider` (`share/sharePdf`). The log records the Entry count, page count and size in bytes, or the failure, never Snips or "why" text.
 
-**Export with ink** (ticket 49): `core`'s `export/ExportPlan` decides what goes from a `DocumentSnapshot` (the session's pages, strokes and Pictures read together under its lock as Export with ink is tapped, so later ink is left out) and whether ink is wanted: Bare (ink not wanted, or no strokes, Pictures or Inserted pages), With ink (every page in order, each the PDF's page by index or an A4 Inserted page, with its strokes in the order written; pages the PDF no longer has are left out), Ink unreadable, or Pick a side first.
+**Export with ink** (tickets 49 and 126): `core`'s `export/ExportPlan` decides what goes from a `DocumentSnapshot` (the session's pages, strokes and Pictures read together under its lock as Export with ink is tapped, so later ink is left out) and whether ink is wanted: Bare (ink not wanted, or no strokes, Pictures or Inserted pages), With ink (every page in order, each the PDF's page by index or an A4 Inserted page, with its strokes in the order written; pages the PDF no longer has are left out), Ink unreadable, or Pick a side first.
 
-In `app`, `sendto/InkExportRun` acts on it: Bare shares the PDF itself, the refusals show a dialog, and With ink runs `export/exportWithInk` off the main thread behind a progress dialog (pages done of all) with Cancel, then shares through `share/sharePdf`, as the Log PDF export does.
+In `app`, `sendto/ExportButton` is its own toolbar button, after undo and redo and before the zoom lock, grey until the
+ink has loaded; one tap calls `sendto/InkExportRun.start` with no picker. **Save a copy…** stays in the Send to menu
+(`sendto/SendToButton`), for the Document Send to was opened from. `sendto/InkExportRun` acts on the plan: Bare shares
+the PDF itself, the refusals show a dialog, and With ink runs `export/exportWithInk` off the main thread behind a
+progress dialog (pages done of all) with Cancel, then shares through `share/sharePdf`, as the Log PDF export does.
 
 `export/ExportDrawing` opens the PDF with PdfBox-Android (decision [0008](decisions/0008-export-with-pdfbox-android.md)), appends one content stream to each PDF page that has strokes (its own content is copied unchanged and wrapped in `q`…`Q`), adds Inserted pages after the page before them, and saves the Export, without the PDF's encryption, as `cache/shared/export/<Document name>.pdf`; that folder is emptied before each Export.
 
@@ -640,10 +644,10 @@ A question asked over a day ago waits behind the badge. One passed with **Next**
 | `v` | 1 |
 | `next` | a whole number, sent back as `since` next time |
 | `sends` | optional: what became of the student's taps, see [the waiting line](#the-waiting-line) |
-| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), `questionId` for a Reply, and `html` for a Lesson with a [moving drawing](#a-moving-drawing) |
+| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), `questionId` for a Reply, and `html` (a [moving drawing](#a-moving-drawing)) or `topic` (`{"number","at","of"}`) for a Lesson |
 
 Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
-The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, a drawing that ends in `</html>`, or a text at least as long.
+The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, a drawing that ends in `</html>`, a topic JSON that reads as valid, or a text at least as long.
 Anything but a 200 with such an answer doubles the wait, up to a minute, and the synced files come as usual. The log never has the address or an item's contents.
 
 | Doing this | Asked questions and links |
@@ -664,6 +668,9 @@ With the AI panel on, the study chat's Lessons and Replies, and what the student
 |---|---|---|
 | `lessons/<id>.png`, `lessons/<id>.md` | the study chat only | the Lesson as a picture, as text, or both. `id` is when it was made, in ms |
 | `lessons/<id>.html` | the study chat only | its moving drawing, if it has one: one web page, at most 2 MB, that ends in `</html>` |
+| `lessons/<id>.json` | the study chat only | its topic, if it has one: `{"topic":{"number":"7.1","at":1,"of":6}}`, at most 10,000 bytes |
+
+A valid topic has `number` matching `[0-9A-Za-z]+(\.[0-9A-Za-z]+)*` (at most 12 characters, JSON string) and JSON whole numbers `1 ≤ at ≤ of ≤ 999`; unknown keys are ignored. Anything else, or a file over 10,000 bytes, half-written or not UTF-8 JSON, counts as no topic and logs nothing passed over. A topic alone waits for its picture or text.
 
 Names, links, broken and huge pictures, renames and exports are treated as in `replies/`, and both ways to the tablet are those of asked questions.
 
@@ -799,7 +806,7 @@ app/src/main/kotlin/com/rickphobia/ricknotes/
   snip/                renders a Lasso area of a page as front (with Pictures, no ink) and back (with ink too) PNGs, or as one picture to copy
   revisionlog/         Add mistake / Add key point and the Revision log screen: one Revision log session per Course folder while a screen uses it, the "Added" note and edit dialog, Export PDF
   logpdf/              draws a Revision log's PDF pages with Android's PDF writer
-  sendto/              Send to menu: Presets by target app, Both Panes, Export with ink and its progress dialog
+  sendto/              Export with ink toolbar button, Send to menu (Presets by target app, Both Panes, Save a copy…) and the Export progress dialog
   export/              draws an Export with PdfBox-Android: strokes onto the PDF's own pages, Inserted pages between them
   share/               opens the Share sheet for a PDF through the FileProvider (Log PDF and Export with ink)
 app/src/test/kotlin/   JUnit tests for app code that runs on the JVM

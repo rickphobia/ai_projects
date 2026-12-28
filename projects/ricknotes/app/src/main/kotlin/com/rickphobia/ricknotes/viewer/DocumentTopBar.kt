@@ -21,12 +21,16 @@ import com.rickphobia.ricknotes.home.LocalNewNotebook
 import com.rickphobia.ricknotes.home.NotebookButton
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.tell
+import com.rickphobia.ricknotes.sendto.ExportButton
+import com.rickphobia.ricknotes.sendto.ExportSource
 import com.rickphobia.ricknotes.start.StartButton
 import com.rickphobia.ricknotes.toolbar.BackButton
 import com.rickphobia.ricknotes.toolbar.SidebarButton
 import com.rickphobia.ricknotes.toolbar.SplitButton
 import com.rickphobia.ricknotes.toolbar.TreeButton
 import com.rickphobia.ricknotes.toolbar.UndoRedoButtons
+import com.rickphobia.ricknotes.toolbar.ZoomLockButton
+import java.io.File
 
 /**
  * Back, the tree drawer, the [sidebar] and split, then [tools] at the end; the tab bar above names the Document.
@@ -77,4 +81,18 @@ internal fun InkControls(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
+}
+
+/**
+ * [pdf]'s Export button and the zoom lock. After undo and redo, so on a narrow screen these two need a swipe to reach,
+ * not the pens or undo.
+ */
+@Composable
+internal fun ToolbarEnd(
+    pdf: File,
+    export: ExportSource?,
+    zoomLocked: MutableState<Boolean>,
+) {
+    ExportButton(pdf, export)
+    ZoomLockButton(zoomLocked)
 }

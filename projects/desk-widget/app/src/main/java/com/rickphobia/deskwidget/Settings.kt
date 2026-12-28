@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,11 @@ class Settings : ComponentActivity() {
         if (savedInstanceState == null && toPage(intent)) return
         setContent {
             val state by deskApp.store.states.collectAsStateWithLifecycle()
+            LaunchedEffect(state.phone) {
+                if (state.phone != null) {
+                    withContext(Dispatchers.IO) { deskApp.syncWakeEndpoint() }
+                }
+            }
             MaterialTheme(colorScheme = deskColors) {
                 Column(
                     Modifier
@@ -111,6 +117,7 @@ class Settings : ComponentActivity() {
             val phone = reply.answer?.phone
             if (phone != null) {
                 deskApp.store.update { State(phone = phone, paired = System.currentTimeMillis()) }
+                deskApp.syncWakeEndpoint()
                 deskApp.widgets.placed().forEach { deskApp.refresh(it) }
                 ""
             } else if (reply.error == Failure.REFUSED) {
@@ -122,11 +129,35 @@ class Settings : ComponentActivity() {
 
     private fun forget() =
         perform {
+            deskApp.disableWake()
             Keys.forget()
             deskApp.store.forget()
             deskApp.guesses.forget()
-            Feed.entries.forEach { deskApp.widgets.draw(it) }
+            deskApp.notify.forget()
+            deskApp.schedule()
+            widgetFeeds.forEach { deskApp.widgets.draw(it) }
             ""
+        }
+
+    private fun toggleWake(on: Boolean) {
+        message = ""
+        if (on) {
+            startWakeSetup(deskApp) { message = it }
+        } else {
+            perform {
+                deskApp.disableWake()
+                ""
+            }
+        }
+    }
+
+    private fun sendTest() =
+        perform {
+            val phone = deskApp.store.state.phone ?: return@perform "Pair this phone first."
+            wakeTestBlocker(deskApp.notify.state)?.let { return@perform it }
+            val reply = deskApp.door.ask(testCall(), phone)
+            val error = reply.error
+            if (error == null) "Test sent." else reply.words ?: error.words
         }
 
     private fun pin(feed: Feed) {
@@ -140,7 +171,7 @@ class Settings : ComponentActivity() {
     private fun Paired(state: State) {
         var confirm by remember { mutableStateOf(false) }
         Text("Paired since ${stamp(state.paired)}", color = Color.White)
-        Feed.entries.forEach { feed ->
+        widgetFeeds.forEach { feed ->
             val snapshot = state[feed]
             Text("${feed.label} · last good load ${stamp(snapshot.loaded)}", color = Color.White)
             snapshot.error?.let {
@@ -156,9 +187,16 @@ class Settings : ComponentActivity() {
             val feeds = deskApp.widgets.placed().ifEmpty { listOf(Feed.TASKS) }
             feeds.forEach { deskApp.refresh(it) }
         }) { Text("Try now") }
-        Feed.entries.forEach { feed ->
+        widgetFeeds.forEach { feed ->
             Button(onClick = { pin(feed) }) { Text("Add ${feed.label} widget") }
         }
+        NotificationsSection(
+            activity = this@Settings,
+            busy = busy,
+            onMessage = { message = it },
+            onToggle = ::toggleWake,
+            onTest = ::sendTest,
+        )
         TextButton(enabled = !busy, onClick = { if (confirm) forget() else confirm = true }) {
             Text(
                 if (confirm) "Tap again to remove the key and saved data" else "Forget this phone",

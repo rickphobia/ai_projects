@@ -2,7 +2,7 @@ package com.rickphobia.deskwidget
 
 import kotlinx.serialization.Serializable
 
-enum class Feed { TASKS, DESK }
+enum class Feed { TASKS, DESK, NEEDS }
 
 private const val FRESH_FOR = 60_000L
 
@@ -35,14 +35,25 @@ data class State(
     val choices: Choices = Choices(),
     val tasks: Snapshot = Snapshot(),
     val desk: Snapshot = Snapshot(),
+    val needs: Snapshot = Snapshot(),
     val edits: Int = 0,
 ) {
-    operator fun get(feed: Feed): Snapshot = if (feed == Feed.TASKS) tasks else desk
+    operator fun get(feed: Feed): Snapshot =
+        when (feed) {
+            Feed.TASKS -> tasks
+            Feed.DESK -> desk
+            Feed.NEEDS -> needs
+        }
 
     fun updated(
         feed: Feed,
         snapshot: Snapshot,
-    ): State = if (feed == Feed.TASKS) copy(tasks = snapshot) else copy(desk = snapshot)
+    ): State =
+        when (feed) {
+            Feed.TASKS -> copy(tasks = snapshot)
+            Feed.DESK -> copy(desk = snapshot)
+            Feed.NEEDS -> copy(needs = snapshot)
+        }
 
     /**
      * The state after a load that began at [before], or null when that load must be done again: a change ended or the
@@ -58,6 +69,7 @@ data class State(
     ): State? =
         when {
             phone != before.phone || (again && reply.error == Failure.NETWORK) -> this
+            feed == Feed.NEEDS && reply.status == NOT_FOUND -> this
             edits != before.edits || (feed == Feed.TASKS && choices.args() != before.choices.args()) -> null
             else -> updated(feed, this[feed].result(reply.answer, reply.error, now))
         }
@@ -69,20 +81,38 @@ data class State(
         now: Long,
     ): State {
         val next = copy(edits = edits + 1)
-        if (change is Change.Reset) return next
+        return when (change) {
+            is Change.Reset, is Change.Calm -> next
+            is Change.Answer -> next.copy(needs = needs.result(answer, null, now))
+            else -> next.afterList(change, answer, now)
+        }
+    }
+
+    private fun State.afterList(
+        change: Change,
+        answer: Answer,
+        now: Long,
+    ): State {
         val old = desk.answer ?: Answer()
         // The answer about usage lacks the accounts, so they keep the guess until they are read again.
-        val seen =
-            when (change) {
-                is Change.Switch -> old.copy(chats = answer.servers ?: old.chats)
-                is Change.Level -> old.copy(auto = answer.auto)
-                is Change.Asleep, is Change.Awake -> old.copy(sleep = answer.sleep)
-                else -> if (change.call == "usage") old.guess(change).copy(usage = answer.usage) else old
-            }
+        val seen = old.afterDesk(change, answer)
         // The Desk widget keeps its own age: its other numbers weren't read again.
-        val desk = if (desk.answer == null) desk else desk.copy(answer = seen)
+        val nextDesk = if (desk.answer == null) desk else desk.copy(answer = seen)
         // A saved idea may come back without the list, when the desk couldn't read it again.
         val listed = change.lists && !(change is Change.Idea && answer.total == null)
-        return next.copy(desk = desk, tasks = if (listed) tasks.result(answer, null, now) else tasks)
+        return copy(desk = nextDesk, tasks = if (listed) tasks.result(answer, null, now) else tasks)
     }
+
+    private fun Answer.afterDesk(
+        change: Change,
+        answer: Answer,
+    ): Answer =
+        when (change) {
+            is Change.Switch -> copy(chats = answer.servers ?: chats)
+            is Change.Level -> copy(auto = answer.auto)
+            is Change.Asleep, is Change.Awake -> copy(sleep = answer.sleep)
+            else -> if (change.call == "usage") guess(change).copy(usage = answer.usage) else this
+        }
 }
+
+private const val NOT_FOUND = 404

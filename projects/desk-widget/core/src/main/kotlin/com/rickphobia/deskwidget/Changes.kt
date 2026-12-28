@@ -169,12 +169,32 @@ sealed interface Change {
         override val sure get() = true
         override val args get() = mapOf("account" to account, "press" to press, "sure" to "1")
     }
+
+    /** Answers a Needs you row. [undoable] is true for box taps and false for notification buttons. */
+    @Serializable
+    data class Answer(
+        val id: String,
+        val answer: String,
+        val who: String = "",
+        val undoable: Boolean = false,
+    ) : Change {
+        override val call get() = "answer"
+        override val args get() = mapOf("id" to id, "answer" to answer)
+    }
+
+    /** Asks the desk to calm the server down. No Undo. */
+    @Serializable
+    data object Calm : Change {
+        override val call get() = "calm"
+        override val args get() = emptyMap<String, String>()
+    }
 }
 
 private fun digit(on: Boolean) = if (on) "1" else "0"
 
 /** True when the door answers with the whole list, and so takes his filters. */
-val Change.lists: Boolean get() = this !is Change.Switch && this !is Change.Reset
+val Change.lists: Boolean
+    get() = this !is Change.Switch && this !is Change.Reset && this !is Change.Answer && this !is Change.Calm
 
 fun Change.with(choices: Choices): Call = Call(call, if (lists) choices.args() + args else args)
 
@@ -182,10 +202,12 @@ fun Change.with(choices: Choices): Call = Call(call, if (lists) choices.args() +
 val Change.feeds: List<Feed>
     get() =
         when {
+            this is Change.Answer -> listOf(Feed.NEEDS)
+            this is Change.Calm -> listOf(Feed.DESK)
             !lists -> listOf(Feed.DESK)
-            altersDesk -> Feed.entries
+            altersDesk -> listOf(Feed.TASKS, Feed.DESK)
             else -> listOf(Feed.TASKS)
         }
 
-/** True when the Desk widget shows something of it that the change's own answer lacks: accounts, or who does a job. */
-val Change.altersDesk: Boolean get() = call in setOf("usage", "roles", "reset")
+/** True when the Desk widget shows something of it that the change's own answer lacks: accounts, jobs, or load. */
+val Change.altersDesk: Boolean get() = call in setOf("usage", "roles", "reset", "calm")

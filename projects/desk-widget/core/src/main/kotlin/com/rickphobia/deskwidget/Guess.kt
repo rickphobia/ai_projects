@@ -12,7 +12,8 @@ fun Answer.guess(change: Change?): Answer =
         is Change.Switch -> copy(chats = chats?.map { if (it.id == change.id) it.copy(on = change.on) else it })
         is Change.Order, is Change.Effort, is Change.Defaults -> copy(roles = roles.guess(change))
         is Change.Preset, is Change.UseAll, is Change.Keep, is Change.Used -> usageGuess(change)
-        is Change.Idea, is Change.Reset, null -> this
+        is Change.Answer -> copy(rows = rows.map { if (it.id == change.id) it.copy(state = "sending") else it })
+        is Change.Idea, is Change.Reset, is Change.Calm, null -> this
     }
 
 private fun Answer.each(
