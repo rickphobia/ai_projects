@@ -29,6 +29,7 @@ data class NotifyCard(
     val bigText: String?,
     val buttons: List<NotifyButton>,
     val canOpenBox: Boolean,
+    val showOpenButton: Boolean = buttons.isNotEmpty(),
 )
 
 data class NotifyCancel(
@@ -40,7 +41,10 @@ data class NotifyCancel(
 data class NotifyState(
     val enabled: Boolean = false,
     val endpoint: String? = null,
+    val endpointSent: Boolean = false,
+    val registrationFailed: Boolean = false,
     val seenNeeds: Set<String> = emptySet(),
+    val seenProblemStates: Map<String, String> = emptyMap(),
     val seenNews: Set<String> = emptySet(),
     val activeNeeds: Set<String> = emptySet(),
     val activeNews: Set<String> = emptySet(),
@@ -69,40 +73,45 @@ fun chooseButtons(question: NeedQuestion): List<NotifyButton> {
     return (preferred + fallback).take(MAX_BUTTONS).sortedBy { it.index }
 }
 
-private fun Need.shouldNotify(): Boolean =
-    id.isNotBlank() && ring && (state.isEmpty() || state == "failed")
+private fun Need.isProblem(): Boolean = state == "failed" || state == "unsure"
+
+private fun Need.isAlertable(): Boolean = id.isNotBlank() && ((ring && state.isEmpty()) || isProblem())
+
+private fun Need.needsAlert(
+    seenNeeds: Set<String>,
+    seenProblemStates: Map<String, String>,
+): Boolean = if (isProblem()) seenProblemStates[id] != state else id !in seenNeeds
 
 /** Computes which notifications to post and cancel, updating seen IDs pruned to current feed rows. */
 fun diffNotifications(
     needs: Answer,
     state: NotifyState,
 ): NotifyDiff {
-    val openRows = needs.rows.filter { it.shouldNotify() }
+    val openRows = needs.rows.filter { it.isAlertable() }
     val openIds = openRows.map { it.id }.toSet()
-    val presentNeedIds = needs.rows.map { it.id }.filter(String::isNotBlank).toSet()
+    val byId = needs.rows.filter { it.id.isNotBlank() }.associateBy { it.id }
     val presentNewsIds = needs.news.map { it.id }.filter(String::isNotBlank).toSet()
     val asleep = needs.asleep == true
 
     val show = mutableListOf<NotifyCard>()
     val cancel = mutableListOf<NotifyCancel>()
 
-    val prunedActiveNeeds = state.activeNeeds.intersect(openIds)
+    val nextActiveNeeds = state.activeNeeds.intersect(openIds).toMutableSet()
     (state.activeNeeds - openIds).forEach { cancel.add(NotifyCancel(it, NEED_TAG)) }
-
-    val prunedActiveNews = state.activeNews.intersect(presentNewsIds)
+    val nextActiveNews = state.activeNews.intersect(presentNewsIds).toMutableSet()
     (state.activeNews - presentNewsIds).forEach { cancel.add(NotifyCancel(it, NEWS_TAG)) }
 
-    val nextSeenNeeds = state.seenNeeds.intersect(presentNeedIds).toMutableSet()
-    val nextActiveNeeds = prunedActiveNeeds.toMutableSet()
+    val nextSeenNeeds = state.seenNeeds.intersect(byId.keys).toMutableSet()
+    val nextProblemStates = state.seenProblemStates.filter { (id, s) -> byId[id]?.state == s }.toMutableMap()
     val nextSeenNews = state.seenNews.intersect(presentNewsIds).toMutableSet()
-    val nextActiveNews = prunedActiveNews.toMutableSet()
 
     if (!asleep) {
         for (row in openRows) {
-            if (row.id !in nextSeenNeeds) {
+            if (row.needsAlert(nextSeenNeeds, nextProblemStates)) {
                 show.add(row.toNotifyCard())
                 nextSeenNeeds.add(row.id)
                 nextActiveNeeds.add(row.id)
+                if (row.isProblem()) nextProblemStates[row.id] = row.state
             }
         }
     }
@@ -111,18 +120,19 @@ fun diffNotifications(
         // Old news is silently marked as seen on the first load after enabling notifications.
         nextSeenNews.addAll(presentNewsIds)
     } else if (!asleep) {
-        for (item in needs.news) {
-            if (item.id.isNotBlank() && item.id !in nextSeenNews) {
+        needs.news
+            .filter { it.id.isNotBlank() && it.id !in nextSeenNews }
+            .forEach { item ->
                 show.add(item.toNotifyCard())
                 nextSeenNews.add(item.id)
                 nextActiveNews.add(item.id)
             }
-        }
     }
 
     val nextState =
         state.copy(
             seenNeeds = nextSeenNeeds,
+            seenProblemStates = nextProblemStates,
             seenNews = nextSeenNews,
             activeNeeds = nextActiveNeeds,
             activeNews = nextActiveNews,
@@ -131,10 +141,35 @@ fun diffNotifications(
     return NotifyDiff(show, cancel, nextState)
 }
 
+/** Notification card restored after a failed quick-answer tap, keeping buttons only when not unsure. */
+fun restoredNotification(
+    need: Need,
+    reason: String,
+): NotifyCard {
+    val canButtons = need.state != "unsure" && need.can == "answer" && need.questions.size == 1
+    val buttons = if (canButtons) chooseButtons(need.questions.single()) else emptyList()
+    return NotifyCard(
+        id = need.id,
+        tag = NEED_TAG,
+        channel = NotifyChannel.NEEDS,
+        title = need.title.ifBlank { need.card.ifBlank { "Needs you" } },
+        text = reason,
+        bigText = reason.takeIf(String::isNotBlank),
+        buttons = buttons,
+        canOpenBox = true,
+        showOpenButton = buttons.isNotEmpty() || need.state == "unsure",
+    )
+}
+
 private fun Need.toNotifyCard(): NotifyCard {
-    val buttons =
-        if (can == "answer" && questions.size == 1) chooseButtons(questions.single()) else emptyList()
-    val big = questions.mapNotNull { it.text.takeIf(String::isNotBlank) }.joinToString("\n\n").ifBlank { null }
+    val canButtons = state != "unsure" && can == "answer" && questions.size == 1
+    val buttons = if (canButtons) chooseButtons(questions.single()) else emptyList()
+    val big =
+        if (isProblem()) {
+            error.takeIf(String::isNotBlank)
+        } else {
+            questions.mapNotNull { it.text.takeIf(String::isNotBlank) }.joinToString("\n\n").ifBlank { null }
+        }
     return NotifyCard(
         id = id,
         tag = NEED_TAG,
@@ -144,6 +179,7 @@ private fun Need.toNotifyCard(): NotifyCard {
         bigText = big,
         buttons = buttons,
         canOpenBox = true,
+        showOpenButton = buttons.isNotEmpty() || state == "unsure",
     )
 }
 

@@ -4,17 +4,18 @@
 
 **Blocked by:** 02
 
-**Status:** built in code; Gradle, locks/checksums for UnifiedPush, emulator and phone checks still to run
+**Status:** round 2 fixes written in code; Gradle, locks/checksums for UnifiedPush, emulator and phone checks still to run
 
-**Touches:** `core` (needs, jump, boxes, notifications, undo, structured load, calls), `app` (TaskList, Accounts, BoxActivity, BoxCard, Send, Refresh, Notifier, DeskPushService, Settings, manifest)
+**Touches:** `core` (needs, wake, jump, boxes, notifications, undo, structured load, calls), `app` (TaskList, Accounts, BoxActivity, BoxCard, Links, Send, Refresh, Notifier, NotifyBuilder, DeskPushService, NotifySettings, Settings, Door, manifest)
 
 **Effort:** medium
 
 - [ ] `needs` loads with every tasks load, on a wake, and when its box opens; 404 hides the group without turning Tasks orange
-- [x] Needs you box handles single pick, multi-question, `many`, typed text (1..2,000 chars), `can: open`, errors on top, and kept drafts (core tests written)
-- [x] 5-second Undo before sending `answer`; app stopped during Undo sends nothing (core tests written)
+- [x] Needs you box handles single pick, multi-question, `many`, typed text (1..2,000 chars, <= 6,000 JSON chars, <= 8,000 UTF-8 call bytes), `can: open`, errors on top, gone vs never-loaded text, and kept drafts (core tests written)
+- [x] 5-second Undo shows the owner's answer (truncated at 40 chars with `…`) before sending `answer`; app stopped during Undo sends nothing (core tests written)
 - [x] Jump addresses validate Claude session ids and fall back cleanly for Codex and Gemini (core tests written)
-- [x] Notification diff covers first load, new, answered elsewhere, asleep then up, restart, and button choice for 1..4 options (core tests written)
+- [x] Notification diff covers first load, new, failed/unsure (even without `ring`, re-notifying after retry, `Open` only for `unsure`), answered elsewhere, asleep then up, restart, restored notification on failure, and button choice for 1..4 options (core tests written)
+- [x] Wake endpoint state keeps unsent addresses (and `""` when switching off) across unreachable/404 responses, tracks registration failures, exposes all six Settings status labels, and blocks `Send me a test` until ready (core tests written)
 - [ ] UnifiedPush dependency locks and SHA-256 checksums regenerated and verified on a build machine
 - [ ] `./gradlew lintAll test assembleDebug` passes
 - [ ] On the owner's phone: switch notifications on, send a test, answer from a notification and from the box, undo once, jump to each AI, and tap `Calm it down`

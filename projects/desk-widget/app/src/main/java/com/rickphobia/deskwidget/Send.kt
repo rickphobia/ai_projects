@@ -45,7 +45,7 @@ fun DeskApp.change(
     }
     if (started) {
         ended.value = null
-        drawAll()
+        widgetFeeds.forEach { widgets.draw(it) }
         sendPending()
     }
     return started
@@ -59,7 +59,7 @@ fun DeskApp.undo(number: Int): Boolean {
         undone = next != null
         next ?: old
     }
-    if (undone) drawAll()
+    if (undone) widgetFeeds.forEach { widgets.draw(it) }
     return undone
 }
 
@@ -71,8 +71,6 @@ fun DeskApp.sendPending() {
             .build()
     WorkManager.getInstance(this).enqueueUniqueWork(CHANGE, ExistingWorkPolicy.APPEND_OR_REPLACE, job)
 }
-
-private fun DeskApp.drawAll() = widgetFeeds.forEach { widgets.draw(it) }
 
 /** Android may start this again after stopping it. The change still leaves once: [Guesses.sending] knows if it did. */
 class Send(
@@ -114,44 +112,53 @@ class Send(
         phone: String,
     ) {
         val change = pending.change
+        val leaves = leaves(pending.number)
+        if (!leaves && app.guesses.state.pending?.number != pending.number) return
         val result =
-            if (leaves(pending.number)) {
+            if (leaves) {
                 outcome(app.door.ask(change.with(app.store.state.choices), phone))
-            } else if (app.guesses.state.pending?.number != pending.number) {
-                return
             } else {
                 Outcome.Unknown(STOPPED)
             }
         when (result) {
             is Outcome.Done -> {
-                val answer = result.answer
-                // The answer first: an app stopped between the two writes then only reads again.
-                app.store.update {
-                    if (it.phone == phone) it.changed(change, answer, System.currentTimeMillis()) else it
-                }
-                val words =
-                    when (change) {
-                        is Change.Reset, is Change.Calm -> answer.text
-                        else -> answer.said
-                    }
-                end(pending, settled = true, Ending(pending.number, change, true, words))
-                if (change is Change.Idea && answer.total == null) app.refresh(Feed.TASKS, after = true)
-                if (change is Change.Answer) app.syncNotifications()
-                if (change.altersDesk) app.refresh(Feed.DESK, after = true, fresh = change is Change.Reset)
+                handleDone(pending, phone, result.answer)
             }
 
             is Outcome.Back -> {
                 end(pending, result.settled, Ending(pending.number, change, false, result.words))
-                if (change is Change.Answer) app.refresh(Feed.NEEDS, after = true)
+                if (change is Change.Answer) app.settleFailedAnswer(change.id, change.undoable, result.words, false)
             }
 
             is Outcome.Unknown -> {
                 val read = readAgain(pending, phone)
                 val words = "${result.words} ${if (read) READ_AGAIN else NOT_READ}"
                 end(pending, settled = false, Ending(pending.number, change, false, words))
-                if (change is Change.Answer) app.syncNotifications()
+                if (change is Change.Answer) app.settleFailedAnswer(change.id, change.undoable, words, true)
             }
         }
+    }
+
+    private fun handleDone(
+        pending: Pending,
+        phone: String,
+        answer: Answer,
+    ) {
+        val change = pending.change
+        // The answer first: an app stopped between the two writes then only reads again.
+        app.store.update {
+            if (it.phone == phone) it.changed(change, answer, System.currentTimeMillis()) else it
+        }
+        val words = if (change is Change.Reset || change is Change.Calm) answer.text else answer.said
+        end(pending, settled = true, Ending(pending.number, change, true, words))
+        if (change is Change.Idea && answer.total == null) app.refresh(Feed.TASKS, after = true)
+        if (change is Change.Answer) {
+            app.syncNotifications()
+            if (answer.rows.any { it.state == "sending" }) {
+                app.refresh(Feed.NEEDS, after = true, fresh = false, poll = true)
+            }
+        }
+        if (change.altersDesk) app.refresh(Feed.DESK, after = true, fresh = change is Change.Reset)
     }
 
     /** Writes down that the change leaves now. False when it was undone or may have left before. */
@@ -173,7 +180,7 @@ class Send(
     ): Boolean {
         app.guesses.update { if (it.pending?.number == pending.number) it.unsure() else it }
         app.store.update { it.copy(edits = it.edits + 1) }
-        app.drawAll()
+        widgetFeeds.forEach { app.widgets.draw(it) }
         return pending.change.feeds
             .map { app.load(it, phone, fresh = false).answer != null }
             .all { it }
@@ -186,7 +193,7 @@ class Send(
     ) {
         app.guesses.update { if (it.pending?.number == pending.number) it.ended(settled) else it }
         app.ended.value = ending
-        app.drawAll()
+        widgetFeeds.forEach { app.widgets.draw(it) }
         // With the box closed, the widget going back would be the only sign.
         if (!ending.done && app.ended.subscriptionCount.value == 0) {
             Handler(Looper.getMainLooper()).post { Toast.makeText(app, ending.words, Toast.LENGTH_LONG).show() }

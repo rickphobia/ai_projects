@@ -3,6 +3,8 @@ package com.rickphobia.deskwidget
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,21 +23,40 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.unifiedpush.android.connector.UnifiedPush
 
+private const val NTFY_PACKAGE = "io.heckel.ntfy"
+
+fun Context.distributorLabel(pkg: String): String {
+    if (pkg == NTFY_PACKAGE) return "ntfy"
+    return try {
+        val info = packageManager.getApplicationInfo(pkg, 0)
+        packageManager.getApplicationLabel(info).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+        pkg
+    }
+}
+
+fun Context.wakeStatus(state: NotifyState): String {
+    val ack = UnifiedPush.getAckDistributor(this) ?: UnifiedPush.getSavedDistributor(this)
+    val installed = UnifiedPush.getDistributors(this)
+    val pkg = ack ?: installed.firstOrNull()
+    val label = pkg?.let(::distributorLabel) ?: "ntfy"
+    return wakeStatusLabel(pkg != null, label, state)
+}
+
 @Composable
 fun NotificationsSection(
     activity: Activity,
-    app: DeskApp,
     busy: Boolean,
     requestPermission: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onTest: () -> Unit,
 ) {
-    val notifyState by app.notify.states.collectAsStateWithLifecycle()
+    val notifyState by activity.deskApp.notify.states.collectAsStateWithLifecycle()
     val hasPermission = activity.canPostNotifications()
     val needsPermission =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
+            PackageManager.PERMISSION_GRANTED
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Notifications", style = MaterialTheme.typography.titleMedium, color = deskColors.primary)
         if (needsPermission) {
@@ -48,7 +69,7 @@ fun NotificationsSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(activity.wakeStatus(notifyState.enabled), Modifier.weight(1f), color = Color.White)
+            Text(activity.wakeStatus(notifyState), Modifier.weight(1f), color = Color.White)
             Switch(
                 checked = notifyState.enabled,
                 enabled = !busy,

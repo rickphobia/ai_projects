@@ -9,17 +9,17 @@ class NotificationsTest {
         id: String,
         ring: Boolean = true,
         state: String = "",
-        ai: String = "Codex",
-        card: String = "OR-1",
+        error: String = "",
         options: List<String> = listOf("Yes", "No"),
     ) = Need(
         id = id,
-        ai = ai,
+        ai = "Codex",
         title = "Title $id",
-        card = card,
+        card = "OR-1",
         questions = listOf(NeedQuestion("Question $id", options.map { NeedOption(it) }, many = false)),
         can = "answer",
         state = state,
+        error = error,
         ring = ring,
     )
 
@@ -140,5 +140,82 @@ class NotificationsTest {
         val gone = diffNotifications(Answer(asleep = false, rows = emptyList()), shown.state)
         assertEquals(listOf("bbb1"), gone.cancel.map { it.id })
         assertTrue(gone.state.seenNeeds.isEmpty())
+    }
+
+    @Test
+    fun failedAndUnsureNotifyOnceMoreEvenWithoutRingAndRetryRenotifies() {
+        val open = need("ccc1", ring = true, state = "")
+        val first = diffNotifications(Answer(asleep = false, rows = listOf(open)), NotifyState(enabled = true))
+        assertEquals(listOf("ccc1"), first.show.map { it.id })
+        assertEquals(2, first.show.single().buttons.size)
+
+        // Delivery in progress cancels open notification.
+        val sending = open.copy(state = "sending", ring = false)
+        val mid = diffNotifications(Answer(asleep = false, rows = listOf(sending)), first.state)
+        assertEquals(listOf("ccc1"), mid.cancel.map { it.id })
+
+        // Fails with ring = false: notifies ONCE more with error as big text and buttons kept.
+        val failed = open.copy(state = "failed", ring = false, error = "Chat closed.")
+        val fail1 = diffNotifications(Answer(asleep = false, rows = listOf(failed)), mid.state)
+        assertEquals(listOf("ccc1"), fail1.show.map { it.id })
+        assertEquals("OR-1 · failed", fail1.show.single().text)
+        assertEquals("Chat closed.", fail1.show.single().bigText)
+        assertEquals(2, fail1.show.single().buttons.size)
+        assertTrue(fail1.show.single().showOpenButton)
+
+        // Same failed row on next load does not notify again.
+        val afterRestart = json.decodeFromString<NotifyState>(json.encodeToString(fail1.state))
+        val repeat = diffNotifications(Answer(asleep = false, rows = listOf(failed)), afterRestart)
+        assertTrue(repeat.show.isEmpty())
+        assertTrue(repeat.cancel.isEmpty())
+
+        // While asleep, problem stays recorded (no duplicate alert on wake).
+        val asleepSame = diffNotifications(Answer(asleep = true, rows = listOf(failed)), repeat.state)
+        assertTrue(asleepSame.show.isEmpty())
+        val awakeSame = diffNotifications(Answer(asleep = false, rows = listOf(failed)), asleepSame.state)
+        assertTrue(awakeSame.show.isEmpty())
+
+        // Answered again -> sending -> fails again -> notifies ONCE more again.
+        val retry = diffNotifications(Answer(asleep = false, rows = listOf(sending)), awakeSame.state)
+        val fail2 =
+            diffNotifications(
+                Answer(asleep = false, rows = listOf(failed.copy(error = "Still closed."))),
+                retry.state,
+            )
+        assertEquals(listOf("ccc1"), fail2.show.map { it.id })
+        assertEquals("Still closed.", fail2.show.single().bigText)
+
+        // Unsure row notifies with no answer buttons and only Open.
+        val unsure = open.copy(state = "unsure", ring = false, error = "Unclear delivery.")
+        val unsureDiff = diffNotifications(Answer(asleep = false, rows = listOf(unsure)), fail2.state)
+        assertEquals(listOf("ccc1"), unsureDiff.show.map { it.id })
+        assertEquals("OR-1 · unsure", unsureDiff.show.single().text)
+        assertEquals("Unclear delivery.", unsureDiff.show.single().bigText)
+        assertTrue(unsureDiff.show.single().buttons.isEmpty())
+        assertTrue(unsureDiff.show.single().showOpenButton)
+
+        // New unsure row arriving while asleep waits until awake.
+        val u2 = need("ccc2", ring = false, state = "unsure", error = "Timed out.")
+        val u2Asleep = diffNotifications(Answer(asleep = true, rows = listOf(u2)), NotifyState(enabled = true))
+        assertTrue(u2Asleep.show.isEmpty())
+        val u2Awake = diffNotifications(Answer(asleep = false, rows = listOf(u2)), u2Asleep.state)
+        assertEquals(listOf("ccc2"), u2Awake.show.map { it.id })
+        assertTrue(u2Awake.show.single().buttons.isEmpty())
+        assertTrue(u2Awake.show.single().showOpenButton)
+    }
+
+    @Test
+    fun restoredNotificationKeepsButtonsOnlyWhenNotUnsure() {
+        val open = need("ddd1", state = "")
+        val restored = restoredNotification(open, "Another change is still on its way. Try again.")
+        assertEquals("Another change is still on its way. Try again.", restored.text)
+        assertEquals(2, restored.buttons.size)
+        assertTrue(restored.showOpenButton)
+
+        val unsure = open.copy(state = "unsure")
+        val restoredUnsure = restoredNotification(unsure, "Unclear.")
+        assertEquals("Unclear.", restoredUnsure.text)
+        assertTrue(restoredUnsure.buttons.isEmpty())
+        assertTrue(restoredUnsure.showOpenButton)
     }
 }

@@ -210,11 +210,23 @@ class NeedsTest {
 
     @Test
     fun undoWorksInTimeTooLateAndWhenAppStopped() {
-        val answer = Change.Answer("0123456789abcdef", """[{"pick":[0]}]""", "Codex", undoable = true)
-        val label = undoLabel("Codex", noon)
-        assertEquals("Sending to Codex: 12:00", label)
-        assertEquals("Sending: 12:00", undoLabel("", noon))
+        val base = json.decodeFromString<Need>(sampleNeed)
+        val answer = Change.Answer(base.id, """[{"pick":[0]}]""", "Codex", undoable = true)
+        val label = undoLabel(base, listOf(NeedReply.Picks(listOf(0))))
+        assertEquals("Sending to Codex: Left", label)
+        assertEquals("Sending to Codex: Left", undoLabel(base, answer.answer))
+        assertEquals("Sending: Left", undoLabel(base.copy(ai = ""), listOf(NeedReply.Picks(listOf(0)))))
+        val longText = "a".repeat(45)
+        assertEquals(
+            "Sending to Codex: ${"a".repeat(39)}…",
+            undoLabel(base, listOf(NeedReply.Text(longText))),
+        )
+        assertEquals(
+            "Sending to Codex: Left, wait here",
+            undoLabel(base, listOf(NeedReply.Picks(listOf(0)), NeedReply.Text("wait here"))),
+        )
         val started = checkNotNull(Guesses().start(answer, sendAt = 6_000L, label = label))
+        assertTrue(checkNotNull(started.pending).waiting)
         assertEquals(answer, started.shown)
         assertEquals(5_000L, started.waitMs(1_000L))
         assertNull("must wait for undo window", started.sending(now = 5_999L))
@@ -223,16 +235,19 @@ class NeedsTest {
         assertNull(undone.shown)
 
         val sending = checkNotNull(started.sending(now = 6_000L))
+        assertFalse(checkNotNull(sending.pending).waiting)
         assertNull("too late once marked sent", sending.undo(checkNotNull(sending.pending).number))
         assertNull("never sends twice", sending.sending(now = 9_000L))
 
         val stoppedBeforeSend = json.decodeFromString<Guesses>(json.encodeToString(started)).unsure()
+        assertFalse(checkNotNull(stoppedBeforeSend.pending).waiting)
         assertNull(stoppedBeforeSend.shown)
         assertNull(stoppedBeforeSend.sending(now = 10_000L))
         assertTrue(checkNotNull(stoppedBeforeSend.pending).cancelled)
         assertTrue(checkNotNull(stoppedBeforeSend.pending).unsure)
 
         val stoppedAfterSend = json.decodeFromString<Guesses>(json.encodeToString(sending)).unsure()
+        assertFalse(checkNotNull(stoppedAfterSend.pending).waiting)
         assertNull(stoppedAfterSend.shown)
         assertNull(stoppedAfterSend.sending(now = 10_000L))
         assertFalse(checkNotNull(stoppedAfterSend.pending).cancelled)

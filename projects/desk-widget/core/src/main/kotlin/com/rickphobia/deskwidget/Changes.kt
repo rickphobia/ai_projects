@@ -186,7 +186,7 @@ sealed interface Change {
     @Serializable
     data object Calm : Change {
         override val call get() = "calm"
-        override val args get() = emptyMap()
+        override val args get() = emptyMap<String, String>()
     }
 }
 

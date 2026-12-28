@@ -27,14 +27,17 @@ private const val PERIODIC = "desk-periodic"
 private const val WAKE_WORK = "wake"
 private const val TARGET = "feed"
 private const val FRESH = "fresh"
+private const val POLL = "poll"
+private const val POLL_FIRST_MS = 5_000L
+private const val POLL_SECOND_MS = 10_000L
+private const val POLL_NEXT_MS = 20_000L
 
-@Suppress("MagicNumber") // Delays in the desk reading protocol.
-private val polls = listOf(5000L, 10000L, 20000L, 20000L)
+private val polls = listOf(POLL_FIRST_MS, POLL_SECOND_MS, POLL_NEXT_MS, POLL_NEXT_MS)
 private val locks = Feed.entries.associateWith { Mutex() }
 
 fun DeskApp.schedule() {
     val manager = WorkManager.getInstance(this)
-    if (widgets.placed().isEmpty()) {
+    if (widgets.placed().isEmpty() && !notify.state.enabled) {
         manager.cancelUniqueWork(PERIODIC)
     } else {
         val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -49,16 +52,17 @@ fun DeskApp.schedule() {
 
 /**
  * With [after], a running load is followed by this one, since its answer may be for the old choices. [fresh] makes the
- * desk ask the plans anew, which takes a while; without it the desk tells what it has.
+ * desk ask the plans anew, which takes a while; [poll] re-reads `needs` while any row still says "sending".
  */
 fun DeskApp.refresh(
     feed: Feed,
     after: Boolean = false,
     fresh: Boolean = feed == Feed.DESK,
+    poll: Boolean = false,
 ) {
     val job =
         OneTimeWorkRequestBuilder<Refresh>()
-            .setInputData(workDataOf(TARGET to feed.name, FRESH to fresh))
+            .setInputData(workDataOf(TARGET to feed.name, FRESH to fresh, POLL to poll))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
     val policy = if (after) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
@@ -72,7 +76,7 @@ fun DeskApp.wakeRefresh() {
             .setInputData(workDataOf(TARGET to WAKE_WORK, FRESH to false))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-    WorkManager.getInstance(this).enqueueUniqueWork(WAKE_WORK, ExistingWorkPolicy.KEEP, job)
+    WorkManager.getInstance(this).enqueueUniqueWork(WAKE_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, job)
 }
 
 class Refresh(
@@ -85,6 +89,7 @@ class Refresh(
         withContext(Dispatchers.IO) {
             val rawTarget = inputData.getString(TARGET)
             try {
+                app.syncWakeEndpoint()
                 val feeds =
                     when (rawTarget) {
                         null -> (app.widgets.placed() + Feed.NEEDS).distinct()
@@ -94,7 +99,8 @@ class Refresh(
                     }
                 for (feed in feeds) {
                     val fresh = inputData.getBoolean(FRESH, false) && feed == Feed.DESK
-                    locks.getValue(feed).withLock { loadFeed(feed, fresh) }
+                    val poll = inputData.getBoolean(POLL, false) && feed == Feed.NEEDS
+                    loadFeed(feed, fresh, poll)
                 }
                 if (Feed.NEEDS in feeds) app.syncNotifications()
                 Result.success()
@@ -104,20 +110,31 @@ class Refresh(
             }
         }
 
+    private fun hasPending(
+        fresh: Boolean,
+        answer: Answer?,
+    ): Boolean = if (fresh) answer?.reading == true else answer?.rows?.any { it.state == "sending" } == true
+
     private suspend fun loadFeed(
         feed: Feed,
         fresh: Boolean,
+        poll: Boolean,
     ) {
         val phone = app.store.state.phone ?: return
         app.widgets.draw(feed, true)
         try {
             val deadline = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(1)
-            var reading = app.load(feed, phone, fresh).answer?.reading == true
-            if (!fresh) return
+            val lock = locks.getValue(feed)
+            val first =
+                if (poll) app.store.state.needs.answer else lock.withLock { app.load(feed, phone, fresh) }.answer
+            if (!fresh && !poll) return
+            var pending = hasPending(fresh, first)
             for (wait in polls) {
-                if (!reading || SystemClock.elapsedRealtime() + wait > deadline) break
+                if (!pending || SystemClock.elapsedRealtime() + wait > deadline) break
                 delay(wait)
-                reading = app.load(feed, phone, false, again = true).answer?.reading == true
+                val reply = lock.withLock { app.load(feed, phone, fresh = false, again = true) }
+                if (feed == Feed.NEEDS) app.syncNotifications()
+                pending = hasPending(fresh, reply.answer)
             }
         } finally {
             app.widgets.draw(feed, false)

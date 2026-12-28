@@ -106,7 +106,10 @@ class NeedsBoxTest {
     @Test
     fun missingOrSendingRowBehavesSafely() {
         val gone = sheet(Box(Kind.NEEDS, "0000000000000000"), Facts(needs = Answer(), now = noon))
-        assertEquals(listOf(NOTHING), gone.words())
+        assertEquals(listOf("Nothing waits here any more."), gone.words())
+
+        val neverLoaded = sheet(Box(Kind.NEEDS, "0000000000000000"), Facts(needs = null, now = noon))
+        assertEquals(listOf(NOTHING), neverLoaded.words())
 
         val sending = oneQuestion.copy(state = "sending")
         val box = sheet(Box(Kind.NEEDS, sending.id), Facts(needs = Answer(rows = listOf(sending)), now = noon))
@@ -116,5 +119,38 @@ class NeedsBoxTest {
             Tap.Jump(Jump.Web("https://claude.ai/code/session_AbCdEf123456")),
             box.pick("Open the chat").tap,
         )
+    }
+
+    @Test
+    fun answerOverJsonCharsOrUtf8BytesIsRefusedWithShortenMessage() {
+        // 2000 emojis pass per-question limit (2000 code points) but exceed 8000 UTF-8 call bytes with JSON wrapper.
+        val emojis = "\uD83D\uDE00".repeat(2000)
+        val emojiDraft = Draft(answers = mapOf(oneQuestion.id to NeedDraft(texts = mapOf(0 to emojis))))
+        val emojiBox =
+            sheet(
+                Box(Kind.NEEDS, oneQuestion.id),
+                Facts(needs = Answer(rows = listOf(oneQuestion)), draft = emojiDraft, now = noon),
+            )
+        assertNull(emojiBox.pick("Send").tap)
+        assertTrue(emojiBox.words().any { it == "Too long: shorten your answer." })
+
+        // Four questions each under 2000 chars, together over 6000 JSON chars.
+        val fourQ =
+            oneQuestion.copy(
+                id = "4444444444444444",
+                questions = List(4) { i -> NeedQuestion("Q$i", emptyList(), many = false) },
+            )
+        val bigText = "a".repeat(1600)
+        val multiDraft =
+            Draft(
+                answers = mapOf(fourQ.id to NeedDraft(texts = (0..3).associateWith { bigText })),
+            )
+        val multiBox =
+            sheet(
+                Box(Kind.NEEDS, fourQ.id),
+                Facts(needs = Answer(rows = listOf(fourQ)), draft = multiDraft, now = noon),
+            )
+        assertNull(multiBox.pick("Send").tap)
+        assertTrue(multiBox.words().any { it == "Too long: shorten your answer." })
     }
 }

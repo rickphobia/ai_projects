@@ -41,7 +41,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 | New idea | text, importance, date. What was typed stays on an error |
 | Search | words; also finished cards. A result opens its card |
 | A card | plain words, its files in words, importance, date (none, today, tomorrow, in a week, another), top, up and down in the owner's own order, open on the desk's page (it says that this needs the owner's private network) |
-| A Needs you row | error on top, where it waits, questions and options (`many`: tick several), `Type an answer` (1 to 2,000 chars, kept on error), `Send` when needed (single pick taps straight through), 5 s Undo, `Open the chat` (or card). `can: open`: words and `Open the chat` only |
+| A Needs you row | error on top, where it waits, questions and options (`many`: tick several), `Type an answer` (1 to 2,000 chars per question; answers over 6,000 JSON chars or 8,000 UTF-8 call bytes say `Too long: shorten your answer.`, kept on error), `Send` when needed (single pick taps straight through), 5 s Undo showing the answer (cut at 40 chars with `…`), `Open the chat` (or card). `can: open`: words and `Open the chat` only. A gone row says `Nothing waits here any more.` when `needs` loaded |
 | CPU | `The server is busy` or `All calm`, builders, CPU, memory, `Most of it:` top processes, and `Calm it down` when busy (no Undo, shows the desk's text) |
 | Usage | the presets; "Use it all" with the plans ticked, its end (also a typed time) and what may stop, then a second confirmation; what is kept of each plan |
 | Chats | one switch per chat server, in groups Claude, Codex and Gemini |
@@ -60,14 +60,21 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 ## Notifications
 
 - UnifiedPush wakes the phone through an installed distributor (such as ntfy). Settings has allow notifications
-  (`POST_NOTIFICATIONS`), wake-up status (`through ntfy` / `no app for it: install ntfy` / `off`), a switch, and
-  `Send me a test`. Endpoints are never logged; turning off or forgetting the phone sends an empty endpoint and
-  unregisters.
-- A wake's content is ignored (also when undecrypted): it runs one expedited unique worker that loads `needs` and
-  `tasks`, draws the widgets, and brings notifications in line. The 15-minute job does the same so a lost wake is
-  late, not lost.
+  (`POST_NOTIFICATIONS`, syncing immediately once allowed), wake-up status (`through ntfy` / `waiting for ntfy` /
+  `not told to the desk yet` / `ntfy refused, switch off and on` / `no app for it: install ntfy` / `off`), a switch,
+  and `Send me a test` (which reports why it cannot send while wake-ups are off or not yet told to the desk).
+  Endpoints are never logged and are kept until the door accepts them (including `""` when switching off and retrying
+  after 404 or unreachable door) at every refresh, on pairing, and when Settings opens; forgetting tries once and then
+  clears all.
+- A wake's content is ignored (also when undecrypted): it runs one expedited unique worker (`APPEND_OR_REPLACE`) that
+  loads `needs` and `tasks`, draws the widgets, and brings notifications in line. The 15-minute job runs while either
+  a widget is placed or notifications are switched on, so a lost wake is late, not lost. After an answer is accepted
+  with a row still saying `sending`, `needs` is polled after 5, 10, 20 and 20 seconds and notifications are synced.
 - Three private lock-screen channels: **Needs you** (high, sound), **News** (low, silent), and **Now** (high, sound
   for `ring: true` news). Each ID notifies once across restarts, pruned to what the desk still sends; gone or answered
-  rows cancel their notification. The first load after switching on shows open questions but no old news; while
+  rows cancel their notification. Nothing is marked seen or active while notifications are not allowed. A row notifies
+  when (`ring` and state `""`) or (awake and state `"failed"` or `"unsure"`); an open row notifies once more when it
+  turns `"failed"` or `"unsure"` (with `error` as big text, and `"unsure"` showing only `Open`), and once more again if
+  answered again and failing again. The first load after switching on shows open questions but no old news; while
   asleep, new alerts wait until awake.
-- A single non-`many` question with 1 to 3 options shows up to two quick-answer buttons (avoiding `Explain simpler` while others remain) plus `Open`. A button sends at once with the same worker and rules and updates the notification to `Sending…`.
+- A single non-`many` question with 1 to 3 options shows up to two quick-answer buttons (avoiding `Explain simpler` while others remain) plus `Open`. A button sends at once with the same worker and rules and updates the notification to `Sending…`. If another change is on its way, the answer is refused or unclear, or the app was stopped, the notification returns at once with the reason (and its buttons while still open); if the row is gone, it is cancelled and a toast shows.

@@ -1,7 +1,10 @@
 package com.rickphobia.deskwidget
 
 private const val MAX_ANSWER_LENGTH = 2000
+private const val MAX_ANSWER_JSON_CHARS = 6000
+private const val MAX_CALL_BYTES = 8000
 private const val ANSWER_LINES = 2
+private const val GONE = "Nothing waits here any more."
 
 internal fun needsBox(
     id: String,
@@ -9,7 +12,7 @@ internal fun needsBox(
 ): Sheet {
     val need =
         facts.needs?.rows?.firstOrNull { it.id == id }
-            ?: return Sheet("Needs you", listOf(Words(NOTHING, Tone.SOFT)))
+            ?: return Sheet("Needs you", listOf(Words(if (facts.needs != null) GONE else NOTHING, Tone.SOFT)))
     val target = jump(need, facts.tasks.cards)
     val title = need.title.ifBlank { need.card.ifBlank { "Needs you" } }
     val status = needStatus(need)
@@ -69,13 +72,17 @@ private fun answerItems(
     val tooLong = blocks.any { it.tooLong }
     val hasTyped = blocks.any { it.hasTyped }
     val replies = blocks.mapNotNull { it.reply }
+    val complete = !tooLong && replies.size == need.questions.size
+    val candidate = if (complete) buildAnswer(need, replies) else null
+    val overSize = candidate != null && !answerFits(candidate)
+    val showSend = !scope.singleOnePick || hasTyped || tooLong
     return buildList {
         blocks.forEach { addAll(it.items) }
         if (tooLong) add(Words("Too long: at most $MAX_ANSWER_LENGTH characters.", Tone.WARN))
-        if (!scope.singleOnePick || hasTyped || tooLong) {
-            val canSend = !sending && !tooLong && replies.size == need.questions.size
-            val change = if (canSend) buildAnswer(need, replies) else null
-            add(Pick("Send", change?.let { Tap.Send(it) }))
+        if (overSize) add(Words("Too long: shorten your answer.", Tone.WARN))
+        if (showSend || overSize) {
+            val send = candidate?.takeIf { !sending && !overSize }?.let { Tap.Send(it) }
+            add(Pick("Send", send))
         }
     }
 }
@@ -129,6 +136,9 @@ private fun questionBlock(
 
 private fun cleanAnswer(text: String): String =
     text.filterNot { it.isISOControl() && it !in "\n\r\t" }.trim()
+
+private fun answerFits(change: Change.Answer): Boolean =
+    change.answer.length <= MAX_ANSWER_JSON_CHARS && change.with(Choices()).body().size <= MAX_CALL_BYTES
 
 private fun buildAnswer(
     need: Need,

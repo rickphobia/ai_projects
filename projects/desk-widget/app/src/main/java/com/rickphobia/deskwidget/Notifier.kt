@@ -2,53 +2,21 @@ package com.rickphobia.deskwidget
 
 import android.Manifest
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
-import androidx.core.app.NotificationCompat
+import android.widget.Toast
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-const val ACTION_ANSWER = "com.rickphobia.deskwidget.ACTION_ANSWER"
-private const val EXTRA_NEED_ID = "need_id"
-private const val EXTRA_PICK_INDEX = "pick_index"
-
-fun Context.createNotificationChannels() {
-    val manager = getSystemService(NotificationManager::class.java) ?: return
-    val needs =
-        NotificationChannel(
-            NotifyChannel.NEEDS.id,
-            NotifyChannel.NEEDS.label,
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-        }
-    val news =
-        NotificationChannel(
-            NotifyChannel.NEWS.id,
-            NotifyChannel.NEWS.label,
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            setSound(null, null)
-            enableVibration(false)
-            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-        }
-    val now =
-        NotificationChannel(
-            NotifyChannel.NOW.id,
-            NotifyChannel.NOW.label,
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-        }
-    manager.createNotificationChannels(listOf(needs, news, now))
-}
+private const val ANOTHER_CHANGE = "Another change is still on its way. Try again."
+private const val SAVE_FAILED = "Couldn't save it on this phone. Check its storage."
 
 fun Context.canPostNotifications(): Boolean {
     val permission =
@@ -61,13 +29,12 @@ fun Context.canPostNotifications(): Boolean {
 fun DeskApp.syncNotifications() {
     val manager = getSystemService(NotificationManager::class.java) ?: return
     val needs = store.state.needs.answer ?: return
-    val current = notify.state
-    if (!current.enabled) return
-    val diff = diffNotifications(needs, current)
-    notify.update { diff.state }
-    diff.cancel.forEach { manager.cancel(it.tag, notificationId(it.id)) }
-    if (!canPostNotifications()) return
-    diff.show.forEach { postNotification(manager, it) }
+    if (notify.state.enabled && canPostNotifications()) {
+        val diff = diffNotifications(needs, notify.state)
+        notify.update { diff.state }
+        diff.cancel.forEach { manager.cancel(it.tag, notificationId(it.id)) }
+        diff.show.forEach { postSafely(manager, it.tag, notificationId(it.id), buildNotification(it)) }
+    }
 }
 
 fun DeskApp.clearAllNotifications() {
@@ -87,55 +54,51 @@ private fun DeskApp.showSendingNotification(needId: String) {
             ?.title
             ?.ifBlank { "Needs you" }
             ?: "Needs you"
-    val builder =
-        NotificationCompat
-            .Builder(this, NotifyChannel.NEEDS.id)
-            .setSmallIcon(R.drawable.notify)
-            .setContentTitle(title)
-            .setContentText(SENDING_TEXT)
-            .setContentIntent(needOpenIntent(needId))
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicPlaceholder(NotifyChannel.NEEDS))
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(true)
-    postSafely(manager, NEED_TAG, notificationId(needId), builder.build())
+    postSafely(manager, NEED_TAG, notificationId(needId), buildSendingNotification(needId, title))
 }
 
-private fun Context.postNotification(
-    manager: NotificationManager,
-    card: NotifyCard,
-) {
-    val open = if (card.canOpenBox) needOpenIntent(card.id) else newsOpenIntent(card.id)
-    val builder =
-        NotificationCompat
-            .Builder(this, card.channel.id)
-            .setSmallIcon(R.drawable.notify)
-            .setContentTitle(card.title)
-            .setContentText(card.text)
-            .setContentIntent(open)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicPlaceholder(card.channel))
-            .setAutoCancel(true)
-    card.bigText?.let { builder.setStyle(NotificationCompat.BigTextStyle().bigText(it)) }
-    if (card.canOpenBox) {
-        card.buttons.forEach { button ->
-            builder.addAction(0, button.label, answerActionIntent(card.id, button.index))
+/** Restores a notification after a quick-answer failure, or cancels it if the row is gone. Returns true if restored. */
+fun DeskApp.restoreNotification(
+    needId: String,
+    reason: String,
+): Boolean {
+    val manager = getSystemService(NotificationManager::class.java) ?: return false
+    val row =
+        store.state.needs.answer
+            ?.rows
+            ?.firstOrNull { it.id == needId }
+    return when {
+        row == null -> {
+            manager.cancel(NEED_TAG, notificationId(needId))
+            notify.update { it.copy(activeNeeds = it.activeNeeds - needId) }
+            false
         }
-        if (card.buttons.isNotEmpty()) {
-            builder.addAction(0, getString(R.string.open), open)
+
+        row.state == "sending" || !canPostNotifications() -> {
+            false
+        }
+
+        else -> {
+            val card = restoredNotification(row, reason)
+            notify.update { it.copy(seenNeeds = it.seenNeeds + needId, activeNeeds = it.activeNeeds + needId) }
+            postSafely(manager, NEED_TAG, notificationId(needId), buildNotification(card, onlyAlertOnce = true))
+            true
         }
     }
-    postSafely(manager, card.tag, notificationId(card.id), builder.build())
 }
 
-private fun Context.publicPlaceholder(channel: NotifyChannel): Notification {
-    val text = if (channel == NotifyChannel.NEEDS) "Waiting for you" else "New message"
-    return NotificationCompat
-        .Builder(this, channel.id)
-        .setSmallIcon(R.drawable.notify)
-        .setContentTitle(getString(R.string.app_name))
-        .setContentText(text)
-        .build()
+/** Updates notifications after a failed answer change: restores if open, cancels if gone, then refreshes or syncs. */
+fun DeskApp.settleFailedAnswer(
+    needId: String,
+    undoable: Boolean,
+    reason: String,
+    afterRead: Boolean,
+) {
+    if (!undoable) {
+        val row = store.state.needs.answer?.rows?.firstOrNull { it.id == needId }
+        if (!afterRead || row == null || row.state.isEmpty()) restoreNotification(needId, reason)
+    }
+    if (afterRead) syncNotifications() else refresh(Feed.NEEDS, after = true)
 }
 
 private fun postSafely(
@@ -151,72 +114,30 @@ private fun postSafely(
     }
 }
 
-private fun Context.needOpenIntent(needId: String): PendingIntent {
-    val intent =
-        Intent(this, BoxActivity::class.java)
-            .setIdentifier("need/$needId")
-            .putExtra(KIND, Kind.NEEDS.name)
-            .putExtra(OF, needId)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-    return PendingIntent.getActivity(
-        this,
-        notificationId(needId),
-        intent,
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-}
-
-private fun Context.newsOpenIntent(newsId: String): PendingIntent {
-    val intent =
-        Intent(this, Settings::class.java)
-            .setIdentifier("news/$newsId")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return PendingIntent.getActivity(
-        this,
-        notificationId(newsId),
-        intent,
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-}
-
-private fun Context.answerActionIntent(
-    needId: String,
-    pickIndex: Int,
-): PendingIntent {
-    val intent =
-        Intent(this, NotifyActionReceiver::class.java)
-            .setAction(ACTION_ANSWER)
-            .setIdentifier("answer/$needId/$pickIndex")
-            .putExtra(EXTRA_NEED_ID, needId)
-            .putExtra(EXTRA_PICK_INDEX, pickIndex)
-    return PendingIntent.getBroadcast(
-        this,
-        notificationId("$needId:$pickIndex"),
-        intent,
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-}
-
-private fun notificationId(id: String): Int = id.hashCode() and Int.MAX_VALUE
-
 class NotifyActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action != ACTION_ANSWER) return
-        val needId = intent.getStringExtra(EXTRA_NEED_ID)?.takeIf(String::isNotBlank) ?: return
+        val needId = intent.getStringExtra(EXTRA_NEED_ID)?.takeIf(String::isNotBlank)
         val pickIndex = intent.getIntExtra(EXTRA_PICK_INDEX, -1)
-        if (pickIndex < 0) return
+        if (intent.action != ACTION_ANSWER || needId == null || pickIndex < 0) return
         val pending = goAsync()
         val app = context.deskApp
         app.background.launch {
             try {
                 app.showSendingNotification(needId)
                 val body = needAnswerJson(listOf(NeedReply.Picks(listOf(pickIndex))))
-                app.change(Change.Answer(needId, body, undoable = false))
+                if (!app.change(Change.Answer(needId, body, undoable = false))) {
+                    if (!app.restoreNotification(needId, ANOTHER_CHANGE)) {
+                        Handler(Looper.getMainLooper()).post {
+                            Toast.makeText(app, ANOTHER_CHANGE, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
             } catch (error: IOException) {
                 Log.e(TAG, "Notification action failed: ${error.javaClass.simpleName}")
+                app.restoreNotification(needId, SAVE_FAILED)
             } finally {
                 pending.finish()
             }

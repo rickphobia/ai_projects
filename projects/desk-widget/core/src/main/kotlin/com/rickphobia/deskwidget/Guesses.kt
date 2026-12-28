@@ -18,7 +18,10 @@ data class Pending(
     val sendAt: Long? = null,
     val cancelled: Boolean = false,
     val label: String? = null,
-)
+) {
+    /** True while a delayed change is still waiting in its Undo window. */
+    val waiting: Boolean get() = sendAt != null && !sent && !unsure && !cancelled
+}
 
 /** Kept in a file of its own, apart from what the desk answered. */
 @Serializable
@@ -56,26 +59,23 @@ data class Guesses(
 
     /** Milliseconds remaining before a delayed change may leave. */
     fun waitMs(now: Long): Long {
-        val item = pending ?: return 0L
-        if (item.sent || item.unsure || item.cancelled) return 0L
-        val target = item.sendAt ?: return 0L
+        val target = pending?.takeIf { it.waiting }?.sendAt ?: return 0L
         return (target - now).coerceAtLeast(0L)
     }
 
     /** Null when it may have been sent before, was cancelled, or its Undo window is still open. */
     fun sending(now: Long = Long.MAX_VALUE): Guesses? {
         val item = pending ?: return null
-        if (item.sent || item.unsure || item.cancelled) return null
-        if (item.sendAt != null && now < item.sendAt) return null
-        return copy(pending = item.copy(sent = true))
+        val blocked = item.sent || item.unsure || item.cancelled
+        val tooEarly = item.sendAt != null && now < item.sendAt
+        return if (blocked || tooEarly) null else copy(pending = item.copy(sent = true))
     }
 
     /** Cancels a delayed change while it has not yet been marked as sent. */
-    fun undo(number: Int): Guesses? {
-        val item = pending ?: return null
-        if (item.number != number || item.sent || item.unsure || item.cancelled || item.sendAt == null) return null
-        return copy(pending = null)
-    }
+    fun undo(number: Int): Guesses? =
+        pending
+            ?.takeIf { it.number == number && it.waiting }
+            ?.let { copy(pending = null) }
 
     /** Also what a new process makes of the file an earlier one left behind. */
     fun unsure(): Guesses {

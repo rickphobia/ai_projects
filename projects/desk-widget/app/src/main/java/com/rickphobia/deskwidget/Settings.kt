@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +55,11 @@ class Settings : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private val permissionAsk =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (!granted) message = "Allow notifications in phone settings to see alerts."
+            if (granted) {
+                deskApp.background.launch { deskApp.syncNotifications() }
+            } else {
+                message = "Allow notifications in phone settings to see alerts."
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +67,11 @@ class Settings : ComponentActivity() {
         if (savedInstanceState == null && toPage(intent)) return
         setContent {
             val state by deskApp.store.states.collectAsStateWithLifecycle()
+            LaunchedEffect(state.phone) {
+                if (state.phone != null) {
+                    withContext(Dispatchers.IO) { deskApp.syncWakeEndpoint() }
+                }
+            }
             MaterialTheme(colorScheme = deskColors) {
                 Column(
                     Modifier
@@ -118,6 +128,7 @@ class Settings : ComponentActivity() {
             val phone = reply.answer?.phone
             if (phone != null) {
                 deskApp.store.update { State(phone = phone, paired = System.currentTimeMillis()) }
+                deskApp.syncWakeEndpoint()
                 deskApp.widgets.placed().forEach { deskApp.refresh(it) }
                 ""
             } else if (reply.error == Failure.REFUSED) {
@@ -134,6 +145,7 @@ class Settings : ComponentActivity() {
             deskApp.store.forget()
             deskApp.guesses.forget()
             deskApp.notify.forget()
+            deskApp.schedule()
             widgetFeeds.forEach { deskApp.widgets.draw(it) }
             ""
         }
@@ -153,6 +165,7 @@ class Settings : ComponentActivity() {
     private fun sendTest() =
         perform {
             val phone = deskApp.store.state.phone ?: return@perform "Pair this phone first."
+            wakeTestBlocker(deskApp.notify.state)?.let { return@perform it }
             val reply = deskApp.door.ask(testCall(), phone)
             if (reply.error == null) "Test sent." else reply.words ?: reply.error.words
         }
@@ -189,7 +202,6 @@ class Settings : ComponentActivity() {
         }
         NotificationsSection(
             activity = this@Settings,
-            app = deskApp,
             busy = busy,
             requestPermission = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

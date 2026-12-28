@@ -10,6 +10,7 @@ import androidx.core.graphics.toColorInt
 
 private const val ITEM_LIMIT = 100
 private const val TEXT_LIMIT = 240
+private const val ROW_VIEW_TYPES = 3
 
 fun RemoteViews.taskList(
     app: DeskApp,
@@ -63,7 +64,7 @@ private fun Context.collection(
     header: Float,
     cards: List<Card>,
 ): RemoteViews.RemoteCollectionItems {
-    val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(3)
+    val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(ROW_VIEW_TYPES)
     val shown =
         if (rows.size <= ITEM_LIMIT) {
             rows

@@ -1,6 +1,7 @@
 package com.rickphobia.deskwidget
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -8,10 +9,15 @@ import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+
+fun needsCall(): Call = Call("needs", emptyMap())
+
+fun calmCall(): Call = Call("calm", emptyMap())
 
 /** Epoch seconds as integer, float or string. */
 object Epoch : JsonTransformingSerializer<Long>(Long.serializer()) {
@@ -110,13 +116,65 @@ data class NeedRow(
     val highlight: String? = status.takeIf { warn }
 }
 
-private val undoTime: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+private const val UNDO_SUMMARY_LIMIT = 40
+private val undoWhitespace = Regex("""\s+""")
+
+private fun decodeNeedReplies(answerJson: String): List<NeedReply> =
+    try {
+        json
+            .parseToJsonElement(answerJson)
+            .jsonArray
+            .mapNotNull { element ->
+                val obj = element.jsonObject
+                val text = obj["text"]?.jsonPrimitive?.content
+                val picks = obj["pick"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
+                when {
+                    text != null -> NeedReply.Text(text)
+                    picks != null -> NeedReply.Picks(picks)
+                    else -> null
+                }
+            }
+    } catch (_: SerializationException) {
+        emptyList()
+    } catch (_: IllegalArgumentException) {
+        emptyList()
+    }
+
+private fun truncateUndo(text: String): String {
+    val clean = text.replace(undoWhitespace, " ").trim()
+    val count = clean.codePointCount(0, clean.length)
+    return if (count <= UNDO_SUMMARY_LIMIT) {
+        clean
+    } else {
+        clean.substring(0, clean.offsetByCodePoints(0, UNDO_SUMMARY_LIMIT - 1)) + "…"
+    }
+}
 
 fun undoLabel(
-    who: String?,
-    now: ZonedDateTime,
+    need: Need,
+    replies: List<NeedReply>,
 ): String {
-    val time = now.format(undoTime)
-    val target = who?.takeIf(String::isNotBlank)
-    return if (target != null) "Sending to $target: $time" else "Sending: $time"
+    val parts =
+        replies.flatMapIndexed { qIndex, reply ->
+            when (reply) {
+                is NeedReply.Text -> {
+                    listOf(reply.value)
+                }
+
+                is NeedReply.Picks -> {
+                    val options = need.questions.getOrNull(qIndex)?.options.orEmpty()
+                    reply.indices.sorted().distinct().map { index ->
+                        options.getOrNull(index)?.label?.ifBlank { UNKNOWN } ?: UNKNOWN
+                    }
+                }
+            }
+        }
+    val summary = truncateUndo(parts.joinToString(", "))
+    val target = need.ai.takeIf(String::isNotBlank)
+    return if (target != null) "Sending to $target: $summary" else "Sending: $summary"
 }
+
+fun undoLabel(
+    need: Need?,
+    answerJson: String,
+): String = undoLabel(need ?: Need(), decodeNeedReplies(answerJson))

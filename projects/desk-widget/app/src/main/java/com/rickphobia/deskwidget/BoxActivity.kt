@@ -1,7 +1,5 @@
 package com.rickphobia.deskwidget
 
-import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -17,7 +15,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +65,8 @@ class BoxActivity : ComponentActivity() {
         since = deskApp.guesses.state.run { if (pending == null) count else count - 1 }
         val left = savedInstanceState?.getString(VISIT)?.let { json.decodeFromString<Visit>(it) }
         val of = intent.getStringExtra(OF).orEmpty()
-        if (left == null && kind == Kind.NEEDS && intent.getBooleanExtra(JUMP, false) && tryJumpNow(of)) {
+        val wantJump = intent.getBooleanExtra(JUMP, false) && kind == Kind.NEEDS
+        if (left == null && wantJump && deskApp.jumpNeed(of)) {
             finish()
             return
         }
@@ -110,15 +108,12 @@ class BoxActivity : ComponentActivity() {
                 now = ZonedDateTime.now(),
             )
         val pending = guesses.pending
-        val undoable =
-            pending != null &&
-                pending.sendAt != null &&
-                !pending.sent &&
-                !pending.unsure &&
-                !pending.cancelled
+        val undoNumber = pending?.takeIf { it.waiting }?.number
         val failed =
             if (box.feed == Feed.NEEDS) {
-                state.needs.error?.takeIf { state.needs.answer != null }?.let { "The last load failed. ${it.words}" }
+                state.needs.error
+                    ?.takeIf { state.needs.answer != null }
+                    ?.let { "The last load failed. ${it.words}" }
             } else {
                 state[box.feed].error?.let { "The last load failed. ${it.words}" }
             }
@@ -126,12 +121,17 @@ class BoxActivity : ComponentActivity() {
             BoxCard(
                 sheet(box, facts),
                 Mood(
-                    busy = guesses.pending != null,
+                    busy = pending != null,
                     asking = asking,
                     words = words ?: failed,
                     armed = { it is Tap.Send && sure.armed(it.change, SystemClock.elapsedRealtime()) },
-                    undoLabel = pending?.label?.takeIf { undoable },
-                    undo = if (undoable && pending != null) ({ undo(pending.number) }) else null,
+                    undoLabel = pending?.label?.takeIf { undoNumber != null },
+                    undo =
+                        undoNumber?.let { number ->
+                            {
+                                store { words = if (deskApp.undo(number)) null else "Too late to undo." }
+                            }
+                        },
                 ),
                 back =
                     {
@@ -181,22 +181,15 @@ class BoxActivity : ComponentActivity() {
             }
 
             is Tap.Jump -> {
-                runJump(tap.target)
+                val target = tap.target
+                if (target is Jump.Card) {
+                    open(Tap.Open(Box(Kind.CARD, target.id)))
+                } else if (openJump(target)) {
+                    finish()
+                } else {
+                    words = "No app or browser can open this link."
+                }
             }
-        }
-    }
-
-    private fun tryJumpNow(needId: String): Boolean {
-        val state = deskApp.store.state
-        val need = state.needs.answer?.rows?.firstOrNull { it.id == needId } ?: return false
-        val target = jump(need, state.tasks.answer?.cards.orEmpty()) ?: return false
-        return if (target is Jump.Card) false else openJump(target)
-    }
-
-    private fun runJump(target: Jump) {
-        when (target) {
-            is Jump.Card -> open(Tap.Open(Box(Kind.CARD, target.id)))
-            else -> if (openJump(target)) finish() else words = "No app or browser can open this link."
         }
     }
 
@@ -225,18 +218,14 @@ class BoxActivity : ComponentActivity() {
         words = null
         val delayed = change is Change.Answer && change.undoable
         val sendAt = if (delayed) System.currentTimeMillis() + UNDO_FOR else null
-        val label = if (change is Change.Answer && delayed) undoLabel(change.who, ZonedDateTime.now()) else null
-        store { if (!deskApp.change(change, sendAt, label)) words = "Another change is still on its way." }
-    }
-
-    private fun undo(number: Int) {
-        store {
-            if (deskApp.undo(number)) {
-                words = null
+        val label =
+            if (change is Change.Answer && delayed) {
+                val need = deskApp.store.state.needs.answer?.rows?.firstOrNull { it.id == change.id }
+                undoLabel(need ?: Need(ai = change.who), change.answer)
             } else {
-                words = "Too late to undo."
+                null
             }
-        }
+        store { if (!deskApp.change(change, sendAt, label)) words = "Another change is still on its way." }
     }
 
     private fun store(work: () -> Unit) {
@@ -268,29 +257,3 @@ class BoxActivity : ComponentActivity() {
         }
     }
 }
-
-fun Context.openPage(): Boolean = openUrl(Config.page.toString())
-
-fun Context.openJump(target: Jump): Boolean =
-    when (target) {
-        is Jump.Web -> openUrl(target.url)
-        is Jump.App -> openApp(target.pkg) || openUrl(target.fallbackUrl)
-        is Jump.Card -> false
-    }
-
-private fun Context.openApp(pkg: String): Boolean =
-    try {
-        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
-
-private fun Context.openUrl(url: String): Boolean =
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
