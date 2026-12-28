@@ -194,7 +194,7 @@ def execute_turn(
             sent_hashes = place_files(tar, list(req.get("files") or []), worktree, checkout)
         run_cwd = map_home_to_runner(home_cwd, worktree, checkout)
         ensure_dir(run_cwd)
-        req_roots = req["result_roots"] if "result_roots" in req else None
+        req_roots = req.get("result_roots")
         scan_roots = build_scan_roots(req_roots, home_cwd, worktree, checkout, sent_env, sent_hashes)
         before = snapshot_roots(scan_roots)
         cmd = [str(part) for part in req["cmd"]]
@@ -218,7 +218,7 @@ def execute_turn(
     except OSError as exc:
         out_log.write_text(f"drive error: {exc}\n", encoding="utf-8")
         exit_code = 127
-    except Exception:
+    except Exception:  # noqa: BLE001 - any fault here must reach the chat as the drive's output
         out_log.write_text(f"runner error:\n{traceback.format_exc()}", encoding="utf-8")
         exit_code = 1
 

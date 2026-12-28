@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Round-2 regression tests for RickNotes drives on GitHub Actions.
-# Run: scripts/tests/drive-on-github-r2.test.sh
+# Run: scripts/tests/drive-on-github-faults.test.sh
 set -euo pipefail
 
 repo="$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)"
@@ -90,7 +90,7 @@ assert_eq "refused before boot: no run started" "0" "$([[ -f $FAKE_GH_STATE ]] &
 run_split env EVIDENCE="$ev_dir" bash "$lock" run echo "warmup"
 assert_eq "warmup run ok" "0" "$st"
 run_split env EVIDENCE="$ev_dir" FAKE_GH_KILL_PARENT_AFTER_PUSH=1 bash "$lock" run echo "stale-first"
-[[ $st -ne 0 ]] && ok "killed run exited non-zero ($st)" || fail "killed run exited non-zero" "got 0"
+if [[ $st -ne 0 ]]; then ok "killed run exited non-zero ($st)"; else fail "killed run exited non-zero" "got 0"; fi
 run_split env EVIDENCE="$ev_dir" bash "$lock" run echo "fresh-second"
 assert_eq "post-kill run exits 0" "0" "$st"
 assert_has "post-kill run gets second output" "fresh-second" "$out"
