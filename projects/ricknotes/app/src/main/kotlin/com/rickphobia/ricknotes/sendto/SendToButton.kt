@@ -54,8 +54,9 @@ private class SendToMenu(
  * Send to: a menu of the Presets under each target app. The Presets file in [studyFolder] is read
  * each time the menu opens, so edits synced from the laptop show at once; a broken file's problem
  * shows at the top of the menu. When [otherPane] gives the other Pane's PDF as the menu opens, a
- * This Document / Both Panes choice comes first, on This Document each time. The last two rows export
- * with ink; [export] reads the Document's ink and Pictures for it, and is null until the ink has loaded.
+ * This Document / Both Panes choice comes first, on This Document each time. The last row saves a
+ * copy of the Document with ink; [export] reads the Document's ink and Pictures for it, and is null
+ * until the ink has loaded.
  */
 @Composable
 fun SendToButton(
@@ -108,10 +109,9 @@ fun SendToButton(
                 }
                 HorizontalDivider()
                 // With Both Panes chosen too, it exports the Document Send to was opened from.
-                ExportChoices(enabled = export != null) { save ->
+                ExportChoices(enabled = export != null) {
                     menu = null
-                    val picker = if (save) chooseCopy else null
-                    export?.let { exportRun.start(pdf, it.assetsFolder, it.snapshot(), picker) }
+                    export?.let { exportRun.start(pdf, it.assetsFolder, it.snapshot(), chooseCopy) }
                 }
             }
         }
@@ -122,17 +122,12 @@ fun SendToButton(
 @Composable
 private fun ExportChoices(
     enabled: Boolean,
-    choose: (save: Boolean) -> Unit,
+    choose: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.export_with_ink)) },
-        enabled = enabled,
-        onClick = { choose(false) },
-    )
     DropdownMenuItem(
         text = { Text(stringResource(R.string.export_save_copy)) },
         enabled = enabled,
-        onClick = { choose(true) },
+        onClick = choose,
     )
 }
 

@@ -27,6 +27,7 @@ import com.rickphobia.ricknotes.files.PdfEntry
 import com.rickphobia.ricknotes.ink.DocumentInk
 import com.rickphobia.ricknotes.ink.PenMode
 import com.rickphobia.ricknotes.logging.AppLog
+import com.rickphobia.ricknotes.sendto.ExportButton
 import com.rickphobia.ricknotes.sendto.ExportSource
 import com.rickphobia.ricknotes.sendto.SendToButton
 import com.rickphobia.ricknotes.toolbar.PenKind
@@ -128,7 +129,8 @@ internal fun DocumentScreen(
             if (opening is Opening.Ready) scratch.Buttons()
             PenToolbar(tool, kind, settings.favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk, scratch.shownHistory(it.ink)) }
-            // Last, so on a narrow screen it is this that needs a swipe to reach, not undo.
+            // After undo and redo, so on a narrow screen these two need a swipe to reach, not the pens or undo.
+            ExportButton(File(pdf.path), opening.exportSource())
             ZoomLockButton(tab.switches.zoomLocked)
         }
         when (val current = opening) {

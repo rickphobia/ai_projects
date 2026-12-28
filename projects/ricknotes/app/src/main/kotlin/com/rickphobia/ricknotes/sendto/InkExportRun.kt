@@ -72,10 +72,10 @@ internal class SendDocument(
 )
 
 /**
- * Exports with ink from the Send to menu, behind one progress dialog with Cancel: Export with ink
- * on its own (then the Share sheet or save dialog), or a Preset send whose Documents go with their ink (then the
- * target app). It outlives the menu, which closes as the Export starts; leaving the Document
- * screen cancels it. A cancel or failure shares nothing.
+ * Exports with ink behind one progress dialog with Cancel: from the Export button (then the Share
+ * sheet), from Save a copy in the Send to menu (then the save dialog), or for a Preset send whose
+ * Documents go with their ink (then the target app). It outlives the menu, which closes as the
+ * Export starts; leaving the Document screen cancels it. A cancel or failure shares nothing.
  */
 internal class InkExportRun(
     private val context: Context,
