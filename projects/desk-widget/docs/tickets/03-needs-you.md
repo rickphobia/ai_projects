@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** round 2 fixes written in code; Gradle, locks/checksums for UnifiedPush, emulator and phone checks still to run
+**Status:** round 6 fixes written in code; locks/checksums, Gradle (`lintAll test assembleDebug`) and emulator run against a made-up desk are done; only the owner's phone check remains
 
 **Touches:** `core` (needs, wake, jump, boxes, notifications, undo, structured load, calls), `app` (TaskList, Accounts, BoxActivity, BoxCard, Links, Send, Refresh, Notifier, NotifyBuilder, DeskPushService, NotifySettings, Settings, Door, manifest)
 
@@ -16,8 +16,8 @@
 - [x] Jump addresses validate Claude session ids and fall back cleanly for Codex and Gemini (core tests written)
 - [x] Notification diff covers first load, new, failed/unsure (even without `ring`, re-notifying after retry, `Open` only for `unsure`), answered elsewhere, asleep then up, restart, restored notification on failure, and button choice for 1..4 options (core tests written)
 - [x] Wake endpoint state keeps unsent addresses (and `""` when switching off) across unreachable/404 responses, tracks registration failures, exposes all six Settings status labels, and blocks `Send me a test` until ready (core tests written)
-- [ ] UnifiedPush dependency locks and SHA-256 checksums regenerated and verified on a build machine
-- [ ] `./gradlew lintAll test assembleDebug` passes
+- [x] UnifiedPush dependency locks and SHA-256 checksums regenerated and verified on a build machine
+- [x] `./gradlew lintAll test assembleDebug` passes
 - [ ] On the owner's phone: switch notifications on, send a test, answer from a notification and from the box, undo once, jump to each AI, and tap `Calm it down`
 
-**Owner steps:** regenerate locks/checksums, build and install, allow notifications, pick ntfy, send a test, and exercise each Needs you and CPU flow once
+**Owner steps:** build and install, allow notifications, pick ntfy, send a test, and exercise each Needs you and CPU flow once

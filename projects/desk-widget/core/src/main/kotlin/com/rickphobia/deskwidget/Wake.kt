@@ -4,13 +4,17 @@ fun wakeCall(endpoint: String): Call = Call("wake", mapOf("endpoint" to endpoint
 
 fun testCall(): Call = Call("test", emptyMap())
 
-/** Moves wake state to enabled while clearing any stale pending off-signal or failure. */
+/** Moves wake state to enabled while clearing stale notification history, pending off-signal, or failure. */
 fun NotifyState.wakeOn(): NotifyState =
     copy(
         enabled = true,
         endpoint = null,
         endpointSent = false,
         registrationFailed = false,
+        seenNeeds = emptySet(),
+        seenProblemStates = emptyMap(),
+        activeNeeds = emptySet(),
+        activeNews = emptySet(),
         firstLoad = true,
     )
 

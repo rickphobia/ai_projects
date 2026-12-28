@@ -42,15 +42,16 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 | Search | words; also finished cards. A result opens its card |
 | A card | plain words, its files in words, importance, date (none, today, tomorrow, in a week, another), top, up and down in the owner's own order, open on the desk's page (it says that this needs the owner's private network) |
 | A Needs you row | error on top, where it waits, questions and options (`many`: tick several), `Type an answer`, `Send` when needed (single pick taps straight through), 5 s Undo showing the answer (cut at 40 chars with `…`), `Open the chat` (or card). `can: open`: words and `Open the chat` only |
-| CPU | `The server is busy` or `All calm`, builders, CPU, memory, `Most of it:` top processes, and `Calm it down` when busy (no Undo, shows the desk's text) |
+| CPU | `The server is busy` or `All calm`, builders, CPU, memory, `Most of it:` top processes, and `Calm it down` when busy (no Undo, shows the desk's text, and reads the desk again after it succeeds) |
 | Usage | the presets; "Use it all" with the plans ticked, its end (also a typed time) and what may stop, then a second confirmation; what is kept of each plan |
 | Chats | one switch per chat server, in groups Claude, Codex and Gemini |
 | A job icon | who does this job, in order; up, tap to put first, effort, back to the defaults |
 | An account | both windows with their long times; kept for the owner − / +; helpers may use it; use it up; a saved refill, after a second tap. Shared settings say with whom they are shared |
 
 For a Needs you row, `Type an answer` takes 1 to 2,000 chars per question; answers over 6,000 JSON chars or 8,000
-UTF-8 call bytes say `Too long: shorten your answer.`, kept on error. A gone row says `Nothing waits here any more.`
-when `needs` loaded.
+UTF-8 call bytes say `Too long: shorten your answer.`, kept on error. The typed draft stays in the open box after the
+desk accepts an answer (so it is still there if delivery fails); while a row says `sending`, no `Send` or option can be
+tapped. A gone row says `Nothing waits here any more.` when `needs` loaded.
 
 ## Data
 
@@ -70,19 +71,23 @@ when `needs` loaded.
   and `Send me a test` (which reports why it cannot send while wake-ups are off or not yet told to the desk).
   Endpoints are never logged and are kept until the door accepts them (including `""` when switching off and retrying
   after 404 or unreachable door) at every refresh, on pairing, and when Settings opens; forgetting tries once and then
-  clears all.
+  clears all. Switching wake-ups off (or unregistering) and forgetting cancel all of the app's notifications regardless
+  of saved state.
 - A wake's content is ignored (also when undecrypted): it runs one expedited unique worker (`APPEND_OR_REPLACE`) that
   loads `needs` and `tasks`, draws the widgets, and brings notifications in line. The 15-minute job runs while either
   a widget is placed or notifications are switched on, so a lost wake is late, not lost. After an answer is accepted
-  with a row still saying `sending`, `needs` is polled after 5, 10, 20 and 20 seconds and notifications are synced.
+  with a row still saying `sending`, `needs` is polled after 5, 10, 20 and 20 seconds and notifications are synced; a
+  failed poll load still goes on to the next wait, and only an answer without a `sending` row ends it (at most those
+  four loads).
 - Three private lock-screen channels: **Needs you** (high, sound), **News** (low, silent), and **Now** (high, sound
   for `ring: true` news). Each ID notifies once across restarts, pruned to what the desk still sends; a shown
   notification stays while its row is still there with state `""` (whatever `ring` says), `"failed"` or `"unsure"`,
   and rows in `"sending"` or gone cancel it. Nothing is marked seen or active while notifications are not allowed. A
   row notifies when awake and either (`ring` and state `""`) or (state `"failed"` or `"unsure"`); an open row
   notifies once more when it turns `"failed"` or `"unsure"` (with `error` as big text, and `"unsure"` showing only
-  `Open`), and once more again if answered again and failing again. The first load after switching on shows open
-  questions but no old news; while asleep, new alerts wait until awake and already shown open notifications stay.
+  `Open`), and once more again if answered again and failing again. Switching on clears prior seen/active Needs you
+  state, so the first load after switching on shows open questions and `"failed"`/`"unsure"` rows once again, while
+  old news stays silent; while asleep, new alerts wait until awake and already shown open notifications stay.
 - A single non-`many` question with 1 to 3 options shows up to two quick-answer buttons (avoiding `Explain simpler`
   while others remain) plus `Open`. A button sends at once with the same worker and rules and updates the notification
   to `Sending…`. If another change is on its way, the answer is refused or unclear, or the app was stopped, the

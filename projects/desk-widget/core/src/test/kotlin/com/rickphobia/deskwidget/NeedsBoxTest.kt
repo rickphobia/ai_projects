@@ -100,7 +100,60 @@ class NeedsBoxTest {
 
         val draft = Draft(answers = mapOf(oneQuestion.id to NeedDraft(texts = mapOf(0 to "draft text"))))
         assertEquals(draft, draft.sent(Change.Answer("other-id", """[{"text":"x"}]""")))
-        assertTrue(draft.sent(Change.Answer(oneQuestion.id, """[{"text":"draft text"}]""")).answers.isEmpty())
+        assertEquals(draft, draft.sent(Change.Answer(oneQuestion.id, """[{"text":"draft text"}]""")))
+    }
+
+    @Test
+    fun typedDraftStaysThroughSendingAndCanBeResentAfterFailure() {
+        val text = "wait until Friday"
+        val draft = Draft(answers = mapOf(oneQuestion.id to NeedDraft(texts = mapOf(0 to text))))
+        val open =
+            sheet(
+                Box(Kind.NEEDS, oneQuestion.id),
+                Facts(needs = Answer(rows = listOf(oneQuestion)), draft = draft, now = noon),
+            )
+        val expected = Change.Answer(oneQuestion.id, """[{"text":"wait until Friday"}]""", "Claude", undoable = true)
+        assertEquals(expected, open.sends("Send"))
+        assertEquals(
+            text,
+            open.items
+                .filterIsInstance<Field>()
+                .single()
+                .value,
+        )
+
+        val accepted = draft.sent(expected)
+        val sending = oneQuestion.copy(state = "sending")
+        val sendingBox =
+            sheet(
+                Box(Kind.NEEDS, sending.id),
+                Facts(needs = Answer(rows = listOf(sending)), draft = accepted, now = noon),
+            )
+        assertEquals(
+            text,
+            sendingBox.items
+                .filterIsInstance<Field>()
+                .single()
+                .value,
+        )
+        assertNull(sendingBox.pick("Send").tap)
+        assertNull(sendingBox.pick("Yes").tap)
+        assertNull(sendingBox.pick("No").tap)
+
+        val failed = oneQuestion.copy(state = "failed", error = "Delivery failed.")
+        val failedBox =
+            sheet(
+                Box(Kind.NEEDS, failed.id),
+                Facts(needs = Answer(rows = listOf(failed)), draft = accepted, now = noon),
+            )
+        assertEquals(
+            text,
+            failedBox.items
+                .filterIsInstance<Field>()
+                .single()
+                .value,
+        )
+        assertEquals(expected, failedBox.sends("Send"))
     }
 
     @Test

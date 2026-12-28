@@ -44,9 +44,7 @@ fun DeskApp.syncNotifications() {
 
 fun DeskApp.clearAllNotifications() {
     val manager = getSystemService(NotificationManager::class.java) ?: return
-    val current = notify.state
-    current.activeNeeds.forEach { manager.cancel(NEED_TAG, notificationId(it)) }
-    current.activeNews.forEach { manager.cancel(NEWS_TAG, notificationId(it)) }
+    manager.cancelAll()
 }
 
 private fun DeskApp.showSendingNotification(needId: String) {

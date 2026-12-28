@@ -147,6 +147,7 @@ class NeedsTest {
         assertEquals("""{"call":"test","args":{}}""", testCall().body().decodeToString())
         assertEquals(listOf(Feed.NEEDS), change.feeds)
         assertEquals(listOf(Feed.DESK), Change.Calm.feeds)
+        assertTrue(Change.Calm.altersDesk)
         assertFalse(change.lists)
         assertFalse(Change.Calm.lists)
     }

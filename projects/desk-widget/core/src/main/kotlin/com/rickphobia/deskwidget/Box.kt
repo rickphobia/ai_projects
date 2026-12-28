@@ -37,13 +37,12 @@ data class Draft(
     val pause: Boolean? = null,
     val answers: Map<String, NeedDraft> = emptyMap(),
 ) {
-    /** After [change] was made, only what was sent with it is gone: not an idea he went on typing. */
+    /** After [change] succeeded, drops what was sent; keeps an idea still being typed and answer drafts. */
     fun sent(change: Change): Draft =
         when (change) {
             is Change.Idea -> if (ideaText(text) == change.text) Draft(query = query, finished = finished) else this
             is Change.Due -> copy(date = "", dating = false)
             is Change.UseAll -> copy(plans = null, end = null, time = "")
-            is Change.Answer -> copy(answers = answers - change.id)
             else -> this
         }
 }

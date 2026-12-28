@@ -209,5 +209,5 @@ val Change.feeds: List<Feed>
             else -> listOf(Feed.TASKS)
         }
 
-/** True when the Desk widget shows something of it that the change's own answer lacks: accounts, or who does a job. */
-val Change.altersDesk: Boolean get() = call in setOf("usage", "roles", "reset")
+/** True when the Desk widget shows something of it that the change's own answer lacks: accounts, jobs, or load. */
+val Change.altersDesk: Boolean get() = call in setOf("usage", "roles", "reset", "calm")

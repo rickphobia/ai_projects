@@ -5,9 +5,9 @@ Tasks and Desk are two Android home-screen widgets for the owner of a control de
 ## Status
 
 **In progress.** Tickets 01 and 02 are built. Ticket 03 (Needs you, UnifiedPush notifications, who works on a card,
-and `Calm it down`) has round 2 fixes written in code. Still open: regenerating locks and checksums for
-`org.unifiedpush.android:connector:3.2.0`, running Gradle/lint/tests on a build machine, trying each change against a
-real door on the emulator, and trying each button and notification once on the owner's phone.
+and `Calm it down`) has its locks and checksums in the branch; `lintAll`, `test` and `assembleDebug` pass, and the
+flows were seen on an emulator against a made-up desk. Round 6 fixes are written in code. Still open: trying each
+button and notification once on the owner's phone.
 
 ## Requirements
 

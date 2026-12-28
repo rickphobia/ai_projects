@@ -147,4 +147,37 @@ class NotificationTimingTest {
         assertTrue(again.show.isEmpty())
         assertTrue(again.cancel.isEmpty())
     }
+
+    @Test
+    fun switchingOffAndOnShowsOpenAndFailedOnceAndKeepsOldNewsSilent() {
+        val open = need("re1", ring = true, state = "")
+        val failed = need("re2", ring = false, state = "failed", error = "Chat closed.")
+        val oldNews = News(id = "old1", at = 1, title = "Old", text = "Body", ring = false)
+        val feed = Answer(asleep = false, rows = listOf(open, failed), news = listOf(oldNews))
+
+        val first = diffNotifications(feed, NotifyState().wakeOn())
+        assertEquals(listOf("re1", "re2"), first.show.map { it.id })
+
+        val off = first.state.wakeOff()
+        assertTrue(off.activeNeeds.isEmpty())
+        assertTrue(off.activeNews.isEmpty())
+
+        val onAgain = off.wakeOn()
+        assertTrue(onAgain.seenNeeds.isEmpty())
+        assertTrue(onAgain.seenProblemStates.isEmpty())
+        assertTrue(onAgain.activeNeeds.isEmpty())
+        assertTrue(onAgain.activeNews.isEmpty())
+
+        val reshow = diffNotifications(feed, onAgain)
+        assertEquals(listOf("re1", "re2"), reshow.show.map { it.id })
+        assertTrue(reshow.cancel.isEmpty())
+
+        val next = diffNotifications(feed, reshow.state)
+        assertTrue(next.show.isEmpty())
+        assertTrue(next.cancel.isEmpty())
+
+        val gone = diffNotifications(Answer(asleep = false, rows = emptyList(), news = listOf(oldNews)), next.state)
+        assertTrue(gone.show.isEmpty())
+        assertEquals(setOf("re1", "re2"), gone.cancel.map { it.id }.toSet())
+    }
 }

@@ -134,7 +134,8 @@ class Refresh(
                 delay(wait)
                 val reply = lock.withLock { app.load(feed, phone, fresh = false, again = true) }
                 if (feed == Feed.NEEDS) app.syncNotifications()
-                pending = hasPending(fresh, reply.answer)
+                // A failed poll keeps waiting; only an answer without a "sending" row ends needs polling.
+                if (reply.answer != null || fresh) pending = hasPending(fresh, reply.answer)
             }
         } finally {
             app.widgets.draw(feed, false)
