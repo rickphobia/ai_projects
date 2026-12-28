@@ -16,6 +16,9 @@ private val random = SecureRandom()
 
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
+/** 16 random bytes in hex: a nonce, or the ID of one press. */
+fun randomId(): String = ByteArray(NONCE_BYTES).also(random::nextBytes).hex()
+
 fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).hex()
 
 fun phoneId(key: ByteArray): String = sha256(key).take(ID_LENGTH)
@@ -35,7 +38,7 @@ fun headers(
     key: PhoneKey,
     seconds: Long,
 ): Map<String, String> {
-    val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes).hex()
+    val nonce = randomId()
     val phone = phoneId(key.publicBytes)
     val signature = key.sign(signedBytes(path, phone, seconds, nonce, body))
     return mapOf(

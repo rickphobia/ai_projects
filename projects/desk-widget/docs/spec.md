@@ -4,7 +4,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 
 ## Must hold
 
-1. A tap opens a small box beside the tapped place, over the home screen. It never opens a whole screen, except the settings and pairing screen.
+1. A tap opens a small box beside the tapped place, over the home screen. It never opens a whole screen, except the settings and pairing screen. The app's icon opens the desk's page in the browser once the phone is paired; settings are behind a long press on the icon.
 2. Every fact stands once. Tasks has no CPU or usage; Desk has no task counts.
 3. The desk words, sorts and filters everything. The app shows its texts as they come and never makes up a number: not known is `–`, never 0.
 4. A change shows at once, and goes back with the desk's own words if it is refused. A change whose result is not known is never sent again by itself. A guess is kept apart from the desk's last answer, so an app that is stopped halfway never shows a guess as saved: it reads the desk again.
@@ -12,19 +12,19 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 6. Works at 320 to 420 dp width and font sizes 1.0 to 1.3 without cut numbers or overlap. Touch places are at least 40 dp high where the layout allows, never under 32 dp.
 7. No address, account name or real answer of the owner's is in this repo.
 
-## Tasks widget (made for about 369 x 612 dp)
+## Tasks widget (the large one: a whole home screen, about 369 x 612 dp)
 
 - **Top:** `52 to do` and `19 done` as two tabs, then new idea, search, order and filters, and the age with refresh.
-- **Line below:** `Auto` with its level, `Waiting` (with a count only when the desk's words give one), `Sleep` (or `Asleep`).
+- **Line below:** `Auto` with its level, `Waiting` (with a count only when the desk's words give one), `Sleep`, or `Asleep` on a filled chip while it is on.
 - **List:** groups `Working` (cards a chat is on, with `6 of 6` builders) and `Next` (the rest, with their count). A row is a dot in the label's colour (a hollow ring: no label), the title in at most two lines, and `OR-26 · due Sat 26 Dec · first OR-24`; a late date is red. The rows are joined by a thin line, as stops on a route.
 - With an order or filter on, the first row says `Filtered · clear`.
 - `done` shows the finished cards the desk still watches.
 
-## Desk widget (made for about 369 x 302 dp)
+## Desk widget (the small one: three rows between apps, about 340 x 280 dp)
 
 - **Top:** a chip with the CPU (orange when a new builder would wait), `Usage` with the running preset, `Chats` as on/total, and the age with refresh.
-- **One line per account:** name, 5-hour bar, number, reset time, week bar, number, reset day. A white mark in a bar is what is kept for the owner. Under 20 is orange. An old reading is pale. `↺ 1` beside a name is a saved refill.
-- **A plan's head line:** its name, the icons of the jobs it does now (runs, builds, checks), and a gift with a time when a free refill is announced. Claude has one account, so its head line is its account line.
+- **One line per account:** the desk's short name (its full name in the boxes) in a column as wide as the longest one, 5-hour bar, number, reset time, week bar, number, reset day. A white mark in a bar is what is kept for the owner. Under 20 is orange. An old reading is pale. `↺ 1` beside a name is a saved refill.
+- **A plan's head line:** its name, the icons of the jobs it does now (runs, builds, checks), and a gift with a time when a free refill is announced. Every plan has one, so no icon or gift takes room from the bars.
 
 ## Boxes
 
@@ -46,7 +46,7 @@ An Android app for one owner with two home-screen widgets, **Tasks** and **Desk*
 ## Data
 
 - The door's calls and errors, and what a phone signs, are described in the server's own README, outside this repo. `core` has them as code, with the test vector.
-- `queue` fills Tasks, `desk` fills Desk. Both are kept on the phone. They are asked for every 15 minutes, on refresh, and when a box opens on data older than a minute.
+- `queue` fills Tasks, `desk` fills Desk. Both are kept on the phone. They are asked for every 15 minutes, on refresh, and when a box opens on data older than a minute. The age turns orange when the last request failed; a follow-up that only asks for newer numbers doesn't count when it is lost.
 - Refresh on Desk asks for a new reading (`fresh=1`), then reads again until the desk has it, at most a minute.
 
 ## Later

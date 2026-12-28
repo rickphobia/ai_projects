@@ -32,11 +32,12 @@ val buildNumber =
 val signingPrefixes = mapOf("release" to "DESK_WIDGET")
 val signingKeyParts = listOf("KEYSTORE_FILE", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
 
-fun signingVariable(name: String): String? = providers.environmentVariable(name).orNull?.takeIf(String::isNotBlank)
+/** The variable's value. An empty one, as .env.example has them, counts as unset. */
+fun setting(name: String): String? = providers.environmentVariable(name).orNull?.takeIf(String::isNotBlank)
 
 val missingSigningVariables =
     signingPrefixes.mapValues { (_, prefix) ->
-        signingKeyParts.map { part -> "${prefix}_$part" }.filter { signingVariable(it) == null }
+        signingKeyParts.map { part -> "${prefix}_$part" }.filter { setting(it) == null }
     }
 
 android {
@@ -63,7 +64,7 @@ android {
                 "PAGE_URL" to "https://page.invalid/desk/queue",
             )
         addresses.forEach { (name, fallback) ->
-            val address = providers.environmentVariable("DESK_WIDGET_$name").getOrElse(fallback)
+            val address = setting("DESK_WIDGET_$name") ?: fallback
             require(address.none { it == '"' || it == 92.toChar() || it.isWhitespace() })
             buildConfigField("String", name, "\"$address\"")
         }
@@ -76,10 +77,10 @@ android {
     signingConfigs {
         signingPrefixes.filterKeys { missingSigningVariables.getValue(it).isEmpty() }.forEach { (buildType, prefix) ->
             create(buildType) {
-                storeFile = file(signingVariable("${prefix}_KEYSTORE_FILE")!!)
-                storePassword = signingVariable("${prefix}_KEYSTORE_PASSWORD")
-                keyAlias = signingVariable("${prefix}_KEY_ALIAS")
-                keyPassword = signingVariable("${prefix}_KEY_PASSWORD")
+                storeFile = file(setting("${prefix}_KEYSTORE_FILE")!!)
+                storePassword = setting("${prefix}_KEYSTORE_PASSWORD")
+                keyAlias = setting("${prefix}_KEY_ALIAS")
+                keyPassword = setting("${prefix}_KEY_PASSWORD")
             }
         }
     }

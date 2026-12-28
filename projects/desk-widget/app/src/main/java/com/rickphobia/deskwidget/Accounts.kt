@@ -24,9 +24,9 @@ fun RemoteViews.accounts(
     setTextViewText(R.id.usage, accent("Usage ${model.usage}", model.usage))
     setTextViewText(R.id.chats, accent("Chats ${model.chats}", model.chats))
     listOf(R.id.cpu, R.id.usage, R.id.chats).forEach { textDp(it, header) }
-    control(app, R.id.cpu, "CPU $cpu")
-    control(app, R.id.usage, "Usage ${model.usage}")
-    control(app, R.id.chats, "Chats ${model.chats}")
+    control(R.id.cpu, "CPU $cpu", app.box(Box(Kind.CPU)))
+    control(R.id.usage, "Usage ${model.usage}", app.box(Box(Kind.USAGE)))
+    control(R.id.chats, "Chats ${model.chats}", app.box(Box(Kind.CHATS)))
     removeAllViews(R.id.lines)
     val renderer = Accounts(app, size)
     model.rows.forEach { addView(R.id.lines, renderer.line(it)) }
@@ -39,6 +39,8 @@ private val buttons =
         Job.CHECK to R.id.check,
     )
 
+private const val ICON = 26
+
 private class Accounts(
     private val app: DeskApp,
     private val size: Dimensions,
@@ -49,16 +51,17 @@ private class Accounts(
     fun line(data: Line) =
         RemoteViews(app.packageName, R.layout.account).apply {
             setViewLayoutHeight(R.id.line, size.row.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            // Some launchers draw a widget narrower than they say. The bars give way then, not the name.
             val planOnly = data.account == null
+            width(R.id.left, if (planOnly) size.plan + Job.entries.size * (ICON + 2) else size.name)
             show(R.id.name, !planOnly)
             show(R.id.plan, planOnly)
             show(R.id.gap, planOnly)
             setTextViewText(R.id.plan, data.name)
             textDp(R.id.plan, size.textDp)
-            width(R.id.plan, size.name / 2)
+            width(R.id.plan, size.plan)
             if (data.head) setInt(R.id.line, "setBackgroundResource", R.drawable.divider)
-            val bold = data.head && !data.pale
-            setTextViewText(R.id.name, if (bold) accent(data.name, data.name, Color.WHITE) else data.name)
+            setTextViewText(R.id.name, data.name)
             textDp(R.id.name, size.textDp)
             setTextColor(R.id.name, if (data.pale) soft else Color.WHITE)
             setTextViewText(R.id.saved, data.saved?.let { "↺ $it " })
@@ -67,11 +70,13 @@ private class Accounts(
             val gift = data.gift
             show(R.id.gift, gift != null)
             setTextViewText(R.id.gift, gift)
-            textDp(R.id.gift, if (planOnly) size.textDp else size.textDp * .75f)
-            if (gift != null) control(app, R.id.gift, "Free refill ${data.gift}")
-            if (data.account != null) {
+            textDp(R.id.gift, size.textDp)
+            if (gift != null) {
+                control(R.id.gift, "Free refill $gift", app.box(Box(Kind.REFILL, data.plan.orEmpty())))
+            }
+            data.account?.let {
                 val label = "${data.name}, 5 hours ${data.five.number}, week ${data.week.number}"
-                control(app, R.id.line, label)
+                control(R.id.line, label, app.box(Box(Kind.ACCOUNT, it.ref)))
             }
             val five = Slots(R.id.fivebar, R.id.fivenum, R.id.fivetime)
             val week = Slots(R.id.weekbar, R.id.weeknum, R.id.weektime)
@@ -79,13 +84,12 @@ private class Accounts(
             gauge(week, data.week, data)
         }
 
-    @Suppress("MagicNumber")
     private fun RemoteViews.roles(data: Line) {
         for ((job, id) in buttons) {
             show(id, job in data.jobs)
             if (job in data.jobs) {
-                width(id, if (data.account == null) minOf(26, size.name / 2 / data.jobs.size - 2) else size.icon)
-                control(app, id, "${job.name.lowercase()} on ${data.name}")
+                width(id, ICON)
+                control(id, "${job.name.lowercase()} on ${data.name}", app.box(Box(Kind.JOB, job.name)))
             }
         }
     }
@@ -103,7 +107,6 @@ private class Accounts(
     ) {
         listOf(ids.bar, ids.number, ids.time).forEach { show(it, data.account != null) }
         if (data.account == null) return
-        width(ids.bar, size.bar)
         width(ids.number, size.number)
         width(ids.time, size.time)
         textDp(ids.number, size.textDp)

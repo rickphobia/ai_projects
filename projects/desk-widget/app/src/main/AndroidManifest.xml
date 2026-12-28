@@ -10,12 +10,24 @@
     android:networkSecurityConfig="@xml/network"
     android:supportsRtl="true"
     android:theme="@android:style/Theme.Material.NoActionBar">
-    <activity android:name=".Settings" android:exported="true">
+    <activity android:name=".Settings" android:exported="true" android:launchMode="singleTask">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
     </activity>
+    <activity
+      android:name=".BoxActivity"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:taskAffinity="com.rickphobia.deskwidget.box"
+      android:theme="@style/Box"
+      android:windowSoftInputMode="adjustResize" />
     <receiver android:name=".TasksProvider" android:label="@string/tasks" android:exported="false">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

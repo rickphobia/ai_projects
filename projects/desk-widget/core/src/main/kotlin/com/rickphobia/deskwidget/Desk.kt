@@ -22,11 +22,13 @@ class Gauge(
 class Line(
     val name: String,
     val account: Account?,
-    val head: Boolean = false,
     val jobs: List<Job> = emptyList(),
     val gift: String? = null,
+    val plan: String? = null,
     now: Long = 0,
 ) {
+    /** A plan's first line: only that one names its plan. */
+    val head = plan != null
     val five = Gauge(account?.five, account?.kept?.five, now)
     val week = Gauge(account?.week, account?.kept?.week, now)
     val pale = account?.stale == true || account?.use?.on == false
@@ -47,14 +49,20 @@ fun remaining(seconds: Long): String {
     }
 }
 
+private const val SAVED = 3
+
 data class Desk(
     val machine: Machine,
     val usage: String,
     val chats: String,
     val rows: List<Line>,
 ) {
-    /** The most job icons that share a line with an account's name and bars. */
-    val crowded get() = rows.filter { it.account != null }.maxOfOrNull { it.jobs.size } ?: 0
+    /** The letters the first column needs room for: the longest name, and a saved refill beside any. */
+    val letters: Int
+        get() {
+            val own = rows.filter { it.account != null }
+            return own.maxOfOrNull { it.name.length + if (it.saved == null) 0 else SAVED } ?: 0
+        }
 }
 
 fun desk(
@@ -69,13 +77,9 @@ fun desk(
                     val name = plan?.replaceFirstChar { it.uppercase() } ?: UNKNOWN
                     val roles = assignments.filterValues { it != null && it == plan }.keys.toList()
                     val gift = refill?.takeIf { plan != null && it.plan == plan }?.short
-                    // Keep a separate header when a refill and jobs would crowd a single account.
-                    val single =
-                        group.singleOrNull()?.takeIf {
-                            (it.name == null || it.name.equals(plan, true)) && (gift == null || roles.isEmpty())
-                        }
-                    add(Line(single?.name ?: name, single, true, roles, gift, now))
-                    if (single == null) group.forEach { add(Line(it.name ?: UNKNOWN, it, now = now)) }
+                    add(Line(name, null, roles, gift, plan.orEmpty()))
+                    val unnamed = if (group.size == 1) name else UNKNOWN
+                    group.forEach { add(Line(it.short ?: it.name ?: unnamed, it, now = now)) }
                 }
             }
         Desk(
@@ -93,6 +97,7 @@ private fun chatCount(chats: List<Option>?): String {
 }
 
 data class Dimensions(
+    val plan: Int,
     val name: Int,
     val bar: Int,
     val number: Int,
@@ -100,7 +105,6 @@ data class Dimensions(
     val row: Int,
     val sp: Float,
     val textDp: Float,
-    val icon: Int,
 )
 
 @Suppress("MagicNumber") // Design measurements in dp. Reserve numeric columns before allocating flexible bars.
@@ -109,18 +113,17 @@ fun dimensions(
     height: Int,
     font: Float,
     lines: Int,
-    jobs: Int = 0,
+    letters: Int,
 ): Dimensions {
     val inner = width - 24
     val row = ((height - 54) / lines.coerceAtLeast(1)).coerceIn(1, 44)
     val sp = minOf(13f, (inner / 21f) / font, row * .74f / font)
     val number = ceil(sp * font * 1.85f).toInt() + 2
     val time = ceil(sp * font * 3.4f).toInt() + 2
-    // A short plan name and its job icons fit before the bars, which give up the room for it.
-    val widest = inner - 2 * (number + time + 16)
-    val icon = if (jobs == 0) 26 else ((widest - ceil(sp * font * 3.7f).toInt()) / jobs - 2).coerceIn(14, 24)
-    val wanted = if (jobs == 0) 0 else ceil(sp * font * 3.7f).toInt() + jobs * (icon + 2)
-    val name = maxOf((inner * .35f).toInt(), wanted).coerceAtMost(widest)
-    val bar = ((inner - name) / 2 - number - time).coerceAtLeast(1)
-    return Dimensions(name, bar, number, time, row, sp, sp * font, icon)
+    // The first column is as wide as its longest name, so the bars get the rest: 16 dp each at least.
+    val gap = 6
+    val widest = minOf((inner * .35f).toInt(), inner - gap - 2 * (number + time + 16))
+    val name = minOf(widest, ceil(sp * font * .75f * letters).toInt() + 8)
+    val bar = ((inner - name - gap) / 2 - number - time).coerceAtLeast(1)
+    return Dimensions(ceil(sp * font * 3.7f).toInt() + 6, name, bar, number, time, row, sp, sp * font)
 }

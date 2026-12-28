@@ -1,6 +1,7 @@
 package com.rickphobia.deskwidget
 
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -39,11 +40,11 @@ import java.text.DateFormat
 import java.util.Date
 
 @Suppress("MagicNumber")
-private val deskColors =
+val deskColors =
     darkColorScheme(primary = Color(0xFF5EEAD4), error = Color(0xFFFCA5A5), onSurface = Color.White)
 
 @Suppress("MagicNumber")
-private val background = Brush.verticalGradient(listOf(Color(0xFF1E2840), Color(0xFF121828)))
+val background = Brush.verticalGradient(listOf(Color(0xFF1E2840), Color(0xFF121828)))
 
 class Settings : ComponentActivity() {
     private var message by mutableStateOf("")
@@ -51,6 +52,7 @@ class Settings : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && toPage(intent)) return
         setContent {
             val state by deskApp.store.states.collectAsStateWithLifecycle()
             MaterialTheme(colorScheme = deskColors) {
@@ -69,6 +71,20 @@ class Settings : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The icon was tapped while this screen was still open behind another. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        toPage(intent)
+    }
+
+    /** The app's icon opens the desk's page once this phone is paired. Settings has its own shortcut on the icon. */
+    private fun toPage(intent: Intent): Boolean {
+        val icon = intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        val opened = icon && deskApp.store.state.phone != null && openPage()
+        if (opened) finish()
+        return opened
     }
 
     private fun perform(action: () -> String) {
@@ -108,6 +124,7 @@ class Settings : ComponentActivity() {
         perform {
             Keys.forget()
             deskApp.store.forget()
+            deskApp.guesses.forget()
             Feed.entries.forEach { deskApp.widgets.draw(it) }
             ""
         }

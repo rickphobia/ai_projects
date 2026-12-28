@@ -12,7 +12,7 @@ class PresenterTest {
         val answer = json.decodeFromString<Answer>("""{"future":true,"auto":{"on":null}}""")
         val tasks = tasks(answer, false)
         assertEquals("–", tasks.total)
-        assertEquals("?", tasks.auto)
+        assertEquals("–", tasks.auto)
         assertEquals("Waiting", tasks.waiting)
         assertTrue(tasks.rows.isEmpty())
         assertTrue(desk(answer).rows.isEmpty())
@@ -56,7 +56,7 @@ class PresenterTest {
         val fallback = auto.copy(levels = listOf(first))
         assertEquals("First", tasks(Answer(auto = fallback), false).auto)
         assertEquals("–", tasks(Answer(auto = fallback.copy(level = "unknown")), false).auto)
-        assertEquals("?", tasks(Answer(auto = auto.copy(on = null)), false).auto)
+        assertEquals("–", tasks(Answer(auto = auto.copy(on = null)), false).auto)
     }
 
     @Test
@@ -107,23 +107,58 @@ class PresenterTest {
                 .week.number,
         )
         val gift = desk(answer.copy(refill = Refill("b", "Fri")))
-        assertEquals("Fri", gift.rows.last().gift)
+        assertEquals("Fri", gift.rows.single { it.plan == "b" }.gift)
+        assertEquals("B", gift.rows.last().name)
     }
 
     @Test
-    fun singleAccountAndRefillWithJobs() {
-        val answer =
-            Answer(
-                accounts = listOf(Account(name = "Test", plan = "test", saved = 1)),
-                jobs = Jobs(run = Assignment("test")),
-                chats = listOf(Option()),
-            )
-        assertEquals(1, desk(answer).rows.single().saved)
-        assertEquals("–/1", desk(answer).chats)
-        val rows = desk(answer.copy(refill = Refill("test", "Wed 14:00"))).rows
-        assertEquals("Wed 14:00", rows.first().gift)
-        assertEquals(listOf(Job.RUN), rows.first().jobs)
-        assertEquals(1, rows.last().saved)
+    fun `every plan has a title line, so an account's own line holds no job and no refill`() {
+        for (saved in listOf(null, 0, 1)) {
+            for (run in listOf(null, "test")) {
+                for (refill in listOf(null, Refill("test", "Wed 14:00"))) {
+                    val account = Account(name = "Test", plan = "test", saved = saved)
+                    val jobs = Jobs(run = Assignment(run))
+                    val rows = desk(Answer(accounts = listOf(account), jobs = jobs, refill = refill)).rows
+                    val (title, own) = rows
+                    val label = "$saved $run $refill"
+                    assertEquals(label, 2, rows.size)
+                    assertNull(label, title.account)
+                    assertEquals(label, refill?.short, title.gift)
+                    assertEquals(label, listOfNotNull(run).map { Job.RUN }, title.jobs)
+                    assertNull(label, own.gift)
+                    assertEquals(label, emptyList<Job>(), own.jobs)
+                    assertEquals(label, saved?.takeIf { it > 0 }, own.saved)
+                }
+            }
+        }
+        assertEquals("–/1", desk(Answer(chats = listOf(Option()))).chats)
+    }
+
+    @Test
+    fun `an account shows the desk's short name, in a column no wider than it needs`() {
+        val long = Account(name = "a-long-name", plan = "p")
+        val short = long.copy(short = "LONG")
+        assertEquals("LONG", desk(Answer(accounts = listOf(short))).rows.last().name)
+        assertEquals("a-long-name", desk(Answer(accounts = listOf(long))).rows.last().name)
+        assertEquals("P", desk(Answer(accounts = listOf(Account(plan = "p")))).rows.last().name)
+        assertEquals(4, desk(Answer(accounts = listOf(short))).letters)
+        assertEquals(7, desk(Answer(accounts = listOf(short.copy(saved = 1)))).letters)
+        for (width in listOf(300, 340, 369, 412)) {
+            for (font in listOf(1f, 1.15f, 1.3f)) {
+                val size = dimensions(width, 280, font, 11, 4)
+                val label = "$width $font $size"
+                assertTrue(label, size.name >= 4 * .75f * size.textDp)
+                assertTrue(label, size.bar >= 1.5 * dimensions(width, 280, font, 11, 12).bar)
+                assertTrue(label, size.name + 2 * (size.bar + size.number + size.time) + 6 <= width - 24)
+            }
+        }
+    }
+
+    @Test
+    fun `sleep stands out only while it is on`() {
+        assertTrue(tasks(Answer(sleep = Sleep(on = true)), false).asleep)
+        assertFalse(tasks(Answer(sleep = Sleep(on = false)), false).asleep)
+        assertFalse(tasks(Answer(), false).asleep)
     }
 
     @Test
@@ -144,29 +179,14 @@ class PresenterTest {
     fun budgetForBothWindowsAndTenRows() {
         for (width in listOf(300, 369, 412)) {
             for (font in listOf(1f, 1.3f)) {
-                val size = dimensions(width, 302, font, 10)
-                assertTrue(size.name + 2 * (size.bar + size.number + size.time) <= width - 24)
+                val size = dimensions(width, 302, font, 10, 12)
+                assertTrue(size.name + 2 * (size.bar + size.number + size.time) + 6 <= width - 24)
                 assertEquals(size.sp * font, size.textDp, .001f)
                 assertTrue(size.time >= size.textDp * 3.3f)
                 assertTrue(size.bar >= 16)
                 assertTrue(size.time >= 3.3 * size.sp * font)
                 assertTrue(size.number >= 1.7 * size.sp * font)
                 assertTrue(size.row * 10 <= 254)
-            }
-        }
-    }
-
-    @Test
-    fun `a short plan name keeps its room beside job icons`() {
-        for (width in listOf(300, 369, 412)) {
-            for (font in listOf(1f, 1.15f, 1.3f)) {
-                for (jobs in 1..3) {
-                    val size = dimensions(width, 407, font, 10, jobs)
-                    val label = "$width $font $jobs $size"
-                    assertTrue(label, size.name - jobs * (size.icon + 2) >= 3.6f * size.textDp)
-                    assertTrue(label, size.bar >= 16)
-                    assertTrue(label, size.name + 2 * (size.bar + size.number + size.time) <= width - 24)
-                }
             }
         }
     }

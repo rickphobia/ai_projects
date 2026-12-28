@@ -4,7 +4,7 @@ Tasks and Desk are two Android home-screen widgets for the owner of a control de
 
 ## Status
 
-**In progress.** Ticket 01 covers pairing, both read-only views, tabs, clearing filters and refresh. Controls for future boxes open settings. Real-door acceptance and launcher sizing still need checking.
+**In progress.** Tickets 01 and 02 are built: pairing, both widgets, and a box for every control in the [spec](docs/spec.md), with every change it can make. Still open: each change once against a real door on the emulator, and each button once on the owner's phone.
 
 ## Requirements
 
@@ -37,7 +37,17 @@ The wrapper, Gradle JVM file and `gradle/libs.versions.toml` pin the build. Grad
 ./gradlew installDebug
 ```
 
-Open Desk. On the private network open the desk's Door page, switch it on and make a phone code. Enter it within ten minutes. Add either widget from settings or the launcher. Turn the private network off and refresh each widget. Check both tabs, an offline refresh, and recovery. Check 300, 369 and 412 dp widths at font scales 1.0 and 1.3, including ten Desk lines at 302 dp height.
+Open Desk. On the private network open the desk's Door page, switch it on and make a phone code. Enter it within ten minutes. Add either widget from settings or the launcher. Turn the private network off and refresh each widget.
+
+Tap anything on a widget: its box opens beside the tapped place. A tap outside it or Back closes it. Settings opens only to pair, when this phone is refused, and from a long press on the app's icon; a tap on the icon opens the desk's page once paired. The page needs the private network.
+
+To check by hand:
+
+- Both tabs, an offline refresh and recovery, and the message when the very first load fails.
+- 300, 369 and 412 dp widths at font scales 1.0 and 1.3, including ten Desk lines at 302 dp height.
+- A box from the top row, from the last row of the list, and with the keyboard open (New idea).
+- A change with the network off: the widget goes back and the box says that the result isn't known.
+- Off, Use it all and a saved refill: the first tap only changes the label, for 5 seconds.
 
 ## Test
 
@@ -52,28 +62,58 @@ for test in scripts/tests/*.test.sh; do "$test"; done
 | Variable | Required | Purpose |
 |---|---|---|
 | DESK_WIDGET_DOOR_URL | For live calls | HTTPS base ending in /door/ before v1/ |
-| DESK_WIDGET_PAGE_URL | For live page links later | HTTPS queue page |
+| DESK_WIDGET_PAGE_URL | For "Open the desk's page" | HTTPS queue page |
 | DESK_WIDGET_BUILD_NUMBER | No | Increasing version code and name, default 1 |
+| DESK_WIDGET_KEYSTORE_FILE | For a release | The owner's keystore, outside this checkout |
+| DESK_WIDGET_KEYSTORE_PASSWORD_FILE | For `scripts/release.sh` | A file whose first line is the keystore's password |
+| DESK_WIDGET_KEY_ALIAS | No | Which key, in a keystore with more than one |
 | ANDROID_HOME | No | SDK path, defaults to ~/Android/Sdk |
 | ANDROID_SDK_ROOT | No | Fallback for the core Android API check |
 | RETRY_WAITS | No | Download retry delays in seconds |
 | MAVEN_CENTRAL_COPY | No | Mirror set by the download retry script |
 
-Both packaged default hosts use the reserved .invalid domain. Only debug builds permit HTTP to the emulator host 10.0.2.2. Use the canonical base path because redirects are refused and the path is signed.
+An empty address counts as unset. Both packaged default hosts use the reserved .invalid domain. Only debug builds permit HTTP to the emulator host 10.0.2.2. Use the canonical base path because redirects are refused and the path is signed.
 
 ### Signing key
 
-For `./gradlew assembleRelease`, export DESK_WIDGET_KEYSTORE_FILE, DESK_WIDGET_KEYSTORE_PASSWORD, DESK_WIDGET_KEY_ALIAS and DESK_WIDGET_KEY_PASSWORD locally. The APK signing key stays at home. Each phone creates a separate non-exportable request key on pairing.
+The owner's key stays at home, so a release has two steps.
+
+1. Build it on any machine with a throwaway key: `./gradlew assembleRelease`, with DESK_WIDGET_KEYSTORE_FILE, DESK_WIDGET_KEYSTORE_PASSWORD, DESK_WIDGET_KEY_ALIAS and DESK_WIDGET_KEY_PASSWORD naming that throwaway key, and DESK_WIDGET_BUILD_NUMBER higher than the last release's.
+2. Sign it again on the owner's machine:
+
+```bash
+export DESK_WIDGET_KEYSTORE_FILE=/path/to/owner.keystore
+export DESK_WIDGET_KEYSTORE_PASSWORD_FILE=/path/to/password-file
+scripts/release.sh 7 app-release.apk desk-7.apk
+```
+
+The script refuses another app, another build number and a debug build. It signs with `apksigner`, which reads the password from the file, and checks the result with `apksigner verify`. The password is never on a command line or in the output. A keystore whose key has a password of its own isn't supported.
+
+Each phone creates a separate non-exportable request key on pairing.
 
 ## How it works
 
-WorkManager schedules one network-constrained 15-minute job while widgets are placed. Manual loads run as unique jobs per feed. Desk requests a fresh reading and polls while it is pending. Failed loads preserve the last answer and turn the age orange. The task collection is bounded to 100 rows including headings to limit launcher transactions.
+WorkManager schedules one network-constrained 15-minute job while widgets are placed. Manual loads run as unique jobs per feed, and a box that opens on data older than a minute asks for it again. Refresh on Desk requests a fresh reading and polls while it is pending.
+
+Failed loads preserve the last answer and turn the age orange. The task collection is bounded to 100 rows including headings to limit launcher transactions.
+
+**A change** is written to `guess.json`, apart from the desk's last answer in `state.json`. Widgets and boxes draw the answer with that guess on top. A worker marks the change as sent, sends it once, and ends it in one of three ways:
+
+| What came back | What happens |
+|---|---|
+| The desk's answer | It replaces the stored one |
+| A refusal (400, 403, 404, 409, 429) or 503 | The guess goes, and the box says why |
+| 500, no answer, an answer that isn't the door's, or the app was stopped | The guess goes and the desk is read again. The change is never sent again by itself |
+
+One change is on its way at a time. A saved refill carries a random `press`, which stays the same until the desk gives a clear answer, so a second try can't use a second refill.
+
+**A box** is `BoxActivity`, transparent and over the home screen. `core` says what is in it and what each tap sends; the app only draws that. Its place comes from the tapped view's bounds, which the launcher can only add to a mutable `PendingIntent`.
 
 ## Folder layout
 
-- `core/src` contains the wire models, signature protocol, presenters, sizing, cache state and JVM tests.
-- `app/src` contains the Android adapters, settings, workers and RemoteViews.
-- `scripts` contains SDK setup and download retry tooling.
+- `core/src` contains the wire models, signature protocol, changes with their guesses and outcomes, the boxes, presenters, sizing, cache state and JVM tests.
+- `app/src` contains the Android adapters, settings, the box, workers and RemoteViews.
+- `scripts` contains SDK setup, download retry tooling and release signing.
 
 ## Debugging
 

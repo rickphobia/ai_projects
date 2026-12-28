@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit
 private const val PERIOD = 15L
 private const val PERIODIC = "desk-periodic"
 private const val TARGET = "feed"
+private const val FRESH = "fresh"
 
 @Suppress("MagicNumber") // Delays in the desk reading protocol.
 private val polls = listOf(5000L, 10000L, 20000L, 20000L)
@@ -45,14 +46,18 @@ fun DeskApp.schedule() {
     }
 }
 
-/** With [after], a running load is followed by this one, since its answer may be for the old choices. */
+/**
+ * With [after], a running load is followed by this one, since its answer may be for the old choices. [fresh] makes the
+ * desk ask the plans anew, which takes a while; without it the desk tells what it has.
+ */
 fun DeskApp.refresh(
     feed: Feed,
     after: Boolean = false,
+    fresh: Boolean = feed == Feed.DESK,
 ) {
     val job =
         OneTimeWorkRequestBuilder<Refresh>()
-            .setInputData(workDataOf(TARGET to feed.name))
+            .setInputData(workDataOf(TARGET to feed.name, FRESH to fresh))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
     val policy = if (after) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
@@ -71,7 +76,7 @@ class Refresh(
             try {
                 val feeds = if (target == null) app.widgets.placed() else listOf(target)
                 for (feed in feeds) {
-                    locks.getValue(feed).withLock { loadFeed(feed, target != null) }
+                    locks.getValue(feed).withLock { loadFeed(feed, inputData.getBoolean(FRESH, false)) }
                 }
                 Result.success()
             } catch (error: IOException) {
@@ -82,41 +87,46 @@ class Refresh(
 
     private suspend fun loadFeed(
         feed: Feed,
-        manual: Boolean,
+        fresh: Boolean,
     ) {
         val phone = app.store.state.phone ?: return
-        val fresh = manual && feed == Feed.DESK
         app.widgets.draw(feed, true)
         try {
             val deadline = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(1)
-            var reading = read(feed, phone, fresh)
+            var reading = app.load(feed, phone, fresh).answer?.reading == true
             if (!fresh) return
             for (wait in polls) {
                 if (!reading || SystemClock.elapsedRealtime() + wait > deadline) break
                 delay(wait)
-                reading = read(feed, phone, false)
+                reading = app.load(feed, phone, false, again = true).answer?.reading == true
             }
         } finally {
             app.widgets.draw(feed, false)
         }
     }
+}
 
-    private fun read(
-        feed: Feed,
-        phone: String,
-        fresh: Boolean,
-    ): Boolean {
-        if (app.store.state.phone != phone) return false
-        val call = if (feed == Feed.DESK) deskCall(fresh) else queueCall(app.store.state.choices)
-        val reply = app.door.read(call, phone)
-        app.store.update { state ->
-            if (state.phone != phone) {
-                state
-            } else {
-                state.updated(feed, state[feed].result(reply.answer, reply.error, System.currentTimeMillis()))
-            }
+/** Asks the door and keeps the answer. One that a change has overtaken is asked for again. */
+fun DeskApp.load(
+    feed: Feed,
+    phone: String,
+    fresh: Boolean,
+    again: Boolean = false,
+): Reply {
+    while (true) {
+        val before = store.state
+        if (before.phone != phone) return Reply(error = Failure.KEY)
+        val call = if (feed == Feed.DESK) deskCall(fresh) else queueCall(before.choices)
+        val reply = door.ask(call, phone)
+        var kept = false
+        store.update { state ->
+            val next = state.read(feed, before, reply, System.currentTimeMillis(), again)
+            kept = next != null
+            next ?: state
         }
-        app.widgets.draw(feed, true)
-        return reply.answer?.reading == true
+        if (kept) {
+            widgets.draw(feed)
+            return reply
+        }
     }
 }

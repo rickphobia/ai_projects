@@ -1,0 +1,12 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+    android:shortcutId="settings"
+    android:enabled="true"
+    android:icon="@mipmap/desk"
+    android:shortcutShortLabel="@string/settings">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.rickphobia.deskwidget"
+      android:targetClass="com.rickphobia.deskwidget.Settings" />
+  </shortcut>
+</shortcuts>

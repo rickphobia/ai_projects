@@ -19,11 +19,11 @@ class DeskProvider : Provider(Feed.DESK)
 fun Context.component(feed: Feed) =
     ComponentName(this, if (feed == Feed.TASKS) TasksProvider::class.java else DeskProvider::class.java)
 
-enum class Tap { TODO, DONE, CLEAR, REFRESH }
+enum class WidgetTap { TODO, DONE, CLEAR, REFRESH }
 
 fun Context.action(
     feed: Feed,
-    tap: Tap,
+    tap: WidgetTap,
 ): PendingIntent =
     PendingIntent.getBroadcast(
         this,
@@ -32,16 +32,28 @@ fun Context.action(
         PendingIntent.FLAG_IMMUTABLE,
     )
 
-fun Context.settings(collection: Boolean = false): PendingIntent {
-    val flag = if (collection) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
-    return PendingIntent.getActivity(this, flag, Intent(this, Settings::class.java), flag)
+fun Context.settings(): PendingIntent =
+    PendingIntent.getActivity(this, 0, Intent(this, Settings::class.java), PendingIntent.FLAG_IMMUTABLE)
+
+/**
+ * Opens [box] beside the tapped place. The launcher adds that place, and the card of a row, when it sends the intent,
+ * and Android drops both from an immutable one. The intent names its activity, so nobody can point it elsewhere.
+ */
+fun Context.box(box: Box): PendingIntent {
+    val intent =
+        Intent(this, BoxActivity::class.java)
+            .setIdentifier("${box.kind}/${box.of}")
+            .putExtra(KIND, box.kind.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    // Left out for the rows of the list: each row brings its own.
+    if (box.of.isNotEmpty()) intent.putExtra(OF, box.of)
+    return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 
 fun RemoteViews.control(
-    context: Context,
     id: Int,
     description: String,
-    intent: PendingIntent = context.settings(),
+    intent: PendingIntent,
 ) {
     setContentDescription(id, description)
     setOnClickPendingIntent(id, intent)
@@ -54,23 +66,23 @@ abstract class Provider(
         context: Context,
         intent: Intent,
     ) {
-        val tap = Tap.entries.find { it.name == intent.action }
+        val tap = WidgetTap.entries.find { it.name == intent.action }
         if (tap == null) {
             super.onReceive(context, intent)
         } else {
             runAsync(context) {
                 when (tap) {
-                    Tap.REFRESH -> {
+                    WidgetTap.REFRESH -> {
                         refresh(feed)
                     }
 
-                    Tap.CLEAR -> {
-                        store.update { it.copy(choices = Choices(done = it.choices.done)) }
+                    WidgetTap.CLEAR -> {
+                        store.update { it.copy(choices = it.choices.cleared()) }
                         refresh(feed, after = true)
                     }
 
-                    Tap.TODO, Tap.DONE -> {
-                        store.update { it.copy(choices = it.choices.copy(done = tap == Tap.DONE)) }
+                    WidgetTap.TODO, WidgetTap.DONE -> {
+                        store.update { it.copy(choices = it.choices.copy(done = tap == WidgetTap.DONE)) }
                         widgets.draw(feed)
                     }
                 }

@@ -21,6 +21,7 @@ val teal = 0xFF5EEAD4.toInt()
 
 @Suppress("MagicNumber")
 val orange = 0xFFFDBA74.toInt()
+val dark = 0xFF121828.toInt()
 
 @Suppress("MagicNumber")
 val red = 0xFFFCA5A5.toInt()
@@ -108,6 +109,8 @@ class Widgets(
     ): RemoteViews {
         val state = app.store.state
         val snapshot = state[feed]
+        val font = app.resources.configuration.fontScale
+        val header = minOf(13f * font, (bounds.width.toInt().coerceAtLeast(300) - 24) / 24f)
         val view = RemoteViews(app.packageName, if (feed == Feed.TASKS) R.layout.tasks else R.layout.desk)
         val radius = app.resources.getDimension(android.R.dimen.system_app_widget_background_radius)
         val density = app.resources.displayMetrics.density
@@ -116,29 +119,29 @@ class Widgets(
             maxOf(26f, radius / density),
             TypedValue.COMPLEX_UNIT_DIP,
         )
-        val message =
+        val (message, tap) =
             when {
-                state.phone == null -> "Tap to pair"
-                snapshot.error == Failure.REFUSED -> "This phone isn't let in. Tap to see why."
-                else -> null
+                state.phone == null -> "Tap to pair" to app.settings()
+                snapshot.error == Failure.REFUSED -> "This phone isn't let in. Tap to see why." to app.settings()
+                snapshot.error == Failure.KEY && snapshot.answer == null -> Failure.KEY.words to app.settings()
+                else -> snapshot.neverLoaded to app.action(feed, WidgetTap.REFRESH)
             }
         view.show(R.id.message, message != null)
         view.show(R.id.content, message == null)
         if (message != null) {
             view.setTextViewText(R.id.message, message)
-            view.control(app, R.id.message, message)
+            view.textDp(R.id.message, header)
+            view.control(R.id.message, message, tap)
             return view
         }
         val width = bounds.width.toInt().coerceAtLeast(300)
-        val font = app.resources.configuration.fontScale
-        val header = minOf(13f * font, (width - 24) / 24f)
         view.age(feed, snapshot, header)
-        val answer = snapshot.answer ?: Answer()
+        val answer = (snapshot.answer ?: Answer()).guess(app.guesses.state.shown)
         if (feed == Feed.TASKS) {
             view.taskList(app, tasks(answer, state.choices.done), state.choices.done, header)
         } else {
             val model = desk(answer, System.currentTimeMillis() / 1000)
-            val size = dimensions(width, bounds.height.toInt(), font, model.rows.size, model.crowded)
+            val size = dimensions(width, bounds.height.toInt(), font, model.rows.size, model.letters)
             view.accounts(app, model, size, header)
         }
         return view
@@ -154,11 +157,12 @@ class Widgets(
         show(R.id.age, elapsed != null)
         setChronometer(R.id.age, SystemClock.elapsedRealtime() - (elapsed ?: 0), null, elapsed != null)
         textDp(R.id.age, header * .82f)
+        textDp(R.id.refresh, header * 18 / 13)
         val tint = if (snapshot.error == null) soft else orange
         setTextColor(R.id.age, tint)
         setTextColor(R.id.refresh, tint)
         setTextViewText(R.id.refresh, if (feed in loading) "…" else "↻")
         val description = snapshot.error?.words ?: if (feed in loading) "Refreshing" else "Refresh"
-        control(app, R.id.reload, "$description ${feed.label}", app.action(feed, Tap.REFRESH))
+        control(R.id.reload, "$description ${feed.label}", app.action(feed, WidgetTap.REFRESH))
     }
 }

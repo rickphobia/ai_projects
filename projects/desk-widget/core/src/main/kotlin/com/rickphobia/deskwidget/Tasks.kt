@@ -21,7 +21,7 @@ data class Tasks(
     val done: String,
     val auto: String,
     val waiting: String,
-    val sleep: String,
+    val asleep: Boolean,
     val filtered: Boolean,
     val rows: List<Row>,
     val empty: String,
@@ -40,7 +40,7 @@ fun tasks(
             Regex("""\d+""").find(finished.text.orEmpty())?.value ?: UNKNOWN,
             auto.levelName(),
             count?.let { "Waiting $it" } ?: "Waiting",
-            if (sleep.on == true) "Asleep" else "Sleep",
+            sleep.on == true,
             filter.on == true || sort.on == true,
             if (done) finished.cards.map(::Task) else openRows(),
             (if (done) finished.text else empty) ?: UNKNOWN,
@@ -48,7 +48,7 @@ fun tasks(
     }
 
 private fun Auto.levelName(): String {
-    if (on == null) return "?"
+    if (on == null) return UNKNOWN
     val selected =
         levels.firstOrNull { it.on == true }
             ?: levels.firstOrNull { it.value != null && it.value == level }
