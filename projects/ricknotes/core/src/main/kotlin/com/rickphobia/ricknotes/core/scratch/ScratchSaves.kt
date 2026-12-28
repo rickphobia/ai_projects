@@ -20,6 +20,9 @@ internal class ScratchSaves(
     private val waiting = mutableListOf<() -> Unit>()
     private val taps = LastTaps()
 
+    // Guarded by this (the @Synchronized monitor of saveNow and sendNow).
+    private var savedByAsk: MutableSet<Int>? = null
+
     // Guarded by [unsaved], like the lists and [taps] above.
     private val schedule = SaveSchedule(clock, ::saveNow)
 
@@ -87,6 +90,7 @@ internal class ScratchSaves(
                     synchronized(unsaved) {
                         if (unsaved[latest.id] === latest) unsaved.remove(latest.id)
                     }
+                    savedByAsk?.add(frozen.id)
                     SentQuestion(frozen, ScratchSend.ASK, sent.timestamp, boxPt)
                 }
             }
@@ -193,16 +197,23 @@ internal class ScratchSaves(
     @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
     override fun saveNow() {
         // Even a previously queued fold save must publish tap-time snapshots before newer ink.
-        // Run sends first, then snapshot edits so a send that saved a newer Question is never overwritten.
-        val outgoing = synchronized(unsaved) { sends.toList().also { sends.clear() } }
-        outgoing.forEach { it() }
-        val batch =
+        // Take both lists together and retry only edits, never sends.
+        val (outgoing, batch) =
             synchronized(unsaved) {
                 schedule.started()
-                unsaved.values.map { it to handOvers.fileOf(it) }
+                sends.toList().also { sends.clear() } to unsaved.values.map { it to handOvers.fileOf(it) }
             }
+        val asked = mutableSetOf<Int>()
+        savedByAsk = asked
+        try {
+            outgoing.forEach { it() }
+        } finally {
+            savedByAsk = null
+        }
         var failed = false
         for ((question, onDisk) in batch) {
+            // A successful Ask in this run already wrote the newest Question; leave newer edits in unsaved.
+            if (question.id in asked) continue
             try {
                 store.save(onDisk, clock.nowMs())
                 synchronized(unsaved) {

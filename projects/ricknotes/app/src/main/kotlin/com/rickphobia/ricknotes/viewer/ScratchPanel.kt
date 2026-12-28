@@ -89,10 +89,7 @@ internal class ScratchPanel(
     fun KeepOpen() {
         LifecycleStartEffect(sending.study) {
             // Ask first so a pending circle sends before a pending Stop, and circling turns off with this Pane.
-            onStopOrDispose {
-                sending.onStopOrDispose()
-                state.pendingAiOpen.cancel()
-            }
+            onStopOrDispose { sending.onStopOrDispose() }
         }
         if (!state.wanted) return
         LaunchedEffect(state) { state.hold() }

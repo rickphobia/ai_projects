@@ -505,8 +505,8 @@ The request adds `v` and `document`, as for a Next. **What the receiver takes:**
 - **AI panel off:** a circle drawn on the page beside a Question still works and opens the AI panel with the page side
   showing once the Ask goes out and the pen has been away (`PenNearby.keepsWhatShows()`, checked on the same look loop
   as `AiState` and `AskedPanel`), since its answer is a Lesson there. If the pen is already away it opens at once; any
-  tap on AI or Scratch pad (`open`, `fold`, `toggleAi`) or leaving the Document drops the wait, and it is never saved
-  with the view.
+  tap on AI or Scratch pad (`open`, `fold`, `toggleAi`) or leaving the Document drops the wait (pressing Home keeps it),
+  and it is never saved with the view.
 - **Timestamps and double taps:** the marker and request timestamp is when the pen lifted (made unique through `LastTaps`). Two circles within a second on one page or Question are two Asks.
 
 **On a Question** it is a Send of kind `ask`, without Confidence. **On the Document's page** or **on an AI panel
