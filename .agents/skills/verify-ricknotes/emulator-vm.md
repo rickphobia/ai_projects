@@ -94,21 +94,32 @@ When every tablet's start check says no (or `RICKNOTES_TABLET=github` is set), d
 bash .agents/skills/verify-ricknotes/helpers/emulator-lock.sh run bash my-drive.sh
 ```
 
-The first `acquire` or `run` dispatches `.github/workflows/ricknotes-drive.yml` on the branch. The job builds the branch's pushed commit, boots `ricknotes-tablet`, and waits for turns. Further `run` calls reuse the same booted tablet, so app data stays between turns. `release` stops the job. `who` lists active GitHub sessions.
+The first `acquire` or `run` dispatches `.github/workflows/ricknotes-drive.yml` on the branch.
+The job builds the branch's pushed commit, boots `ricknotes-tablet`, and waits for turns.
+Call `acquire` first, since a boot can take longer than a chat's command may run; if it times out waiting, run `acquire` again to keep waiting on the same job.
+Further `run` calls reuse the same booted tablet, so app data stays between turns. `release` stops the job. `who` lists active GitHub sessions.
 
 The repo is public. Every sent file, command, output, returned file, screenshot, UI dump and logcat can be read by anyone.
 Before each turn, `drive-on-github.py` prints one line naming every sent file and warning about this.
 It refuses dotenv files (`.env*`), files under `~/.ssh`, `~/.config` and `~/keys`, symlinks, sends over 30 MB, and variables whose names contain `TOKEN`, `KEY`, `SECRET` or `PASSWORD`.
 It also refuses a detached HEAD, unpushed commits, changes under `projects/ricknotes/`, and a branch without `ricknotes-drive.yml`.
+Files and variables are checked and packed before a session is started, so refusals do not wait for a boot.
 
 Arguments that are existing regular files are sent automatically, except unchanged git-tracked files in the worktree.
 Add extra files with `DRIVE_FILES` (colon-separated regular files; folders are refused).
+Any file your script sources (for example `source lib.sh`) must be named in `DRIVE_FILES`.
 Pass extra environment variables with `DRIVE_ENV` (comma-separated names).
 `EVIDENCE` and `CLAUDE_JOB_DIR` are sent when set.
-Changed files under the cwd, `EVIDENCE`, `CLAUDE_JOB_DIR` and each sent file's folder come back at the same paths.
+Changed files under the cwd, `EVIDENCE`, `CLAUDE_JOB_DIR` and each sent file's folder come back at the same paths, except that `/`, `/tmp`, the home folder and its parents are never result folders and are left out on both sides (home sends the allowed list; the runner uses it and home checks against its own).
+For a script straight in one of those folders, stderr says that only `EVIDENCE` comes back.
 Final `screen.png`, `screen.xml` and `logcat.txt` land in `${EVIDENCE:-${TMPDIR:-/tmp}/ricknotes-drive-NAME}/github-turn-N/`.
+Output is printed and those three captures are kept before result files are unpacked.
+If a result tar is refused, nothing in it is written and the command exits 1 with its message (or the drive's own exit code if non-zero).
+A git-tracked file changed by the drive is skipped with a warning on stderr while the other files come back.
 
-Limits: 30 turns per session, 15 idle minutes, 20 minutes per turn, and 150 minutes per session. The job builds the pushed commit only. When HEAD moves, or the previous session ends, the next `run` starts a new tablet with empty app data and says so.
+Limits: 30 turns per session, 15 idle minutes, 20 minutes per turn, and 150 minutes per session.
+The job builds the pushed commit only.
+When HEAD moves, or the previous session ends, the next `run` sends stop to the old job (best effort), starts a new tablet with empty app data, and says so.
 
 After the Cloud VMs are deleted, keep the tablets' settings files with a failing `EMULATOR_VM_START_CHECK`. Without those files, the helpers look for a local emulator instead of GitHub.
 

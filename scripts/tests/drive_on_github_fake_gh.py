@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Offline fake `gh api` backed by a local bare git repo that runs the real ricknotes-drive-turn.py."""
 
 from __future__ import annotations
@@ -9,11 +8,13 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 
 
 def load_db(path: Path) -> dict[str, Any]:
@@ -48,17 +49,22 @@ def zip_dir(folder: Path) -> bytes:
 
 def isolate_home_paths(runner_temp: Path) -> list[tuple[Path, Path, bool]]:
     moved: list[tuple[Path, Path, bool]] = []
+    targets: list[tuple[Path, bool, bool]] = []
     for env_key, persist in (("FAKE_GH_HOME_WT", False), ("FAKE_GH_DRIVE_DIR", True), ("FAKE_GH_EV_DIR", True)):
         raw = os.environ.get(env_key)
-        if not raw or not (src := Path(raw)).exists():
-            continue
+        if raw and (src := Path(raw)).exists():
+            targets.append((src, persist, env_key == "FAKE_GH_DRIVE_DIR"))
+    for raw in (os.environ.get("FAKE_GH_ISOLATE_DIRS") or "").split(":"):
+        if raw and (src := Path(raw)).exists():
+            targets.append((src, True, True))
+    for src, persist, seed in targets:
         bak = src.with_name(src.name + ".home-bak")
         if bak.exists():
             shutil.rmtree(bak)
         src.rename(bak)
         if persist:
             runner_copy = runner_temp / f"runner-{src.name}"
-            if not runner_copy.exists() and env_key == "FAKE_GH_DRIVE_DIR":
+            if not runner_copy.exists() and seed:
                 shutil.copytree(bak, runner_copy)
             if runner_copy.exists():
                 shutil.copytree(runner_copy, src)
@@ -96,6 +102,7 @@ def run_real_turn(
         "DRIVE_CHECKOUT": str(checkout),
         "DRIVE_OUT_ROOT": str(runner_temp),
         "DRIVE_LAST_TURN": parse_kv(env_file).get("DRIVE_LAST_TURN", "0"),
+        "DRIVE_LAST_SHA": parse_kv(env_file).get("DRIVE_LAST_SHA", ""),
         "DRIVE_IDLE_TIMEOUT_S": os.environ.get("FAKE_RUNNER_IDLE_S", "5"),
         "DRIVE_TURN_TIMEOUT_S": os.environ.get("FAKE_RUNNER_TIMEOUT_S", "10"),
         "DRIVE_POLL_S": "0.05",
@@ -154,7 +161,7 @@ def handle_dispatch(body: dict[str, Any], db: dict[str, Any], art_dir: Path, sta
     return 0
 
 
-def parse_args(argv: list[str]) -> tuple[str, str, dict[str, Any]]:
+def parse_args(argv: list[str]) -> tuple[str, str, dict[str, list[str]], dict[str, Any]]:
     method, endpoint, use_stdin, i = "GET", "", False, 0
     while i < len(argv):
         if argv[i] == "-X":
@@ -163,14 +170,36 @@ def parse_args(argv: list[str]) -> tuple[str, str, dict[str, Any]]:
             use_stdin, i = argv[i + 1] == "-", i + 2
         else:
             endpoint, i = argv[i], i + 1
-    return method, endpoint.split("?", 1)[0], json.loads(sys.stdin.read()) if use_stdin else {}
+    path, _, qs = endpoint.partition("?")
+    return method, path, parse_qs(qs), json.loads(sys.stdin.read()) if use_stdin else {}
+
+
+def git_out(bare: Path, *args: str, data: bytes | None = None, check: bool = True) -> str:
+    res = subprocess.run(["git", "-C", str(bare), *args], input=data, capture_output=True, check=check)
+    return res.stdout.decode("utf-8").strip()
+
+
+def maybe_fail_status(runner_temp: Path) -> bool:
+    spec = os.environ.get("FAKE_GH_STATUS_FAIL_COUNT", "")
+    if not spec:
+        return False
+    if spec == "always":
+        print("500 server error", file=sys.stderr)
+        return True
+    counter_file = runner_temp / "status-fail-count"
+    seen = int(counter_file.read_text(encoding="utf-8")) if counter_file.is_file() else 0
+    if seen < int(spec):
+        counter_file.write_text(str(seen + 1), encoding="utf-8")
+        print("500 server error", file=sys.stderr)
+        return True
+    return False
 
 
 def main() -> int:
     if len(sys.argv) < 2 or sys.argv[1] != "api":
         print(f"unexpected gh args: {sys.argv}", file=sys.stderr)
         return 2
-    method, path, body = parse_args(sys.argv[2:])
+    method, path, query, body = parse_args(sys.argv[2:])
     state_file, bare = Path(os.environ["FAKE_GH_STATE"]), Path(os.environ["FAKE_GH_BARE"])
     checkout, art_dir = Path(os.environ["FAKE_GH_CHECKOUT"]), Path(os.environ["FAKE_GH_ARTIFACTS"])
     runner, runner_temp = Path(os.environ["FAKE_GH_RUNNER"]), Path(os.environ["FAKE_GH_RUNNER_TEMP"])
@@ -184,6 +213,8 @@ def main() -> int:
         print(json.dumps({"workflow_runs": list(db["runs"].values())}))
         return 0
     if m := re.match(r"repos/[^/]+/[^/]+/actions/runs/(\d+)$", path):
+        if maybe_fail_status(runner_temp):
+            return 1
         if (rid := m.group(1)) not in db["runs"]:
             print("404 not found", file=sys.stderr)
             return 1
@@ -191,7 +222,12 @@ def main() -> int:
         return 0
     if m := re.match(r"repos/[^/]+/[^/]+/actions/runs/(\d+)/artifacts$", path):
         rid = int(m.group(1))
-        print(json.dumps({"artifacts": [a for a in db["artifacts"] if a["run_id"] == rid]}))
+        arts = [a for a in db["artifacts"] if a["run_id"] == rid]
+        if name_filter := query.get("name"):
+            arts = [a for a in arts if a["name"] == name_filter[0]]
+        per_page = int(query["per_page"][0]) if "per_page" in query else 30
+        per_page = max(1, min(per_page, 100))
+        print(json.dumps({"total_count": len(arts), "artifacts": arts[:per_page]}))
         return 0
     if m := re.match(r"repos/[^/]+/[^/]+/actions/artifacts/(\d+)/zip$", path):
         art_file = art_dir / f"{m.group(1)}.zip"
@@ -207,22 +243,20 @@ def main() -> int:
         sys.stdout.buffer.write(data)
         return 0
     if method == "POST" and path.endswith("/git/blobs"):
-        raw = base64.b64decode(body["content"])
-        sha = subprocess.run(["git", "-C", str(bare), "hash-object", "-w", "--stdin"], input=raw, capture_output=True, check=True).stdout.decode().strip()
+        sha = git_out(bare, "hash-object", "-w", "--stdin", data=base64.b64decode(body["content"]))
         print(json.dumps({"sha": sha}))
         return 0
     if method == "POST" and path.endswith("/git/trees"):
         lines = "".join(f"{e['mode']} {e['type']} {e['sha']}\t{e['path']}\n" for e in body["tree"])
-        sha = subprocess.run(["git", "-C", str(bare), "mktree"], input=lines.encode(), capture_output=True, check=True).stdout.decode().strip()
-        print(json.dumps({"sha": sha}))
+        print(json.dumps({"sha": git_out(bare, "mktree", data=lines.encode())}))
         return 0
     if method == "POST" and path.endswith("/git/commits"):
-        sha = subprocess.run(["git", "-C", str(bare), "commit-tree", body["tree"], "-m", body["message"]], capture_output=True, text=True, check=True).stdout.strip()
-        print(json.dumps({"sha": sha}))
+        print(json.dumps({"sha": git_out(bare, "commit-tree", body["tree"], "-m", body["message"])}))
         return 0
     if method == "GET" and path.endswith("/git/matching-refs/ricknotes-drive/"):
-        res = subprocess.run(["git", "-C", str(bare), "for-each-ref", "--format=%(refname) %(objectname)", "refs/ricknotes-drive/"], capture_output=True, text=True, check=False)
-        print(json.dumps([{"ref": r, "object": {"sha": s}} for r, s in (line.split() for line in res.stdout.splitlines())]))
+        out = git_out(bare, "for-each-ref", "--format=%(refname) %(objectname)", "refs/ricknotes-drive/", check=False)
+        items = [{"ref": r, "object": {"sha": s}} for r, s in (line.split() for line in out.splitlines())]
+        print(json.dumps(items))
         return 0
     if method == "DELETE" and (m := re.match(r"repos/[^/]+/[^/]+/git/refs/(ricknotes-drive/\d+)$", path)):
         subprocess.run(["git", "-C", str(bare), "update-ref", "-d", f"refs/{m.group(1)}"], check=False)
@@ -236,13 +270,15 @@ def main() -> int:
         else:
             print(f"unsupported {method} {path}", file=sys.stderr)
             return 1
-        exists = subprocess.run(["git", "-C", str(bare), "show-ref", "--verify", "--quiet", ref], check=False).returncode == 0
-        if (method == "POST" and exists) or (method == "PATCH" and not exists):
+        exists = subprocess.run(["git", "-C", str(bare), "show-ref", "--verify", "--quiet", ref], check=False)
+        if (method == "POST" and exists.returncode == 0) or (method == "PATCH" and exists.returncode != 0):
             print("ref conflict", file=sys.stderr)
             return 1
         subprocess.run(["git", "-C", str(bare), "update-ref", ref, body["sha"]], check=True)
         run_real_turn(int(ref.rsplit("/", 1)[-1]), db, bare, checkout, art_dir, runner, runner_temp)
         save_db(state_file, db)
+        if os.environ.get("FAKE_GH_KILL_PARENT_AFTER_PUSH") == "1":
+            os.kill(os.getppid(), signal.SIGKILL)
         print(json.dumps({"ref": ref, "object": {"sha": body["sha"]}}))
         return 0
     print(f"unhandled fake gh call: {method} {path}", file=sys.stderr)

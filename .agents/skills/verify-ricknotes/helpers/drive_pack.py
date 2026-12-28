@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Packs drive commands, files, and env vars for GitHub runs, and unpacks returned artifacts safely."""
+"""Validates and packs drive commands, files, and env vars for GitHub Actions runs."""
 
 from __future__ import annotations
 
@@ -12,18 +11,30 @@ import stat
 import subprocess
 import sys
 import tarfile
-import zipfile
-from pathlib import Path, PurePosixPath
+from dataclasses import dataclass
+from pathlib import Path
 
 MAX_TOTAL_BYTES = 30 * 1024 * 1024
 SECRET_ENV_RE = re.compile(r"(TOKEN|KEY|SECRET|PASSWORD)", re.IGNORECASE)
 STRIP_ENV_PREFIXES = ("GITHUB_", "ACTIONS_", "RUNNER_", "GH_")
 SECRET_SUBDIRS = (".ssh", ".config", "keys")
-CAPTURE_FILES = ("screen.png", "screen.xml", "logcat.txt")
 
 
 class PackError(Exception):
     """Raised when a sent file, env var, or returned artifact fails safety checks."""
+
+
+@dataclass(frozen=True)
+class PreparedRequest:
+    cmd: list[str]
+    cwd: Path
+    worktree: Path
+    sent_files: list[Path]
+    sent_env: dict[str, str]
+    result_roots: list[Path]
+    file_metas: list[dict[str, object]]
+    file_blobs: list[tuple[str, bytes, int]]
+    wide_warnings: list[str]
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -36,6 +47,24 @@ def is_inside(child: Path, parent: Path) -> bool:
 
 def is_dotenv_name(name: str) -> bool:
     return name.lower().startswith(".env")
+
+
+def is_too_wide_root(folder: Path, home: Path) -> bool:
+    """True when folder is /, /tmp, the home folder, or a parent of any of those."""
+    norm = Path(os.path.normpath(str(folder)))
+    real = Path(os.path.realpath(str(folder)))
+    home_norm = Path(os.path.normpath(str(home)))
+    home_real = Path(os.path.realpath(str(home)))
+    tmp_norm = Path("/tmp")
+    tmp_real = Path(os.path.realpath("/tmp"))
+    for cand in (norm, real):
+        if cand == cand.parent:
+            return True
+        if is_inside(home_norm, cand) or is_inside(home_real, cand):
+            return True
+        if cand in (tmp_norm, tmp_real):
+            return True
+    return False
 
 
 def is_secret_path(path: Path, home: Path) -> bool:
@@ -72,22 +101,6 @@ def git_tracked_and_unchanged(worktree: Path, abs_path: Path) -> bool:
         check=False,
     )
     return d1.returncode == 0 and d2.returncode == 0
-
-
-def git_tracked_paths(worktree: Path) -> set[Path]:
-    res = subprocess.run(
-        ["git", "-C", str(worktree), "ls-files", "-z"],
-        capture_output=True,
-        check=False,
-    )
-    if res.returncode != 0:
-        return set()
-    wt_norm = Path(os.path.normpath(str(worktree)))
-    return {
-        Path(os.path.normpath(str(wt_norm / part)))
-        for part in res.stdout.decode("utf-8", errors="surrogateescape").split("\0")
-        if part
-    }
 
 
 def collect_sent_env(environ: dict[str, str]) -> dict[str, str]:
@@ -166,9 +179,31 @@ def collect_sent_files(
     return chosen
 
 
-def pack_run_request(
-    turn: int, cmd: list[str], cwd: Path, worktree: Path, environ: dict[str, str]
-) -> tuple[bytes, list[Path], dict[str, str]]:
+def allowed_result_roots(
+    cwd: Path, sent_files: list[Path], sent_env: dict[str, str], home: Path
+) -> list[Path]:
+    raw_roots: list[Path] = [Path(os.path.normpath(str(cwd)))]
+    for key in ("EVIDENCE", "CLAUDE_JOB_DIR"):
+        if (val := sent_env.get(key)) and val.startswith("/"):
+            raw_roots.append(Path(os.path.normpath(val)))
+    for fpath in sent_files:
+        raw_roots.append(Path(os.path.normpath(str(fpath.parent))))
+    roots: list[Path] = []
+    seen: set[str] = set()
+    for root in raw_roots:
+        key = str(root)
+        if key in seen or is_too_wide_root(root, home):
+            continue
+        seen.add(key)
+        roots.append(root)
+    return roots
+
+
+def prepare_run_request(
+    cmd: list[str], cwd: Path, worktree: Path, environ: dict[str, str]
+) -> PreparedRequest:
+    """Validate and read all sent env vars and files before starting a GitHub session."""
+    home = Path(environ.get("HOME") or str(Path.home()))
     sent_env = collect_sent_env(environ)
     sent_files = collect_sent_files(cmd, cwd, worktree, environ)
     total = 0
@@ -183,22 +218,46 @@ def pack_run_request(
         mode = stat.S_IMODE(os.lstat(fpath).st_mode)
         file_metas.append({"path": str(fpath), "arcname": arcname, "mode": mode, "sha256": sha256_bytes(data)})
         file_blobs.append((arcname, data, mode))
-    names = ", ".join(str(p) for p in sent_files) if sent_files else "(none)"
+    result_roots = allowed_result_roots(cwd, sent_files, sent_env, home)
+    wide_warnings = [
+        f"warning: {fpath} is in {Path(os.path.normpath(str(fpath.parent)))}; "
+        "leaving that folder out of results, only EVIDENCE comes back."
+        for fpath in sent_files
+        if is_too_wide_root(fpath.parent, home)
+    ]
+    return PreparedRequest(
+        cmd=cmd,
+        cwd=Path(os.path.normpath(str(cwd))),
+        worktree=Path(os.path.normpath(str(worktree))),
+        sent_files=sent_files,
+        sent_env=sent_env,
+        result_roots=result_roots,
+        file_metas=file_metas,
+        file_blobs=file_blobs,
+        wide_warnings=wide_warnings,
+    )
+
+
+def build_run_request(turn: int, prepared: PreparedRequest) -> bytes:
+    names = ", ".join(str(p) for p in prepared.sent_files) if prepared.sent_files else "(none)"
     print(
         f"Public repo: sending {names}; the drive, its files and its results can be read by anyone.",
         file=sys.stderr,
     )
+    for warning in prepared.wide_warnings:
+        print(warning, file=sys.stderr)
     meta = {
         "version": 1,
         "kind": "run",
         "turn": turn,
-        "cmd": cmd,
-        "cwd": str(Path(os.path.normpath(str(cwd)))),
-        "worktree": str(Path(os.path.normpath(str(worktree)))),
-        "env": sent_env,
-        "files": file_metas,
+        "cmd": prepared.cmd,
+        "cwd": str(prepared.cwd),
+        "worktree": str(prepared.worktree),
+        "env": prepared.sent_env,
+        "files": prepared.file_metas,
+        "result_roots": [str(r) for r in prepared.result_roots],
     }
-    return _build_request_tar(meta, file_blobs), sent_files, sent_env
+    return _build_request_tar(meta, prepared.file_blobs)
 
 
 def pack_stop_request(turn: int) -> bytes:
@@ -219,81 +278,3 @@ def _build_request_tar(meta: dict[str, object], file_blobs: list[tuple[str, byte
             finfo.mode = mode
             tar.addfile(finfo, io.BytesIO(data))
     return buf.getvalue()
-
-
-def allowed_result_roots(cwd: Path, sent_files: list[Path], sent_env: dict[str, str]) -> list[Path]:
-    roots: list[Path] = [Path(os.path.normpath(str(cwd)))]
-    for key in ("EVIDENCE", "CLAUDE_JOB_DIR"):
-        if val := sent_env.get(key):
-            if val.startswith("/"):
-                roots.append(Path(os.path.normpath(val)))
-    for fpath in sent_files:
-        roots.append(Path(os.path.normpath(str(fpath.parent))))
-    return roots
-
-
-def _check_no_symlink_components(dest: Path, root: Path) -> None:
-    rel = dest.relative_to(root)
-    cur = root
-    for part in rel.parts:
-        cur = cur / part
-        if os.path.islink(cur):
-            raise PackError(f"refusing symlink in result path: {cur}")
-
-
-def unpack_results_tar(data: bytes, roots: list[Path], worktree: Path) -> int:
-    tracked = git_tracked_paths(worktree)
-    validated: list[tuple[Path, bytes, int]] = []
-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        for member in tar.getmembers():
-            if not member.isfile():
-                raise PackError(f"refusing non-regular entry in result tar: {member.name}")
-            name = member.name
-            if not name or "\0" in name or name.startswith("/"):
-                raise PackError(f"refusing unsafe path in result tar: {name!r}")
-            pure = PurePosixPath(name)
-            if any(part in ("..", ".git") for part in pure.parts):
-                raise PackError(f"refusing unsafe path component in result tar: {name}")
-            dest = Path(os.path.normpath(str(Path("/") / pure)))
-            matched_root = next((r for r in roots if is_inside(dest, r) and dest != r), None)
-            if matched_root is None:
-                raise PackError(f"refusing result file outside allowed roots: {dest}")
-            _check_no_symlink_components(dest, matched_root)
-            if dest in tracked:
-                raise PackError(f"refusing to overwrite git-tracked file: {dest}")
-            stream = tar.extractfile(member)
-            if stream is None:
-                raise PackError(f"cannot read result tar entry: {name}")
-            validated.append((dest, stream.read(), member.mode & 0o777))
-    for dest, payload, mode in validated:
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(payload)
-        os.chmod(dest, mode or 0o644)
-    return len(validated)
-
-
-def extract_turn_artifact(
-    zip_bytes: bytes,
-    name: str,
-    turn: int,
-    roots: list[Path],
-    worktree: Path,
-    environ: dict[str, str],
-) -> tuple[int, bytes, int, Path]:
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-        names = set(zf.namelist())
-        if "exit-code.txt" not in names:
-            raise PackError("turn artifact is missing exit-code.txt")
-        exit_code = int(zf.read("exit-code.txt").decode("utf-8").strip())
-        output = zf.read("output.txt") if "output.txt" in names else b""
-        count = 0
-        if "files.tar.gz" in names:
-            count = unpack_results_tar(zf.read("files.tar.gz"), roots, worktree)
-        base = environ.get("EVIDENCE") or str(Path(environ.get("TMPDIR") or "/tmp") / f"ricknotes-drive-{name}")
-        capture_dir = Path(base) / f"github-turn-{turn}"
-        found_captures = [c for c in CAPTURE_FILES if c in names]
-        if found_captures:
-            capture_dir.mkdir(parents=True, exist_ok=True)
-            for fname in found_captures:
-                (capture_dir / fname).write_bytes(zf.read(fname))
-    return exit_code, output, count, capture_dir

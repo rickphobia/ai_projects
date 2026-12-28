@@ -24,21 +24,23 @@ if str(HELPERS_DIR) not in sys.path:
     sys.path.insert(0, str(HELPERS_DIR))
 
 from drive_github_api import (  # noqa: E402
-    ALIVE_STATES,
     WORKFLOW_FILE,
     DriveApiError,
     dispatch_run,
     push_request_ref,
-    run_status,
+    run_status_or_none,
     wait_for_ready,
     wait_for_turn_artifact,
 )
 from drive_pack import (  # noqa: E402
     PackError,
-    allowed_result_roots,
-    extract_turn_artifact,
-    pack_run_request,
+    build_run_request,
     pack_stop_request,
+    prepare_run_request,
+)
+from drive_unpack import (  # noqa: E402
+    save_turn_outputs_and_captures,
+    unpack_results_tar,
 )
 
 RUN_WAIT_S = 1800
@@ -85,16 +87,18 @@ def save_state(name: str, data: dict[str, Any]) -> None:
 
 
 def remove_state(name: str) -> None:
-    try:
-        state_path(name).unlink()
-    except FileNotFoundError:
-        pass
+    state_path(name).unlink(missing_ok=True)
 
 
 def worktree_root() -> Path:
-    res = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+    res = subprocess.run(
+        ["git", "-C", str(HELPERS_DIR), "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     if res.returncode != 0 or not res.stdout.strip():
-        raise DriveError("not inside a git worktree")
+        raise DriveError(f"helper folder {HELPERS_DIR} is not inside a git worktree")
     return Path(res.stdout.strip())
 
 
@@ -154,20 +158,26 @@ def check_git_ready(wt: Path) -> tuple[str, str]:
     return branch, head
 
 
+def stop_session_best_effort(slug: str, state: dict[str, Any]) -> None:
+    try:
+        turn = int(state.get("last_turn", 0)) + 1
+        push_request_ref(slug, int(state["run_id"]), turn, pack_stop_request(turn))
+    except (DriveError, DriveApiError, PackError) as exc:
+        print(f"warning: could not send stop to run {state.get('run_id')}: {exc}", file=sys.stderr)
+
+
 def ensure_session(name: str, slug: str, branch: str, head: str, wait_s: float) -> dict[str, Any]:
     state = load_state(name)
     if state is not None:
         old_commit = str(state.get("commit", ""))
-        alive = False
-        try:
-            alive = run_status(slug, int(state["run_id"])).get("status") in ALIVE_STATES
-        except DriveApiError:
-            alive = False
-        if alive and old_commit == head:
+        info = run_status_or_none(slug, int(state["run_id"]))
+        ended = info is None or info.get("status") == "completed"
+        if not ended and old_commit == head:
             if wait_for_ready(slug, state, wait_s):
                 return state
             raise DriveError(f"still starting (run {state['run_id']}: {state.get('run_url')}); ask again to keep waiting.")
-        if alive and old_commit != head:
+        if not ended and old_commit != head:
+            stop_session_best_effort(slug, state)
             print(
                 f"HEAD moved ({old_commit[:7]} -> {head[:7]}); starting a new GitHub tablet (app data is gone).",
                 file=sys.stderr,
@@ -194,19 +204,29 @@ def cmd_run(name: str, cmd: list[str]) -> int:
         raise DriveError("run requires a command")
     wt = worktree_root()
     cwd = Path(os.getcwd())
+    environ = dict(os.environ)
+    prepared = prepare_run_request(cmd, cwd, wt, environ)
     branch, head = check_git_ready(wt)
     slug = repo_slug(wt)
     state = ensure_session(name, slug, branch, head, RUN_WAIT_S)
     turn = int(state.get("last_turn", 0)) + 1
-    payload, sent_files, sent_env = pack_run_request(turn, cmd, cwd, wt, dict(os.environ))
-    push_request_ref(slug, int(state["run_id"]), turn, payload)
+    payload = build_run_request(turn, prepared)
+    # Persist turn number before push so a killed run never reuses a turn and reads stale output.
     state["last_turn"] = turn
     save_state(name, state)
+    push_request_ref(slug, int(state["run_id"]), turn, payload)
     zip_bytes = wait_for_turn_artifact(slug, state, turn)
-    roots = allowed_result_roots(cwd, sent_files, sent_env)
-    exit_code, output, count, capture_dir = extract_turn_artifact(zip_bytes, name, turn, roots, wt, dict(os.environ))
+    exit_code, output, capture_dir, files_tar = save_turn_outputs_and_captures(zip_bytes, name, turn, environ)
     sys.stdout.buffer.write(output)
     sys.stdout.buffer.flush()
+    try:
+        count, skipped = unpack_results_tar(files_tar, prepared.result_roots, wt) if files_tar is not None else (0, [])
+    except PackError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print(f"github-turn-{turn}: 0 file(s) came back (refused); captures in {capture_dir}", file=sys.stderr)
+        return exit_code if exit_code != 0 else 1
+    for path in skipped:
+        print(f"warning: skipping git-tracked file: {path}", file=sys.stderr)
     print(f"github-turn-{turn}: {count} file(s) came back; captures in {capture_dir}", file=sys.stderr)
     return exit_code
 
@@ -217,10 +237,8 @@ def cmd_release(name: str) -> int:
         return 0
     try:
         wt = worktree_root()
-        slug = repo_slug(wt)
-        turn = int(state.get("last_turn", 0)) + 1
-        push_request_ref(slug, int(state["run_id"]), turn, pack_stop_request(turn))
-    except (DriveError, DriveApiError) as exc:
+        stop_session_best_effort(repo_slug(wt), state)
+    except DriveError as exc:
         print(f"warning: could not send stop to run {state.get('run_id')}: {exc}", file=sys.stderr)
     remove_state(name)
     print(f"released github tablet for {name}")

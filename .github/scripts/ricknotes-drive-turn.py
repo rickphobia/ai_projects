@@ -8,6 +8,7 @@ writes exit code, combined output, changed files, and final tablet captures to a
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +28,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from drive_turn_files import (  # noqa: E402
+    build_scan_roots,
     collect_results_tar,
     ensure_dir,
     link_worktree,
@@ -40,6 +43,7 @@ INTERNAL_ENV_KEYS = (
     "DRIVE_RUN_ID",
     "DRIVE_CHECKOUT",
     "DRIVE_LAST_TURN",
+    "DRIVE_LAST_SHA",
     "DRIVE_IDLE_TIMEOUT_S",
     "DRIVE_TURN_TIMEOUT_S",
     "DRIVE_POLL_S",
@@ -113,31 +117,51 @@ def build_drive_env(sent_env: dict[str, Any]) -> dict[str, str]:
 
 
 def fetch_next_request(
-    repo_url: str, ref: str, checkout: Path, last_turn: int, idle_timeout_s: float, poll_s: float
-) -> tuple[dict[str, Any], bytes] | None:
+    repo_url: str,
+    ref: str,
+    checkout: Path,
+    last_turn: int,
+    last_sha: str,
+    idle_timeout_s: float,
+    poll_s: float,
+) -> tuple[dict[str, Any], bytes, str] | None:
     deadline = time.monotonic() + idle_timeout_s
+    git_env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    seen_sha = last_sha
     while time.monotonic() < deadline:
-        fetched = subprocess.run(
-            ["git", "-C", str(checkout), "fetch", "--no-tags", "--depth=1", repo_url, ref],
+        listed = subprocess.run(
+            ["git", "-C", str(checkout), "ls-remote", repo_url, ref],
+            env=git_env,
             capture_output=True,
+            text=True,
             check=False,
         )
-        if fetched.returncode == 0:
-            shown = subprocess.run(
-                ["git", "-C", str(checkout), "show", "FETCH_HEAD:request.tar.gz"],
+        remote_sha = listed.stdout.split()[0] if listed.returncode == 0 and listed.stdout.strip() else ""
+        if remote_sha and remote_sha != seen_sha:
+            fetched = subprocess.run(
+                ["git", "-C", str(checkout), "fetch", "--no-tags", "--depth=1", repo_url, ref],
+                env=git_env,
                 capture_output=True,
                 check=False,
             )
-            if shown.returncode == 0 and shown.stdout:
-                try:
-                    with tarfile.open(fileobj=io.BytesIO(shown.stdout), mode="r:gz") as tar:
-                        meta_stream = tar.extractfile(tar.getmember("request.json"))
-                        if meta_stream is not None:
-                            req = json.loads(meta_stream.read().decode("utf-8"))
-                            if int(req.get("turn", 0)) > last_turn:
-                                return req, shown.stdout
-                except (tarfile.TarError, KeyError, json.JSONDecodeError, ValueError) as exc:
-                    print(f"warning: unreadable turn request: {exc}", file=sys.stderr)
+            if fetched.returncode == 0:
+                seen_sha = remote_sha
+                shown = subprocess.run(
+                    ["git", "-C", str(checkout), "show", "FETCH_HEAD:request.tar.gz"],
+                    env=git_env,
+                    capture_output=True,
+                    check=False,
+                )
+                if shown.returncode == 0 and shown.stdout:
+                    try:
+                        with tarfile.open(fileobj=io.BytesIO(shown.stdout), mode="r:gz") as tar:
+                            meta_stream = tar.extractfile(tar.getmember("request.json"))
+                            if meta_stream is not None:
+                                req = json.loads(meta_stream.read().decode("utf-8"))
+                                if int(req.get("turn", 0)) > last_turn:
+                                    return req, shown.stdout, remote_sha
+                    except (tarfile.TarError, KeyError, json.JSONDecodeError, ValueError) as exc:
+                        print(f"warning: unreadable turn request: {exc}", file=sys.stderr)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
@@ -145,26 +169,9 @@ def fetch_next_request(
     return None
 
 
-def _build_scan_roots(
-    home_cwd: Path, worktree: Path, checkout: Path, sent_env: dict[str, Any], sent_hashes: dict[str, str]
-) -> list[tuple[Path, Path]]:
-    raw_roots = [home_cwd]
-    for key in ("EVIDENCE", "CLAUDE_JOB_DIR"):
-        if (val := sent_env.get(key)) and str(val).startswith("/"):
-            raw_roots.append(Path(os.path.normpath(str(val))))
-    for home_file in sent_hashes:
-        raw_roots.append(Path(home_file).parent)
-    seen: set[str] = set()
-    scan_roots: list[tuple[Path, Path]] = []
-    for home_root in raw_roots:
-        key = str(home_root)
-        if key not in seen:
-            seen.add(key)
-            scan_roots.append((home_root, map_home_to_runner(home_root, worktree, checkout)))
-    return scan_roots
-
-
-def execute_turn(req: dict[str, Any], payload: bytes, checkout: Path, turn_timeout_s: float) -> None:
+def execute_turn(
+    req: dict[str, Any], payload: bytes, remote_sha: str, checkout: Path, turn_timeout_s: float
+) -> None:
     turn = int(req["turn"])
     worktree = Path(os.path.normpath(str(req["worktree"])))
     home_cwd = Path(os.path.normpath(str(req["cwd"])))
@@ -187,15 +194,16 @@ def execute_turn(req: dict[str, Any], payload: bytes, checkout: Path, turn_timeo
             sent_hashes = place_files(tar, list(req.get("files") or []), worktree, checkout)
         run_cwd = map_home_to_runner(home_cwd, worktree, checkout)
         ensure_dir(run_cwd)
-        scan_roots = _build_scan_roots(home_cwd, worktree, checkout, sent_env, sent_hashes)
+        req_roots = req["result_roots"] if "result_roots" in req else None
+        scan_roots = build_scan_roots(req_roots, home_cwd, worktree, checkout, sent_env, sent_hashes)
         before = snapshot_roots(scan_roots)
         cmd = [str(part) for part in req["cmd"]]
-        with out_log.open("wb") as log_fh, open(os.devnull, "rb") as devnull:
+        with out_log.open("wb") as log_fh:
             proc = subprocess.Popen(
                 cmd,
                 cwd=str(run_cwd),
                 env=drive_env,
-                stdin=devnull,
+                stdin=subprocess.DEVNULL,
                 stdout=log_fh,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
@@ -204,16 +212,14 @@ def execute_turn(req: dict[str, Any], payload: bytes, checkout: Path, turn_timeo
                 exit_code = proc.wait(timeout=turn_timeout_s)
             except subprocess.TimeoutExpired:
                 exit_code = 124
-                try:
+                with contextlib.suppress(ProcessLookupError):
                     os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
                 proc.wait()
     except OSError as exc:
         out_log.write_text(f"drive error: {exc}\n", encoding="utf-8")
         exit_code = 127
-    except Exception as exc:
-        out_log.write_text(f"runner error: {exc}\n", encoding="utf-8")
+    except Exception:
+        out_log.write_text(f"runner error:\n{traceback.format_exc()}", encoding="utf-8")
         exit_code = 1
 
     notes: list[str] = []
@@ -231,6 +237,7 @@ def execute_turn(req: dict[str, Any], payload: bytes, checkout: Path, turn_timeo
         encoding="utf-8",
     )
     write_kv(os.environ.get("GITHUB_ENV"), "DRIVE_LAST_TURN", str(turn))
+    write_kv(os.environ.get("GITHUB_ENV"), "DRIVE_LAST_SHA", remote_sha)
     write_kv(os.environ.get("GITHUB_OUTPUT"), "artifact_name", f"turn-{turn}")
     write_kv(os.environ.get("GITHUB_OUTPUT"), "out_dir", str(out_dir))
 
@@ -242,17 +249,20 @@ def main() -> int:
     )
     checkout = Path(os.environ.get("DRIVE_CHECKOUT") or os.environ.get("GITHUB_WORKSPACE") or os.getcwd())
     last_turn = int(os.environ.get("DRIVE_LAST_TURN", "0"))
+    last_sha = os.environ.get("DRIVE_LAST_SHA", "")
     idle_timeout_s = float(os.environ.get("DRIVE_IDLE_TIMEOUT_S", "900"))
     turn_timeout_s = float(os.environ.get("DRIVE_TURN_TIMEOUT_S", "1200"))
     poll_s = float(os.environ.get("DRIVE_POLL_S", "5"))
 
     found = fetch_next_request(
-        repo_url, f"refs/ricknotes-drive/{run_id}", checkout, last_turn, idle_timeout_s, poll_s
+        repo_url, f"refs/ricknotes-drive/{run_id}", checkout, last_turn, last_sha, idle_timeout_s, poll_s
     )
     if found is None or found[0].get("kind") == "stop":
+        if found is not None:
+            write_kv(os.environ.get("GITHUB_ENV"), "DRIVE_LAST_SHA", found[2])
         write_kv(os.environ.get("GITHUB_ENV"), "DRIVES_OVER", "1")
         return 0
-    execute_turn(found[0], found[1], checkout, turn_timeout_s)
+    execute_turn(found[0], found[1], found[2], checkout, turn_timeout_s)
     return 0
 
 

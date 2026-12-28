@@ -200,6 +200,7 @@ refuse_tablet() { # WHY
 }
 
 vm_not_started=3 # exit code: this tablet has no machine, so its holder should give it back
+# shellcheck disable=SC2034 # read by .agents/skills/verify-ricknotes/helpers/boot-emulator.sh
 vm_check_refused=0 # 1 when boot_emulator_vm stopped because the start check said no (not timeout/gcloud)
 
 _boot_emulator_vm_locked() {
@@ -292,8 +293,7 @@ boot_emulator_vm() {
 }
 
 stop_emulator_vm() {
-  # Google has taken 140 s. A boot waits longer than this for the lock, so it never meets a machine
-  # that is still stopping, which can't be started.
+  # Google has taken 140 s. A boot waits longer for the lock, so it never meets a stopping machine.
   timeout "${EMULATOR_VM_STOP_TIMEOUT:-300}" "${vm_login[@]}" gcloud compute instances stop "${vm_args[@]}" || return 1
   close_emulator_tunnel
   echo "Stopped the VM of $tablet_name and closed $tablet_tunnel."

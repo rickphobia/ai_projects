@@ -1,20 +1,23 @@
-#!/usr/bin/env python3
 """GitHub API calls and polling for RickNotes drives on GitHub Actions."""
 
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
+import re
 import secrets
 import subprocess
 import time
 from typing import Any
+from urllib.parse import quote
 
 WORKFLOW_FILE = "ricknotes-drive.yml"
 ALIVE_STATES = frozenset({"queued", "in_progress", "waiting", "pending", "requested"})
 TURN_WAIT_S = 1500
 FIND_RUN_WAIT_S = 60
+STATUS_RETRY_WAIT_S = 60
 
 
 class DriveApiError(Exception):
@@ -50,6 +53,10 @@ def gh_api(
     return json.loads(text) if text else {}
 
 
+def is_not_found_error(exc: DriveApiError) -> bool:
+    return bool(re.search(r"\b404\b", str(exc)))
+
+
 def cleanup_completed_refs(slug: str) -> None:
     try:
         refs = gh_api(f"repos/{slug}/git/matching-refs/ricknotes-drive/")
@@ -65,12 +72,10 @@ def cleanup_completed_refs(slug: str) -> None:
             if run.get("status") != "completed":
                 continue
         except DriveApiError as exc:
-            if "404" not in str(exc):
+            if not is_not_found_error(exc):
                 continue
-        try:
+        with contextlib.suppress(DriveApiError):
             gh_api(f"repos/{slug}/git/refs/ricknotes-drive/{run_id}", method="DELETE")
-        except DriveApiError:
-            pass
 
 
 def dispatch_run(name: str, slug: str, branch: str, head: str) -> dict[str, Any]:
@@ -89,7 +94,7 @@ def dispatch_run(name: str, slug: str, branch: str, head: str) -> dict[str, Any]
         wanted = f"ricknotes-drive {session}"
         deadline = time.monotonic() + FIND_RUN_WAIT_S
         while time.monotonic() < deadline:
-            try:
+            with contextlib.suppress(DriveApiError):
                 runs = gh_api(
                     f"repos/{slug}/actions/workflows/{WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=20"
                 )
@@ -97,8 +102,6 @@ def dispatch_run(name: str, slug: str, branch: str, head: str) -> dict[str, Any]
                     if run.get("name") == wanted or run.get("display_title") == wanted:
                         run_id, run_url = run["id"], str(run.get("html_url") or "")
                         break
-            except DriveApiError:
-                pass
             if run_id:
                 break
             time.sleep(min(poll_interval(), max(0.0, deadline - time.monotonic())))
@@ -119,8 +122,31 @@ def run_status(slug: str, run_id: int) -> dict[str, Any]:
     return gh_api(f"repos/{slug}/actions/runs/{run_id}")
 
 
+def run_status_or_none(slug: str, run_id: int, retry_wait_s: float | None = None) -> dict[str, Any] | None:
+    """Return run status, or None on 404. Retries transient errors before raising."""
+    wait_s = (
+        float(os.environ.get("DRIVE_STATUS_WAIT", str(STATUS_RETRY_WAIT_S)))
+        if retry_wait_s is None
+        else retry_wait_s
+    )
+    deadline = time.monotonic() + wait_s
+    last_err: DriveApiError | None = None
+    while True:
+        try:
+            return run_status(slug, run_id)
+        except DriveApiError as exc:
+            if is_not_found_error(exc):
+                return None
+            last_err = exc
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise DriveApiError(f"could not check GitHub tablet run {run_id}: {last_err}") from last_err
+        time.sleep(min(poll_interval(), remaining))
+
+
 def find_artifact(slug: str, run_id: int, artifact_name: str) -> int | None:
-    data = gh_api(f"repos/{slug}/actions/runs/{run_id}/artifacts")
+    query = f"per_page=100&name={quote(artifact_name, safe='')}"
+    data = gh_api(f"repos/{slug}/actions/runs/{run_id}/artifacts?{query}")
     for art in data.get("artifacts") or []:
         if art.get("name") == artifact_name and not art.get("expired"):
             return int(art["id"])

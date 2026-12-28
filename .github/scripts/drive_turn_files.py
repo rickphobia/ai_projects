@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """File placement, worktree linking, and changed-file collection for RickNotes GitHub drive turns."""
 
 from __future__ import annotations
@@ -148,6 +147,37 @@ def snapshot_roots(roots: list[tuple[Path, Path]]) -> dict[str, tuple[int, int, 
         home_file: (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
         for home_file, _fpath, st in _iter_regular_files(roots)
     }
+
+
+def build_scan_roots(
+    req_result_roots: list[Any] | None,
+    home_cwd: Path,
+    worktree: Path,
+    checkout: Path,
+    sent_env: dict[str, Any],
+    sent_hashes: dict[str, str],
+) -> list[tuple[Path, Path]]:
+    if req_result_roots is not None:
+        raw_roots = [
+            Path(os.path.normpath(str(val)))
+            for val in req_result_roots
+            if str(val).startswith("/") and Path(os.path.normpath(str(val))) != Path("/")
+        ]
+    else:
+        raw_roots = [home_cwd]
+        for key in ("EVIDENCE", "CLAUDE_JOB_DIR"):
+            if (val := sent_env.get(key)) and str(val).startswith("/"):
+                raw_roots.append(Path(os.path.normpath(str(val))))
+        for home_file in sent_hashes:
+            raw_roots.append(Path(home_file).parent)
+    seen: set[str] = set()
+    scan_roots: list[tuple[Path, Path]] = []
+    for home_root in raw_roots:
+        key = str(home_root)
+        if key not in seen:
+            seen.add(key)
+            scan_roots.append((home_root, map_home_to_runner(home_root, worktree, checkout)))
+    return scan_roots
 
 
 def collect_results_tar(

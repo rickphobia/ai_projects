@@ -57,7 +57,11 @@ git -C "$FAKE_GH_BARE" config receive.denyCurrentBranch ignore
 git -C "$FAKE_GH_BARE" config user.email fake@example.com
 git -C "$FAKE_GH_BARE" config user.name Fake
 wt="$work/home-wt"
-mkdir -p "$wt/.github/workflows" "$wt/projects/ricknotes"
+mkdir -p "$wt/.github/workflows" "$wt/projects/ricknotes" "$wt/.agents/skills/verify-ricknotes" "$wt/scripts"
+cp -r "$helpers" "$wt/.agents/skills/verify-ricknotes/helpers"
+cp "$repo/scripts/emulator-vm.sh" "$wt/scripts/emulator-vm.sh"
+helpers="$wt/.agents/skills/verify-ricknotes/helpers"
+lock="$helpers/emulator-lock.sh"
 touch "$wt/.github/workflows/ricknotes-drive.yml" "$wt/projects/ricknotes/App.kt" "$wt/README.md"
 printf 'ignored\n' >"$wt/projects/ricknotes/.gitignore"
 git -C "$wt" init -b feature >/dev/null
@@ -175,9 +179,9 @@ echo k | tee "$HOME/.ssh/id_rsa" "$HOME/.config/token" >"$HOME/keys/k.pem"
 ln -s "$drive_dir/sibling.txt" "$drive_dir/link.txt"
 for pair in \
   "dotenv:$work/.env.local:refusing dotenv file" \
-  "~/.ssh:$HOME/.ssh/id_rsa:refusing file under secret folder" \
-  "~/.config:$HOME/.config/token:refusing file under secret folder" \
-  "~/keys:$HOME/keys/k.pem:refusing file under secret folder" \
+  "ssh folder:$HOME/.ssh/id_rsa:refusing file under secret folder" \
+  "config folder:$HOME/.config/token:refusing file under secret folder" \
+  "keys folder:$HOME/keys/k.pem:refusing file under secret folder" \
   "folder:$drive_dir:DRIVE_FILES entry is not a regular file" \
   "symlink:$drive_dir/link.txt:refusing symlink"; do
   IFS=: read -r label path want <<<"$pair"
@@ -216,8 +220,10 @@ assert_has "HEAD moved says app data is gone" "app data is gone" "$errs"
 assert_has "HEAD moved mentions HEAD moved" "HEAD moved" "$errs"
 dispatch_count="$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["runs"]))' "$FAKE_GH_STATE")"
 assert_eq "HEAD moved created second dispatch" "2" "$dispatch_count"
+first_status="$(python3 -c 'import json, sys; d=json.load(open(sys.argv[1]))["runs"]; print(d["100"]["status"], d["100"].get("drives_over"))' "$FAKE_GH_STATE")"
+assert_eq "HEAD moved stopped first run" "completed True" "$first_status"
 
-# --- 5. Hostile result tar writes nothing ---
+# --- 5. Hostile result tar writes nothing; tracked file skipped and rest kept ---
 hostile_tar="$work/hostile.tar.gz"
 for kind in dotdot abs symlink githook tracked; do
   python3 - "$kind" "$hostile_tar" "$wt" "$ev_dir" <<'PY'
@@ -239,9 +245,17 @@ with tarfile.open(out_path, "w:gz") as tar:
     elif kind == "tracked":
         info = tarfile.TarInfo(f"{wt.lstrip('/')}/README.md"); info.size = len(data); tar.addfile(info, io.BytesIO(data))
 PY
-  run env FAKE_GH_HOSTILE_TAR="$hostile_tar" EVIDENCE="$ev_dir" bash "$lock" run echo ok
-  assert_eq "hostile tar ($kind): refused" "1" "$st"
-  assert_eq "hostile tar ($kind): writes nothing" "0" "$([[ -e "$ev_dir/bad-batch-$kind.txt" ]] && echo 1 || echo 0)"
+  run_split env FAKE_GH_HOSTILE_TAR="$hostile_tar" EVIDENCE="$ev_dir" bash "$lock" run echo "out-$kind"
+  if [[ $kind == tracked ]]; then
+    assert_eq "tracked tar: exit 0" "0" "$st"
+    assert_eq "tracked tar: tracked file untouched" "change" "$(cat "$wt/README.md")"
+    assert_eq "tracked tar: other file came back" "should-not-write" "$(cat "$ev_dir/bad-batch-tracked.txt")"
+    assert_has "tracked tar: names skipped file" "README.md" "$errs"
+  else
+    assert_eq "hostile tar ($kind): refused" "1" "$st"
+    assert_eq "hostile tar ($kind): writes nothing" "0" "$([[ -e "$ev_dir/bad-batch-$kind.txt" ]] && echo 1 || echo 0)"
+    assert_has "hostile tar ($kind): prints drive output" "out-$kind" "$out"
+  fi
 done
 
 # --- 6. Job died -> exit 1 with URL ---
