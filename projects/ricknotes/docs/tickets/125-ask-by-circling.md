@@ -14,7 +14,7 @@
 
 **Blocked by:** 91
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** core-scratch, app-ink, app-viewer, app-rest, app-start
 
@@ -28,7 +28,7 @@
 - [x] Two circles within a second on one page or Question both send with unique timestamps
 - [x] "You asked" shows only the four-sided cut on a white strip as wide as the page
 - [x] Circling an item in the AI panel
-- [ ] Device tests `CircleAskOnDeviceTest` and `AiPanelCircleAskOnDeviceTest` pass on the emulator
+- [x] Device tests `CircleAskOnDeviceTest` and `AiPanelCircleAskOnDeviceTest` pass on the emulator (GitHub's test tablet, 28 Dec 2026)
 - [x] On the emulator: circle on a page, on a Question, with AI panel off (opens AI panel on page), finger scroll/tap, and Undo. Question, AI panel items, a receiver without `circle`, an old one and no address were tried too (28 Dec 2026).
 
 **Owner steps:** circle something once on the page, on a Question and in the AI panel (the panel needs the computer's half, card C730).

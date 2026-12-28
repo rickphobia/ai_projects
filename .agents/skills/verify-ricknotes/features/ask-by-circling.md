@@ -10,8 +10,12 @@ Source: ticket `125-ask-by-circling.md`; `projects/ricknotes/docs/how-it-works.m
 
 All steps below were tried on the emulator on 28 Dec 2026.
 
-1. Open a PDF as in `open-a-pdf.md`. Start a stand-in receiver for `POST /send` and `GET /new` over HTTPS on this computer (the contract is in `how-it-works.md`), put its address in Settings under Instant Send, run `adb reverse` for its port, and trust its certificate on the test tablet. Have `GET /new` hand out a Lesson with a picture, a Lesson of words only, a Lesson with `html`, and a Reply, with `"circle"` in `can`.
-2. **Page:** turn `AI` on, stay on `Learning`, and tap `Ask`. The line slot shows `Circle what you don’t get`. Drag with a finger: the list scrolls and `Ask` stays on. Tap with a finger: `Ask` turns off. Tap `Ask` again, draw a loop with `input stylus motionevent`, then write a line at once: after 3 s one request arrives with `"circled": true`, and its picture lacks that line. `You asked` shows the circled part only.
+1. Open a PDF as in `open-a-pdf.md` and start a stand-in receiver for `POST /send` and `GET /new` over HTTPS on this computer (the contract is in `how-it-works.md`).
+   - Put its address in Settings under Instant Send, run `adb reverse` for its port, and trust its certificate on the test tablet.
+   - Have `GET /new` hand out a Lesson with a picture, a Lesson of words only, a Lesson with `html`, and a Reply, with `"circle"` in `can`.
+2. **Page:** turn `AI` on, stay on `Learning`, and tap `Ask`. The line slot shows `Circle what you don’t get`.
+   - Drag with a finger: the page scrolls and `Ask` stays on. Tap with a finger: `Ask` turns off.
+   - Tap `Ask` again, draw a loop with `input stylus motionevent`, then write a line at once: after 3 s one request arrives with `"circled": true`, and its picture lacks that line. `You asked` shows the circled part only.
 3. **Undo and settle:** draw a loop and tap `Undo` within 3 s: no request arrives and no marker is written in `sent/`. Draw a loop and tap `Next` within 3 s: the Ask arrives first, then the Next. Draw a loop and press the Home key within 3 s: the Ask goes at once (logcat: `Ask circle goes out`).
 4. **Question:** repeat steps 2 and 3 under `Doing questions`, also using `Done` in place of `Next`.
 5. **AI panel:** circle each item. For the picture Lesson and the Reply, the sent picture is the file's own bytes. For the words-only Lesson and the moving drawing, it is what shows on the screen, without the loop. While `Ask` is on, a finger still moves the moving drawing and the pen never reaches it. Scroll the list within the 3 s: the loop stays with its item.
