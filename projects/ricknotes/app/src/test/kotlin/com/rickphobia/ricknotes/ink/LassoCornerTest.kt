@@ -17,7 +17,18 @@ import org.junit.Test
 class LassoCornerTest {
     private val density = 2f
     private val page = PagePlacement(PageId.ofPdfPage(0), 0f, 0f, 1f, widthPt = 595f, heightPt = 842f)
-    private val scales = listOf(0.5f, 1f, 3f)
+
+    // A 2560 px tablet page over 595 pt is 1x (~4.3 px/pt): 0.5x, 1x, 3x, a split (half of 1x),
+    // and a split at 0.5x (~1.08 px/pt).
+    private val fullScale = 2560f / 595f
+    private val scales =
+        listOf(
+            0.5f * fullScale,
+            fullScale,
+            3f * fullScale,
+            fullScale / 2f,
+            0.5f * fullScale / 2f,
+        )
 
     private fun pageAtScale(scale: Float) = page.copy(pixelsPerPoint = scale)
 
@@ -48,12 +59,28 @@ class LassoCornerTest {
     }
 
     @Test
+    fun `a pen down on the corner of selected strokes resizes and elsewhere in the box doesn't`() {
+        val selection = selected(PageRect(100f, 100f, 300f, 200f))
+
+        assertTrue(selection.cornerAt(page, PagePoint(306f, 206f), density = 1f))
+        assertTrue(selection.cornerAt(page, PagePoint(295f, 195f), density = 1f))
+        assertFalse(selection.cornerAt(page, PagePoint(280f, 150f), density = 1f))
+        assertFalse(selection.cornerAt(page.copy(pageId = PageId.ofPdfPage(1)), PagePoint(306f, 206f), density = 1f))
+    }
+
+    @Test
+    fun `most of a small box still moves it`() {
+        val selection = selected(PageRect(100f, 100f, 110f, 110f))
+
+        assertTrue(selection.cornerAt(page, PagePoint(114f, 114f), density = 1f))
+        assertFalse(selection.cornerAt(page, PagePoint(105f, 105f), density = 1f))
+        assertFalse(selection.cornerAt(page, PagePoint(114f, 98f), density = 1f))
+    }
+
+    @Test
     fun `touch area contains the drawn square and grabs 20 dp out at every scale and in a split`() {
         val selection = selected(PageRect(100f, 100f, 300f, 200f))
-        // Full-width at 0.5x, 1x, 3x and half-width split (0.5x).
-        val split = PagePlacement(page.pageId, 0f, 0f, 0.5f, widthPt = 595f, heightPt = 842f)
-        val placements = scales.map(::pageAtScale) + split
-        for (at in placements) {
+        for (at in scales.map(::pageAtScale)) {
             assertContainsSquare(selection, at)
             val corner = selection.corner(at.widthPt, at.heightPt)
             val twentyDpPt = 20f * density / at.pixelsPerPoint
@@ -127,6 +154,7 @@ class LassoCornerTest {
 
     @Test
     fun `a move after a resize that changed nothing is saved as that move`() {
+        // A dot is at the smallest size already, so dragging its corner in leaves it at 1x.
         val resized = selected(PageRect(99f, 99f, 101f, 101f)).copy(resize = StrokeEdit.Resize(PagePoint(99f, 99f), 1f))
         assertNull(resized.strokeEdit)
 

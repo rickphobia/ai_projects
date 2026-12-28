@@ -29,25 +29,29 @@ internal class LassoFingerTapTest : PenPageTest() {
     fun testScrollKeepsSelectionOnPage() =
         selectedOnPage { kept ->
             scroll()
-            assertTrue("cleared by scroll", lassoMovesTheStroke(kept))
+            assertTrue("cleared by scroll", lassoSelects())
+            assertTrue("no longer moves", lassoMovesTheStroke(kept))
         }
 
     fun testPinchKeepsSelectionOnPage() =
         selectedOnPage { kept ->
             pinch()
-            assertTrue("cleared by pinch", lassoMovesTheStroke(kept))
+            assertTrue("cleared by pinch", lassoSelects())
+            assertTrue("no longer moves", lassoMovesTheStroke(kept))
         }
 
     fun testPalmKeepsSelectionOnPage() =
         selectedOnPage { kept ->
             palmTap()
-            assertTrue("cleared by palm", lassoMovesTheStroke(kept))
+            assertTrue("cleared by palm", lassoSelects())
+            assertTrue("no longer moves", lassoMovesTheStroke(kept))
         }
 
     fun testFingerTapBesideRestingPalmKeepsSelectionOnPage() =
         selectedOnPage { kept ->
             fingerTapBesidePalm()
-            assertTrue("cleared by tap beside palm", lassoMovesTheStroke(kept))
+            assertTrue("cleared by tap beside palm", lassoSelects())
+            assertTrue("no longer moves", lassoMovesTheStroke(kept))
         }
 
     fun testOneFingerTapOutsideLetsGoOnQuestion() =
@@ -160,7 +164,13 @@ internal class LassoFingerTapTest : PenPageTest() {
     // A real pinch zooms the Question, so find the stroke where it is shown now before dragging it.
     private fun questionStrokeMoves(kept: KeptStrokes): Boolean {
         var stroke: Stroke? = null
-        instrumentation.runOnMainSync { stroke = open.pad.question(question).strokes.single() }
+        instrumentation.runOnMainSync {
+            stroke =
+                open.pad
+                    .question(question)
+                    .strokes
+                    .single()
+        }
         val drawn = checkNotNull(stroke)
         val place = scrolls[question]
         val scale = activity.window.decorView.width * place.zoom / Paper.WIDTH_PT
@@ -175,7 +185,13 @@ internal class LassoFingerTapTest : PenPageTest() {
         kept(1)
         var after = before
         instrumentation.runOnMainSync {
-            after = open.pad.question(question).strokes.single().points.minOf { it.y }
+            after =
+                open.pad
+                    .question(question)
+                    .strokes
+                    .single()
+                    .points
+                    .minOf { it.y }
         }
         return after - before > 50f / scale
     }

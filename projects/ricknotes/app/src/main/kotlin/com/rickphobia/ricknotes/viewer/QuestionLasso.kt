@@ -56,14 +56,26 @@ internal fun lassoDragStart(
     density: Float,
 ): LassoDragStart? =
     when {
-        selected == null -> null
+        selected == null -> {
+            null
+        }
+
         placing -> {
             val centre = selected.bounds.run { PagePoint((left + right) / 2, (top + bottom) / 2) }
             LassoDragStart(LassoGrabKind.MOVE, centre)
         }
-        selected.cornerAt(page, point, density) -> LassoDragStart(LassoGrabKind.RESIZE, point)
-        selected.grabbedAt(page, point, density) -> LassoDragStart(LassoGrabKind.MOVE, point)
-        else -> null
+
+        selected.cornerAt(page, point, density) -> {
+            LassoDragStart(LassoGrabKind.RESIZE, point)
+        }
+
+        selected.grabbedAt(page, point, density) -> {
+            LassoDragStart(LassoGrabKind.MOVE, point)
+        }
+
+        else -> {
+            null
+        }
     }
 
 @Composable

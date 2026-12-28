@@ -88,7 +88,7 @@ internal class QuestionDrawing(
             drawColor(Color.WHITE)
             withMatrix(pageToView) {
                 content(this)
-                lasso.draw(this, page, zoom = page.widthPx / width, density = density)
+                lasso.draw(this, page, zoom = page.widthPx / width, density = this@QuestionDrawing.density)
             }
         }
     }

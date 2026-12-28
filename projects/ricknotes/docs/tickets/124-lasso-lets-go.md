@@ -2,7 +2,7 @@
 
 **What to build:** The owner, 28 Dec 2026: "i wanna lasso to cancel when i tap my finder outside of lasso area too, not only using pen, also i cant resize it with lasso bruh fix it ... mb resize works, but sometime it doesnt".
 
-**How:** [how it works](../how-it-works.md#how-it-works).
+**How:** [how it works](../how-it-works.md).
 
 **Choices made here,** not the owner's picks:
 

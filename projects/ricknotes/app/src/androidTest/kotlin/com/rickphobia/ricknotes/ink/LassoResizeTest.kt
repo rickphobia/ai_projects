@@ -82,7 +82,9 @@ internal class LassoResizeTest : PenPageTest() {
         onQuestion { kept ->
             val place = scrolls[question]
             val ppp = activity.window.decorView.width * place.zoom / Paper.WIDTH_PT
+
             fun sx(xPt: Float) = (xPt - place.leftPt) * ppp
+
             fun sy(yPt: Float) = (yPt - place.topPt) * ppp
 
             // Keep stroke, loop and drag inside the viewport even when zoomed in to 3x.

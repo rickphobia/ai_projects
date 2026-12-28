@@ -181,20 +181,12 @@ private class QuestionView(
                         current.tapped(number, action, context)
                     }
                 }
-                touch.tapAt?.let(::tapOutsideLasso)
+                touch.tapAt?.let { at ->
+                    if (tapOutsideLasso(lasso, bands, at, resources.displayMetrics.density)) invalidate()
+                }
             }
         }
         return true
-    }
-
-    private fun tapOutsideLasso(at: ScreenPoint) {
-        val selected = lasso.selection ?: return
-        val page = bands.bandAt(at).page
-        val inside = page != null && selected.hitByTap(page, page.toPage(at), resources.displayMetrics.density)
-        if (!inside) {
-            lasso.clear()
-            invalidate()
-        }
     }
 
     private fun begin(
@@ -281,6 +273,19 @@ private class QuestionView(
         writtenOn = null
         invalidate()
     }
+}
+
+private fun tapOutsideLasso(
+    lasso: QuestionLasso,
+    bands: QuestionBands,
+    at: ScreenPoint,
+    density: Float,
+): Boolean {
+    val selected = lasso.selection ?: return false
+    val page = bands.bandAt(at).page
+    if (page != null && selected.hitByTap(page, page.toPage(at), density)) return false
+    lasso.clear()
+    return true
 }
 
 private fun QuestionLasso.follow(
