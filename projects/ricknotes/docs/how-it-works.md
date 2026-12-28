@@ -500,17 +500,18 @@ The request adds `v` and `document`, as for a Next. **What the receiver takes:**
   marker and POST from the frozen one, and leaves later strokes in `unsaved` for their own save so every queued send
   writes in order.
 - **Settling:** **Done**, **Stuck**, **Next**, **Stop**, **Rest**, **I’m back**, **Start**, another tap on **Ask**,
-  and leaving the app (`ON_STOP`) send a pending Ask first, at once, so markers and posts keep their order. When the
-  Document closes within the 3 seconds and its shown `PdfPages` is closed, the page Ask opens a `PdfPages` of its own
-  on the same file to draw and send the picture, and always closes it afterwards (other draw failures still fail as
-  before).
+  and leaving the app (`ON_STOP`) send a pending Ask first, at once, so markers and posts keep their order. A Done or
+  Stuck behind an Ask is posted once the Ask’s post has ended, well or badly (`viewer/PostOrder`). When the Document
+  closes within the 3 seconds and its shown `PdfPages` is closed, the page Ask opens a `PdfPages` of its own on the
+  same file to draw and send the picture, and always closes it afterwards (other draw failures still fail as before).
 - **AI panel off:** a circle drawn on the page beside a Question still works and opens the AI panel with the page side
   showing once the Ask goes out and the pen has been away (`PenNearby.keepsWhatShows()`, checked on the same look loop
   as `AiState` and `AskedPanel`), since its answer is a Lesson there. Whether to open is decided at pen lift
   (`PendingAiOpen` is armed while AI is off, disarmed while on), so closing AI during the 3 seconds keeps it closed.
   If the pen is already away it opens at once; any tap on AI or Scratch pad (`open`, `fold`, `toggleAi`,
-  `openAiOnPage`), Undo leaving no Ask, or hiding the Tab (disposing `Beside`) disarms and drops the wait (pressing
-  Home keeps it), and it is never saved with the view.
+  `openAiOnPage`) or hiding the Tab (disposing `Beside`) disarms and drops the wait (pressing Home keeps it), and it
+  is never saved with the view. Undo doesn’t disarm `PendingAiOpen`: it drops the send, so the arm is never used and
+  the next page Ask sets it anew.
 - **Timestamps and double taps:** the marker and request timestamp is when the pen lifted (made unique through `LastTaps`). Two circles within a second on one page or Question are two Asks.
 
 **On a Question** it is a Send of kind `ask`, without Confidence. **On the Document's page** or **on an AI panel

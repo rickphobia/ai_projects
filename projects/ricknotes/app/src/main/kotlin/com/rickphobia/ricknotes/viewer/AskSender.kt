@@ -120,7 +120,7 @@ internal class AskSender(
         if (route == null) {
             shelf.threads.execute { drawn(ask, tap.timestamp) }
         } else {
-            route.order.send(route.threads) {
+            route.order.ask(route.threads) {
                 // On the shelf first: a receiver that hangs must not keep it out of the AI panel.
                 val picture = drawn(ask, tap.timestamp)
                 waiting.went(tap.key, ask.deliver(route) { picture.getOrThrow() })
