@@ -46,3 +46,15 @@ fun pageAt(
     placements: List<PagePlacement>,
     screen: ScreenPoint,
 ): PagePlacement? = placements.firstOrNull { screen in it }
+
+/** The page under [screen], or the nearest one if it is in a gap or beside them; null only when empty. */
+fun nearestPage(
+    placements: List<PagePlacement>,
+    screen: ScreenPoint,
+): PagePlacement? = placements.minByOrNull { it.distanceSq(screen) }
+
+private fun PagePlacement.distanceSq(screen: ScreenPoint): Float {
+    val dx = maxOf(0f, left - screen.x, screen.x - (left + widthPt * pixelsPerPoint))
+    val dy = maxOf(0f, top - screen.y, screen.y - (top + heightPt * pixelsPerPoint))
+    return dx * dx + dy * dy
+}

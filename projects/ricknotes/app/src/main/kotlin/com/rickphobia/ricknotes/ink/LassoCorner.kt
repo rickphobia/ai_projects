@@ -65,14 +65,15 @@ internal fun LassoSelection.grabbedAt(
     page: PagePlacement,
     point: PagePoint,
     density: Float,
-): Boolean = holdsSomething && page.pageId == pageId && point in box.grownBy(grabMarginPt(page.pixelsPerPoint, density))
+): Boolean =
+    holdsSomething && page.pageId == shownOn && point in box.grownBy(grabMarginPt(page.pixelsPerPoint, density))
 
 /** Whether a pen down at [point] on [page] grabs [this] selection's bottom-right corner to resize it. */
 internal fun LassoSelection.cornerAt(
     page: PagePlacement,
     point: PagePoint,
     density: Float,
-): Boolean = holdsSomething && page.pageId == pageId && point in cornerTouchArea(page, density)
+): Boolean = holdsSomething && page.pageId == shownOn && point in cornerTouchArea(page, density)
 
 /**
  * Whether a finger tap at [point] on [page] is on [this] selection: inside its box with the grab
@@ -83,5 +84,5 @@ internal fun LassoSelection.hitByTap(
     point: PagePoint,
     density: Float,
 ): Boolean =
-    page.pageId == pageId &&
+    page.pageId == shownOn &&
         (point in box.grownBy(grabMarginPt(page.pixelsPerPoint, density)) || cornerAt(page, point, density))

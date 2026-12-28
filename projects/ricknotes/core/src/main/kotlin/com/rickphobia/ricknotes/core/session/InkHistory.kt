@@ -141,6 +141,21 @@ internal class InkHistory(
     }
 
     /**
+     * Moves the strokes and Pictures of [ids] that are here with [landing], keeping their IDs, times,
+     * drawing order and [hiddenStrokes]. False, and no undo step, if the page isn't here, nothing of
+     * [ids] is here, or nothing would change.
+     */
+    fun relocate(
+        ids: InkIds,
+        landing: InkLanding,
+    ): Boolean {
+        val before = piece(ids)
+        val after = InkPiece(before.strokes.map(landing::applyTo), before.pictures.map(landing::applyTo))
+        if (before.isEmpty || !havePagesOf(after)) return false
+        return after != before && make(Change.Relocated(before, after))
+    }
+
+    /**
      * Puts [piece] on its page, and takes [cut] off this history's pages in the same step. As [half]
      * of a Cut, the other half is made on the side it came from. False, and no undo step, if the page
      * isn't here.

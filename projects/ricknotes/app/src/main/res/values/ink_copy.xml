@@ -10,4 +10,5 @@
   <string name="picture_not_on_question">Pasted the ink. The scratch pad can’t hold a picture, so the picture is only where it was.</string>
   <string name="cut_ink_stays">Pasted. The Document it was cut from is closed, so the ink is still there too.</string>
   <string name="undo_not_possible">Couldn’t undo that Paste: where the ink was cut from or pasted is closed or gone. Nothing was changed.</string>
+  <string name="lasso_move_hint">Tap with the pen where it goes</string>
 </resources>

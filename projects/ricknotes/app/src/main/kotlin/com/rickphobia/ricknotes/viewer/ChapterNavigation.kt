@@ -64,7 +64,7 @@ internal class ChapterNavigation {
         ink: DocumentInk,
         index: Int,
     ) {
-        ink.lasso.clear()
+        if (!ink.lasso.placing) ink.lasso.clear()
         places.select(index)
         // The Layout is saved on this Chapter at once, so a Chapter just added must be in the Ink file too.
         ink.saveInBackground()
@@ -88,7 +88,7 @@ internal class ChapterNavigation {
         val destination = requested ?: document.redInk.pendingJump?.pageId
         val target = destination?.let(lookup::chapterFor)
         val shown = places.show(lookup, pages.size, target)
-        SideEffect { if (places.select(shown.index) && target != null) ink.lasso.clear() }
+        SideEffect { if (places.select(shown.index) && target != null && !ink.lasso.placing) ink.lasso.clear() }
         val start = shown.pages.first
         LaunchedEffect(requested, lookup) {
             if (requested != null) {

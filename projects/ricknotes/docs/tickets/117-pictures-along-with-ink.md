@@ -16,7 +16,7 @@ How it works: `docs/how-it-works.md`, "Copy, cut and paste ink".
 - **On a Question only the ink is pasted.** A message says so, and a cut Picture stays on its page.
 - **An image that can't be copied to the other Document stops the paste,** with a message, instead of leaving the Picture out.
 
-**Known limits:** moving, resizing and deleting a loop's selection is still for its ink only. A Picture tapped by itself has no Copy or Cut.
+**Known limits:** moving, resizing and deleting a loop's selection is still for its ink only. A Picture tapped by itself has no Copy or Cut. (Update, ticket 128: moving a loop's selection now takes its Pictures along; resizing, recolouring and deleting stay for its ink only.)
 
 **Blocked by:** 89
 

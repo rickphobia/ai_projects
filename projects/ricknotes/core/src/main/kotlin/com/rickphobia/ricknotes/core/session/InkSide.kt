@@ -1,5 +1,8 @@
 package com.rickphobia.ricknotes.core.session
 
+import com.rickphobia.ricknotes.core.ink.PictureId
+import com.rickphobia.ricknotes.core.ink.StrokeId
+
 /**
  * Ink with one undo history and one file, that ink can be cut from and pasted on: a Document's pages, or
  * one Question. [isShown] is false once no Tab has it open, and [changed] tells the app to draw it again.
@@ -18,6 +21,19 @@ class InkSide internal constructor(
 
     /** Whether Pictures can be put on it: a Question holds only strokes. */
     val holdsPictures: Boolean get() = ink.assets != null
+
+    /**
+     * Moves [strokes] and [pictures] with [landing] as one undo step, keeping their IDs, times and
+     * drawing order. False, changing nothing, if this side can't change or nothing would move.
+     */
+    fun move(
+        strokes: Set<StrokeId>,
+        pictures: Set<PictureId>,
+        landing: InkLanding,
+    ): Boolean {
+        if (!takesInk) return false
+        return ink.edit { it.relocate(InkIds(strokes, pictures), landing) }.also { done -> if (done) changed() }
+    }
 
     internal val lastStep: Change? get() = ink.read { it.lastStep }
 }

@@ -12,6 +12,11 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ### Status
 
+- **2026-12-28 (ticket 128): Lasso moves cross pages and Chapters, and take enclosed Pictures along.**
+  Was "**Lasso colour and size** (tickets 73 and 124) — Loop some strokes, then tap a colour in the menu to recolour
+  them, or drag the box's bottom-right corner to resize them...". Why: the student asked to move Lasso selections
+  across pages and Chapters (ticket 128).
+
 - **2026-12-28 (ticket 126): Milestone 6 names the Export with ink toolbar button.** Was "Export with ink (PDF pages with strokes, Inserted pages and Pictures)". Why: the owner chose to move Export with ink out of the Send to menu to its own toolbar button (ticket 126).
 
 - **2026-12-14: replaced the single-paragraph Status with a short list of milestones done, what is next, and known open checks.** Why: the old Status was one 13,193-character paragraph that left out tickets 19, 28 and 33, held a stray `amp;`, repeated feature descriptions already covered under "How it works", and still said milestones 1 and 2 were waiting on their tablet checks while not listing the two unchecked ticket items (tickets 24 and 45). The old paragraph verbatim:
@@ -111,6 +116,15 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 - **2026-12-22 (ticket 77): the pen's stroke is whole when a palm that landed first lifts.** Was "Compose also sends
   one when a palm that landed before the pen lifts mid-stroke, and drops the rest of that stroke; `ink/PalmLift` keeps
   what was written up to there." Why: Compose no longer cancels there (decision 0012), so nothing has to be guessed.
+
+### Lasso
+
+- **2026-12-28 (ticket 128): Lasso moves use `InkLanding` and `Change.Relocated` across pages, with edge scrolling and
+  Move.** Was "The Lasso (`ink/LassoTool`, `ink/LassoMenu`) changes the strokes it holds with one `core`
+  `session/StrokeEdit`: move, recolour or resize", "moving, recolouring, resizing and deleting what it selects is for
+  the strokes, so none of them touches one", and `DocumentTouch.lassos` pinned every Lasso gesture to the page it began
+  on while `ChapterNavigation` always called `lasso.clear()` when turning, adding or jumping Chapters. Why: a drag alone
+  could not cross pages or reach another Chapter, and left Pictures behind (ticket 128).
 
 ### Export with ink
 

@@ -92,7 +92,7 @@ _Avoid_: scratch-out, scratch (that is the scratch pad), doodle
 The short list of pen colours that tapping the current pen in the toolbar cycles through.
 
 **Lasso**:
-The tool that draws a loop around part of a page. The loop selects your own strokes to move, recolour, resize, copy, cut or delete them, and can also be cut out as a Snip to add to a Revision log.
+The tool that draws a loop around part of a page. The loop selects your own strokes (and any Pictures it goes round, which move, copy and cut along with them) to move (on the page, across pages or across Chapters with Move), recolour, resize, copy, cut or delete them, and can also be cut out as a Snip to add to a Revision log.
 _Avoid_: select tool
 
 **Cut**:

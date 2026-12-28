@@ -25,25 +25,10 @@ class PasteSpot(
      */
     internal fun place(piece: InkPiece): InkPiece {
         val box = checkNotNull(piece.bounds()) { "nothing to place" }
-        val height = heightPt ?: Float.MAX_VALUE
-        val scale = minOf(1f, widthPt / (box.right - box.left), height / (box.bottom - box.top))
-        val corner = PagePoint(box.left, box.top)
-        val fitting = StrokeEdit.Resize(corner, scale).takeIf { scale < 1f }
-        val size = fitting?.applyTo(box) ?: box
-        // From the page's own corner, where it fits, it can only move to where it fits too.
-        val atCorner = PageRect(0f, 0f, size.right - size.left, size.bottom - size.top)
-        val wanted = PageOffset(at.x - atCorner.right / 2, at.y - atCorner.bottom / 2)
-        val moved = atCorner.keepOnPage(wanted, widthPt, height)
-        val move = PageOffset(moved.dx - box.left, moved.dy - box.top)
+        val landing = InkLanding.of(pageId, box, at, widthPt, heightPt)
         return InkPiece(
-            piece.strokes.map {
-                val sized = fitting?.applyTo(it) ?: it
-                sized.movedBy(move).copy(id = StrokeId(newId()), pageId = pageId)
-            },
-            piece.pictures.map {
-                val sized = fitting?.applyTo(it.box) ?: it.box
-                it.filling(sized.movedBy(move)).copy(id = PictureId(newId()), pageId = pageId)
-            },
+            piece.strokes.map { landing.applyTo(it).copy(id = StrokeId(newId())) },
+            piece.pictures.map { landing.applyTo(it).copy(id = PictureId(newId())) },
         )
     }
 
