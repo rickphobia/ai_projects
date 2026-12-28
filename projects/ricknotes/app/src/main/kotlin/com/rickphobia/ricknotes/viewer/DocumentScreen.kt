@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -129,9 +130,7 @@ internal fun DocumentScreen(
             if (opening is Opening.Ready) scratch.Buttons()
             PenToolbar(tool, kind, settings.favouritePens)
             (opening as? Opening.Ready)?.let { InkControls(it.ink, redInk, scratch.shownHistory(it.ink)) }
-            // After undo and redo, so on a narrow screen these two need a swipe to reach, not the pens or undo.
-            ExportButton(File(pdf.path), opening.exportSource())
-            ZoomLockButton(tab.switches.zoomLocked)
+            ToolbarEnd(pdf, opening, tab.switches.zoomLocked)
         }
         when (val current = opening) {
             Opening.InProgress -> {
@@ -170,6 +169,17 @@ internal fun DocumentScreen(
             }
         }
     }
+}
+
+/** After undo and redo, so on a narrow screen these two need a swipe to reach, not the pens or undo. */
+@Composable
+private fun ToolbarEnd(
+    pdf: PdfEntry,
+    opening: Opening,
+    locked: MutableState<Boolean>,
+) {
+    ExportButton(File(pdf.path), opening.exportSource())
+    ZoomLockButton(locked)
 }
 
 @Composable

@@ -12,16 +12,16 @@
 
 **Blocked by:** 49, 52
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** app-sendto, app-viewer
 
 **Effort:** small
 
-- [ ] One tap on "Export with ink" in the toolbar shares the Export directly, with no menu in between, and leaves the original PDF unchanged
-- [ ] The button is grey until the Document's ink has loaded
-- [ ] The button sits after `InkControls` (undo and redo) and before `ZoomLockButton`
-- [ ] The Send to menu has "Save a copy…" and no "Export with ink" row
-- [ ] On the emulator
+- [x] One tap on "Export with ink" in the toolbar shares the Export directly, with no menu in between, and leaves the original PDF unchanged
+- [x] The button is grey until the Document's ink has loaded
+- [x] The button sits after `InkControls` (undo and redo) and before `ZoomLockButton`
+- [x] The Send to menu has "Save a copy…" and no "Export with ink" row
+- [x] On the emulator
 
 **Owner steps:** try it once on the tablet: tap **Export with ink** in the toolbar on a Document with ink, and check **Send to** still has **Save a copy…**.
