@@ -105,4 +105,15 @@ class LassoMenuSpotTest {
         assertTrue("menu should sit above near bottom", placed.bottom < box.top)
         assertFalse("menu above overlaps corner", overlaps(placed, touch))
     }
+
+    @Test
+    fun `inSight and topCentreSpot place Move menu at top centre when selection is off screen`() {
+        assertTrue(inSight(ScreenBox(100f, 100f, 200f, 200f), screen))
+        assertTrue(inSight(ScreenBox(-50f, 100f, 10f, 200f), screen))
+        assertFalse(inSight(ScreenBox(100f, -100f, 200f, 0f), screen))
+        assertFalse(inSight(ScreenBox(100f, screen.height, 200f, screen.height + 50f), screen))
+        assertFalse(inSight(ScreenBox(screen.width, 100f, screen.width + 50f, 200f), screen))
+
+        assertEquals(MenuSpot(400f, 12f), topCentreSpot(menu, screen, margin = 12f))
+    }
 }

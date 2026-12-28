@@ -12,7 +12,12 @@ Pen input and its traps: [Pen and touch](../SKILL.md#pen-and-touch).
 
 1. Open a PDF as in `open-a-pdf.md`. Draw with each pen and the `Highlighter`, and wait 3 s. Count the strokes in `<pdf>.ink.json`.
 2. `Eraser`: one pen swipe across a stroke removes it. `Undo` and `Redo` bring it back and take it away.
-3. `Lasso`: draw a loop round a stroke with `motionevent`. Drag the selection, resize it by its bottom-right corner (on a page and on a Question), recolour and delete it, and undo each. After the pen lockout, tap a finger outside the selection to let go.
+3. `Lasso`: draw a loop round a stroke with `motionevent`. Drag the selection, resize it by its bottom-right corner
+   (on a page and on a Question), recolour and delete it, and undo each. Drag a selection (including a Picture inside
+   the loop) across to the next page and hold near the top or bottom edge to confirm edge scrolling while still and
+   stopping at lift. On a Notebook with two Chapters, tap `Move` in the Lasso menu, turn to the other Chapter
+   (confirm the menu stays visible at top centre with the chip and hint), and tap with the pen to place the selection
+   there; undo once. After the pen lockout, tap a finger outside the selection to let go.
 4. Repeat what your change touches at 0.5x and 3x, in both Panes of a split, on a scratch Question and in a Notebook.
 
 **Cancelled gestures** (Android can take a touch away). After each, make the same gesture normally: only that one counts.

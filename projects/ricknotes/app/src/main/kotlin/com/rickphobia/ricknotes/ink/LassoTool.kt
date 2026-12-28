@@ -6,9 +6,11 @@ import androidx.compose.runtime.setValue
 import com.rickphobia.ricknotes.core.ink.PagePlacement
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.PenColour
+import com.rickphobia.ricknotes.core.ink.Picture
 import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.resizedPicture
+import com.rickphobia.ricknotes.core.session.InkLanding
 import com.rickphobia.ricknotes.core.session.PageOffset
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.StrokeEdit
@@ -25,10 +27,11 @@ private const val MIN_LOOP_SIZE_PT = 4f
 private enum class Grab { MOVE, RESIZE }
 
 /**
- * The Lasso on one open Document. The pen draws a loop round strokes to select them, or taps a
- * Picture to select it, then drags the selection to move it on its page; its corner resizes it,
- * [recolour] recolours its strokes and [delete] removes it. A pen down outside the selection cancels
- * it and starts a new loop. Each of these changes is one undo step in [ink]. Call on the main thread.
+ * The Lasso on one open Document. The pen draws a loop round strokes (and any Pictures it encloses)
+ * to select them, or taps a Picture to select it, then drags the selection across or along pages;
+ * its corner resizes it, [recolour] recolours its strokes and [delete] removes it. With [placing]
+ * on, the next pen down on any page puts the selection's middle there. Each of these changes is one
+ * undo step in [ink]. Call on the main thread.
  */
 internal class LassoTool(
     private val ink: DocumentInk,
@@ -38,9 +41,26 @@ internal class LassoTool(
     var selection by mutableStateOf<LassoSelection?>(null)
         private set
 
+    /** Move is on: the next pen down on any page puts the selection's middle there. */
+    var placing by mutableStateOf(false)
+
+    /** Strokes caught when the pen grabs, for drawing while carried onto another page. */
+    var carried: List<DrawnStroke> = emptyList()
+        private set
+
+    /** Pictures caught when the pen grabs, for drawing while carried onto another page. */
+    var carriedPictures: List<Picture> = emptyList()
+        private set
+
+    /** True while the pen is dragging a selection (not drawing a loop or resizing). */
+    val isMoving: Boolean get() = grabbedAt != null && grab == Grab.MOVE
+
     // Where the pen grabbed the selection and what for, while it is dragging it.
     private var grabbedAt: PagePoint? = null
     private var grab = Grab.MOVE
+    private var wasPlacing = false
+    private var grabbedBox = PageRect(0f, 0f, 0f, 0f)
+    private var grabOffset = NOT_MOVED
     private var strokeResize: StrokeResize? = null
 
     /** The pen went down at [point] on [page], on a screen of [density] pixels per dp. */
@@ -53,23 +73,43 @@ internal class LassoTool(
         val how =
             when {
                 selected == null -> null
+                placing && selected.holdsSomething -> Grab.MOVE
                 selected.cornerAt(page, point, density) -> Grab.RESIZE
                 selected.grabbedAt(page, point, density) -> Grab.MOVE
                 else -> null
             }
         if (how != null) {
+            val picked = checkNotNull(selected)
+            wasPlacing = placing
+            placing = false
             grabbedAt = point
             grab = how
-            strokeResize = if (how == Grab.RESIZE) ink.resizeOf(checkNotNull(selected).ids, page) else null
+            strokeResize = if (how == Grab.RESIZE) ink.resizeOf(picked.ids, page) else null
+            if (how == Grab.MOVE) {
+                carried = ink.on(picked.pageId).filter { it.stroke.id in picked.ids }
+                carriedPictures = ink.picturesOn(picked.pageId).filter { it.id in picked.movedPictures }
+                val boxes = listOfNotNull(boundsOf(carried.map { it.stroke })) + carriedPictures.map { it.rect() }
+                grabbedBox = boxes.reduceOrNull(PageRect::union) ?: picked.bounds
+                val centre =
+                    PagePoint(
+                        (grabbedBox.left + grabbedBox.right) / 2,
+                        (grabbedBox.top + grabbedBox.bottom) / 2,
+                    )
+                grabOffset = if (wasPlacing) NOT_MOVED else PageOffset(point.x - centre.x, point.y - centre.y)
+                if (wasPlacing) moveTo(page, point)
+            }
             return
         }
         selection = null
+        placing = false
+        wasPlacing = false
         loop = LassoLoop(page.pageId).apply { points.add(point) }
     }
 
     /**
-     * The pen moved to [point] on [page], the page it went down on, by way of [passed]. Those are part
-     * of a loop; a drag only follows the newest point.
+     * The pen moved to [point] on [page] by way of [passed]. [passed] are part of a loop; a drag or
+     * resize only follows the newest point. For a move, [page] is the page under the pen (or the
+     * nearest page); the source page may be scrolled out of sight or in another Chapter.
      */
     fun moveTo(
         page: PagePlacement,
@@ -79,22 +119,28 @@ internal class LassoTool(
         loop?.points?.addAll(passed + point)
         val from = grabbedAt ?: return
         val selected = selection ?: return
-        val wanted = PageOffset(point.x - from.x, point.y - from.y)
         val strokes = strokeResize
         selection =
             when {
                 strokes != null -> {
-                    selected.copy(resize = strokes.draggedBy(wanted))
+                    strokes.draggedBy(PageOffset(point.x - from.x, point.y - from.y)).let { selected.copy(resize = it) }
                 }
 
-                grab == Grab.MOVE -> {
-                    selected.copy(drag = selected.bounds.keepOnPage(wanted, page.widthPt, page.heightPt))
-                }
-
-                else -> {
+                grab == Grab.RESIZE -> {
                     selected.copy(
                         resized = resizedPicture(selected.bounds.frame(), point, page.widthPt, page.heightPt).rect(),
                     )
+                }
+
+                page.pageId != selected.pageId || wasPlacing -> {
+                    val middle = PagePoint(point.x - grabOffset.dx, point.y - grabOffset.dy)
+                    val landing = InkLanding.of(page.pageId, grabbedBox, middle, page.widthPt, page.heightPt)
+                    selected.copy(drag = NOT_MOVED, landing = landing)
+                }
+
+                else -> {
+                    val wanted = PageOffset(point.x - from.x, point.y - from.y)
+                    selected.copy(drag = grabbedBox.keepOnPage(wanted, page.widthPt, page.heightPt), landing = null)
                 }
             }
     }
@@ -103,18 +149,22 @@ internal class LassoTool(
     fun up() {
         loop?.let(::select)
         loop = null
-        if (grabbedAt != null) {
-            grabbedAt = null
-            val dragged = selection ?: return
-            dragged.picture?.let { dropPicture(dragged, it) } ?: dropStrokes(dragged)
+        if (grabbedAt == null) return
+        val dragged = endDrag() ?: return
+        val picture = dragged.picture
+        if (picture != null && dragged.resized != null) {
+            selection = ink.dropPicture(dragged, picture)
+        } else {
+            dropSelection(dragged)
         }
     }
 
-    /** The gesture was cancelled: no new selection, and a dragged one goes back where it was. */
+    /** The gesture was cancelled: no new selection, and a dragged one goes back (with Move on if it was). */
     fun cancel() {
-        loop = null
-        grabbedAt = null
-        selection = selection?.copy(drag = NOT_MOVED, resized = null, resize = null)
+        val restoreMove = wasPlacing
+        endDrag()
+        placing = restoreMove
+        selection = selection?.copy(drag = NOT_MOVED, resized = null, resize = null, landing = null)
     }
 
     /** Gives every selected stroke [colour], as one undo step, and keeps them selected. */
@@ -140,14 +190,24 @@ internal class LassoTool(
     }
 
     /**
-     * Lets go of the selection and any loop, for when the strokes change under it or the tool changes.
-     * With [selecting], selects that instead, as a tap or a loop would: a shared image and pasted ink
-     * are placed this way, ready to move.
+     * Lets go of the selection and any loop, and turns Move off, for when the strokes change under it
+     * or the tool changes. With [selecting], selects that instead: a shared image and pasted ink are
+     * placed this way, ready to move.
      */
     fun clear(selecting: LassoSelection? = null) {
+        endDrag()
+        placing = false
+        selection = selecting
+    }
+
+    private fun endDrag(): LassoSelection? {
         loop = null
         grabbedAt = null
-        selection = selecting
+        strokeResize = null
+        wasPlacing = false
+        carried = emptyList()
+        carriedPictures = emptyList()
+        return selection
     }
 
     private fun select(drawn: LassoLoop) {
@@ -172,30 +232,50 @@ internal class LassoTool(
         AppLog.d("Lasso selected ${inside.size} strokes round ${pictures.size} Pictures on page ${drawn.pageId.value}")
     }
 
-    private fun dropStrokes(dragged: LassoSelection) {
+    private fun dropSelection(dragged: LassoSelection) {
+        val move = dragged.moveLanding
         val edit = dragged.strokeEdit
-        if (edit != null && !ink.edit(dragged.ids, edit)) {
-            AppLog.w("Lasso drag dropped but none of its ${dragged.ids.size} strokes are here any more")
-            selection = null
-            return
-        }
-        selection = dragged.settled()
-        if (edit != null) AppLog.d("Lasso changed ${dragged.ids.size} strokes: $edit")
-    }
-
-    private fun dropPicture(
-        dragged: LassoSelection,
-        picture: PictureId,
-    ) {
-        val now = dragged.shown
-        if (now == dragged.bounds) return
-        // False only when nothing changed or the Picture is gone; either way the selection follows the session.
-        ink.reframe(picture, now.frame())
-        val saved = ink.picturesOn(dragged.pageId).firstOrNull { it.id == picture }
         selection =
-            saved?.let { dragged.copy(bounds = it.rect(), loopBounds = it.rect(), drag = NOT_MOVED, resized = null) }
-        AppLog.d("Lasso moved or resized Picture ${picture.value} to $now")
+            when {
+                move != null && ink.side.move(dragged.ids, dragged.movedPictures, move) -> {
+                    ink.catchUp()
+                    AppLog.d(
+                        "Lasso moved ${dragged.ids.size} strokes and ${dragged.movedPictures.size} Pictures " +
+                            "to ${move.pageId.value}",
+                    )
+                    dragged.landed(move, grabbedBox)
+                }
+
+                move != null -> {
+                    AppLog.w("Lasso move dropped but its page or content is gone")
+                    null
+                }
+
+                edit != null && !ink.edit(dragged.ids, edit) -> {
+                    AppLog.w("Lasso drag dropped but none of its ${dragged.ids.size} strokes are here any more")
+                    null
+                }
+
+                else -> {
+                    if (edit != null) AppLog.d("Lasso changed ${dragged.ids.size} strokes: $edit")
+                    dragged.settled()
+                }
+            }
     }
+}
+
+private fun DocumentInk.dropPicture(
+    dragged: LassoSelection,
+    picture: PictureId,
+): LassoSelection? {
+    val now = dragged.shown
+    if (now == dragged.bounds) return dragged
+    // False only when nothing changed or the Picture is gone; either way the selection follows the session.
+    reframe(picture, now.frame())
+    AppLog.d("Lasso resized Picture ${picture.value} to $now")
+    return picturesOn(dragged.pageId)
+        .firstOrNull { it.id == picture }
+        ?.let { dragged.copy(bounds = it.rect(), loopBounds = it.rect(), drag = NOT_MOVED, resized = null) }
 }
 
 // Null for a Picture, which resizes by its own rule.

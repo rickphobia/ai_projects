@@ -112,7 +112,27 @@ the page is garbage collected. `ink/InkBuffers` closes the buffer Ink forgets wh
 A fast pen's points come several to one event. `DocumentTouch` gives a Lasso loop every one of them, up to where the pen
 lifts, so its corners aren't cut; dragging a selection only follows the newest.
 
-The Lasso (`ink/LassoTool`, `ink/LassoMenu`) changes the strokes it holds with one `core` `session/StrokeEdit`: move, recolour or resize, each one undo step that keeps the strokes' IDs. A recolour leaves the alpha as it was, so the highlighter stays see-through.
+The Lasso (`ink/LassoTool`, `ink/LassoTouch`, `ink/LassoMenu`) changes the strokes it holds with one `core`
+`session/StrokeEdit` for resize or recolour, keeping the strokes' IDs. A recolour leaves the alpha as it was, so the
+highlighter stays see-through.
+
+Every move (drag or **Move**, same page or another page) goes through `core`'s `session/InkLanding` and
+`InkSide.move` (`Change.Relocated`), taking the strokes and any Pictures the loop went round (`selection.pictures`)
+together as one undo step and one save. It replaces them in place by ID, keeping IDs, times, drawing order and
+`hiddenStrokes`. While the pen drags a selection across pages, it previews on the nearest page under the pen
+(`core`'s `nearestPage`), wholly on that page, shrinking only if it is too big for it; back on its own page it clamps
+as before (`keepOnPage`), using the box round both ink and Pictures. `PageInk` and `PagePictures` hide moved items
+on their old page and draw the carried copies on the new one, recomposing only when the shown page changes.
+
+Holding a dragged selection in the top or bottom 48 dp of the view scrolls the pages with `View.postOnAnimation`
+(up to about 1000 dp/s, via `TouchNavigation.nudge` so it never feeds fling velocity or sideways swipes), only after
+the pen has been outside the band or moved 8 dp towards that edge. It stops at lift, cancel, a cleared selection or a
+detached view; loops and resizes stay pinned to their page and never scroll.
+
+**Move** (first in the Lasso menu, hidden on a read-only Document or an empty loop) keeps the selection while fingers
+scroll, zoom, jump and turn or add Chapters, showing only the chip and a hint (at the top centre when the selection is
+out of sight). The next pen down on any page puts the selection's middle there until lift, then turns Move off. A
+cancelled pen gesture puts everything back and turns Move on again if it was.
 
 A one-finger tap outside the selection lets go with `lasso.clear()`, never an undo step, on both a page
 (`DocumentTouch.tap`) and a Question (`QuestionView`). `TouchInterpreter.tapAt` reports a clean one-finger tap (also
@@ -130,7 +150,9 @@ A resize scales points and width from the box's top-left corner. `session/Stroke
 side at least 10 pt and every width between 0.3 and 48 pt. On a Question, `viewer/QuestionLasso` resizes with
 `StrokeResize` as one undo step and keeps the strokes selected; Move wins over the corner when Move is on, and
 `viewer/QuestionDrawing` shares `PageInk`'s `Matrix.showDragged` to draw resized strokes while dragging.
-A loop never selects only Pictures, and moving, recolouring, resizing and deleting what it selects is for the strokes, so none of them touches one; a tapped Picture has its own corner (`core`'s `resizedPicture`) and no colours.
+A loop never selects only Pictures, and resizing, recolouring and deleting what it selects are for the strokes only.
+Every move takes the Pictures the loop went round along with the strokes, keeping the combined box on the page. A
+tapped Picture has its own corner (`core`'s `resizedPicture`) and no colours.
 
 Ink is saved by `core`'s Document session (`session/DocumentSession`), which `ink/DocumentInk` gets from `ink/InkSessions` (one session per PDF) (decision [0003](decisions/0003-ink-beside-the-pdf.md)). `Week 1.pdf` gets `Week 1.pdf.ink.json`: readable JSON (`inkfile/InkFileCodec`) with a format version, the PDF's page count, the page list (`pdf-1`, `pdf-2`, ...) and the strokes, whose points are packed as difference-encoded whole numbers in text (`inkfile/PointPacking`, positions to 1/100 PDF point). A Notebook's `chapters` list is optional: without it there is one, "Chapter 1", and it is written once another is added or that one is renamed. A bad one (an unknown page, out of order, not starting at the first page) never makes the file damaged: the Notebook opens as one Chapter with a warning, its ink stays editable, and the next save leaves the bad list out. The Version taken on opening still has it.
 
@@ -237,7 +259,8 @@ The menu it opens lets touches beside it through to the page, so the pen never l
 Paste puts down what was copied last, ink or picture. Its `PasteSpot` places the ink round the finger and keeps it on the page, smaller only if it is too big for it. The strokes get new IDs and keep their time, so pasted ink isn't new to **Ask**. Red ones go in `hiddenStrokes`.
 
 A Picture goes along when at least three quarters of it is inside the loop (`core`'s `picturesInLoop`). `session/InkPiece` is the strokes and Pictures of one Copy, placed, scaled, cut and undone together.
-The pasted ink isn't selected then, as a drag moves strokes only and would pull them off the Picture. A Question holds no Pictures: it gets the ink, a cut Picture stays on its page, and a message says so.
+Ink pasted with a Picture is left unselected, though a loop round both moves them together.
+A Question holds no Pictures: it gets the ink, a cut Picture stays on its page, and a message says so.
 In another Document the image is first copied into its `.assets`, off the main thread (`InkClip.bringImages`), so its Ink file never names an image that isn't there. If that fails nothing is pasted. In the same Document both Pictures use the one image, as images are never changed or removed.
 
 A Cut changes no file. Its strokes and Pictures are drawn faint until the paste. The paste takes them away in memory at once, but their file keeps them (`HeldBack`, and for Questions `scratch/HandOvers`) until the other side's file is saved. A stop in between leaves the ink on both sides, never on neither. Undo and Redo of it hand the ink over in the same order.
@@ -323,7 +346,7 @@ Default Presets are only written to a new Presets file, so an existing `_ricknot
 
 **Red ink** (ticket 40): `core`'s `redink/RedMarks` finds a Document's Red marks from its strokes, the time now and the stroke IDs to leave out. Only pen strokes in the red pen's colour count, never the highlighter. Per page, in the order they were drawn, a stroke joins the group before it when it starts at most 60 s after the group's last stroke ended (`TIME_LIMIT_MS`) and its box is at most a fifth of the page's shorter side from the group's box (`DISTANCE_LIMIT_SHARE`); otherwise it starts a new group.
 
-A stroke the Lasso made red was not written as a mistake, so it goes in the Ink file's list of hidden strokes (`hiddenStrokes`, shared with Not a mistake) until the recolour is undone.
+A stroke the Lasso made red was not written as a mistake, so it goes in the Ink file's list of hidden strokes (`hiddenStrokes`, shared with Not a mistake) until the recolour is undone. Moving strokes across pages keeps their IDs, times and `hiddenStrokes`, so red ink written as a mistake is offered on its new page, while hidden, logged and Lasso-recoloured red ink stays out.
 
 A group is offered once its last stroke ended more than 60 s ago (`SETTLE_MS`). `viewer/RedInk` reads the strokes on the main thread and groups them on a background one, half a second after the ink changes (in any Tab of the Document) and then once a minute, so ink written before this ticket counts too. `viewer/RedInkList` shows the badge and the list; each row's picture, with the page's Pictures and ink, is drawn when it shows (`viewer/RedMarkPicture`, about 480 px on its long edge) and never saved; `viewer/RedMarkJump` scrolls to a picked row and outlines it until the ink changes.
 

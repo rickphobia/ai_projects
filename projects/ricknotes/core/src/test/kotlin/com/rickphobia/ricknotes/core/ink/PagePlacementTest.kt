@@ -46,6 +46,23 @@ class PagePlacementTest {
         assertEquals(PageId("pdf-3"), PageId.ofPdfPage(2))
     }
 
+    @Test
+    fun `the nearest page is the page under a point, or the closest one in a gap or beside them`() {
+        val below = PagePlacement(PageId.ofPdfPage(1), left = 16f, top = 1208f, pixelsPerPoint = 2f, 600f, 800f)
+        val pages = listOf(page, below)
+
+        assertNull(nearestPage(emptyList(), ScreenPoint(20f, 500f)))
+        assertEquals(page.pageId, nearestPage(pages, ScreenPoint(20f, 500f))?.pageId)
+        assertEquals(below.pageId, nearestPage(pages, ScreenPoint(20f, 1210f))?.pageId)
+        assertEquals(page.pageId, nearestPage(pages, ScreenPoint(20f, 1202f))?.pageId)
+        assertEquals(below.pageId, nearestPage(pages, ScreenPoint(20f, 1206f))?.pageId)
+        // Exact tie picks the earlier page.
+        assertEquals(page.pageId, nearestPage(pages, ScreenPoint(20f, 1204f))?.pageId)
+        // Beside a page picks that page.
+        assertEquals(page.pageId, nearestPage(pages, ScreenPoint(0f, 500f))?.pageId)
+        assertEquals(below.pageId, nearestPage(pages, ScreenPoint(1500f, 1500f))?.pageId)
+    }
+
     private companion object {
         const val TOLERANCE = 0.001f
     }

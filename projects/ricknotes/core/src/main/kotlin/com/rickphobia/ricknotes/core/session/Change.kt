@@ -94,7 +94,7 @@ internal sealed interface Change {
         }
     }
 
-    /** [before] and [after] are the same Picture before and after a move or resize. */
+    /** [before] and [after] are the same Picture before and after a resize. */
     data class Reframed(
         val before: Picture,
         val after: Picture,
@@ -204,6 +204,29 @@ internal sealed interface Change {
             strokes.replaceAll { byId[it.id] ?: it }
         }
     }
+
+    /**
+     * [before] and [after] are the same strokes and Pictures before and after a move across or along
+     * pages, replaced in place by ID so drawing order, IDs, times and hidden strokes stay as they were.
+     */
+    data class Relocated(
+        val before: InkPiece,
+        val after: InkPiece,
+    ) : Change {
+        override fun apply(content: InkContent) = replace(content, after)
+
+        override fun undo(content: InkContent) = replace(content, before)
+
+        private fun replace(
+            content: InkContent,
+            with: InkPiece,
+        ) {
+            val strokesById = with.strokes.associateBy { it.id }
+            val picturesById = with.pictures.associateBy { it.id }
+            content.strokes.replaceAll { strokesById[it.id] ?: it }
+            content.pictures.replaceAll { picturesById[it.id] ?: it }
+        }
+    }
 }
 
 /** Whether it did nothing but change or take away what [ids] name. */
@@ -227,6 +250,10 @@ internal fun Change.changesOnly(ids: InkIds): Boolean =
 
         is Change.Deleted -> {
             deleted.value.id in ids.pictures
+        }
+
+        is Change.Relocated -> {
+            before.ids.let { ids.strokes.containsAll(it.strokes) && ids.pictures.containsAll(it.pictures) }
         }
 
         else -> {

@@ -102,6 +102,8 @@ private class DelegatingNavigation(
     override fun held(at: ScreenPoint) = current().held(at)
 
     override fun penSeen() = current().penSeen()
+
+    override fun nudge(dy: Float) = current().nudge(dy)
 }
 
 // Touches on the pages are writing and moving, never clicks, so there is no click to perform.
