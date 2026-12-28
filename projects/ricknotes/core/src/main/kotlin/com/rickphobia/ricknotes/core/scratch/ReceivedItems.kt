@@ -65,6 +65,7 @@ class ReceivedItems(
                 item.png?.let { keep(own, item.id + PICTURE, it) }
                 item.text?.let { keep(own, item.id + WORDS, it.encodeToByteArray()) }
                 item.drawing?.let { keep(own, item.id + DRAWING, it.encodeToByteArray()) }
+                item.topic?.let { keep(own, item.id + TOPIC, it.encode().encodeToByteArray()) }
             }
             Files.createDirectories(folder)
             writeSafely(cursorFile, answer.next.toString().encodeToByteArray())

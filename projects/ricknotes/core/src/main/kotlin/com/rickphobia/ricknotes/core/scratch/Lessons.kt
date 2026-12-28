@@ -5,7 +5,8 @@ import java.nio.file.Path
 
 /**
  * An explanation from the study chat, with nothing to answer. [id] is when it was made, in ms. Its
- * [drawing] is a page that moves under a finger, and [picture] then shows wherever that can't.
+ * [drawing] is a page that moves under a finger, and [picture] then shows wherever that can't. Its
+ * [topic] names where it sits in the course, beside its heading.
  */
 data class Lesson(
     val id: Long,
@@ -13,6 +14,7 @@ data class Lesson(
     override val size: PngSize?,
     override val words: String?,
     val drawing: ReplyFile? = null,
+    val topic: LessonTopic? = null,
 ) : Arrived
 
 /** The `lessons` folder in a Document's scratch pad, read like `replies`: see [Replies]. */
@@ -28,7 +30,7 @@ class Lessons(
     fun look(): List<Lesson> =
         items
             .look()
-            .map { (id, item) -> Lesson(id, item.picture, item.size, item.words, item.drawing) }
+            .map { (id, item) -> Lesson(id, item.picture, item.size, item.words, item.drawing, item.topic) }
             .sortedBy { it.id }
 
     internal companion object {
@@ -36,6 +38,10 @@ class Lessons(
     }
 }
 
-// Named like asked questions: the time in ms. Only a Lesson can have a drawing.
+// Named like asked questions: the time in ms. Only a Lesson can have a drawing or a topic.
 private fun lessonKey(name: String): Long? =
-    askedKey(if (name.endsWith(DRAWING)) name.removeSuffix(DRAWING) + WORDS else name)
+    when {
+        name.endsWith(DRAWING) -> askedKey(name.removeSuffix(DRAWING) + WORDS)
+        name.endsWith(TOPIC) -> askedKey(name.removeSuffix(TOPIC) + WORDS)
+        else -> askedKey(name)
+    }

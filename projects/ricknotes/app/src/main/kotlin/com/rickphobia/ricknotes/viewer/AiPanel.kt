@@ -68,10 +68,14 @@ internal fun AiPanel(
 }
 
 @Composable
-private fun LessonItem(lesson: Lesson) =
-    ArrivedItem(stringResource(R.string.lesson), lesson, R.string.lesson_unreadable) { still ->
+private fun LessonItem(lesson: Lesson) {
+    val heading =
+        lesson.topic?.let { stringResource(R.string.lesson_topic, it.number, it.at, it.of) }
+            ?: stringResource(R.string.lesson)
+    ArrivedItem(heading, lesson, R.string.lesson_unreadable) { still ->
         lesson.drawing?.let { Drawing(lesson, it, still) } ?: still()
     }
+}
 
 @Composable
 private fun Ask.title(): String {

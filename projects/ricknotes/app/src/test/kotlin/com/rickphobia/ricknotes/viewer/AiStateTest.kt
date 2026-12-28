@@ -2,6 +2,8 @@ package com.rickphobia.ricknotes.viewer
 
 import com.rickphobia.ricknotes.core.scratch.AiItems
 import com.rickphobia.ricknotes.core.scratch.Asks
+import com.rickphobia.ricknotes.core.scratch.Lesson
+import com.rickphobia.ricknotes.core.scratch.LessonTopic
 import com.rickphobia.ricknotes.core.scratch.Lessons
 import com.rickphobia.ricknotes.core.scratch.SideTurns
 import com.rickphobia.ricknotes.core.scratch.WritingSide
@@ -263,9 +265,32 @@ internal class AiStateTest : AskedStateSetup() {
             assertNull(ai.bringing)
         }
 
+    @Test
+    fun `a topic arriving after its Lesson was read shows in seen and stays read`() =
+        open {
+            teach(FIRST)
+            panel.toggleAi()
+            panel.open()
+            val ai = ai()
+            look(ai)
+            ai.passed(setOf("$FIRST"))
+            assertEquals(emptySet<String>(), ai.seen?.unread)
+            assertNull(ai.singleLesson()?.topic)
+            put("lessons/$FIRST.json", """{"topic":{"number":"7.1","at":1,"of":6}}""")
+            assertFalse(ai.look(null))
+            assertEquals(LessonTopic("7.1", 1, 6), ai.singleLesson()?.topic)
+            assertEquals(emptySet<String>(), ai.seen?.unread)
+            assertEquals(WritingSide.SCRATCH_PAD, panel.side)
+        }
+
     private fun teachBoth() {
         teach(FIRST)
         teach(SECOND)
+    }
+
+    private fun AiState.singleLesson(): Lesson? {
+        val items = seen?.items ?: return null
+        return items.single().content as? Lesson
     }
 
     private companion object {
