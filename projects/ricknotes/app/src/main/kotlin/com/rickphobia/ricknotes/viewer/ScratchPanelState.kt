@@ -113,6 +113,9 @@ internal class ScratchPanelState(
     /** Called when a tap leaves this Pane with neither the AI panel nor the scratch pad open. */
     var onAllClosed: () -> Unit = {}
 
+    /** Waits to open the AI panel on the page while the pen is busy, testable without Compose. */
+    val pendingAiOpen = PendingAiOpen(::openAiOnPage)
+
     private var question by mutableIntStateOf(left?.question ?: 0)
     val scrolls = QuestionScrolls()
 
@@ -129,11 +132,13 @@ internal class ScratchPanelState(
     }
 
     fun open() {
+        pendingAiOpen.cancel()
         expanded = true
         wanted = true
     }
 
     fun fold() {
+        pendingAiOpen.cancel()
         expanded = false
         // Opening the panel again then tries a pad that failed to load once more.
         if (failed) wanted = false
@@ -141,6 +146,7 @@ internal class ScratchPanelState(
     }
 
     fun toggleAi() {
+        pendingAiOpen.cancel()
         aiOpen = !aiOpen
         // An asked question needs the pad, also while the page shows.
         if (aiOpen) wanted = true
@@ -149,6 +155,7 @@ internal class ScratchPanelState(
 
     /** Opens the AI panel with the Document's page showing beside it (for a page Ask's Lesson). */
     fun openAiOnPage() {
+        pendingAiOpen.cancel()
         aiOpen = true
         wanted = true
         expanded = false

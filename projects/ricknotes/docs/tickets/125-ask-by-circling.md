@@ -10,7 +10,7 @@
 - **Ask is a switch.** Tapping it turns circling on (filled button, `selected` semantics, "Circle what you don’t get" in the line slot). Tapping it again or tapping a finger turns it off. It isn't grey for want of ink.
 - **Frozen at pen lift, 3 s Undo.** The page picture inputs or `Question` object, box and lift time are captured on lift. Writing during the 3 s never enters the request and is never overwritten on disk: the current `Question` is saved while the marker and POST use the frozen one.
 - **Four-sided cut in "You asked".** `PagePart` and `cutPicture` crop all four sides with the red-mark margin and place the crop at its horizontal position on a white strip as wide as the page.
-- **AI panel off.** A circle on the page beside a Question still works and opens the AI panel with the page showing when it goes out.
+- **AI panel off.** A circle on the page beside a Question still works and opens the AI panel with the page showing once it goes out and the pen has been away (`PenNearby.keepsWhatShows()`); an own tap on AI or Scratch pad or leaving the Document drops the wait.
 
 **Blocked by:** 91
 

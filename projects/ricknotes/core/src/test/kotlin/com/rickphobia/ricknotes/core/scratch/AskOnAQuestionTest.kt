@@ -8,6 +8,7 @@ import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.session.FakeClock
 import com.rickphobia.ricknotes.core.session.PageRect
+import com.rickphobia.ricknotes.core.session.SaveStatus
 import com.rickphobia.ricknotes.core.settings.ReceiverAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -244,6 +245,35 @@ class AskOnAQuestionTest {
             }
         assertEquals(ScratchSend.SKIP, ScratchStore(pdf).sentChoice(1, 1001))
         assertTrue(doneFile.exists())
+    }
+
+    @Test
+    fun `a batch save never overwrites a newer Question already saved by an Ask`() {
+        val openPad = open()
+        openPad.newQuestion()
+        openPad.write("s1")
+        openPad.write("s2")
+        val frozen = openPad.question(1)
+        val pageAsk = PageAsk(PageId.ofPdfPage(0), 1, PageRect(0f, 0f, 10f, 10f), 595f, 842f, circled = true)
+        // Runs inside saveNow()'s outgoing list right before askQuestion saves the newest Question.
+        openPad.askPage(
+            pageAsk,
+            saveInk = {
+                openPad.write("s3")
+                true
+            },
+            complete = {},
+        )
+        openPad.askQuestion(frozen, PageRect(10f, 20f, 110f, 80f), liftedMs = 1_000L) {}
+
+        openPad.saveNow()
+
+        val onDisk = File(padPath(), "1.json").readText()
+        assertEquals(listOf("s1", "s2", "s3"), openPad.question(1).strokes.map { it.id.value })
+        assertEquals(SaveStatus.SAVED, openPad.status)
+        assertTrue("disk keeps s1", "s1" in onDisk)
+        assertTrue("disk keeps s2", "s2" in onDisk)
+        assertTrue("disk keeps s3 written during saveNow", "s3" in onDisk)
     }
 
     private fun padPath() = pad

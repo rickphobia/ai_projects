@@ -193,13 +193,14 @@ internal class ScratchSaves(
     @Suppress("TooGenericExceptionCaught") // Like AutoSave, retain and retry even after an encoding error.
     override fun saveNow() {
         // Even a previously queued fold save must publish tap-time snapshots before newer ink.
-        // Take both lists together and retry only edits, never sends.
-        val (outgoing, batch) =
+        // Run sends first, then snapshot edits so a send that saved a newer Question is never overwritten.
+        val outgoing = synchronized(unsaved) { sends.toList().also { sends.clear() } }
+        outgoing.forEach { it() }
+        val batch =
             synchronized(unsaved) {
                 schedule.started()
-                sends.toList().also { sends.clear() } to unsaved.values.map { it to handOvers.fileOf(it) }
+                unsaved.values.map { it to handOvers.fileOf(it) }
             }
-        outgoing.forEach { it() }
         var failed = false
         for ((question, onDisk) in batch) {
             try {

@@ -13,12 +13,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.graphics.createBitmap
 import com.rickphobia.ricknotes.core.ink.PageId
+import com.rickphobia.ricknotes.core.ink.Stroke
+import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.ink.StrokePoint
+import com.rickphobia.ricknotes.core.ink.Tool
 import com.rickphobia.ricknotes.core.scratch.Question
+import com.rickphobia.ricknotes.core.scratch.askQuestion
+import com.rickphobia.ricknotes.core.session.Clock
 import com.rickphobia.ricknotes.core.session.PageRect
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.snip.toPng
 import com.rickphobia.ricknotes.viewer.AskCircling
 import com.rickphobia.ricknotes.viewer.CircleAsk
+import com.rickphobia.ricknotes.viewer.OpenPad
 import com.rickphobia.ricknotes.viewer.PagePart
 import com.rickphobia.ricknotes.viewer.QuestionPage
 import com.rickphobia.ricknotes.viewer.QuestionScrolls
@@ -197,15 +204,19 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
     fun testFingerDragScrollsAndCirclingStaysOnQuestion() {
         open = openPad()
         question = open.pad.newQuestion()
+        val deep = listOf(StrokePoint(10f, 1500f, 0.5f, 0))
+        open.pad.add(question, Stroke(StrokeId("deep"), PageId.ofPdfPage(0), Tool.PEN, -1, 2f, 1L, deep))
         scrolls = QuestionScrolls()
         val ask = AskCircling<Question>(circleAsk)
-        show {
-            QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {}
-        }
+        show { QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {} }
+        val before = scrolls[question].topPt
         instrumentation.runOnMainSync(circleAsk::toggle)
         window.send(MotionEvent.ACTION_DOWN, finger(300f, 500f))
         window.send(MotionEvent.ACTION_MOVE, finger(300f, 300f))
         window.send(MotionEvent.ACTION_UP, finger(300f, 300f))
+        var after = before
+        instrumentation.runOnMainSync { after = scrolls[question].topPt }
+        assertTrue("finger drag scrolled Question (was $before, now $after)", after > before)
         assertTrue("circling stays on", circleAsk.isActive)
     }
 
@@ -226,16 +237,31 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
 
     fun testUndoLeavesNoFile() {
         val pdf = documentFile()
-        open = openPad()
+        val queued = mutableListOf<() -> Unit>()
+        val clock =
+            object : Clock {
+                override fun nowMs() = 1_000L
+
+                override fun schedule(
+                    delayMs: Long,
+                    task: () -> Unit,
+                ) = Scheduled {}.also { queued.add(task) }
+            }
+        open = OpenPad(pdf.toPath(), clock)
         question = open.pad.newQuestion()
         scrolls = QuestionScrolls()
-        val ask = AskCircling<Question>(circleAsk) { _, _, _ -> { sentCount++ } }
-        show {
-            QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {}
-        }
+        val ask =
+            AskCircling<Question>(circleAsk) { frozen, box, liftedMs ->
+                { open.pad.askQuestion(frozen, box, liftedMs) { sentCount++ } }
+            }
+        show { QuestionPage(open, ShownQuestion(question, gestures = gestures, ask = ask), scrolls, { penMode }) {} }
         instrumentation.runOnMainSync(circleAsk::toggle)
         window.sendFast(ROUND_WRITTEN)
-        instrumentation.runOnMainSync(circleAsk::undo)
+        instrumentation.runOnMainSync {
+            circleAsk.undo()
+            circleAsk.settle()
+        }
+        queued.forEach { it() }
         assertEquals(0, sentCount)
         assertFalse(circleAsk.isPending)
         val padFolder = File("${pdf.path}.scratch")
@@ -265,12 +291,7 @@ internal class CircleAskOnDeviceTest : PenPageTest() {
         }
     }
 
-    private fun newCircleAsk() =
-        CircleAsk(
-            log = {},
-            later = { _, _ -> Scheduled {} },
-            nowMs = { 1_000L },
-        )
+    private fun newCircleAsk() = CircleAsk(log = {}, later = { _, _ -> Scheduled {} }, nowMs = { 1_000L })
 
     private fun finger(
         x: Float,

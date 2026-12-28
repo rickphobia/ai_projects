@@ -43,6 +43,69 @@ internal fun AskButton(
     }
 }
 
+/** Inputs frozen at pen lift to draw a circled page Ask. */
+internal class PageAskSource(
+    val pages: PdfPages,
+    val pdfFile: File,
+    val page: DocumentPage,
+    val pageNumber: Int,
+    val over: OverPage,
+)
+
+/**
+ * Draws with [shown], or opens a fresh instance via [openOwn] (always closed via [closeOwn]) when
+ * [shown] has been closed before or during the draw. Other failures propagate unchanged.
+ */
+internal fun <P> drawWithOwnOnClose(
+    shown: P,
+    openOwn: () -> P,
+    closeOwn: (P) -> Unit,
+    draw: (P) -> ByteArray?,
+): ByteArray? =
+    try {
+        draw(shown)
+    } catch (_: PdfPagesClosedException) {
+        val own = openOwn()
+        try {
+            draw(own)
+        } finally {
+            closeOwn(own)
+        }
+    }
+
+/**
+ * Freezes the page picture inputs in [source], [boxPt] and [liftedMs] at pen lift, so writing made
+ * during the Undo window neither enters the request nor is blocked from saving.
+ */
+internal fun freezePageAsk(
+    source: PageAskSource,
+    boxPt: PageRect,
+    liftedMs: Long,
+    saveInk: () -> Boolean,
+): PageToAsk {
+    val page = source.page
+    val width = page.size.widthPt.toFloat()
+    val height = page.size.heightPt.toFloat()
+    val whole = checkNotNull(SnipRegion.of(PageRect(0f, 0f, width, height), page.size))
+    return PageToAsk(
+        PageAsk(page.id, source.pageNumber, boxPt, width, height, circled = true),
+        saveInk = saveInk,
+        draw = {
+            drawWithOwnOnClose(
+                shown = source.pages,
+                openOwn = { PdfPages(source.pdfFile) },
+                closeOwn = PdfPages::close,
+            ) { current ->
+                runBlocking {
+                    if (current !== source.pages) current.open()
+                    renderArea(current, page, whole, source.over).png
+                }
+            }
+        },
+        timestampMs = liftedMs,
+    )
+}
+
 /**
  * Freezes the page picture inputs, [boxPt] and [liftedMs] at pen lift, so writing made during the
  * Undo window neither enters the request nor is blocked from saving.
@@ -56,17 +119,10 @@ internal fun OpenDocument.freezePageAsk(
     val index = all.indexOfFirst { it.id == pageId }
     // Null too if another Tab just removed it.
     if (index < 0) return null
-    val page = all[index]
-    val width = page.size.widthPt.toFloat()
-    val height = page.size.heightPt.toFloat()
-    val whole = checkNotNull(SnipRegion.of(PageRect(0f, 0f, width, height), page.size))
-    val over = ink.overPage(page.id)
-    val session = InkSessions.session(File(path))
-    return PageToAsk(
-        PageAsk(page.id, index + 1, boxPt, width, height, circled = true),
-        // Without a session its last Tab has closed, and that saved everything.
-        saveInk = { session?.run { saveNow().let { status != SaveStatus.FAILED } } ?: true },
-        draw = { runBlocking { renderArea(pages, page, whole, over).png } },
-        timestampMs = liftedMs,
-    )
+    val pdfFile = File(path)
+    val session = InkSessions.session(pdfFile)
+    // Without a session its last Tab has closed, and that saved everything.
+    val saveInk = { session?.run { saveNow().let { status != SaveStatus.FAILED } } ?: true }
+    val source = PageAskSource(pages, pdfFile, all[index], index + 1, ink.overPage(pageId))
+    return freezePageAsk(source, boxPt, liftedMs, saveInk)
 }

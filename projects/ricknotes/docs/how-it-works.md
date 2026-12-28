@@ -497,8 +497,16 @@ The request adds `v` and `document`, as for a Next. **What the receiver takes:**
   the loop stays drawn and the line slot says "Asking about this" with **Undo** (leaving no marker, no request and no
   "You asked"). Writing made during those 3 seconds never enters the request and is never overwritten on disk:
   `ScratchPad.askQuestion` saves the current Question while writing the marker and POST from the frozen one.
-- **Settling:** **Done**, **Stuck**, **Next**, **Stop**, **Rest**, **I’m back**, **Start**, another tap on **Ask**, and leaving the app (`ON_STOP`) send a pending Ask first, at once, so markers and posts keep their order.
-- **AI panel off:** a circle drawn on the page beside a Question still works and opens the AI panel with the page side showing when it goes out, since its answer is a Lesson there.
+- **Settling:** **Done**, **Stuck**, **Next**, **Stop**, **Rest**, **I’m back**, **Start**, another tap on **Ask**,
+  and leaving the app (`ON_STOP`) send a pending Ask first, at once, so markers and posts keep their order. When the
+  Document closes within the 3 seconds and its shown `PdfPages` is closed, the page Ask opens a `PdfPages` of its own
+  on the same file to draw and send the picture, and always closes it afterwards (other draw failures still fail as
+  before).
+- **AI panel off:** a circle drawn on the page beside a Question still works and opens the AI panel with the page side
+  showing once the Ask goes out and the pen has been away (`PenNearby.keepsWhatShows()`, checked on the same look loop
+  as `AiState` and `AskedPanel`), since its answer is a Lesson there. If the pen is already away it opens at once; any
+  tap on AI or Scratch pad (`open`, `fold`, `toggleAi`) or leaving the Document drops the wait, and it is never saved
+  with the view.
 - **Timestamps and double taps:** the marker and request timestamp is when the pen lifted (made unique through `LastTaps`). Two circles within a second on one page or Question are two Asks.
 
 **On a Question** it is a Send of kind `ask`, without Confidence. **On the Document's page** or **on an AI panel

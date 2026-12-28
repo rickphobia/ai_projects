@@ -80,14 +80,7 @@ internal class AiPanelCircling(
 
     fun finishPen(points: List<PagePoint>) {
         val target = resolveTarget(points) ?: return cancelPen()
-        val problem = circleProblem(env.hasReceiver)
-        if (problem != null) {
-            cancelPen()
-            env.tell(problem)
-            return
-        }
-        val anchored = points.map { PagePoint(it.x, it.y - target.hit.topPx) }
-        env.circleAsk.upAnchored(AskTarget.Item(target.hit.key, target.hit.about), anchored) { liftedMs ->
+        finishItemCircle(env, target.hit, points, ::cancelPen) { liftedMs ->
             prepareItemSend(CaptureRequest(env, view, activity?.window, target, media[target.hit.key], liftedMs)) {
                 loopHidden = it
             }
@@ -129,6 +122,24 @@ private class ResolvedTarget(
     val pad: ScratchPad,
     val item: AiItem,
 )
+
+/** Checks receiver capability before anchoring and holding a circled AI panel item Ask. */
+internal fun finishItemCircle(
+    env: AiCircleEnv,
+    hit: VisibleAiItem,
+    points: List<PagePoint>,
+    cancel: () -> Unit,
+    prepare: (Long) -> (() -> Unit)?,
+) {
+    val problem = circleProblem(env.hasReceiver)
+    if (problem != null) {
+        cancel()
+        env.tell(problem)
+        return
+    }
+    val anchored = points.map { PagePoint(it.x, it.y - hit.topPx) }
+    env.circleAsk.upAnchored(AskTarget.Item(hit.key, hit.about), anchored, prepare)
+}
 
 private class CaptureRequest(
     val env: AiCircleEnv,

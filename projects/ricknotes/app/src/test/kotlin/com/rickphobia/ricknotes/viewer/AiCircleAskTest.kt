@@ -12,6 +12,7 @@ import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.rest.ReceiverKinds
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,21 +94,37 @@ internal class AiCircleAskTest : AskedStateSetup() {
             val sentDir = File(temp.root, "Week 1.pdf.scratch/sent")
             val told = mutableListOf<Int>()
             var sentCalls = 0
+            var prepareCalls = 0
+            var cancelCalls = 0
             val circleAsk = CircleAsk(log = {}, later = { _, _ -> Scheduled {} }, nowMs = { NOW })
-            val env =
-                AiCircleEnv(
-                    circleAsk,
-                    hasReceiver = true,
-                    pad = { pad },
-                    sendItem = { _, _, _, _ -> sentCalls++ },
-                    tell = told::add,
-                )
-            for (known in listOf(null, setOf("stop", "rest"))) {
+            val hit = VisibleAiItem("900", ItemAbout(ItemAbout.LESSON, "900"), topPx = 0, heightPx = 200)
+            val loop = listOf(PagePoint(10f, 10f), PagePoint(80f, 80f))
+            val cases = listOf(false to null, true to null, true to setOf("stop", "rest"))
+            for ((hasReceiver, known) in cases) {
                 ReceiverKinds.known = known
-                val problem = circleProblem(env.hasReceiver)
-                if (problem != null) env.tell(problem)
+                val env = AiCircleEnv(circleAsk, hasReceiver, { pad }, { _, _, _, _ -> sentCalls++ }, told::add)
+                circleAsk.toggle()
+                circleAsk.down(AskTarget.Item("", ItemAbout("", "")), loop.first())
+                finishItemCircle(
+                    env,
+                    hit,
+                    loop,
+                    cancel = {
+                        cancelCalls++
+                        circleAsk.cancel()
+                    },
+                ) {
+                    prepareCalls++
+                    { sentCalls++ }
+                }
+                assertTrue("circling stays on after blocked item circle", circleAsk.isActive)
+                assertFalse("no Undo window opens", circleAsk.isPending)
+                circleAsk.turnOff()
             }
-            assertEquals(listOf(R.string.ask_item_no_answer, R.string.ask_item_unknown), told)
+            val expected = listOf(R.string.ask_item_no_receiver, R.string.ask_item_no_answer, R.string.ask_item_unknown)
+            assertEquals(expected, told)
+            assertEquals(3, cancelCalls)
+            assertEquals(0, prepareCalls)
             assertEquals(0, sentCalls)
             assertTrue(sentDir.list().isNullOrEmpty())
         }

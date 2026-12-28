@@ -14,6 +14,16 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
+/** The [PdfPages] was closed before or during a draw. */
+internal class PdfPagesClosedException(
+    fileName: String,
+    cause: Throwable? = null,
+) : CancellationException("$fileName is closed") {
+    init {
+        cause?.let(::initCause)
+    }
+}
+
 /**
  * Draws the pages of one Document with `PdfRenderer`.
  *
@@ -32,6 +42,10 @@ class PdfPages(
     private var descriptor: ParcelFileDescriptor? = null
     private var renderer: PdfRenderer? = null
     private var closed = false
+
+    // Set on the caller's thread as soon as close() begins so renderPart reports closure instead of generic cancel.
+    @Volatile
+    private var closing = false
 
     private val cache =
         object : LruCache<PageKey, Bitmap>(cacheBytes) {
@@ -112,15 +126,21 @@ class PdfPages(
         pageWidthPx: Int,
         region: PixelRect,
     ): Bitmap =
-        withContext(thread) {
-            if (closed) throw CancellationException("${file.name} is closed")
-            val scale = pageWidthPx / size.widthPt.toFloat()
-            val transform =
-                Matrix().apply {
-                    setScale(scale, scale)
-                    postTranslate(-region.left.toFloat(), -region.top.toFloat())
-                }
-            draw(pageIndex, region.width, region.height, transform)
+        try {
+            if (closing) throw PdfPagesClosedException(file.name)
+            withContext(thread) {
+                if (closed) throw PdfPagesClosedException(file.name)
+                val scale = pageWidthPx / size.widthPt.toFloat()
+                val transform =
+                    Matrix().apply {
+                        setScale(scale, scale)
+                        postTranslate(-region.left.toFloat(), -region.top.toFloat())
+                    }
+                draw(pageIndex, region.width, region.height, transform)
+            }
+        } catch (e: CancellationException) {
+            if (closing && e !is PdfPagesClosedException) throw PdfPagesClosedException(file.name, e)
+            throw e
         }
 
     /**
@@ -169,6 +189,7 @@ class PdfPages(
 
     /** Closes the PDF once any render already running finishes, then ends the render thread. */
     fun close() {
+        closing = true
         cache.evictAll()
         queue.close {
             closed = true

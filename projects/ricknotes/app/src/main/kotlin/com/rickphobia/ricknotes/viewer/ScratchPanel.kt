@@ -89,7 +89,10 @@ internal class ScratchPanel(
     fun KeepOpen() {
         LifecycleStartEffect(sending.study) {
             // Ask first so a pending circle sends before a pending Stop, and circling turns off with this Pane.
-            onStopOrDispose { sending.onStopOrDispose() }
+            onStopOrDispose {
+                sending.onStopOrDispose()
+                state.pendingAiOpen.cancel()
+            }
         }
         if (!state.wanted) return
         LaunchedEffect(state) { state.hold() }
@@ -115,6 +118,7 @@ internal class ScratchPanel(
         val aiOpen = state.aiOpen
         if (state.expanded || aiOpen) {
             asked.Watch(sending.waiting) { askedMs ->
+                state.pendingAiOpen.openIfReady(ai.pen.keepsWhatShows())
                 val taught = ai.state.look(askedMs)
                 if (taught || askedMs != null) sending.next.taps.arrived()
                 sending.waiting.look()
@@ -165,7 +169,7 @@ internal class ScratchPanel(
                     {
                         val wasAiOff = !state.aiOpen
                         sending.ask.page(pad, frozen)
-                        if (wasAiOff) state.openAiOnPage()
+                        if (wasAiOff) state.pendingAiOpen.request(ai.pen.keepsWhatShows())
                     }
                 }
             }
@@ -182,11 +186,7 @@ internal class ScratchPanel(
                         { NextButton(sending.next, shown = null) },
                         sending.circleAsk,
                     ) {
-                        AskButton(
-                            enabled = current != null,
-                            active = sending.circleAsk.isActive,
-                            onClick = sending.circleAsk::toggle,
-                        )
+                        AskButton(current != null, sending.circleAsk.isActive, sending.circleAsk::toggle)
                     }
                 }
             }
@@ -221,11 +221,7 @@ internal class ScratchPanel(
         WritingRow(sending.waiting, ai.palms, next, sending.circleAsk) {
             if (current != null) {
                 ScratchSendButtons(current.pad, state.selected, sending.sender)
-                AskButton(
-                    enabled = true,
-                    active = sending.circleAsk.isActive,
-                    onClick = sending.circleAsk::toggle,
-                )
+                AskButton(true, sending.circleAsk.isActive, sending.circleAsk::toggle)
             }
         }
     }
