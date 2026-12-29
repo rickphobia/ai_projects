@@ -32,9 +32,12 @@ internal class HeldSession(
         synchronized(opensAndCloses) { opensAndCloses.intValue++ }
     }
 
-    /** Its pages, to cut ink from and paste it on. */
-    // Read both states so Compose checks Redo on the other side of a Cut again whenever this
-    // history changes or its last Tab opens or closes; removing either read breaks that.
+    /**
+     * Its pages, to cut ink from and paste it on.
+     *
+     * Read both states so Compose checks Redo on the other side of a Cut again whenever this
+     * history changes or its last Tab opens or closes; removing either read breaks that.
+     */
     val side =
         session.side({
             revision.intValue
@@ -54,8 +57,13 @@ internal object InkSessions {
     fun open(
         pdf: File,
         pageCount: Int,
-    ): HeldSession {
-        val held = sessions.open(pdf.toPath()) {
+    ): HeldSession = openSession(pdf, pageCount).also { it.tabChanged() }
+
+    private fun openSession(
+        pdf: File,
+        pageCount: Int,
+    ): HeldSession =
+        sessions.open(pdf.toPath()) {
             val status = SaveStatusState(pdf.name)
             val session = DocumentSession.open(pdf.toPath(), pageCount, SaveThread, status)
             session.warnings.forEach {
@@ -64,9 +72,6 @@ internal object InkSessions {
             session.conflictCopy?.let { AppLog.w("${pdf.name}: found Conflict copy $it; writing waits for a choice") }
             HeldSession(session, status) { sessions.isShown(pdf.toPath(), it) }
         }
-        held.tabChanged()
-        return held
-    }
 
     /** A Tab of [pdf] is moving to the other Pane: keeps its session until [close], or false if it isn't open. */
     fun handOver(pdf: File): Boolean = sessions.handOver(pdf.toPath())
