@@ -14,15 +14,15 @@ even when Undo on the other side of a pasted Cut dropped a move or a change of c
 
 **Blocked by:** 130
 
-**Status:** in progress
+**Status:** done
 
 **Touches:** core-session
 
 **Effort:** medium
 
-- [ ] Undo after Redo restores erased strokes, deleted Pictures and ink cut within a side or to a third side
-- [ ] Redo of a move, resize or recolour keeps the parts that the step left alone
-- [ ] A Cut can be redone when the ink is back but its former page is gone
-- [ ] Random runs check all sides after Undo and a second Redo, including drawing order and hidden strokes
+- [x] Undo after Redo restores erased strokes, deleted Pictures and ink cut within a side or to a third side
+- [x] Redo of a move, resize or recolour keeps the parts that the step left alone
+- [x] A Cut can be redone when the ink is back but its former page is gone
+- [x] Random runs check all sides after Undo and a second Redo, including drawing order and hidden strokes
 
 **Owner steps:** none.

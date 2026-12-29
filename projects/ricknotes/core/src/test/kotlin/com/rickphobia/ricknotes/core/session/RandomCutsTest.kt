@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Each seed runs independently so a failure reports its setup and the rest still run. */
@@ -29,7 +30,7 @@ class RandomCutsTest(
     private val sides get() = run.sides
     private val start by lazy { sides.map { it.ink } }
     private val startTimes by lazy { start.flatMap { it.strokes }.map { it.drawnAtMs } }
-    private val startWidths by lazy { start.flatMap { it.pictures }.map { it.widthPt } }
+    private val startWidths by lazy { start.pictureWidths() }
     private val steps = mutableListOf<String>()
 
     @Test
@@ -60,10 +61,12 @@ class RandomCutsTest(
 
     private fun revisitResize() {
         val (a, b) = sides.shuffled(rng)
-        val ids = InkIds(setOf(a.ink.strokes.random(rng).id))
+        val stroke = a.ink.strokes.random(rng)
+        val ids = InkIds(setOf(stroke.id))
         val page = b.pages.first().id
         b.paste(a, ids, page, PagePoint(200f, 200f))
-        val pasted = setOf(b.ink.strokes.last().id)
+        val landed = b.ink.strokes.last()
+        val pasted = setOf(landed.id)
         assertTrue(b.side.move(pasted, emptySet(), InkLanding(page, null, PageOffset(5f, 5f))))
         assertTrue(b.side.ink.edit { it.edit(pasted, StrokeEdit.Resize(PagePoint(190f, 195f), 1.5f)) })
         assertTrue(history(b, redo = false))
@@ -149,13 +152,15 @@ class RandomCutsTest(
         val redo: List<Change>,
     )
 
-    private fun CutSide.snapshot() =
-        side.ink.read { Snapshot(state(), it.undoSteps.toList(), it.redoSteps.toList()) }
+    private fun CutSide.snapshot() = side.ink.read { Snapshot(state(), it.undoSteps.toList(), it.redoSteps.toList()) }
+
+    // Whole widths identify Pictures because paste can introduce rounding errors in right - left.
+    private fun List<InkPiece>.pictureWidths() = flatMap { it.pictures }.map { it.widthPt.roundToInt() }
 
     private fun checkAll() {
         val visible = sides.map { it.ink }
         val times = visible.flatMap { it.strokes }.map { it.drawnAtMs }
-        val widths = visible.flatMap { it.pictures }.map { it.widthPt }
+        val widths = visible.pictureWidths()
         val context = steps.toString()
         assertEquals("duplicate time $context", times.size, times.toSet().size)
         assertEquals("duplicate Picture $context", widths.size, widths.toSet().size)
@@ -164,7 +169,7 @@ class RandomCutsTest(
                 side.side.ink.read { it.undoSteps.mapNotNull { step -> step.removal() } }
             }
         val accountedTimes = times + removed.flatMap { it.strokes }.map { it.drawnAtMs }
-        val accountedWidths = widths + removed.flatMap { it.pictures }.map { it.widthPt }
+        val accountedWidths = widths + removed.pictureWidths()
         assertTrue("missing start stroke $context", accountedTimes.containsAll(startTimes))
         assertTrue("missing Picture $context", accountedWidths.containsAll(startWidths))
     }

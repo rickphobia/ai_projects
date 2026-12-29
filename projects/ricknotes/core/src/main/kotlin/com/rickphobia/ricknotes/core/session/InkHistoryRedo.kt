@@ -1,6 +1,7 @@
 package com.rickphobia.ricknotes.core.session
 
 import com.rickphobia.ricknotes.core.ink.Picture
+import com.rickphobia.ricknotes.core.ink.PictureFrame
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.inkfile.InkPage
@@ -33,12 +34,7 @@ internal fun Change.forRedo(content: InkContent): Change =
         }
 
         is Change.Half -> {
-            if (change is Change.Erased) {
-                val erased = content.erasure(change.piece.ids)
-                Change.Half(erased, cut, erased.piece)
-            } else {
-                this
-            }
+            halfForRedo(content)
         }
 
         is Change.Edited -> {
@@ -77,6 +73,12 @@ internal fun InkContent.madeRed(
     before: List<Stroke>,
     after: List<Stroke>,
 ): Set<StrokeId> = (RedMarks.redInk(after) - RedMarks.redInk(before).toSet() - hiddenStrokes).toSet()
+
+private fun Change.Half.halfForRedo(content: InkContent): Change.Half {
+    if (change !is Change.Erased) return this
+    val erased = content.erasure(change.piece.ids)
+    return Change.Half(erased, cut, erased.piece)
+}
 
 private fun Change.Edited.editedForRedo(content: InkContent): Change.Edited {
     val ids = before.ids()
@@ -124,13 +126,7 @@ private fun Picture.withChanges(
     before: Picture,
     after: Picture,
 ): Picture =
-    if (
-        before.pageId != after.pageId ||
-        before.left != after.left ||
-        before.top != after.top ||
-        before.widthPt != after.widthPt ||
-        before.heightPt != after.heightPt
-    ) {
+    if (before.pageId != after.pageId || before.frame != after.frame) {
         copy(
             pageId = after.pageId,
             left = after.left,
@@ -141,3 +137,5 @@ private fun Picture.withChanges(
     } else {
         this
     }
+
+private val Picture.frame: PictureFrame get() = PictureFrame(left, top, widthPt, heightPt)

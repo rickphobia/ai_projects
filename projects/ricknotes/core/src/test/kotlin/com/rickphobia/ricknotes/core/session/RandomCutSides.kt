@@ -5,6 +5,7 @@ import com.rickphobia.ricknotes.core.ink.PageId
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.PictureFrame
+import com.rickphobia.ricknotes.core.ink.PictureId
 import com.rickphobia.ricknotes.core.ink.Stroke
 import com.rickphobia.ricknotes.core.ink.StrokeId
 import com.rickphobia.ricknotes.core.ink.StrokePoint
@@ -182,10 +183,7 @@ internal class RandomCutSides(
             }
 
             "reframe" -> {
-                current.pictures.firstOrNull { it.id == picture }?.let {
-                    val frame = PictureFrame(it.left + 5f, it.top, it.widthPt, it.heightPt)
-                    from.doc?.reframePicture(it.id, frame)
-                }
+                reframe(from, current, picture)
             }
 
             "erase" -> {
@@ -195,6 +193,17 @@ internal class RandomCutSides(
             "delete" -> {
                 picture?.let { from.doc?.deletePicture(it) }
             }
+        }
+    }
+
+    private fun reframe(
+        from: CutSide,
+        current: InkPiece,
+        picture: PictureId?,
+    ) {
+        current.pictures.firstOrNull { it.id == picture }?.let {
+            val frame = PictureFrame(it.left + 5f, it.top, it.widthPt, it.heightPt)
+            from.doc?.reframePicture(it.id, frame)
         }
     }
 }
