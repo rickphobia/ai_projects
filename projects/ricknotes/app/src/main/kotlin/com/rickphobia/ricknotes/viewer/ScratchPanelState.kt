@@ -36,14 +36,24 @@ internal class OpenPad(
     val status = SaveStatusState("${path.fileName}.scratch")
     val pad = ScratchPad.open(path, clock, status)
     var revision by mutableIntStateOf(0)
-    var shown by mutableStateOf(true)
+    private val opensAndCloses = mutableIntStateOf(0)
     private val sides = mutableMapOf<Int, InkSide>()
+
+    /** Marks a Tab opening or closing so Compose reads whether this pad is shown again. */
+    fun tabChanged() {
+        synchronized(opensAndCloses) { opensAndCloses.intValue++ }
+    }
 
     /** Question [number], to cut ink from and paste it on. */
     fun side(number: Int): InkSide =
         sides.getOrPut(number) {
-            // Redo on the other side of a Cut follows this pad's history and its last Tab.
-            pad.side(number, { revision.let { shown && (pads == null || pads.isShown(path, this)) } }) { revision++ }
+            // Read both states so Compose checks Redo on the other side of a Cut again whenever this
+            // pad's history changes or its last Tab opens or closes; removing either read breaks that.
+            pad.side(number, {
+                revision
+                opensAndCloses.intValue
+                pads == null || pads.isShown(path, this)
+            }) { revision++ }
         }
 
     /** The same Question whenever it is asked for, also after its Document was closed and opened; null while closed. */
@@ -173,14 +183,13 @@ internal class ScratchPanelState(
 
         fun close(opened: OpenPad) {
             pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
-            opened.shown = pads.isShown(pdf, opened)
+            opened.tabChanged()
         }
         try {
             openOrClose(
                 Dispatchers.IO,
-                { pads.open(pdf) { OpenPad(pdf, clock, pads) } },
+                { pads.open(pdf) { OpenPad(pdf, clock, pads) }.also { it.tabChanged() } },
                 { opened ->
-                    opened.shown = true
                     selected = opened.pad.reopen(selected)
                     opened.revision++
                     held = opened

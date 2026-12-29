@@ -21,7 +21,10 @@ Pen input and its traps: [Pen and touch](../SKILL.md#pen-and-touch).
 4. Cut a stroke from one side and paste it on another, cut that pasted stroke again and paste it elsewhere on the
    second side (or on a third side), then tap `Undo` on the first side; confirm the stroke is back on the first side
    only and no copy stays behind.
-5. Repeat what your change touches at 0.5x and 3x, in both Panes of a split, on a scratch Question and in a Notebook.
+5. In a split, move a stroke on the left, cut it and paste it on the right, then tap `Undo` twice on the left: confirm
+   `Redo` on the right lights up after the first tap and goes grey after the second. Tap `Redo` on the left and confirm
+   `Redo` on the right lights up again.
+6. Repeat what your change touches at 0.5x and 3x, in both Panes of a split, on a scratch Question and in a Notebook.
 
 **Cancelled gestures** (Android can take a touch away). After each, make the same gesture normally: only that one counts.
 
