@@ -139,6 +139,11 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ### Copy, cut and paste ink
 
+- **2026-12-29 (ticket 131)** Only a removed page kept its current ink on Redo. Undo on the other side of a
+  Cut could drop a move, yet undoing a redone erase brought the stroke back where the move had left it.
+  Redo now records the current ink and drawing order. A move keeps its chosen destination and a recolour
+  leaves the ink in place. A Cut checks where its source ink is now because its old page may be gone.
+
 - **2026-12-29 (ticket 130)** Redo used to follow only the local history. Undo on the other side or closing its
   last Tab could leave the button active when the Cut could no longer be made, or grey when it could.
   Compose now watches the sessions checked by the Cut, with visibility separate from ink changes.

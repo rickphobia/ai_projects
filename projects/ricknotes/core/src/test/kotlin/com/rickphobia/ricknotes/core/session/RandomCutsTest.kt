@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.session
 import com.rickphobia.ricknotes.core.ink.PageBackground
 import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.StrokeId
+import com.rickphobia.ricknotes.core.inkfile.Chapter
 import com.rickphobia.ricknotes.core.inkfile.InkPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,7 +37,10 @@ class RandomCutsTest(
         val pages = sides.map { it.pages }
         checkAll()
         // Bias some runs toward a rare interleaving before continuing with unrestricted steps.
-        if (rng.nextInt(5) == 0) revisitRemoval()
+        when (rng.nextInt(5)) {
+            0 -> revisitRemoval()
+            1 -> revisitResize()
+        }
         repeat(STEPS) {
             val closed = sides.filterNot { it.shown }
             val before = closed.map { it.snapshot() }
@@ -52,6 +56,21 @@ class RandomCutsTest(
             assertEquals(steps.toString(), start[index].strokes.toSet(), side.ink.strokes.toSet())
             assertEquals(steps.toString(), start[index].pictures.toSet(), side.ink.pictures.toSet())
         }
+    }
+
+    private fun revisitResize() {
+        val (a, b) = sides.shuffled(rng)
+        val ids = InkIds(setOf(a.ink.strokes.random(rng).id))
+        val page = b.pages.first().id
+        b.paste(a, ids, page, PagePoint(200f, 200f))
+        val pasted = setOf(b.ink.strokes.last().id)
+        assertTrue(b.side.move(pasted, emptySet(), InkLanding(page, null, PageOffset(5f, 5f))))
+        assertTrue(b.side.ink.edit { it.edit(pasted, StrokeEdit.Resize(PagePoint(190f, 195f), 1.5f)) })
+        assertTrue(history(b, redo = false))
+        assertTrue(history(a, redo = false))
+        assertTrue(history(a, redo = true))
+        assertTrue(history(b, redo = true))
+        checkAll()
     }
 
     private fun revisitRemoval() {
@@ -105,19 +124,33 @@ class RandomCutsTest(
         steps += "${if (redo) "redo" else "undo"}(${side.name})=$done"
         if (redo) assertEquals(steps.toString(), ready, done)
         if (!done) assertEquals(steps.toString(), before, sides.map { it.snapshot() })
+        if (redo && done) {
+            val after = sides.map { it.state() }
+            assertTrue(steps.toString(), side.undo())
+            assertEquals(steps.toString(), before.map { it.state }, sides.map { it.state() })
+            assertTrue(steps.toString(), side.redo())
+            assertEquals(steps.toString(), after, sides.map { it.state() })
+        }
         return done
     }
 
-    private data class Snapshot(
+    private data class State(
         val pages: List<InkPage>,
+        val chapters: List<Chapter>,
         val ink: InkPiece,
         val hidden: Set<StrokeId>,
+    )
+
+    private fun CutSide.state() = side.ink.read { State(it.pages, it.chapters, ink, it.hiddenStrokes) }
+
+    private data class Snapshot(
+        val state: State,
         val undo: List<Change>,
         val redo: List<Change>,
     )
 
     private fun CutSide.snapshot() =
-        side.ink.read { Snapshot(it.pages, ink, it.hiddenStrokes, it.undoSteps.toList(), it.redoSteps.toList()) }
+        side.ink.read { Snapshot(state(), it.undoSteps.toList(), it.redoSteps.toList()) }
 
     private fun checkAll() {
         val visible = sides.map { it.ink }

@@ -35,19 +35,17 @@ internal fun InkHistory.canMakeAgain(cut: PastedCut): Boolean {
     val index = redoSteps.halfIndex(cut)
     if (index < 0) return false
     val half = redoSteps[index] as Change.Half
-    val ready =
-        if (half.change is Change.Erased) {
-            val ids = half.piece.ids
-            val strokeIds = content.strokes.ids()
-            val pictureIds = content.pictures.mapTo(mutableSetOf()) { it.id }
-            val allHere = strokeIds.containsAll(ids.strokes) && pictureIds.containsAll(ids.pictures)
-            // Steps above [index] on the redo stack must be made again before it.
-            val noneAbove = (index + 1 until redoSteps.size).none { redoSteps[it].ids().intersects(ids) }
-            allHere && noneAbove
-        } else {
-            true
-        }
-    return havePagesOf(half.piece) && ready
+    return if (half.change is Change.Erased) {
+        val ids = half.piece.ids
+        val strokeIds = content.strokes.ids()
+        val pictureIds = content.pictures.mapTo(mutableSetOf()) { it.id }
+        val allHere = strokeIds.containsAll(ids.strokes) && pictureIds.containsAll(ids.pictures)
+        // Steps above [index] on the redo stack must be made again before it.
+        val noneAbove = (index + 1 until redoSteps.size).none { redoSteps[it].ids().intersects(ids) }
+        allHere && noneAbove
+    } else {
+        havePagesOf(half.piece)
+    }
 }
 
 /** What this side's half of [cut] took away or put here. */
@@ -76,7 +74,7 @@ internal fun InkHistory.takeBackMoved(moved: Change.Moved): Boolean =
 internal fun InkHistory.makeAgain(cut: PastedCut): Boolean {
     val index = redoSteps.halfIndex(cut)
     if (index < 0) return false
-    val half = redoSteps.removeAt(index)
+    val half = redoSteps.removeAt(index).forRedo(content)
     half.apply(content)
     undoSteps.add(half)
     return true
