@@ -130,7 +130,7 @@ cmd_pass() {
         if chat_works "$branch"; then continue; fi
         notify "PR #$number stuck as a draft" "$message. Nothing for you to do: the lead session picks it up." "$url" "$try" ;;
       check) notify "PR #$number not tested yet" "$message. This commit has no valid app-tested label. Nothing for you to do: a session has to test it." "$url" "$try" ;;
-      ready) notify "PR #$number tested, lands without you" "$message. Nothing for you to do. Try it if you like." "$url" "$try" ;;
+      ready) notify "PR #$number tested" "$message. Nothing for you to do: the merge timer or the lead session lands it. Try it if you like." "$url" "$try" ;;
       owner) notify "PR #$number needs a step from you" "$message" "$url" "$try" ;;
       failed) notify "PR #$number: CI failed" "$message. Nothing for you to do: a session has to fix it." "$url" ;;
       conflict) notify "PR #$number has a merge conflict" "$message. Nothing for you to do: a session has to merge main in." "$url" ;;

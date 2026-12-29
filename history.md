@@ -124,6 +124,10 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-29: RickNotes tickets can change the tablet test guide.** Was "Every changed path, including the original path of a rename, must be inside `projects/<project>/`." The only exception was "One outside file may change too: `scripts/lint-baseline.json`".
+  - Why: PR #510 changed `.agents/skills/verify-ricknotes/features/pen-writing-and-tools.md` and waited 25 minutes with nothing in the log. The phone said "tested, lands without you".
+  - The timer accepts files under that `features/` folder for RickNotes and names outside files in the log. The alert says "tested" and explains that the timer or the lead session lands the PR.
+
 - **2026-12-25: the home server keeps its root checkout on `main`.** Was "the repo root is behind `origin/main` (it doesn't
   pull by itself)".
   - Why: the root had stayed on a merged docs branch since 23 Nov, 738 commits behind, so sessions started there read old
