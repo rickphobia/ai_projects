@@ -36,11 +36,25 @@ internal class OpenPad(
     val status = SaveStatusState("${path.fileName}.scratch")
     val pad = ScratchPad.open(path, clock, status)
     var revision by mutableIntStateOf(0)
+    private val opensAndCloses = mutableIntStateOf(0)
     private val sides = mutableMapOf<Int, InkSide>()
+
+    /** Marks a Tab opening or closing so Compose reads whether this pad is shown again. */
+    fun tabChanged() {
+        synchronized(opensAndCloses) { opensAndCloses.intValue++ }
+    }
 
     /** Question [number], to cut ink from and paste it on. */
     fun side(number: Int): InkSide =
-        sides.getOrPut(number) { pad.side(number, { pads == null || pads.isShown(path, this) }) { revision++ } }
+        sides.getOrPut(number) {
+            // Read both states so Compose checks Redo on the other side of a Cut again whenever this
+            // pad's history changes or its last Tab opens or closes; removing either read breaks that.
+            pad.side(number, {
+                revision
+                opensAndCloses.intValue
+                pads == null || pads.isShown(path, this)
+            }) { revision++ }
+        }
 
     /** The same Question whenever it is asked for, also after its Document was closed and opened; null while closed. */
     fun finder(number: Int): () -> InkSide? {
@@ -167,17 +181,21 @@ internal class ScratchPanelState(
         val pdf = File(path).toPath()
         failed = false
 
-        fun close() = pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
+        fun close(opened: OpenPad) {
+            pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
+            opened.tabChanged()
+        }
         try {
             openOrClose(
                 Dispatchers.IO,
-                { pads.open(pdf) { OpenPad(pdf, clock, pads) } },
+                { pads.open(pdf) { OpenPad(pdf, clock, pads) }.also { it.tabChanged() } },
                 { opened ->
                     selected = opened.pad.reopen(selected)
                     opened.revision++
                     held = opened
                 },
-            ) { close() }
+                ::close,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -189,8 +207,9 @@ internal class ScratchPanelState(
             log("opened scratch pad for ${pdf.fileName}, ${held?.pad?.ids?.size} Questions", null)
             awaitCancellation()
         } finally {
+            val opened = checkNotNull(held)
             held = null
-            close()
+            close(opened)
         }
     }
 

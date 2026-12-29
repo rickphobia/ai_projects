@@ -25,9 +25,25 @@ internal class HeldSession(
     isShown: (HeldSession) -> Boolean,
 ) {
     val revision = mutableIntStateOf(0)
+    private val opensAndCloses = mutableIntStateOf(0)
 
-    /** Its pages, to cut ink from and paste it on. */
-    val side = session.side({ isShown(this) }) { revision.intValue++ }
+    /** Marks a Tab opening or closing so Compose reads whether this Document is shown again. */
+    fun tabChanged() {
+        synchronized(opensAndCloses) { opensAndCloses.intValue++ }
+    }
+
+    /**
+     * Its pages, to cut ink from and paste it on.
+     *
+     * Read both states so Compose checks Redo on the other side of a Cut again whenever this
+     * history changes or its last Tab opens or closes; removing either read breaks that.
+     */
+    val side =
+        session.side({
+            revision.intValue
+            opensAndCloses.intValue
+            isShown(this)
+        }) { revision.intValue++ }
 
     /** True while a choice about a Conflict copy is being made, from any Tab. Set on the main thread. */
     val resolving = mutableStateOf(false)
@@ -39,6 +55,11 @@ internal object InkSessions {
 
     /** Slow when the Ink file has to be read: call it off the main thread. */
     fun open(
+        pdf: File,
+        pageCount: Int,
+    ): HeldSession = openSession(pdf, pageCount).also { it.tabChanged() }
+
+    private fun openSession(
         pdf: File,
         pageCount: Int,
     ): HeldSession =
@@ -78,14 +99,18 @@ internal object InkSessions {
     fun side(pdf: File): InkSide? = sessions.held(pdf.toPath())?.side
 
     /** One Tab of [pdf] closed: the last one saves its ink and lets the session go once it is saved. */
-    fun close(pdf: File) =
-        sessions.close(pdf.toPath()) { saved ->
+    fun close(pdf: File) {
+        val path = pdf.toPath()
+        val held = sessions.held(path)
+        sessions.close(path) { saved ->
             if (saved) {
                 AppLog.i("closed ${pdf.name}")
             } else {
                 AppLog.w("closed ${pdf.name} with ink not yet saved; still retrying")
             }
         }
+        held?.tabChanged()
+    }
 }
 
 /** The session's save status as Compose state, and the save log. */

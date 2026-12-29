@@ -77,9 +77,7 @@ internal class InkHistory(
     fun removePage(id: PageId): Boolean {
         val page = content.pages.withIndex().firstOrNull { it.value.id == id } ?: return false
         require(page.value.inserted) { "page ${id.value} is one of the PDF's own" }
-        val strokes = strokeList.withIndex().filter { it.value.pageId == id }
-        val pictures = content.pictures.withIndex().filter { it.value.pageId == id }
-        val removal = Change.PageRemoved(page, strokes, pictures)
+        val removal = removalOf(page)
         val chapter = chapters.firstOrNull { it.firstPage == id }
         val next = content.pages.getOrNull(page.index + 1)
         return when {
@@ -206,11 +204,26 @@ internal class InkHistory(
     }
 
     fun redo(): Boolean {
-        val change = redoSteps.removeLastOrNull() ?: return false
+        val change = redoSteps.removeLastOrNull()?.forRedo() ?: return false
         change.apply(content)
         undoSteps.add(change)
         return true
     }
+
+    // Undo on the other side of a Cut may have dropped a move or erasure since the first removal.
+    private fun Change.forRedo(): Change =
+        when (this) {
+            is Change.PageRemoved -> removalOf(removed)
+            is Change.ChaptersChanged -> copy(page = page?.forRedo())
+            else -> this
+        }
+
+    private fun removalOf(page: IndexedValue<InkPage>) =
+        Change.PageRemoved(
+            page,
+            strokeList.withIndex().filter { it.value.pageId == page.value.id },
+            content.pictures.withIndex().filter { it.value.pageId == page.value.id },
+        )
 
     private fun make(change: Change): Boolean {
         change.apply(content)

@@ -139,6 +139,13 @@ Covers: `projects/ricknotes/README.md`, `projects/ricknotes/GLOSSARY.md`, `proje
 
 ### Copy, cut and paste ink
 
+- **2026-12-29 (ticket 130)** Redo used to follow only the local history. Undo on the other side or closing its
+  last Tab could leave the button active when the Cut could no longer be made, or grey when it could.
+  Compose now watches the sessions checked by the Cut, with visibility separate from ink changes.
+  Redo also used the original list of ink removed with a page. Undo on the source could drop a later move or
+  erasure, so redoing the Cut put ink on a page whose removal no longer accounted for it. Each removal now
+  records the page's current ink so Undo brings it all back.
+
 - **2026-12-29 (ticket 129): Undo of a pasted Cut takes back later cuts of its ink first, strips leaving IDs from
   later steps, and Redo waits for its ink.** Was "`takeBack` removes only the IDs the first paste put on B" and
   dropped only later steps where `changesOnly` was true, while `canMakeAgain` checked only `havePagesOf`. Why:

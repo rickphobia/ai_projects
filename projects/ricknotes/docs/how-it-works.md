@@ -272,6 +272,8 @@ Later steps forget the ink that left (`Change.without`), keeping a removed page 
 removed page never restores it twice.
 Redo puts one step back at a time. It stays grey until the ink it cuts is back on that side and any later undone step
 using that ink has been redone first.
+For a pasted Cut, the Redo button follows changes on both sides and turns grey when either side closes.
+When Redo removes a page again, the step keeps the strokes and Pictures on it now, in drawing order, for the next Undo.
 If any side involved is closed or gone, Undo changes nothing and a message says so.
 `CutOnDiskTest` and `CarriedCutOnDiskTest` look at the files after every save step.
 
