@@ -77,7 +77,7 @@ internal class InkHistory(
     fun removePage(id: PageId): Boolean {
         val page = content.pages.withIndex().firstOrNull { it.value.id == id } ?: return false
         require(page.value.inserted) { "page ${id.value} is one of the PDF's own" }
-        val removal = removalOf(page)
+        val removal = content.removalOf(page)
         val chapter = chapters.firstOrNull { it.firstPage == id }
         val next = content.pages.getOrNull(page.index + 1)
         return when {
@@ -117,7 +117,7 @@ internal class InkHistory(
 
     /** False, and no undo step, if none of [ids] is here. */
     fun erase(ids: Set<StrokeId>): Boolean {
-        val erased = erasure(InkIds(ids))
+        val erased = content.erasure(InkIds(ids))
         return erased.erased.isNotEmpty() && make(erased)
     }
 
@@ -131,8 +131,8 @@ internal class InkHistory(
     ): Boolean {
         val before = strokeList.filter { it.id in ids }
         val after = before.map(edit::applyTo)
-        val madeRed = RedMarks.redInk(after) - RedMarks.redInk(before).toSet() - hiddenStrokes
-        return after != before && make(Change.Edited(before, after, madeRed.toSet()))
+        val madeRed = content.madeRed(before, after)
+        return after != before && make(Change.Edited(before, after, madeRed))
     }
 
     /**
@@ -165,7 +165,7 @@ internal class InkHistory(
             make(
                 when {
                     half != null -> Change.Half(pasted, half, piece)
-                    cut != null -> Change.Moved(erasure(cut), pasted)
+                    cut != null -> Change.Moved(content.erasure(cut), pasted)
                     else -> pasted
                 },
             )
@@ -176,15 +176,9 @@ internal class InkHistory(
         ids: InkIds,
         cut: PastedCut,
     ): Boolean {
-        val erased = erasure(ids)
+        val erased = content.erasure(ids)
         return make(Change.Half(erased, cut, erased.piece))
     }
-
-    private fun erasure(ids: InkIds) =
-        Change.Erased(
-            strokeList.withIndex().filter { it.value.id in ids.strokes },
-            content.pictures.withIndex().filter { it.value.id in ids.pictures },
-        )
 
     // Ink on a page that isn't here would make the whole Ink file unreadable.
     internal fun havePagesOf(piece: InkPiece): Boolean = content.pages.map { it.id }.containsAll(piece.pageIds)
@@ -204,26 +198,11 @@ internal class InkHistory(
     }
 
     fun redo(): Boolean {
-        val change = redoSteps.removeLastOrNull()?.forRedo() ?: return false
+        val change = redoSteps.removeLastOrNull()?.forRedo(content) ?: return false
         change.apply(content)
         undoSteps.add(change)
         return true
     }
-
-    // Undo on the other side of a Cut may have dropped a move or erasure since the first removal.
-    private fun Change.forRedo(): Change =
-        when (this) {
-            is Change.PageRemoved -> removalOf(removed)
-            is Change.ChaptersChanged -> copy(page = page?.forRedo())
-            else -> this
-        }
-
-    private fun removalOf(page: IndexedValue<InkPage>) =
-        Change.PageRemoved(
-            page,
-            strokeList.withIndex().filter { it.value.pageId == page.value.id },
-            content.pictures.withIndex().filter { it.value.pageId == page.value.id },
-        )
 
     private fun make(change: Change): Boolean {
         change.apply(content)
