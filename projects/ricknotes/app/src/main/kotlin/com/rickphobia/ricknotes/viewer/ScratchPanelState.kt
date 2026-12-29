@@ -36,11 +36,15 @@ internal class OpenPad(
     val status = SaveStatusState("${path.fileName}.scratch")
     val pad = ScratchPad.open(path, clock, status)
     var revision by mutableIntStateOf(0)
+    var shown by mutableStateOf(true)
     private val sides = mutableMapOf<Int, InkSide>()
 
     /** Question [number], to cut ink from and paste it on. */
     fun side(number: Int): InkSide =
-        sides.getOrPut(number) { pad.side(number, { pads == null || pads.isShown(path, this) }) { revision++ } }
+        sides.getOrPut(number) {
+            // Redo on the other side of a Cut follows this pad's history and its last Tab.
+            pad.side(number, { revision.let { shown && (pads == null || pads.isShown(path, this)) } }) { revision++ }
+        }
 
     /** The same Question whenever it is asked for, also after its Document was closed and opened; null while closed. */
     fun finder(number: Int): () -> InkSide? {
@@ -167,17 +171,22 @@ internal class ScratchPanelState(
         val pdf = File(path).toPath()
         failed = false
 
-        fun close() = pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
+        fun close(opened: OpenPad) {
+            pads.close(pdf) { log("closed scratch pad for ${pdf.fileName}, saved=$it", null) }
+            opened.shown = pads.isShown(pdf, opened)
+        }
         try {
             openOrClose(
                 Dispatchers.IO,
                 { pads.open(pdf) { OpenPad(pdf, clock, pads) } },
                 { opened ->
+                    opened.shown = true
                     selected = opened.pad.reopen(selected)
                     opened.revision++
                     held = opened
                 },
-            ) { close() }
+                ::close,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -189,8 +198,9 @@ internal class ScratchPanelState(
             log("opened scratch pad for ${pdf.fileName}, ${held?.pad?.ids?.size} Questions", null)
             awaitCancellation()
         } finally {
+            val opened = checkNotNull(held)
             held = null
-            close()
+            close(opened)
         }
     }
 

@@ -1,10 +1,14 @@
 package com.rickphobia.ricknotes.viewer
 
+import androidx.compose.runtime.derivedStateOf
 import com.rickphobia.ricknotes.core.ink.InkTool
+import com.rickphobia.ricknotes.core.ink.PagePoint
 import com.rickphobia.ricknotes.core.ink.PenColour
 import com.rickphobia.ricknotes.core.ink.StrokePoint
 import com.rickphobia.ricknotes.core.scratch.ScratchPad
 import com.rickphobia.ricknotes.core.session.Clock
+import com.rickphobia.ricknotes.core.session.InkClip
+import com.rickphobia.ricknotes.core.session.PasteSpot
 import com.rickphobia.ricknotes.core.session.Scheduled
 import com.rickphobia.ricknotes.core.session.SharedSessions
 import kotlinx.coroutines.CoroutineStart
@@ -77,6 +81,30 @@ class ScratchPanelStateTest {
     ) = QuestionStroke(this, id).run {
         sample(StrokePoint(10f, y, 1f, 0))
         keep(InkTool.Pen(PenColour.BLACK), 1L)
+    }
+
+    @Test
+    fun `Question Redo follows the source pad through Undo Redo and close`() {
+        val target = OpenPad(temp.newFile("other.pdf").toPath(), clock)
+        val number = target.pad.newQuestion()
+        val panel = panel()
+        val redo = derivedStateOf { target.history(number).canRedo }
+        whileHeld(panel) {
+            val source = checkNotNull(panel.held)
+            source.pad.write(panel.selected, 10f)
+            val side = source.side(panel.selected)
+            val strokes = source.pad.question(panel.selected).strokes
+            val clip = checkNotNull(InkClip.cut(side, setOf(strokes.single().id)) { side })
+            val spot = PasteSpot(QUESTION_PAGE, PagePoint(100f, 100f), 595f, null)
+            checkNotNull(clip.pasteOn(target.side(number), spot))
+            assertTrue(source.history(panel.selected).undo())
+            assertTrue(redo.value)
+            assertTrue(source.history(panel.selected).undo())
+            assertFalse(redo.value)
+            source.history(panel.selected).redo()
+            assertTrue(redo.value)
+        }
+        assertFalse(redo.value)
     }
 
     @Test
