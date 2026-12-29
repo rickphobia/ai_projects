@@ -108,9 +108,9 @@ The timer uses the creation time of GitHub’s earliest check suite for the head
 
 Known limit: the gate reads the earliest check suite GitHub made for the head SHA, so a SHA already pushed before (on another branch or in a closed PR) keeps that older push time.
 
-The PR must come from a branch of this repo and an allowed author. Every changed path, including the original path of a rename, must be inside `projects/<project>/`. The timer leaves incomplete information for the lead session to review, including PRs with 100 or more files (`gh` lists at most 100).
+The PR must come from a branch of this repo and an allowed author. Every changed path belongs under `projects/<project>/`, including the source of a rename or copy. RickNotes tickets may also change any file under `.agents/skills/verify-ricknotes/features/`. The lead session reviews incomplete information, including PRs with 100 or more files (`gh` lists at most 100).
 
-One outside file may change too: `scripts/lint-baseline.json`, when the PR only lowers or removes its own project's limits in it. A raised or added limit, a deleted 0, another project's, or a file it can't read waits for the lead session, and the log says why.
+Any ticket PR to `main` may also edit `scripts/lint-baseline.json` to lower or remove its own project's limits. This excludes guide entries, raised or added limits and deleted zeros. When the timer leaves a tested PR for the lead session, the log says why. For an outside path, it names the file.
 
 A limit no longer needed drops to 0 and keeps its line, so two PRs that lower different files' limits merge without a conflict; 0 means the normal limit applies.
 
@@ -150,7 +150,7 @@ Before pushing again, including a conflict fix, return to draft and remove the o
 | Alert | When | Who acts |
 |---|---|---|
 | needs a step from you | Green, mergeable and labelled `needs-owner`, even in draft. It names the step and the reason. | You |
-| tested, lands without you | Ready, green and with a valid `app-tested` label. | The timer, or the lead session |
+| tested | Ready, green and with a valid `app-tested` label. | The timer, or the lead session |
 | not tested yet | Ready and green, but without a valid `app-tested` label. | A session tests it |
 | stuck as a draft | A green draft, over two hours after its head commit, whose own session isn't working. | The lead session |
 | CI failed | `ci-gate` failed. | A session fixes it |

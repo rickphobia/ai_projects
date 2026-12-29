@@ -3,11 +3,10 @@
 # green ci-gate, fresh app-tested, mergeable, out of draft and no needs-owner. A ticket PR is one whose branch is
 # <project>/<NN>-..., as next-tickets.sh names them; spec, docs and repo PRs are never merged here.
 # The repo is public, so it only merges a PR opened from a branch of this repo (not a fork) by an
-# allowed author, whose every changed file (and every file it renames from) is inside
-# projects/<project>/. A PR it can't read all of that for (no author, a file list GitHub cut
-# short) is left for the lead session, never guessed at.
-# One outside file may change too: scripts/lint-baseline.json, when the PR only lowers or removes
-# its own project's limits there, as the lint ratchet asks after a long file gets shorter.
+# allowed author. Changed files and rename or copy sources must be under projects/<project>/
+# or, for RickNotes, .agents/skills/verify-ricknotes/features/. A PR to main may also edit
+# scripts/lint-baseline.json to lower or remove its own project's limits.
+# Once the readiness gates pass, the log explains any rejection, including incomplete file lists.
 # after-merge.sh runs it every 5 minutes, before stopping sessions, so one pass merges a PR and
 # stops its session.
 #
@@ -44,18 +43,42 @@ inside_project='def inside($p):
   type == "string" and startswith("projects/\($p)/")
   and (split("/") | all(. != "" and . != "." and . != ".."));'
 
-# Prints "<number>\t<head sha>\t<project>\t<changed files>\t<outside>\t<title>\t<url>" for each open,
-# ready ticket PR of the given projects that may be safe to merge unreviewed: not from a fork, by an
-# allowed author, and changing only files inside its project. <outside> is "none", or "baseline"
-# when it also changes the lint baseline on its way to main, which main() still has to check. A PR still running CI, or whose merge state GitHub hasn't
-# worked out yet, prints nothing until a later pass. gh lists at most 100 files of a PR, so a PR
-# whose list is shorter than its changed-file count, or at that cap, is left as not fully read.
+# The guide exception applies to PR paths only. Baseline entries still use inside().
+# shellcheck disable=SC2016
+pr_paths="$inside_project"'
+def own($p):
+  inside($p) or ($p == "ricknotes" and type == "string"
+    and startswith(".agents/skills/verify-ricknotes/features/")
+    and (split("/") | all(. != "" and . != "." and . != "..")));
+def outside_reason($p):
+  "it also changes \(.[0] | tojson), outside projects/\($p)/"
+  + (if length > 1 then " and \(length - 1) more" else "" end);'
+
+# Only candidates for further checks go to stdout. Log rejected PRs on stderr, so they
+# cannot enter the merge loop. gh caps its list at 100, even when more files changed.
 ready_prs() { # ready_prs <allowed logins, one per line> <project>...
   local authors=$1
   shift
   gh pr list --state open --limit 200 \
     --json number,title,url,headRefName,headRefOid,isDraft,labels,mergeable,statusCheckRollup,isCrossRepository,author,files,changedFiles,baseRefName |
-    jq -r --arg authors "$authors" --arg baseline "$baseline" --args "$inside_project $(ticket_filters)"'
+    jq -r --arg authors "$authors" --arg baseline "$baseline" --args "$pr_paths $(ticket_filters)"'
+      def rejection($p):
+        if .isCrossRepository == true then "it comes from a fork"
+        elif .isCrossRepository != false then "GitHub did not report fork status"
+        elif (.author | type != "object") or (.author.login | type != "string" or length == 0)
+          then "the author is missing"
+        elif trusted($authors) | not then "the author is not allowed"
+        elif (.files | type != "array" or length == 0) then "the file list is missing or empty"
+        elif (.files | length >= 100) then "the file list reaches the 100-file cap"
+        elif (.files | length) != .changedFiles then "the file list is incomplete"
+        elif any(.files[]; type != "object" or (.path | type != "string")) then "invalid file list"
+        elif any((.number, .headRefOid, .url); . == null or . == "") then "incomplete PR data"
+        else [.files[].path | select(own($p) or . == $baseline | not)] as $bad
+          | if ($bad | length) > 0 then $bad | outside_reason($p)
+            elif any(.files[]; .path == $baseline) and .baseRefName != "main"
+              then "a change to \($baseline) must target main"
+            else null end
+        end;
       ($ARGS.positional) as $projects
       | .[]
       | select(.isDraft == false)
@@ -63,39 +86,49 @@ ready_prs() { # ready_prs <allowed logins, one per line> <project>...
       | select(.headRefName | test("^[a-z0-9-]+/[0-9]+-"))
       | (.headRefName | split("/")[0]) as $project
       | select($projects | index($project))
-      | select(trusted($authors))
-      | select(.files | type == "array" and length > 0 and length < 100)
-      | select((.files | length) == .changedFiles)
-      | select(all(.files[]; type == "object" and (.path | inside($project) or . == $baseline)))
-      | (if any(.files[]; .path == $baseline) then "baseline" else "none" end) as $outside
-      | select($outside == "none" or .baseRefName == "main")
       | ([.statusCheckRollup[]? | select(.name == "ci-gate")] | last) as $gate
       | select($gate != null and $gate.status == "COMPLETED" and $gate.conclusion == "SUCCESS")
       | select(.mergeable == "MERGEABLE")
-      | [.number, .headRefOid, $project, .changedFiles, $outside, .title, .url] | @tsv' "$@"
+      | (.title | if type == "string" and length > 0 then . else "(untitled)" end) as $title
+      | rejection($project) as $reason
+      | if $reason then
+          "auto-merge: left #\(.number) (\([$title] | @tsv)): \($reason)\n" | stderr | empty
+        else
+          (if any(.files[]; .path == $baseline) then "baseline" else "none" end) as $outside
+          | [.number, .headRefOid, $project, .changedFiles, $outside, $title, .url]
+          | @tsv
+        end' "$@"
 }
 
-# Succeeds when GitHub's REST list of PR N's files has one row per changed file, and every path,
-# and every path a file was renamed or copied from, is inside projects/<project>/. gh pr list shows
-# a renamed file under its new path only, so a file moved in from scripts/ would otherwise look
-# like the project's own. A row that isn't a file, a rename without its old path, or a status
-# GitHub doesn't document fails. So does a failed read: the PR waits for the next pass.
-# With <outside> "baseline", the lint baseline may be among them, edited in place.
+# REST also lists the original paths of renames and copies. Check both ends and allow
+# the baseline only as an in-place edit. Print a reason and fail on any unsafe or unreadable row.
 renames_inside() { # renames_inside <number> <project> <changed files> <outside>
-  gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
-    jq -e -s --arg p "$2" --argjson count "$3" --arg outside "$4" --arg baseline "$baseline" "$inside_project"'
-      (add // []) as $files
-      | ($files | length > 0 and length == $count)
-        and all($files[];
-          type == "object"
-          and if $outside == "baseline" and .filename == $baseline
-              then .status == "modified" and .previous_filename == null
-              else (.status | IN("added", "removed", "modified", "renamed", "copied", "changed", "unchanged"))
-                and (.filename | inside($p))
-                and if .status == "renamed" or .status == "copied" then (.previous_filename | inside($p))
-                    else (.previous_filename == null or (.previous_filename | inside($p))) end
-              end)' \
-      >/dev/null
+  local verdict
+  if ! verdict=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/files?per_page=100" |
+    jq -ers --arg p "$2" --argjson count "$3" --arg outside "$4" --arg baseline "$baseline" "$pr_paths"'
+      def problem:
+        if type != "object" or (.filename | type != "string") then "invalid file list entry"
+        elif $outside == "baseline" and .filename == $baseline then
+          if .status != "modified" or .previous_filename != null then "\($baseline) must be edited in place"
+          else empty end
+        elif .filename | own($p) | not then [.filename] | outside_reason($p)
+        elif .previous_filename != null and (.previous_filename | own($p) | not) then
+          "it brings in \(.filename | tojson) from \(.previous_filename | tojson), outside projects/\($p)/"
+        elif (.status == "renamed" or .status == "copied") and .previous_filename == null then
+          "the file list lacks a rename or copy source"
+        elif .status | IN("added","removed","modified","renamed","copied","changed","unchanged") | not then
+          "unknown status in the file list"
+        else empty end;
+      if any(.[]; type != "array") then "invalid file list"
+      else add // []
+        | if length == 0 or length != $count then "the full file list has the wrong count"
+          else first(.[] | problem) // "ok" end
+      end' 2>/dev/null); then
+    verdict="could not read the full file list"
+  fi
+  [[ $verdict == ok ]] && return
+  printf '%s\n' "$verdict"
+  return 1
 }
 
 # Prints the lint baseline at a commit as one line of JSON. Fails unless it is a plain file (read
@@ -161,14 +194,16 @@ main() {
     echo "auto-merge: merging nothing: gh could not name this repo as owner/name (it said '$repo')"
     return 1
   fi
-  local number sha project changed outside title url reason failed=0
+  local candidates number sha project changed outside title url reason failed=0
+  candidates=$(ready_prs "$authors" "$@") || return 1
+  [[ -n $candidates ]] || return 0
   while IFS=$'\t' read -r number sha project changed outside title url; do
     if ! app_tested "$number" "$sha"; then
       echo "auto-merge: left #$number. Cannot verify app-tested after $sha."
       continue
     fi
-    if ! renames_inside "$number" "$project" "$changed" "$outside"; then
-      echo "auto-merge: left #$number ($title): it moves a file in from outside projects/$project/, or its full file list couldn't be read"
+    if ! reason=$(renames_inside "$number" "$project" "$changed" "$outside"); then
+      echo "auto-merge: left #$number ($title): $reason"
       continue
     fi
     if [[ $outside != none ]] && ! reason=$(only_lowers_baseline "$sha" "$project"); then
@@ -183,7 +218,7 @@ main() {
       echo "auto-merge: couldn't merge #$number ($title)"
       failed=1
     fi
-  done < <(ready_prs "$authors" "$@")
+  done <<<"$candidates"
   return "$failed"
 }
 

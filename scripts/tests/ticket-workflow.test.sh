@@ -8,10 +8,15 @@ expect() {
   else echo "FAIL missing $2"; ((++failures)); fi
 }
 alerts=$(sed -n '/^\*\*Hearing when a PR needs you/,/^\*\*Which scripts/p' docs/workflow.md)
-for phrase in needs-owner 'needs a step from you' 'tested, lands without you' 'not tested yet' \
+for phrase in needs-owner 'needs a step from you' \
+  "| tested | Ready, green and with a valid \`app-tested\` label." 'not tested yet' \
   'stuck as a draft' 'CI failed' 'has a merge conflict'; do
   expect "$alerts" "$phrase"
 done
+if [[ $alerts == *'lands without you'* ]]; then
+  echo 'FAIL unexpected lands without you'
+  ((++failures))
+fi
 before_install=$(sed -n '/^\*\*Doing it without being told/,/^scripts\/after-merge.sh install$/p' docs/workflow.md)
 expect "$before_install" 'scripts/after-merge.sh automerge off ricknotes'
 expect "$(grep '^#' scripts/tests/after-merge.test.sh)" 'auto-merge.test.sh'

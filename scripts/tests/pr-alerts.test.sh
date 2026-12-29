@@ -128,7 +128,10 @@ EOF
 
 out="$("$script" 2>"$work/err")"
 sent="$(cat "$work/curl.log")"
-check "a green, mergeable ticket PR is sent as ready" "PR #1 tested, lands without you" "$out"
+check "a green, mergeable ticket PR is sent as ready" "PR #1 tested" "$out"
+check "the ready alert explains who lands it" "ricknotes: Thing 1. Nothing for you to do: the merge timer or the lead session lands it. Try it if you like." "$sent"
+refute "alerts never promise who lands it" "lands without you" "$sent"
+refute "alerts never promise an automatic merge" "by itself" "$sent"
 refute "green drafts get no ready alert" "PR #7" "$out"
 check "a green draft older than two hours alerts" "PR #9 stuck as a draft" "$out"
 refute "a draft its own chat still works on is not stuck" "PR #18" "$out"
@@ -194,15 +197,15 @@ sed -i 's/"headRefOid": "aaa"/"headRefOid": "aa2"/' "$GH_PRS"
 sed -i 's/"headRefOid": "old"/"headRefOid": "old2"/' "$GH_PRS"
 out="$("$script")"
 check "another stuck draft head alerts once again" "PR #9 stuck as a draft" "$out"
-check "a new commit that is green again is sent again" "PR #1 tested, lands without you" "$out"
+check "a new commit that is green again is sent again" "PR #1 tested" "$out"
 
 jq 'map(if .number == 7 then .isDraft = false else . end)' "$GH_PRS" >"$work/ready"
 mv "$work/ready" "$GH_PRS"
-check "leaving draft alerts even without another push" "PR #7 tested, lands without you" "$("$script")"
+check "leaving draft alerts even without another push" "PR #7 tested" "$("$script")"
 
 export TESTED_AT
 TESTED_AT=$(date -u +%FT%TZ)
-check "retesting the same head clears the check alert" "PR #10 tested, lands without you" "$("$script")"
+check "retesting the same head clears the check alert" "PR #10 tested" "$("$script")"
 
 unset PR_ALERTS_NTFY_URL
 rm -rf "$work/state"
