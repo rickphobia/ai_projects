@@ -27,6 +27,10 @@ if [[ $* == *"instances stop"* && ${FAKE_STOP_FAIL:-0} == 1 ]]; then
   echo "gcloud: stop failed" >&2
   exit 1
 fi
+if [[ $* == *"instances start"* && ${FAKE_START_FAIL:-0} == 1 ]]; then
+  echo "gcloud: start failed" >&2
+  exit 1
+fi
 if [[ $* == *boot-emu.sh* ]]; then echo booted; fi
 STUB
 cat >"$work/bin/tmux" <<'STUB'
@@ -221,6 +225,30 @@ booter=$!; sleep 0.2
 assert_eq "boot-emulator waits for emulator-vm.lock" "0" "$(grep -c 'instances start' "$LOG" || true)"
 touch "$work/release"; wait "$holder" "$booter"
 assert_has "boot-emulator starts VM once lock is released" "gcloud compute instances start $args" "$(cat "$LOG")"
+
+# A closed chat can reclaim its lock and boot between passes without resetting the idle clock.
+for outcome in success failure; do
+  reset_case
+  bash "$helpers/emulator-lock.sh" acquire >/dev/null
+  echo "$(stat -c '%i-%.9W' "$turns/emulator.lock/owner") $(cat /proc/sys/kernel/random/boot_id) 4194305 1" \
+    >"$turns/emulator.holder"
+  idle_since '11 minutes ago'
+  run_stop
+  assert_eq "closed chat: stops once" "1" "$(stops)"
+  : >"$LOG"
+  out="$(bash "$helpers/emulator-lock.sh" acquire)"
+  assert_has "returning chat keeps its lock" "already yours" "$out"
+  assert_eq "stop is newer than the idle clock" "yes" "$([[ -f $idle && $stopped -nt $idle ]] && echo yes)"
+  start_fail=0; expected=0
+  if [[ $outcome == failure ]]; then start_fail=1; expected=3; fi
+  st=0
+  FAKE_START_FAIL=$start_fail bash "$helpers/boot-emulator.sh" >"$work/boot.out" 2>&1 || st=$?
+  assert_has "kept lock: orders a start" "gcloud compute instances start $args" "$(cat "$LOG")"
+  assert_eq "start $outcome: boot exit" "$expected" "$st"
+  bash "$helpers/emulator-lock.sh" release >/dev/null
+  run_stop
+  assert_eq "start $outcome: next pass stops once" "1" "$(stops)"
+done
 
 # 9. A lock held past the wait is a VM being started: the pass is fine and stops nothing. Held for
 # an hour of passes, it is trouble. Getting the lock once clears that clock.

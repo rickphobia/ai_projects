@@ -202,7 +202,7 @@ vm_not_started=3 # exit code: this tablet has no machine, so its holder should g
 
 _boot_emulator_vm_locked() {
   local adb=$1 seconds=$2
-  local current why rc=0
+  local current why stopped rc=0
   current=$(require_single_emulator "$adb" 2>&1) || rc=$?
   if ((rc != 1)) && ! vm_device "$current"; then
     echo "Cannot use VM with a local emulator or unclear adb state ($current)." >&2
@@ -211,6 +211,12 @@ _boot_emulator_vm_locked() {
   if ! why=$(vm_may_start); then
     refuse_tablet "$why"
     return "$vm_not_started"
+  fi
+  # A kept lock leaves the idle clock untouched, and even a failed start may leave the VM running.
+  stopped="$(emulator_lock_dir "$tablet_name")/emulator.stopped" || return 1
+  if ! rm -f "$stopped"; then
+    echo "Cannot clear $stopped before starting $tablet_name." >&2
+    return 1
   fi
   if ! timeout "${EMULATOR_VM_GCLOUD_TIMEOUT:-120}" "${vm_login[@]}" gcloud compute instances start "${vm_args[@]}"; then
     refuse_tablet "its machine did not start at $(date +%H:%M)"

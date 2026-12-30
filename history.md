@@ -124,6 +124,12 @@ These entries describe the file before the split above; the sections they name n
 
 ### Starting tickets with `scripts/next-tickets.sh`
 
+- **2026-12-30: one stop per idle spell on each test tablet, with an hourly retry.** The timer used to order another stop every five minutes even when the VM was off.
+  - That printed over 1,165 false "Stopped the VM" lines in four days and cost Beelink CPU but no cloud credit.
+  - Each tablet now remembers a successful stop until a new turn, a waiter or a request to start its VM.
+  - A returning chat can keep its lock and boot between passes without resetting the idle clock, so the launcher clears the record before requesting a start, even if the request fails.
+  - The timer orders another stop after an hour in case someone started the VM elsewhere. A failed stop is tried again next pass.
+
 - **2026-12-29: RickNotes tickets can change the tablet test guide.** Was "Every changed path, including the original path of a rename, must be inside `projects/<project>/`." The only exception was "One outside file may change too: `scripts/lint-baseline.json`".
   - Why: PR #510 changed `.agents/skills/verify-ricknotes/features/pen-writing-and-tools.md` and waited 25 minutes with nothing in the log. The phone said "tested, lands without you".
   - The timer accepts files under that `features/` folder for RickNotes and names outside files in the log. The alert says "tested" and explains that the timer or the lead session lands the PR.
@@ -189,10 +195,6 @@ These entries describe the file before the split above; the sections they name n
 - **2026-12-22: the timer says when its own installed copy is stale.** Was only "When either changes, run `scripts/after-merge.sh install`". Why: the tag rule reached `main` on 13 Dec but nobody reinstalled the timer, so for a week each pass still copied scripts from `main`, and on 20 Dec one failed on a script it didn't know to copy (plan task AI-61).
 
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
-
-- **2026-12-30: one stop per idle spell on each test tablet, with an hourly retry.** The timer used to order another stop every five minutes even when the VM was off.
-  - That printed over 1,165 false "Stopped the VM" lines in four days and cost Beelink CPU but no cloud credit.
-  - Each tablet now remembers a successful stop until a new turn or waiter. The timer orders another after an hour in case someone started the VM elsewhere. A failed stop is tried again next pass.
 
 - **2026-12-25: the first test tablet's VM stops by its lock too, and never asks Claude.**
   - Was: it stops "only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json`, no awake builder registered in `$AFTER_MERGE_STATE` … and no open chat holding the emulator's lock".

@@ -187,7 +187,7 @@ When `~/.config/ai-projects/emulator-vm.env` exists, the test tablet runs on a C
 **Switching off.** The tablet's lock alone decides, so it works the same whichever AI builds, or none.
 
 - `stop-idle-vm.sh` stops a VM and closes its tunnel once nobody has held that tablet, or waited while it could be handed out, for `EMULATOR_VM_IDLE_GRACE` seconds (default 600). Passes run every five minutes, so it is off 10 to 20 minutes after its last turn.
-- After a successful stop, passes report when the VM went off until a new turn or waiter restarts the idle clock. The timer repeats the stop after `EMULATOR_VM_STOP_AGAIN` seconds (default 3600) in case someone started it elsewhere. A failed stop retries next pass.
+- After a successful stop, passes report when the VM went off until a new turn or waiter restarts the idle clock or the launcher requests a VM start. Even if the start fails, the next pass stops the VM once the idle grace has elapsed. The timer repeats the stop after `EMULATOR_VM_STOP_AGAIN` seconds (default 3600) in case someone started it elsewhere. A failed stop retries next pass.
 - A builder that finds its VM off runs `.agents/skills/verify-ricknotes/helpers/boot-emulator.sh` again.
 - Every VM also has a 12-hour limit at Google (`maxRunDuration`), for when the home server is down or a lock is forgotten.
 - `stop-idle-vm.sh` and `boot-emulator.sh` both take `flock` on `$AFTER_MERGE_STATE/emulator-vm.lock` (`emulator-vm-2.lock` for the second), and the stop reads the tablet's lock inside it. So a stop cannot land on a VM a builder just woke. A lock still held after 30 seconds is a VM being started or stopped: the pass leaves it on and is no failure, until the lock has been held for an hour.
