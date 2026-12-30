@@ -92,6 +92,7 @@ assert_eq "opt-out: does not merge ricknotes" "0" "$(grep -c 'auto-merge' "$LOG"
 assert_has "pr-alerts.sh runs last" "pr-alerts.sh@v1" "$(tail -1 "$LOG")"
 
 # 2. Failed stop-idle-vm.sh fails the pass and still runs pr-alerts.sh.
+rm -f "$AFTER_MERGE_STATE/emulator-lock/emulator.stopped"
 : >"$LOG"; touch "$HOME/tunnel"
 st=0; out=$(FAKE_STOP_FAIL=1 "$after_merge" run 2>&1) || st=$?
 assert_eq "failed VM stop: pass exits 1" "1" "$st"

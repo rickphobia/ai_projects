@@ -190,6 +190,10 @@ These entries describe the file before the split above; the sections they name n
 
 - **2026-12-13: the after-merge timer runs scripts from the `server-scripts` tag.** Was "It runs main's latest copies of both scripts" and "the other five scripts it fetches from `main` on every pass". Why: within 5 minutes of any merge, the server ran whatever `main` held, so a merged PR changed what the server runs with nobody reading it first; a tag the owner moves by hand puts a read in between. A missing tag keeps the installed scripts, so ticket work doesn't stop (plan task AI-08).
 
+- **2026-12-30: one stop per idle spell on each test tablet, with an hourly retry.** The timer used to order another stop every five minutes even when the VM was off.
+  - That printed over 1,165 false "Stopped the VM" lines in four days and cost Beelink CPU but no cloud credit.
+  - Each tablet now remembers a successful stop until a new turn or waiter. The timer orders another after an hour in case someone started the VM elsewhere. A failed stop is tried again next pass.
+
 - **2026-12-25: the first test tablet's VM stops by its lock too, and never asks Claude.**
   - Was: it stops "only when RickNotes has no working or blocked background `ricknotes-<NN>` session in `claude agents --json`, no awake builder registered in `$AFTER_MERGE_STATE` … and no open chat holding the emulator's lock".
   - Also was: "If `claude agents --json` cannot be read, it logs why, leaves the VM running and fails the pass."

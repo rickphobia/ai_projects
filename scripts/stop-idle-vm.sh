@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Stop the VM of each RickNotes emulator, and close its tunnel, once nobody has held that tablet, or
 # waited for one, for EMULATOR_VM_IDLE_GRACE seconds (600). The tablet's lock alone decides.
+# Remember each successful stop until a new turn or waiter, or for EMULATOR_VM_STOP_AGAIN
+# seconds (3600) in case someone starts the machine outside the launcher.
 # Does nothing without ~/.config/ai-projects/emulator-vm.env.
 # Usage: scripts/stop-idle-vm.sh
 set -euo pipefail
@@ -26,17 +28,16 @@ source "$source_dir/emulator-vm.sh"
 # only while the lock would give it to them.
 # shellcheck disable=SC2154 # set in emulator-vm.sh
 tablet_busy() {
-  local holder idle since
-  idle="$(emulator_lock_dir "$tablet_name")/emulator.idle"
+  local idle=$1 stopped=$2 holder since
   mkdir -p "${idle%/*}" || return 2
   holder=$(emulator_lock_holder "$tablet_name")
   if [[ -n $holder ]] && ! emulator_lock_gone "$tablet_name"; then
-    rm -f "$idle"
+    rm -f "$idle" "$stopped" || return 2
     echo "Keeping VM running: $tablet_name is held by $holder."
     return 0
   fi
   if [[ -n $(emulator_waiting) ]] && ! tablet_out_of_use "$tablet_name" >/dev/null; then
-    rm -f "$idle"
+    rm -f "$idle" "$stopped" || return 2
     echo "Keeping VM running: a chat waits for $tablet_name."
     return 0
   fi
@@ -67,6 +68,17 @@ lock_busy() { # FILE that keeps when it was first found busy
   echo "Keeping VM running: $tablet_name is being started or stopped ($tablet_vm_lock is held)."
 }
 
+# A turn between passes removes the idle clock. The next clock is newer than the old stop.
+recently_stopped() { # IDLE STOPPED
+  local since now time
+  [[ -f $2 && $2 -nt $1 ]] || return 1
+  since=$(stat -c %Y "$2") || return 1
+  now=$(date +%s) || return 1
+  ((now >= since && now - since < ${EMULATOR_VM_STOP_AGAIN:-3600})) || return 1
+  time=$(date -d "@$since" +%H:%M) || return 1
+  echo "$tablet_name has been off since $time."
+}
+
 # Called in a test, where `set -e` is off: every step checks its own.
 # shellcheck disable=SC2154 # set in emulator-vm.sh
 stop_if_idle() { # TABLET STATE_DIR
@@ -79,10 +91,17 @@ stop_if_idle() { # TABLET STATE_DIR
       exit 0
     fi
     rm -f "$2/$tablet_vm_lock.busy"
-    tablet_busy || busy_rc=$?
+    dir=$(emulator_lock_dir "$tablet_name") || exit 1
+    idle="$dir/emulator.idle"
+    stopped="$dir/emulator.stopped"
+    tablet_busy "$idle" "$stopped" || busy_rc=$?
     case $busy_rc in
       0) exit 0 ;;
-      1) stop_emulator_vm ;;
+      1)
+        if recently_stopped "$idle" "$stopped"; then exit 0; fi
+        stop_emulator_vm || exit 1
+        touch "$stopped" || exit 1
+        ;;
       *) exit 1 ;;
     esac
   ) 8>"$2/$tablet_vm_lock"
