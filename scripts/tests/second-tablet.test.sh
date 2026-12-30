@@ -256,7 +256,7 @@ run bash "$stop"
 assert_has "a chat waits but there is no credit: stops" "instances stop second" "$(log)"
 rm "$work/no-credit"
 # One tablet's trouble doesn't keep the other on.
-rm -f "$EMU_LOCK_STATE"/emulator.queue/*
+rm -f "$EMU_LOCK_STATE"/emulator.queue/* "${idle%/*}/emulator.stopped"
 touch -d '11 minutes ago' "$idle"
 : >"$LOG"
 as one bash "$lock" release
@@ -264,6 +264,10 @@ touch -d '11 minutes ago' "$EMU_LOCK_STATE/emulator.idle"
 run env FAKE_GCLOUD_FAIL='*instances stop first*' bash "$stop"
 assert_has "tablet 1 fails to stop: tablet 2 still does" "1 gcloud[$HOME/other-login] compute instances stop second" \
   "$st $(grep 'stop second' "$LOG")"
+: >"$LOG"; run bash "$stop"
+assert_eq "tablet 2 stays off while tablet 1 retries" "0:first" \
+  "$st:$(awk '/instances stop/ {print $5}' "$LOG")"
+rm -f "${idle%/*}/emulator.stopped"
 run env FAKE_GCLOUD_FAIL='*instances stop second*' bash "$stop"
 assert_eq "a failed stop fails the pass" "1" "$st"
 # A holder whose chat has closed doesn't count.
