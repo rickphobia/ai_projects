@@ -57,6 +57,7 @@
   <string name="side_questions">Doing questions</string>
   <string name="side_has_new">Something new</string>
   <string name="lesson">Lesson</string>
+  <string name="lesson_chapter">Lesson · %1$s · part %2$d of %3$d · Chapter %4$s: part %5$d of %6$d</string>
   <string name="lesson_topic">Lesson · %1$s · topic %2$d of %3$d</string>
   <string name="lesson_unreadable">Can’t show this lesson. It may still be syncing.</string>
   <string name="loose_reply">Q%1$d, no longer in the pad · reply %2$d</string>

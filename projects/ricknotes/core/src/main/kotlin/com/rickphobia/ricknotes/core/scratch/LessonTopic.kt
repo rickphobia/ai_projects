@@ -29,6 +29,8 @@ data class LessonTopic(
     val number: String,
     val at: Int,
     val of: Int,
+    val chapterAt: Int? = null,
+    val chapterOf: Int? = null,
 ) {
     /** The file's text, as kept beside the Lesson in `<id>.json`. */
     internal fun encode(): String = topicJson.encodeToString(TopicFile(this))
@@ -55,9 +57,19 @@ internal fun decodeLessonTopic(element: JsonElement?): LessonTopic? {
     val at = obj["at"].wholeInRange()
     val of = obj["of"].wholeInRange()
     return if (number != null && at != null && of != null) {
-        LessonTopic(number, at, of).takeIf { it.at <= it.of }
+        LessonTopic(number, at, of).takeIf { it.at <= it.of }?.withChapter(obj)
     } else {
         null
+    }
+}
+
+private fun LessonTopic.withChapter(obj: JsonObject): LessonTopic {
+    val chapterAt = obj["chapterAt"].wholeInRange()
+    val chapterOf = obj["chapterOf"].wholeInRange()
+    return if (chapterAt != null && chapterOf != null && chapterAt <= chapterOf) {
+        copy(chapterAt = chapterAt, chapterOf = chapterOf)
+    } else {
+        this
     }
 }
 

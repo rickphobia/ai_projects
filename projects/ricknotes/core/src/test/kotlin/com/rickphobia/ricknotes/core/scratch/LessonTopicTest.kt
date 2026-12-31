@@ -33,6 +33,31 @@ class LessonTopicTest {
     }
 
     @Test
+    fun `receiver keeps chapter and subchapter progress separately`() {
+        val topic = """{"number":"8.2","at":1,"of":5,"chapterAt":7,"chapterOf":11}"""
+        assertTrue(receive(topic))
+        assertEquals("""{"topic":$topic}""", lesson().topic?.encode())
+    }
+
+    @Test
+    fun `incomplete or invalid chapter counts leave the topic intact`() {
+        File(synced, "1000.md").writeText("Pull it.")
+        val file = File(synced, "1000.json")
+        val invalid =
+            listOf(
+                """"chapterAt":1""",
+                """"chapterOf":11""",
+                """"chapterAt":"2","chapterOf":11""",
+                """"chapterAt":0,"chapterOf":11""",
+                """"chapterAt":12,"chapterOf":11""",
+            )
+        for (fields in invalid) {
+            file.writeText("""{"topic":{"number":"7.1","at":1,"of":6,$fields}}""")
+            assertEquals(fields, expected, Lessons(pdf).look().single().topic)
+        }
+    }
+
+    @Test
     fun `a topic from the receiver is kept and survives a restart`() {
         assertTrue(receive(validJson))
         assertEquals("Pull it.", lesson().words)
