@@ -39,6 +39,7 @@ import com.rickphobia.ricknotes.core.scratch.AiItem
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
 import com.rickphobia.ricknotes.core.scratch.Ask
 import com.rickphobia.ricknotes.core.scratch.Lesson
+import com.rickphobia.ricknotes.core.scratch.LessonTopic
 import com.rickphobia.ricknotes.core.scratch.Reply
 import com.rickphobia.ricknotes.core.scratch.WritingSide
 import kotlinx.coroutines.launch
@@ -106,11 +107,20 @@ internal fun AiPanel(
 
 @Composable
 private fun LessonItem(lesson: Lesson) {
-    val heading =
-        lesson.topic?.let { stringResource(R.string.lesson_topic, it.number, it.at, it.of) }
-            ?: stringResource(R.string.lesson)
+    val heading = lesson.topic?.heading() ?: stringResource(R.string.lesson)
     ArrivedItem(heading, lesson, R.string.lesson_unreadable) { still ->
         lesson.drawing?.let { Drawing(lesson, it, still) } ?: still()
+    }
+}
+
+@Composable
+private fun LessonTopic.heading(): String {
+    val position = chapterAt
+    val total = chapterOf
+    return if (position != null && total != null) {
+        stringResource(R.string.lesson_chapter, number, at, of, number.substringBefore('.'), position, total)
+    } else {
+        stringResource(R.string.lesson_topic, number, at, of)
     }
 }
 

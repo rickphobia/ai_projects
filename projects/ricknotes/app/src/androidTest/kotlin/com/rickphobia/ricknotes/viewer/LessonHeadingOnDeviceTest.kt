@@ -6,6 +6,18 @@ import com.rickphobia.ricknotes.panes.PaneScreenTestCase
 import java.io.File
 
 class LessonHeadingOnDeviceTest : PaneScreenTestCase() {
+    fun testLessonHeadingShowsBothPartCounts() {
+        val lessons = File(folder, "$FIRST.scratch/lessons").apply { mkdirs() }
+        File(lessons, "1000.md").writeText("With chapter.")
+        File(lessons, "1000.json").writeText(
+            """{"topic":{"number":"8.1","at":2,"of":6,"chapterAt":2,"chapterOf":11}}""",
+        )
+        onPanes {
+            assertTrue(button("AI").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            waitForTexts("Lesson · 8.1 · part 2 of 6 · Chapter 8: part 2 of 11", expected = 1)
+        }
+    }
+
     fun testLessonHeadingsShowValidTopicAndPlainFallback() {
         val lessons = File(folder, "$FIRST.scratch/lessons").apply { mkdirs() }
         File(lessons, "1000.md").writeText("With topic.")
