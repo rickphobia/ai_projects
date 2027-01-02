@@ -60,6 +60,10 @@
   <string name="lesson_chapter">Lesson · %1$s · part %2$d of %3$d · Chapter %4$s: part %5$d of %6$d</string>
   <string name="lesson_topic">Lesson · %1$s · topic %2$d of %3$d</string>
   <string name="lesson_unreadable">Can’t show this lesson. It may still be syncing.</string>
+  <string name="heading_question_desc">Question %1$d on %2$s</string>
+  <string name="heading_no_question">No question page yet</string>
+  <string name="notes_button">Notes</string>
+  <string name="notes_none">No notes were written during this question’s lesson</string>
   <string name="loose_reply">Q%1$d, no longer in the pad · reply %2$d</string>
   <string name="reply">Q%1$d · reply %2$d</string>
   <string name="reply_too_big">This picture is too big to show here.</string>

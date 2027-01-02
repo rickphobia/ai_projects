@@ -51,6 +51,7 @@ An Android tablet app for studying PDFs with a pen: it writes ink beside each PD
     With a receiver’s address set, questions and answers come within seconds. Without one they come with the sync.
   - **AI panel** (ticket 90) — Tap **AI** in the Document toolbar to read your study chat's lessons (with their topic beside the heading when sent, ticket 127) and answers on the left while you write on the right.
     **Learning** shows your page and **Doing questions** the scratch pad. Tap an answer to see its Question. Some lessons have a machine you can move with your finger (ticket 119): drag on it to move it, and beside it to scroll. It works offline.
+    Lesson headings link straight to their question pages, and a question page's **Notes** button jumps to the notes page written during that lesson (ticket 132).
     A new lesson or question turns the right side by itself, unless you have written since your last **Done**, **Stuck** or **Next**: then a dot shows on the switch. Tap **AI** again for the screen as it was.
   - **Next** (ticket 88) — Tap **Next** under your writing to tell your study chat to go on. If your answer isn't sent yet it asks first: **Send it** or **Skip it**. A double tap counts once.
   - **Ask** (tickets 91 and 125) — Tap **Ask**, under a Question or, with **AI** on, under your page, then circle

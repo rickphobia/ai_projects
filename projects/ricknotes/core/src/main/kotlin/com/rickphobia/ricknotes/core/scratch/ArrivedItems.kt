@@ -27,6 +27,7 @@ internal class ArrivedItem(
     val arrivedMs: Long,
     val drawing: ReplyFile? = null,
     val topic: LessonTopic? = null,
+    val topicNumbers: List<String> = emptyList(),
 )
 
 /**
@@ -45,7 +46,7 @@ internal class ArrivedItems<K : Any>(
     private var sizes = emptyMap<ReplyFile, PngSize?>()
     private var texts = emptyMap<ReplyFile, String?>()
     private var drawings = emptyMap<ReplyFile, Boolean?>()
-    private var topics = emptyMap<ReplyFile, LessonTopic?>()
+    private var topics = emptyMap<ReplyFile, TopicFile?>()
 
     /** Reads what is new but the pictures themselves. Call it off the main thread. */
     @Synchronized
@@ -64,7 +65,7 @@ internal class ArrivedItems<K : Any>(
         topics =
             files
                 .filter { it.endsWith(TOPIC) }
-                .associateWith { if (it in topics) topics[it] else read(it, ReplyFile::lessonTopic) }
+                .associateWith { if (it in topics) topics[it] else read(it, ReplyFile::topicFile) }
         // A drawing or topic alone waits for what goes with it. Shown before, it would count as read without its words.
         val items =
             found
@@ -72,13 +73,15 @@ internal class ArrivedItems<K : Any>(
                 .filterValues { all -> all.any { !it.endsWith(DRAWING) && !it.endsWith(TOPIC) } }
         return items.mapValues { (_, files) ->
             val picture = files.firstOrNull { it in sizes }
+            val meta = files.firstNotNullOfOrNull(topics::get)
             ArrivedItem(
                 picture,
                 sizes[picture],
                 files.firstNotNullOfOrNull(texts::get),
                 files.minOf { it.modifiedMs },
                 files.firstOrNull { drawings[it] == true },
-                files.firstNotNullOfOrNull(topics::get),
+                meta?.topic,
+                meta?.topicNumbers.orEmpty(),
             )
         }
     }
@@ -155,7 +158,7 @@ internal fun ReplyFile.isWhole(expectedBytes: Long): Boolean =
 
 private fun ReplyFile.hasTopic(): Boolean =
     try {
-        lessonTopic() != null
+        topicFile() != null
     } catch (_: IOException) {
         false // As for a picture or drawing.
     }

@@ -21,6 +21,7 @@ internal class NewItem(
     val png: ByteArray?,
     val drawing: String? = null,
     val topic: LessonTopic? = null,
+    val topicNumbers: List<String> = emptyList(),
 ) {
     enum class Kind { ASKED, REPLY, LESSON }
 }
@@ -151,6 +152,7 @@ private data class ItemMessage(
     val png: String? = null,
     val html: JsonElement? = null,
     val topic: JsonElement? = null,
+    val topicNumbers: JsonElement? = null,
 )
 
 private val answerJson = Json { ignoreUnknownKeys = true }
@@ -184,10 +186,16 @@ private fun ItemMessage.checked(): NewItem? {
         }
     val words = text?.takeIf { it.isNotBlank() }
     val picture = png?.takeIf { it.isNotEmpty() }?.let { Base64.getDecoder().decode(it) }
-    // Without its drawing or topic, or with a broken one, the Lesson still arrives and shows.
+    // Without its drawing, topic or numbers, or with a broken one, the item still arrives and shows.
     val drawing = (html as? JsonPrimitive)?.contentOrNull?.takeIf { type == NewItem.Kind.LESSON && it.isDrawing() }
     val lessonTopic = if (type == NewItem.Kind.LESSON) decodeLessonTopic(topic) else null
+    val numbers =
+        if (type == NewItem.Kind.ASKED || type == NewItem.Kind.LESSON) {
+            decodeTopicNumbers(topicNumbers)
+        } else {
+            emptyList()
+        }
     return type
         ?.takeIf { words != null || picture != null }
-        ?.let { NewItem(it, id, words, picture, drawing, lessonTopic) }
+        ?.let { NewItem(it, id, words, picture, drawing, lessonTopic, numbers) }
 }

@@ -686,6 +686,7 @@ The study chat asks a question by writing it into the Document's scratch pad. It
 | File in `<name>.pdf.scratch/` | Written by | Holds |
 |---|---|---|
 | `asked/<asked-id>.png`, `asked/<asked-id>.md` | the study chat only | the question as a picture, as text, or both. `asked-id` is when it was asked, in ms |
+| `asked/<asked-id>.json` | the study chat only | optional section numbers it covers: `{"topicNumbers":["8.1.9","8.1.14"]}`, at most 10,000 bytes |
 | `links/<question-id>.json` | RickNotes only | `askedId`, the asked question this Question answers, and `headPt`, how far down the page it reaches |
 
 Names, links, broken and huge pictures are treated as in `replies/`, and RickNotes never writes, renames or deletes anything in `asked/`.
@@ -722,10 +723,11 @@ A question asked over a day ago waits behind the badge. One passed with **Next**
 | `v` | 1 |
 | `next` | a whole number, sent back as `since` next time |
 | `sends` | optional: what became of the student's taps, see [the waiting line](#the-waiting-line) |
-| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), `questionId` for a Reply, and `html` (a [moving drawing](#a-moving-drawing)) or `topic` (`{"number","at","of"}`) for a Lesson |
+| `items` | each with `kind` (`asked`, `reply` or `lesson`), `id` (the file's name without its ending), `text`, `png` (base64), `questionId` for a Reply, `html` (a [moving drawing](#a-moving-drawing)) or `topic` (`{"number","at","of"}`) for a Lesson, and optional top-level `topicNumbers` (array of valid section strings, at most 50) for `asked` and `lesson` |
 
 Items go in the app's private storage (`core`'s `scratch/ReceivedItems`), and only then does the cursor move on. So a crash means asking again, and losing nothing. An item it can't read is passed over.
-The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, a drawing that ends in `</html>`, a topic JSON that reads as valid, or a text at least as long.
+The app's own copy goes once the synced file is all there: a picture that ends as a PNG does, a drawing that ends in `</html>`, a topic JSON that reads with a valid `topic` or at least one valid `topicNumbers` entry, or a text at least as long.
+Items received before this version get their numbers from the synced file.
 Anything but a 200 with such an answer doubles the wait, up to a minute, and the synced files come as usual. The log never has the address or an item's contents.
 
 | Doing this | Asked questions and links |
@@ -746,9 +748,28 @@ With the AI panel on, the study chat's Lessons and Replies, and what the student
 |---|---|---|
 | `lessons/<id>.png`, `lessons/<id>.md` | the study chat only | the Lesson as a picture, as text, or both. `id` is when it was made, in ms |
 | `lessons/<id>.html` | the study chat only | its moving drawing, if it has one: one web page, at most 2 MB, that ends in `</html>` |
-| `lessons/<id>.json` | the study chat only | its topic, if it has one: `{"topic":{"number":"7.1","at":1,"of":6}}`, at most 10,000 bytes |
+| `lessons/<id>.json` | the study chat only | its topic and/or section numbers: `{"topic":{"number":"7.1","at":1,"of":6},"topicNumbers":["7.1","7.2"]}`, at most 10,000 bytes |
 
-A valid topic has `number` matching `[0-9A-Za-z]+(\.[0-9A-Za-z]+)*` (at most 12 characters, JSON string) and JSON whole numbers `1 ≤ at ≤ of ≤ 999`; unknown keys are ignored. Anything else, or a file over 10,000 bytes, half-written or not UTF-8 JSON, counts as no topic and logs nothing passed over. A topic alone waits for its picture or text.
+A valid topic has `number` matching `[0-9A-Za-z]+(\.[0-9A-Za-z]+)*` (at most 12 characters, JSON string) and JSON whole numbers `1 ≤ at ≤ of ≤ 999`; unknown keys are ignored.
+`topicNumbers` is an array of strings checked by the same `number` rule: bad entries are dropped, duplicates removed, and at most 50 kept.
+Anything else, or a file over 10,000 bytes, half-written or not UTF-8 JSON, counts as no topic or numbers and logs nothing passed over. A `.json` file alone waits for its picture or text.
+
+**Links between headings, questions and notes** (`core`'s `scratch/HeadingLinks`): nothing is tagged by hand or written to `asked/`, `lessons/`, `links/` or the ink.
+
+- **Section numbers** come from the item's JSON `topicNumbers` if present, else from the first markdown line starting
+  with `#` after stripping `$`, `\textcolor{..}`, `\textsf`, braces and `\&` (with same-parent ranges such as
+  `7.2.2–7.2.4` expanded). For a Lesson only a run at the start of the title counts, with `topic.number` prepended if
+  missing; for an asked question only numbers following `Section`/`Sections` or `Ch <number>:`.
+- **Heading → question pages** (`viewer/HeadingLinksRow`): under each Lesson's heading, every section number lists chips
+  (`Q33`, `Q34`, …) for question pages whose linked asked question equals that heading or starts with `<heading>.`
+  (`10.3` matches `10.3.4`; `8.1.1` never matches `8.1.12`). Tapping a chip opens that question page. "No question page
+  yet" shows only once both the asked questions were read and the pad is held.
+- **Question page → notes page** (`viewer/NotesButton`): a **Notes** button in `QuestionRow` looks off the main thread
+  for the page with the most strokes (earlier page on a tie) inside the first candidate lesson window that has strokes,
+  checking lessons sharing a heading (either way round) made before the question (newest first), then after it (oldest
+  first), then the last lesson before it. A headed lesson's window runs to the next headed lesson (an unheaded lesson's
+  to the next lesson of any kind), capped at 3 hours. If the AI panel is on, the scratch side folds so the page takes
+  its place. None or an IO failure shows a Toast.
 
 Names, links, broken and huge pictures, renames and exports are treated as in `replies/`, and both ways to the tablet are those of asked questions.
 

@@ -55,6 +55,9 @@ internal class AiState(
     private val penIsBusy: () -> Boolean,
     private val log: (String, Throwable?) -> Unit = { text, e -> if (e == null) AppLog.i(text) else AppLog.w(text, e) },
 ) {
+    /** Cached Lessons reader shared with the Notes button. */
+    internal val lessons: Lessons get() = source.lessons
+
     /** Null until the first look. */
     var seen by mutableStateOf<AiItemsSeen?>(null)
         private set

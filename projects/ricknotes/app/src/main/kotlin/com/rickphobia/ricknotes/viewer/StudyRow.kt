@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rickphobia.ricknotes.R
+import com.rickphobia.ricknotes.core.scratch.Asked
 import com.rickphobia.ricknotes.core.scratch.Rest
 import com.rickphobia.ricknotes.rest.rememberBellCheck
 import com.rickphobia.ricknotes.toolbar.MenuOverPage
@@ -38,8 +39,9 @@ internal fun AiWithStudyRow(
     panel: ScratchPanelState,
     taps: StudyTaps,
     circleEnv: AiCircleEnv? = null,
+    asked: List<Asked>? = null,
 ) = Column {
-    Box(Modifier.weight(1f)) { AiPanel(ai.state, panel, circleEnv) }
+    Box(Modifier.weight(1f)) { AiPanel(ai.state, panel, circleEnv, asked) }
     StudyRow(taps, ai.palms)
 }
 

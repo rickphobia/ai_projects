@@ -125,6 +125,9 @@ internal class AskedPanel private constructor(
         return head
     }
 
+    /** Every asked question read so far, or null until the first look. */
+    val seen: List<Asked>? get() = state.seen
+
     /** When the newest question was asked, 0 if there is none. */
     val latestMs: Long get() = state.seen?.maxOfOrNull { it.id } ?: 0
 

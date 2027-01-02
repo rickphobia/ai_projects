@@ -15,6 +15,7 @@ data class Lesson(
     override val words: String?,
     val drawing: ReplyFile? = null,
     val topic: LessonTopic? = null,
+    val topicNumbers: List<String> = emptyList(),
 ) : Arrived
 
 /** The `lessons` folder in a Document's scratch pad, read like `replies`: see [Replies]. */
@@ -30,8 +31,9 @@ class Lessons(
     fun look(): List<Lesson> =
         items
             .look()
-            .map { (id, item) -> Lesson(id, item.picture, item.size, item.words, item.drawing, item.topic) }
-            .sortedBy { it.id }
+            .map { (id, item) ->
+                Lesson(id, item.picture, item.size, item.words, item.drawing, item.topic, item.topicNumbers)
+            }.sortedBy { it.id }
 
     internal companion object {
         const val FOLDER = "lessons"

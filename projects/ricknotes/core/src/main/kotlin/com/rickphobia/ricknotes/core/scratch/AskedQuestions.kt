@@ -17,6 +17,7 @@ data class Asked(
     override val picture: ReplyFile?,
     override val size: PngSize?,
     override val words: String?,
+    val topicNumbers: List<String> = emptyList(),
 ) : Arrived
 
 /** That a Question answers the asked question [askedId], shown over the first [headPt] of its page. */
@@ -41,12 +42,15 @@ class AskedQuestions(
     private val skips: Path? = null,
     unreadable: (ReplyFile, IOException) -> Unit = { _, _ -> },
 ) {
-    private val items = ArrivedItems(ScratchStore(pdf).folder.resolve(FOLDER), received, ::askedKey, unreadable)
+    private val items = ArrivedItems(ScratchStore(pdf).folder.resolve(FOLDER), received, ::askedItemKey, unreadable)
 
     /** The asked questions, oldest first. Call it off the main thread. */
     @Throws(IOException::class)
     fun look(): List<Asked> =
-        items.look().map { (id, item) -> Asked(id, item.picture, item.size, item.words) }.sortedBy { it.id }
+        items
+            .look()
+            .map { (id, item) -> Asked(id, item.picture, item.size, item.words, item.topicNumbers) }
+            .sortedBy { it.id }
 
     /** The questions passed over. A record that can't be read only brings their badge back. */
     @Throws(IOException::class)
@@ -85,3 +89,7 @@ internal fun askedKey(name: String): Long? =
         ?.groupValues
         ?.get(1)
         ?.toLong()
+
+// Keeps askedKey unchanged for callers that treat a match as "there is an item".
+private fun askedItemKey(name: String): Long? =
+    if (name.endsWith(TOPIC)) askedKey(name.removeSuffix(TOPIC) + WORDS) else askedKey(name)
