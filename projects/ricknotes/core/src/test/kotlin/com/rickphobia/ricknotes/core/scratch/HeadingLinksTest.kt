@@ -165,13 +165,16 @@ class HeadingLinksTest {
         val headed = lesson(1 * hour, "# 8.1.9 Alloys")
         val check = lesson(2 * hour, "# Your 8.1.9 notes check")
         val nextHeaded = lesson(6 * hour, "# 8.1.10 Ceramics")
-        val q = asked(5 * hour, topicNumbers = listOf("8.1.9"))
+        val q = asked(1 * hour + 30 * minute, topicNumbers = listOf("8.1.9"))
         val lessons = listOf(headed, check, nextHeaded)
 
         val afterCheck = stroke("s1", p2, 2 * hour + 30 * minute)
         val atCap = stroke("s2", p3, 4 * hour)
         assertEquals(p2, notesPage(q, lessons, listOf(afterCheck, atCap), order))
         assertNull(notesPage(q, lessons, listOf(atCap), order))
+        // At 5 h the unheaded check at 2 h is the last lesson before it, whose window holds the stroke at 4 h.
+        val later = asked(5 * hour, topicNumbers = listOf("8.1.9"))
+        assertEquals(p3, notesPage(later, lessons, listOf(atCap), order))
 
         // An unheaded fallback lesson ends at the next lesson of any kind.
         val unheaded = lesson(1 * hour, "# Session intro")

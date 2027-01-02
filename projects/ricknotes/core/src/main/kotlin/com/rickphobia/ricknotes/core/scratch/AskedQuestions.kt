@@ -49,7 +49,7 @@ class AskedQuestions(
     fun look(): List<Asked> =
         items
             .look()
-            .map { (id, item) -> Asked(id, item.picture, item.size, item.words, item.topicNumbers) }
+            .map { (id, item) -> Asked(id, item.picture, item.size, item.words, item.about?.topicNumbers.orEmpty()) }
             .sortedBy { it.id }
 
     /** The questions passed over. A record that can't be read only brings their badge back. */

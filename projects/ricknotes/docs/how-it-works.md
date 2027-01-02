@@ -760,11 +760,11 @@ Anything else, or a file over 10,000 bytes, half-written or not UTF-8 JSON, coun
   with `#` after stripping `$`, `\textcolor{..}`, `\textsf`, braces and `\&` (with same-parent ranges such as
   `7.2.2–7.2.4` expanded). For a Lesson only a run at the start of the title counts, with `topic.number` prepended if
   missing; for an asked question only numbers following `Section`/`Sections` or `Ch <number>:`.
-- **Heading → question pages** (`viewer/HeadingLinksRow`): under each Lesson's heading, every section number lists chips
+- **Heading → question pages** (`viewer/HeadingLinksRow`, `viewer/HeadingLink`): under each Lesson's heading, every section number lists chips
   (`Q33`, `Q34`, …) for question pages whose linked asked question equals that heading or starts with `<heading>.`
   (`10.3` matches `10.3.4`; `8.1.1` never matches `8.1.12`). Tapping a chip opens that question page. "No question page
   yet" shows only once both the asked questions were read and the pad is held.
-- **Question page → notes page** (`viewer/NotesButton`): a **Notes** button in `QuestionRow` looks off the main thread
+- **Question page → notes page** (`viewer/NotesButton`, `viewer/NotesLookup`): a **Notes** button in `QuestionRow` looks off the main thread
   for the page with the most strokes (earlier page on a tie) inside the first candidate lesson window that has strokes,
   checking lessons sharing a heading (either way round) made before the question (newest first), then after it (oldest
   first), then the last lesson before it. A headed lesson's window runs to the next headed lesson (an unheaded lesson's

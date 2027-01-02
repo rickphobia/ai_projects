@@ -26,8 +26,7 @@ internal class ArrivedItem(
     val words: String?,
     val arrivedMs: Long,
     val drawing: ReplyFile? = null,
-    val topic: LessonTopic? = null,
-    val topicNumbers: List<String> = emptyList(),
+    val about: TopicFile? = null,
 )
 
 /**
@@ -80,8 +79,7 @@ internal class ArrivedItems<K : Any>(
                 files.firstNotNullOfOrNull(texts::get),
                 files.minOf { it.modifiedMs },
                 files.firstOrNull { drawings[it] == true },
-                meta?.topic,
-                meta?.topicNumbers.orEmpty(),
+                meta,
             )
         }
     }

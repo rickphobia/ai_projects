@@ -32,7 +32,15 @@ class Lessons(
         items
             .look()
             .map { (id, item) ->
-                Lesson(id, item.picture, item.size, item.words, item.drawing, item.topic, item.topicNumbers)
+                Lesson(
+                    id,
+                    item.picture,
+                    item.size,
+                    item.words,
+                    item.drawing,
+                    item.about?.topic,
+                    item.about?.topicNumbers.orEmpty(),
+                )
             }.sortedBy { it.id }
 
     internal companion object {

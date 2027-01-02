@@ -127,13 +127,19 @@ private fun expandPart(part: String): List<String> {
     val sameParent = fromDot > 0 && fromDot == toDot && from.substring(0, fromDot) == to.substring(0, toDot)
     val start = if (sameParent) from.substring(fromDot + 1).toIntOrNull() else null
     val end = if (sameParent) to.substring(toDot + 1).toIntOrNull() else null
-    return if (start != null && end != null && start <= end && end - start <= MAX_RANGE_SPAN) {
+    val range = if (start != null && end != null) validRange(start, end) else null
+    return if (range != null) {
         val parent = from.substring(0, fromDot)
-        (start..end).map { "$parent.$it" }
+        range.map { "$parent.$it" }
     } else {
         ends
     }
 }
+
+private fun validRange(
+    start: Int,
+    end: Int,
+): IntRange? = (start..end).takeIf { start <= end && end - start <= MAX_RANGE_SPAN }
 
 private fun sharesHeading(
     lessonHeadings: List<String>,

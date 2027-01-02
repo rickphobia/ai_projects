@@ -59,12 +59,10 @@ internal fun ArrivedItem(
     item: Arrived,
     @StringRes unreadable: Int,
     modifier: Modifier = Modifier,
-    belowHeading: @Composable () -> Unit = {},
     live: @Composable (still: @Composable () -> Unit) -> Unit = { still -> still() },
 ) {
     Column(modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Text(name, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
-        belowHeading()
         val file = item.picture
         val sample = item.size?.sampling()
         live {

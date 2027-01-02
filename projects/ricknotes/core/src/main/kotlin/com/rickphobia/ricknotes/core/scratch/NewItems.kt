@@ -12,7 +12,7 @@ import java.util.Base64
 
 /**
  * One thing the study chat wrote, straight from the receiver. [id] is its files' name without the
- * ending. Only a Lesson has a [drawing], a whole HTML page, or a [topic].
+ * ending. Only a Lesson has a [drawing], a whole HTML page, or a topic in [about].
  */
 internal class NewItem(
     val kind: Kind,
@@ -20,8 +20,7 @@ internal class NewItem(
     val text: String?,
     val png: ByteArray?,
     val drawing: String? = null,
-    val topic: LessonTopic? = null,
-    val topicNumbers: List<String> = emptyList(),
+    val about: TopicFile? = null,
 ) {
     enum class Kind { ASKED, REPLY, LESSON }
 }
@@ -195,7 +194,8 @@ private fun ItemMessage.checked(): NewItem? {
         } else {
             emptyList()
         }
+    val about = TopicFile(lessonTopic, numbers).takeUnless { it.isEmpty }
     return type
         ?.takeIf { words != null || picture != null }
-        ?.let { NewItem(it, id, words, picture, drawing, lessonTopic, numbers) }
+        ?.let { NewItem(it, id, words, picture, drawing, about) }
 }

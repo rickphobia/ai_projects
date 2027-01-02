@@ -114,12 +114,8 @@ private fun LessonItem(
     asked: List<Asked>?,
 ) {
     val heading = lesson.topic?.heading() ?: stringResource(R.string.lesson)
-    ArrivedItem(
-        heading,
-        lesson,
-        R.string.lesson_unreadable,
-        belowHeading = { HeadingLinksRow(lesson, panel, asked) },
-    ) { still ->
+    ArrivedItem(heading, lesson, R.string.lesson_unreadable) { still ->
+        HeadingLinksRow(lesson, panel, asked)
         lesson.drawing?.let { Drawing(lesson, it, still) } ?: still()
     }
 }

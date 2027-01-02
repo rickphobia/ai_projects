@@ -46,7 +46,14 @@ class TopicNumbersTest {
         val lesson = Lessons(pdf, received.lessons).look().single()
         assertEquals(LessonTopic("8.1.9", 1, 1), lesson.topic)
         assertEquals(listOf("8.1.9", "8.1.14"), lesson.topicNumbers)
-        assertEquals(listOf("1-1.md"), received.replies.toFile().list().orEmpty().toList())
+        assertEquals(
+            listOf("1-1.md"),
+            received.replies
+                .toFile()
+                .list()
+                .orEmpty()
+                .toList(),
+        )
     }
 
     @Test
@@ -71,7 +78,7 @@ class TopicNumbersTest {
             listOf(
                 ByteArray(0),
                 """{"topicNumbers":"8.1.9"}""".toByteArray(),
-                """{"topicNumbers":["bad","1..2"]}""".toByteArray(),
+                """{"topicNumbers":["bad-1","1..2"]}""".toByteArray(),
                 """{"topicNumbers":["8.1.9"""".toByteArray(),
                 valid.toByteArray() + byteArrayOf(0xFF.toByte()),
                 (valid + " ".repeat(MAX_TOPIC_BYTES.toInt() + 1 - valid.toByteArray().size)).toByteArray(),
