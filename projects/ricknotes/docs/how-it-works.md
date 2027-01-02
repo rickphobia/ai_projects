@@ -756,10 +756,11 @@ Anything else, or a file over 10,000 bytes, half-written or not UTF-8 JSON, coun
 
 **Links between headings, questions and notes** (`core`'s `scratch/HeadingLinks`): nothing is tagged by hand or written to `asked/`, `lessons/`, `links/` or the ink.
 
-- **Section numbers** come from the item's JSON `topicNumbers` if present, else from the first markdown line starting
-  with `#` after stripping `$`, `\textcolor{..}`, `\textsf`, braces and `\&` (with same-parent ranges such as
-  `7.2.2–7.2.4` expanded). For a Lesson only a run at the start of the title counts, with `topic.number` prepended if
-  missing; for an asked question only numbers following `Section`/`Sections` or `Ch <number>:`.
+- **Section numbers** (`core`'s `scratch/SectionNumbers` parses the title) come from the item's JSON `topicNumbers` if
+  present, else from the first markdown line starting with `#` after stripping `$`, `\textcolor{..}`, `\textsf`, braces
+  and `\&` (with same-parent ranges such as `7.2.2–7.2.4` expanded). For a Lesson only a run at the start of the title
+  counts, with `topic.number` prepended if missing; for an asked question only numbers following `Section`/`Sections`
+  or `Ch <number>:`.
 - **Heading → question pages** (`viewer/HeadingLinksRow`, `viewer/HeadingLink`): under each Lesson's heading, every section number lists chips
   (`Q33`, `Q34`, …) for question pages whose linked asked question equals that heading or starts with `<heading>.`
   (`10.3` matches `10.3.4`; `8.1.1` never matches `8.1.12`). Tapping a chip opens that question page. "No question page
