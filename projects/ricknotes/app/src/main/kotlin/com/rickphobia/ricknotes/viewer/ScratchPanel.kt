@@ -139,7 +139,7 @@ internal class ScratchPanel(
                 // The same place in the layout with the AI panel on or off, so what shows isn't made anew.
                 SideBySide(
                     sideShare("ai", LocalContext.current),
-                    left = if (aiOpen) ({ AiWithStudyRow(ai, state, sending.study, circleEnv) }) else null,
+                    left = if (aiOpen) ({ AiWithStudyRow(ai, state, sending.study, circleEnv, asked.seen) }) else null,
                     right = { WritingSides(document, current) },
                 )
             }
@@ -257,6 +257,7 @@ internal class ScratchPanel(
         TakeNumberKeys(pad)
         QuestionRow(ids, state) { narrow ->
             asked.Badge(current, narrow)
+            NotesButton(current, state, document, ai.state.lessons, asked::find)
             TextButton(onClick = { state.startQuestion() }) { Text(stringResource(R.string.new_question)) }
             // Beside the AI panel the switch above does this.
             if (!state.aiOpen) ToolIcon(R.drawable.ic_close, stringResource(R.string.fold_scratch), state::fold)

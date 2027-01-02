@@ -3,6 +3,7 @@ package com.rickphobia.ricknotes.core.scratch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -15,8 +16,11 @@ import java.nio.file.Files
 /** The ending of a Lesson's topic file: a small JSON object naming where it sits in the course. */
 internal const val TOPIC = ".json"
 
-/** A bigger file isn't read: the Lesson still shows, with no topic. */
+/** A bigger file isn't read: the item still shows, with no topic or numbers. */
 const val MAX_TOPIC_BYTES = 10_000L
+
+/** At most this many section numbers are kept from one item's JSON. */
+const val MAX_TOPIC_NUMBERS = 50
 
 private const val MAX_NUMBER_CHARS = 12
 private val TOPIC_NUMBER = Regex("""[0-9A-Za-z]+(\.[0-9A-Za-z]+)*""")
@@ -33,22 +37,37 @@ data class LessonTopic(
     val chapterOf: Int? = null,
 ) {
     /** The file's text, as kept beside the Lesson in `<id>.json`. */
-    internal fun encode(): String = topicJson.encodeToString(TopicFile(this))
+    internal fun encode(): String = topicJson.encodeToString(TopicFile(topic = this))
 }
 
+/** Metadata kept beside a Lesson or asked question in `<id>.json`. */
 @Serializable
-private data class TopicFile(
-    val topic: LessonTopic,
-)
+internal data class TopicFile(
+    val topic: LessonTopic? = null,
+    val topicNumbers: List<String> = emptyList(),
+) {
+    val isEmpty: Boolean get() = topic == null && topicNumbers.isEmpty()
 
-/** Reads the topic from this JSON file, or null when it is too big, half written, bad UTF-8 or broken. */
+    /** The file's text, omitting fields that are absent or empty. */
+    fun encode(): String = topicJson.encodeToString(this)
+}
+
+/** Reads the topic and section numbers from this JSON file, or null when unreadable, too big or empty. */
 @Throws(IOException::class)
-internal fun ReplyFile.lessonTopic(): LessonTopic? =
+internal fun ReplyFile.topicFile(): TopicFile? =
     if (bytes > MAX_TOPIC_BYTES) {
         null
     } else {
         readSmallBytes()?.let(::decodeStrictUtf8)?.let(::parseTopicFile)
     }
+
+/** Decodes valid section numbers from a `"topicNumbers"` JSON array; bad ones are dropped, at most 50. */
+internal fun decodeTopicNumbers(element: JsonElement?): List<String> =
+    (element as? JsonArray)
+        ?.mapNotNull { it.topicNumber() }
+        ?.distinct()
+        ?.take(MAX_TOPIC_NUMBERS)
+        .orEmpty()
 
 /** Decodes and checks a `"topic"` JSON value; anything invalid or of another JSON type gives null. */
 internal fun decodeLessonTopic(element: JsonElement?): LessonTopic? {
@@ -97,9 +116,12 @@ private fun decodeStrictUtf8(raw: ByteArray): String? =
         null
     }
 
-private fun parseTopicFile(text: String): LessonTopic? =
+private fun parseTopicFile(text: String): TopicFile? =
     try {
-        decodeLessonTopic((topicJson.parseToJsonElement(text) as? JsonObject)?.get("topic"))
+        val obj = topicJson.parseToJsonElement(text) as? JsonObject ?: return null
+        val topic = decodeLessonTopic(obj["topic"])
+        val numbers = decodeTopicNumbers(obj["topicNumbers"])
+        TopicFile(topic, numbers).takeUnless { it.isEmpty }
     } catch (_: IllegalArgumentException) {
         null
     }

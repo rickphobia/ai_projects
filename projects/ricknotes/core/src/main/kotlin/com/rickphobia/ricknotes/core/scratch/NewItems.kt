@@ -12,7 +12,7 @@ import java.util.Base64
 
 /**
  * One thing the study chat wrote, straight from the receiver. [id] is its files' name without the
- * ending. Only a Lesson has a [drawing], a whole HTML page, or a [topic].
+ * ending. Only a Lesson has a [drawing], a whole HTML page, or a topic in [about].
  */
 internal class NewItem(
     val kind: Kind,
@@ -20,7 +20,7 @@ internal class NewItem(
     val text: String?,
     val png: ByteArray?,
     val drawing: String? = null,
-    val topic: LessonTopic? = null,
+    val about: TopicFile? = null,
 ) {
     enum class Kind { ASKED, REPLY, LESSON }
 }
@@ -151,6 +151,7 @@ private data class ItemMessage(
     val png: String? = null,
     val html: JsonElement? = null,
     val topic: JsonElement? = null,
+    val topicNumbers: JsonElement? = null,
 )
 
 private val answerJson = Json { ignoreUnknownKeys = true }
@@ -184,10 +185,17 @@ private fun ItemMessage.checked(): NewItem? {
         }
     val words = text?.takeIf { it.isNotBlank() }
     val picture = png?.takeIf { it.isNotEmpty() }?.let { Base64.getDecoder().decode(it) }
-    // Without its drawing or topic, or with a broken one, the Lesson still arrives and shows.
+    // Without its drawing, topic or numbers, or with a broken one, the item still arrives and shows.
     val drawing = (html as? JsonPrimitive)?.contentOrNull?.takeIf { type == NewItem.Kind.LESSON && it.isDrawing() }
     val lessonTopic = if (type == NewItem.Kind.LESSON) decodeLessonTopic(topic) else null
+    val numbers =
+        if (type == NewItem.Kind.ASKED || type == NewItem.Kind.LESSON) {
+            decodeTopicNumbers(topicNumbers)
+        } else {
+            emptyList()
+        }
+    val about = TopicFile(lessonTopic, numbers).takeUnless { it.isEmpty }
     return type
         ?.takeIf { words != null || picture != null }
-        ?.let { NewItem(it, id, words, picture, drawing, lessonTopic) }
+        ?.let { NewItem(it, id, words, picture, drawing, about) }
 }

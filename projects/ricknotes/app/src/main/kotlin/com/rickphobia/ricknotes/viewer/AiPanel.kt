@@ -38,6 +38,7 @@ import com.rickphobia.ricknotes.R
 import com.rickphobia.ricknotes.core.scratch.AiItem
 import com.rickphobia.ricknotes.core.scratch.AiItemsSeen
 import com.rickphobia.ricknotes.core.scratch.Ask
+import com.rickphobia.ricknotes.core.scratch.Asked
 import com.rickphobia.ricknotes.core.scratch.Lesson
 import com.rickphobia.ricknotes.core.scratch.LessonTopic
 import com.rickphobia.ricknotes.core.scratch.Reply
@@ -53,6 +54,7 @@ internal fun AiPanel(
     state: AiState,
     panel: ScratchPanelState,
     env: AiCircleEnv? = null,
+    asked: List<Asked>? = null,
 ) {
     val activity = LocalActivity.current
     val view = LocalView.current
@@ -95,7 +97,7 @@ internal fun AiPanel(
                     when (val content = item.content) {
                         is Reply -> ReplyWithQuestion(content, state, panel)
                         is Ask -> ArrivedItem(content.title(), content, R.string.you_asked_no_picture)
-                        is Lesson -> LessonItem(content)
+                        is Lesson -> LessonItem(content, panel, asked)
                     }
                 }
             }
@@ -106,9 +108,14 @@ internal fun AiPanel(
 }
 
 @Composable
-private fun LessonItem(lesson: Lesson) {
+private fun LessonItem(
+    lesson: Lesson,
+    panel: ScratchPanelState,
+    asked: List<Asked>?,
+) {
     val heading = lesson.topic?.heading() ?: stringResource(R.string.lesson)
     ArrivedItem(heading, lesson, R.string.lesson_unreadable) { still ->
+        HeadingLinksRow(lesson, panel, asked)
         lesson.drawing?.let { Drawing(lesson, it, still) } ?: still()
     }
 }
