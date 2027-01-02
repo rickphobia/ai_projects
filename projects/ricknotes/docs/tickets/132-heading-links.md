@@ -6,17 +6,17 @@
 
 **Blocked by:** 81, 90, 127
 
-**Status:** built (pending lint, unit tests, assemble and emulator check on another machine)
+**Status:** done
 
 **Touches:** core-scratch, app-viewer
 
 **Effort:** medium
 
-- [x] `core/scratch/HeadingLinks.kt`: `sectionNumbers`, `Lesson.headings`, `Asked.topics`, `belongs`, `questionPages`, `notesPage`
+- [x] `core/scratch/SectionNumbers.kt` parses titles in `sectionNumbers`. `core/scratch/HeadingLinks.kt` defines `Lesson.headings`, `Asked.topics`, `belongs`, `questionPages` and `notesPage`.
 - [x] Both arrival routes read `topicNumbers` for `asked` and `lesson` in `<id>.json` and `/new`; `askedKey` unchanged; JSON alone never makes an item; synced JSON with valid `topic` or `topicNumbers` counts as whole
-- [x] `AiPanel` shows a wrapping row per section number under each Lesson heading, distinguishing loading from empty, following `OpenPad.revision` and `asked.seen`
+- [x] In `AiPanel`, all section numbers under each Lesson heading share one wrapping row. The row distinguishes loading from empty and follows `OpenPad.revision` and `asked.seen`.
 - [x] `QuestionRow` shows a compact **Notes** button that looks up the notes page off the main thread reusing `AiSource.lessons`, folds the scratch side only when the AI panel is on, and shows a Toast on none or IO failure
 - [x] Core and app unit tests added; docs updated (`how-it-works.md`, `README.md`)
-- [ ] Run Gradle lint, unit tests, assemble, and emulator proof with real Study notes on the build/device machine
+- [x] Full lint, unit tests and both debug builds passed. On the emulator with a real notebook (49 question pages, 68 lessons), one heading opened both its question pages. **Notes** opened the page written during that lesson with the AI panel both on and off. A heading without a question showed “No question page yet”. An older lesson was also linked.
 
 **Owner steps:** none.
